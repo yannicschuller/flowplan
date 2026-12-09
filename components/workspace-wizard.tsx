@@ -15,19 +15,18 @@
 //   5 Aussehen  symbol or logo, accent colour, the workspace as a library
 //               and the sidebar places it does without
 //
-// – with a step bar on top (a list, the current step aria-current; reached
-// steps are buttons), a live preview of the new workspace's sidebar beside
-// them (not on phones, where the dialog fills the screen) and "Zurück",
-// "Überspringen" and "Jetzt erstellen" below. Nothing is made before
+// – on the step dialog (components/step-dialog.tsx: step bar, focus on the
+// step's heading, "Zurück", "Überspringen", "Jetzt erstellen", phones full
+// screen, Escape asking when something was changed), with a live preview
+// of the new workspace's sidebar as its aside. Nothing is made before
 // "Erstellen" / "Jetzt erstellen": then workspace.create with the settings
 // (lib/workspace-setup.ts) makes everything in one transaction – a failure
 // leaves nothing behind and says why – and the new workspace opens. An
-// invitation link is shown once more to copy. Escape or ✕ asks first when
-// something was changed. No inline styles (strict CSP): the preview's
-// accent is a custom property set from script, app/workspace-wizard.css.
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+// invitation link is shown once more to copy. No inline styles (strict
+// CSP): the preview's accent is a custom property set from script,
+// app/workspace-wizard.css.
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import {
-  ArrowLeft,
   BookOpen,
   Books,
   CalendarCheck,
@@ -72,10 +71,9 @@ import {
 } from "@/lib/workspace-presets";
 import { MAX_SETUP_INVITES, MAX_SETUP_SPACES, type WorkspaceSetup } from "@/lib/workspace-setup";
 import { useLocale, useT } from "./i18n";
-import { Modal } from "./ui";
+import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Select } from "./select";
 import { Switch } from "./settings-ui";
-import { confirmDanger } from "./confirm-dialog";
 import { showToast } from "./toast";
 import { FeatureCards, type CardNote } from "./feature-cards";
 import { WorkspaceIcon, WorkspaceIconPicker } from "./workspace-icon";
@@ -138,35 +136,17 @@ export function WorkspaceWizard({
   const [initial] = useState(() => presetDraft(DEFAULT_PURPOSE, t, instanceOff));
   const [draft, setDraft] = useState<WorkspaceDraft>(initial);
   const [step, setStep] = useState(0);
-  const [reached, setReached] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [created, setCreated] = useState<{ link: string } | null>(null);
   const [notes, setNotes] = useState<Partial<Record<string, CardNote[]>>>({});
-  const heading = useRef<HTMLHeadingElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
-  const first = useRef(true);
   // Changed anything: closing asks first.
   const dirty = !!draft.name.trim() || JSON.stringify({ ...draft, name: "" }) !== JSON.stringify({ ...initial, name: "" });
   // The person's own limit of workspaces (myLimits, 0: none).
   const limits = boot.myLimits;
   const full = !!limits && !limits.admin && limits.workspaces > 0 && (limits.ownedWorkspaces ?? 0) >= limits.workspaces;
 
-  // A new step starts at its heading (step 1 at the name field).
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (step === 0) nameField.current?.focus();
-    else heading.current?.focus();
-  }, [step]);
-
-  const go = (next: number) => {
-    if (next < 0 || next >= STEPS.length) return;
-    setStep(next);
-    setReached((r) => Math.max(r, next));
-  };
   const change = (patch: Partial<WorkspaceDraft>) => {
     setFailed(false);
     setDraft((d) => ({ ...d, ...patch }));
@@ -176,15 +156,11 @@ export function WorkspaceWizard({
     setNotes({});
     setDraft((d) => presetDraft(purpose, t, instanceOff, { name: d.name, invites: d.invites, inviteLink: d.inviteLink }));
   };
-  const requestClose = async () => {
-    if (busy) return;
-    if (created || !dirty || (await confirmDanger(t("Den neuen Arbeitsbereich verwerfen? Was du eingestellt hast, geht verloren.", "Discard the new workspace? What you set up will be lost."), t("Verwerfen", "Discard")))) onClose();
-  };
   const create = async () => {
     if (busy || full) return;
     const name = draft.name.trim();
     if (!name) {
-      go(0);
+      setStep(0);
       nameField.current?.focus();
       return;
     }
@@ -204,101 +180,55 @@ export function WorkspaceWizard({
       setBusy(false);
     }
   };
-  const current = STEPS[step];
-  const title = t("Arbeitsbereich erstellen", "Create workspace");
+  const steps: StepDialogStep[] = [
+    {
+      id: "name",
+      label: stepTitle(t, "name"),
+      canContinue: !!draft.name.trim(),
+      content: <NameStep draft={draft} change={change} field={nameField} full={full} limits={limits} busy={busy} />,
+    },
+    { id: "purpose", label: stepTitle(t, "purpose"), skippable: true, content: <PurposeStep draft={draft} onChoose={choosePurpose} /> },
+    {
+      id: "features",
+      label: stepTitle(t, "features"),
+      skippable: true,
+      content: <FeaturesStep boot={boot} draft={draft} change={change} instanceOff={instanceOff} notes={notes} setNotes={setNotes} />,
+    },
+    { id: "spaces", label: stepTitle(t, "spaces"), skippable: true, content: <SpacesStep boot={boot} draft={draft} change={change} /> },
+    { id: "look", label: stepTitle(t, "look"), content: <LookStep draft={draft} change={change} /> },
+  ];
   return (
-    <Modal
-      open
-      title={title}
+    <StepDialog
+      title={t("Arbeitsbereich erstellen", "Create workspace")}
       className="workspace-wizard"
-      onClose={() => void requestClose()}
-      onEscapeKeyDown={(event) => {
-        // A layer inside (a menu, the icon picker) closes on its own.
-        if (!dirty || created) return;
-        event.preventDefault();
-        void requestClose();
-      }}
-    >
-      {created ? (
-        <CreatedView link={created.link} onDone={onClose} />
-      ) : (
-        <form
-          className="wizard-form"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <nav className="wizard-steps-nav" aria-label={t("Schritte", "Steps")}>
-            <ol className="wizard-steps">
-              {STEPS.map((s, i) => (
-                <li key={s} aria-current={i === step ? "step" : undefined} data-done={i < step || undefined}>
-                  <button type="button" disabled={i > reached || busy} onClick={() => go(i)}>
-                    <span className="wizard-step-number" aria-hidden>
-                      {i < step ? <CheckCircle size={18} weight="fill" /> : i + 1}
-                    </span>
-                    <span className="wizard-step-label">{stepTitle(t, s)}</span>
-                    <span className="sr-only">{i === step ? t(" (aktueller Schritt)", " (current step)") : i < step ? t(" (erledigt)", " (done)") : ""}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <div className="wizard-body">
-            <section className="wizard-step" aria-labelledby="wizard-step-title" data-step={current}>
-              <h3 id="wizard-step-title" tabIndex={-1} ref={heading} className="wizard-step-title">
-                <span className="wizard-step-count">{t(`Schritt ${step + 1} von ${STEPS.length}`, `Step ${step + 1} of ${STEPS.length}`)}</span>
-                {stepTitle(t, current)}
-              </h3>
-              {current === "name" && <NameStep draft={draft} change={change} field={nameField} full={full} limits={limits} busy={busy} />}
-              {current === "purpose" && <PurposeStep draft={draft} onChoose={choosePurpose} />}
-              {current === "features" && <FeaturesStep boot={boot} draft={draft} change={change} instanceOff={instanceOff} notes={notes} setNotes={setNotes} />}
-              {current === "spaces" && <SpacesStep boot={boot} draft={draft} change={change} />}
-              {current === "look" && <LookStep draft={draft} change={change} />}
-            </section>
-            <SidebarPreview draft={draft} instanceOff={instanceOff} />
-          </div>
-          {failed && (
-            <p className="wizard-failed" role="status">
-              {t(
-                "Der Arbeitsbereich wurde nicht angelegt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
-                "The workspace was not created – none of it was saved. Check the message above and try again.",
-              )}
-            </p>
-          )}
-          <div className="modal-actions wizard-actions">
-            {step > 0 ? (
-              <button type="button" className="button" disabled={busy} onClick={() => go(step - 1)}>
-                <ArrowLeft size={15} aria-hidden /> {t("Zurück", "Back")}
-              </button>
-            ) : (
-              <button type="button" className="button" disabled={busy} onClick={() => void requestClose()}>
-                {t("Abbrechen", "Cancel")}
-              </button>
+      steps={steps}
+      step={step}
+      onStepChange={setStep}
+      firstFocus={nameField}
+      quick={{ continueLabel: t("Weiter einrichten", "Continue setting up"), submitLabel: t("Erstellen", "Create") }}
+      submitEverywhere
+      submitLabel={t("Jetzt erstellen", "Create now")}
+      busy={busy}
+      busyLabel={t("Wird erstellt …", "Creating …")}
+      submitDisabled={full}
+      dirty={dirty}
+      discardText={t("Den neuen Arbeitsbereich verwerfen? Was du eingestellt hast, geht verloren.", "Discard the new workspace? What you set up will be lost.")}
+      discardLabel={t("Verwerfen", "Discard")}
+      onSubmit={create}
+      onClose={onClose}
+      aside={<SidebarPreview draft={draft} instanceOff={instanceOff} />}
+      note={
+        failed && (
+          <p className="step-dialog-failed" role="status">
+            {t(
+              "Der Arbeitsbereich wurde nicht angelegt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
+              "The workspace was not created – none of it was saved. Check the message above and try again.",
             )}
-            <span className="wizard-actions-gap" />
-            {step > 0 && step < STEPS.length - 1 && (
-              <button type="button" className="button wizard-skip" disabled={busy} onClick={() => go(step + 1)}>
-                {t("Überspringen", "Skip")}
-              </button>
-            )}
-            {step === 0 && (
-              <button type="button" className="button" disabled={busy || full || !draft.name.trim()} onClick={() => go(1)}>
-                {t("Weiter einrichten", "Continue setting up")}
-              </button>
-            )}
-            {step > 0 && step < STEPS.length - 1 && (
-              <button type="button" className="button" disabled={busy} onClick={() => go(step + 1)}>
-                {t("Weiter", "Next")}
-              </button>
-            )}
-            <button className="button primary" disabled={busy || full}>
-              {busy ? t("Wird erstellt …", "Creating …") : step === 0 ? t("Erstellen", "Create") : t("Jetzt erstellen", "Create now")}
-            </button>
-          </div>
-        </form>
-      )}
-    </Modal>
+          </p>
+        )
+      }
+      done={created ? <CreatedView link={created.link} onDone={onClose} /> : undefined}
+    />
   );
 }
 

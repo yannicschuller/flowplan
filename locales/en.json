@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "Discard draft and reload",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "Discard the draft? Your changes are lost; the template “{0}” stays as it is.",
   "Discard the new workspace? What you set up will be lost.": "Discard the new workspace? What you set up will be lost.",
+  "Discard? What you set up will be lost.": "Discard? What you set up will be lost.",
   "Disconnect": "Disconnect",
   "Disconnect {0}": "Disconnect {0}",
   "Disconnect SSO identity?": "Disconnect SSO identity?",

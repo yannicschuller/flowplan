@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "Abandonner le brouillon et recharger",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "Supprimer le brouillon ? Vos modifications seront perdues ; le modèle « {0} » reste inchangé.",
   "Discard the new workspace? What you set up will be lost.": "Abandonner le nouvel espace de travail ? Vos réglages seront perdus.",
+  "Discard? What you set up will be lost.": "Abandonner ? Vos réglages seront perdus.",
   "Disconnect": "Déconnecter",
   "Disconnect {0}": "Déconnecter {0}",
   "Disconnect SSO identity?": "Déconnecter le compte SSO ?",

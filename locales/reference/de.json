@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "Entwurf verwerfen und neu laden",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "Den Entwurf verwerfen? Deine Änderungen gehen verloren; die Vorlage „{0}“ bleibt, wie sie ist.",
   "Discard the new workspace? What you set up will be lost.": "Den neuen Arbeitsbereich verwerfen? Was du eingestellt hast, geht verloren.",
+  "Discard? What you set up will be lost.": "Verwerfen? Was du eingestellt hast, geht verloren.",
   "Disconnect": "Trennen",
   "Disconnect {0}": "{0} trennen",
   "Disconnect SSO identity?": "SSO-Konto trennen?",

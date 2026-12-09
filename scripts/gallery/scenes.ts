@@ -2434,7 +2434,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace",
     path: "#home",
-    covers: ["components/workspace-wizard.tsx"],
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
@@ -2447,7 +2447,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace: purpose",
     path: "#home",
-    covers: ["components/workspace-wizard.tsx"],
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
@@ -2462,7 +2462,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace: spaces & members",
     path: "#home",
-    covers: ["components/workspace-wizard.tsx"],
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();

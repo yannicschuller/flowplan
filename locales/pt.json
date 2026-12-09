@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "Descartar rascunho e recarregar",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "Descartar o rascunho? As suas alterações serão perdidas; o modelo “{0}” permanece como está.",
   "Discard the new workspace? What you set up will be lost.": "Descartar a nova área de trabalho? O que configurou será perdido.",
+  "Discard? What you set up will be lost.": "Descartar? O que configurou será perdido.",
   "Disconnect": "Desligar",
   "Disconnect {0}": "Desligar {0}",
   "Disconnect SSO identity?": "Desligar identidade SSO?",

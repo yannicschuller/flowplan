@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "Отменить черновик и перезагрузить",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "Отменить черновик? Ваши изменения будут потеряны; шаблон «{0}» останется без изменений.",
   "Discard the new workspace? What you set up will be lost.": "Отменить новое рабочее пространство? Выбранные настройки будут потеряны.",
+  "Discard? What you set up will be lost.": "Отменить? Выбранные настройки будут потеряны.",
   "Disconnect": "Отключить",
   "Disconnect {0}": "Отключить {0}",
   "Disconnect SSO identity?": "Отвязать учётную запись SSO?",

@@ -1,128 +1,7 @@
-/* "Arbeitsbereich erstellen" as a configurator (components/workspace-wizard.tsx):
-   a large dialog with the step bar on top, the step and the live preview of
-   the new sidebar side by side, the actions below. On phones the dialog
-   fills the screen, one step at a time, without the preview. The preview's
-   accent comes from script as --wizard-accent (strict CSP: no style
-   attributes). */
-.modal.workspace-wizard {
-  width: min(980px, calc(100% - 32px));
-  max-height: 90dvh;
-  display: flex;
-  flex-direction: column;
-}
-.workspace-wizard .modal-heading {
-  margin-bottom: 14px;
-}
-.wizard-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-}
-
-/* ---- Step bar */
-.wizard-steps {
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
-}
-.wizard-steps li {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.wizard-steps button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 8px 8px;
-  border: 0;
-  border-bottom: 2px solid var(--border);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-md);
-  text-align: left;
-  cursor: pointer;
-}
-.wizard-steps button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.wizard-steps button:not(:disabled):hover {
-  color: var(--text);
-}
-.wizard-steps li[data-done] button {
-  color: var(--secondary);
-  border-bottom-color: color-mix(in srgb, var(--blue) 45%, var(--border));
-}
-.wizard-steps li[aria-current="step"] button {
-  color: var(--text);
-  font-weight: 600;
-  border-bottom-color: var(--blue);
-}
-.wizard-step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-.wizard-steps li[aria-current="step"] .wizard-step-number {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: var(--on-accent);
-}
-.wizard-steps li[data-done] .wizard-step-number {
-  border: 0;
-  background: none;
-  color: var(--blue);
-}
-.wizard-step-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ---- Step and preview */
-.wizard-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 250px;
-  gap: 24px;
-  align-items: start;
-}
-.wizard-step {
-  min-width: 0;
-  display: grid;
-  gap: 12px;
-}
-.wizard-step-title {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  font-size: var(--text-lg);
-  outline: none;
-}
-.wizard-step-title:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 3px;
-  border-radius: 4px;
-}
-.wizard-step-count {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
+/* "Arbeitsbereich erstellen" as a configurator (components/workspace-wizard.tsx)
+   on the step dialog (app/step-dialog.css): the steps' own parts and the
+   live preview of the new sidebar. The preview's accent comes from script
+   as --wizard-accent (strict CSP: no style attributes). */
 .wizard-hint {
   margin: 0;
   color: var(--secondary);
@@ -141,8 +20,7 @@
   display: grid;
   gap: 10px;
 }
-.wizard-limit,
-.wizard-failed {
+.wizard-limit {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--danger-border);
@@ -300,8 +178,6 @@
 
 /* ---- The sidebar preview */
 .wizard-preview {
-  position: sticky;
-  top: 0;
   display: grid;
   gap: 6px;
 }
@@ -380,27 +256,6 @@
   font-size: var(--text-xs);
 }
 
-/* ---- Actions */
-.wizard-actions {
-  position: sticky;
-  bottom: calc(-1 * var(--modal-pad-bottom));
-  margin: 0 calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad-bottom));
-  padding: 12px var(--modal-pad) var(--modal-pad-bottom);
-  border-top: 1px solid var(--border);
-  background: var(--modal-bg);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  z-index: 1;
-}
-.wizard-actions-gap {
-  flex: 1 1 auto;
-}
-.wizard-skip {
-  border-color: transparent;
-  background: none;
-}
 .wizard-created {
   display: grid;
   gap: 12px;
@@ -420,48 +275,8 @@
   gap: 6px;
 }
 
-@media (max-width: 860px) {
-  .wizard-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .wizard-preview {
-    display: none;
-  }
-}
-/* Phones: the whole screen, the step bar as numbers with the current
-   step's name. */
+/* Phones: one tile per row, the address field on a line of its own. */
 @media (max-width: 600px) {
-  .modal.workspace-wizard {
-    inset: 0;
-    width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-    --modal-pad: 16px;
-    padding-top: max(var(--modal-pad-top), env(safe-area-inset-top));
-  }
-  .modal.workspace-wizard .wizard-actions {
-    padding-bottom: max(var(--modal-pad-bottom), env(safe-area-inset-bottom));
-  }
-  .wizard-form {
-    flex: 1 1 auto;
-  }
-  .wizard-body {
-    flex: 1 1 auto;
-  }
-  .wizard-steps li:not([aria-current="step"]) .wizard-step-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .wizard-steps li {
-    flex: 0 0 auto;
-  }
-  .wizard-steps li[aria-current="step"] {
-    flex: 1 1 auto;
-  }
   .wizard-tiles,
   .wizard-tiles[data-count] {
     grid-template-columns: minmax(0, 1fr);
@@ -471,12 +286,5 @@
   }
   .wizard-invite input {
     grid-column: 1 / -1;
-  }
-  .wizard-actions .wizard-actions-gap {
-    display: none;
-  }
-  .wizard-actions .button.primary {
-    flex: 1 1 100%;
-    order: 10;
   }
 }

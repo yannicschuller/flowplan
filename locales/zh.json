@@ -5120,6 +5120,7 @@
   "Discard draft and reload": "放弃草稿并重新加载",
   "Discard the draft? Your changes are lost; the template “{0}” stays as it is.": "放弃草稿？你的更改将丢失；模板“{0}”保持不变。",
   "Discard the new workspace? What you set up will be lost.": "放弃新工作区？你所做的设置将会丢失。",
+  "Discard? What you set up will be lost.": "放弃吗？你所做的设置将会丢失。",
   "Disconnect": "断开连接",
   "Disconnect {0}": "断开 {0}",
   "Disconnect SSO identity?": "要断开 SSO 身份吗？",

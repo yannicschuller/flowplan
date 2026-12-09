@@ -73,7 +73,7 @@ test("the whole way: Team, a block off, a space renamed, an invite link and a co
     await shot(page, "1-name", "desktop", theme);
     await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
     // Step 2: the purpose – the heading takes the focus, the step bar follows.
-    await expect(dialog.locator("#wizard-step-title")).toBeFocused();
+    await expect(dialog.locator("#step-dialog-title")).toBeFocused();
     await expect(currentStep(dialog)).toContainText("Zweck");
     await expect(dialog.getByRole("radio", { name: /^Leer/ })).toBeChecked();
     await dialog.locator('label[data-purpose="team"]').click();
@@ -171,7 +171,7 @@ test("phones: the configurator fills the screen, one step at a time", async ({ p
     await shot(page, "2-purpose", "phone", theme);
     for (const step of ["3-features", "4-spaces", "5-look"]) {
       await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-      await expect(dialog.locator("#wizard-step-title")).toBeFocused();
+      await expect(dialog.locator("#step-dialog-title")).toBeFocused();
       await shot(page, step, "phone", theme);
     }
     // Nothing wider than the screen.
