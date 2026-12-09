@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createPalmGuard, drawsWith, forgetPen, isEraser, nearBox, notePenActivity, PALM_MS, PALM_SIZE, palmLikely, palmSized, penNear, pushPressure, SCRIBBLE_MARGIN, stylusTouch, writingInField, type PressureTrack } from "../lib/stylus";
+import { createPalmGuard, createTwoFingerPan, drawsWith, forgetPen, isEraser, nearBox, notePenActivity, PALM_MS, PALM_SIZE, palmLikely, palmSized, penNear, pushPressure, SCRIBBLE_MARGIN, stylusTouch, writingInField, type PressureTrack } from "../lib/stylus";
 import { pressurePieces } from "../lib/whiteboard-tools";
 import { penPolygons } from "../lib/pen-outline";
 
@@ -189,4 +189,25 @@ test("palm rejection never takes the pen itself, also while it draws (#548)", ()
   const guard = createPalmGuard();
   assert.equal(guard.check([{ identifier: 1 }], now + 3000), true);
   forgetPen();
+});
+
+test("two fingers that are not the hand pan a surface holding the page (#441)", () => {
+  const pan = createTwoFingerPan();
+  const hand = new Set([9]);
+  const isHand = (id: number) => hand.has(id);
+  const at = (id: number, x: number, y: number) => ({ identifier: id, clientX: x, clientY: y });
+  // One finger, or one finger and the hand: nothing.
+  assert.equal(pan.move([at(1, 100, 100)], isHand), null);
+  assert.equal(pan.move([at(1, 100, 100), at(9, 300, 300)], isHand), null);
+  assert.equal(pan.move([at(1, 100, 120), at(9, 300, 340)], isHand), null);
+  // Two fingers: the first move only sets where they are, then their centre's way.
+  assert.equal(pan.move([at(1, 100, 100), at(2, 200, 100)], isHand), null);
+  assert.deepEqual(pan.move([at(1, 100, 130), at(2, 200, 150)], isHand), { dx: 0, dy: 40 });
+  // The same fingers in another order go on.
+  assert.deepEqual(pan.move([at(2, 200, 140), at(1, 100, 120)], isHand), { dx: 0, dy: -10 });
+  // Another finger joins: it starts over.
+  assert.equal(pan.move([at(1, 100, 121), at(2, 200, 141), at(3, 150, 500)], isHand), null);
+  assert.deepEqual(pan.move([at(1, 100, 124), at(2, 200, 144), at(3, 150, 503)], isHand), { dx: 0, dy: 3 });
+  pan.reset();
+  assert.equal(pan.move([at(1, 100, 200), at(2, 200, 200)], isHand), null);
 });

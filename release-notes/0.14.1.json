@@ -101,6 +101,15 @@
       "issues": [
         1013
       ]
+    },
+    {
+      "de": "Zeichenblock auf Tablets: Beim Zeichnen scrollt keine Berührung mehr die Seite – weder die aufliegende Hand (auch wenn das Tablet sie so klein wie eine Fingerspitze meldet) noch ein Finger, auch nicht auf Werkzeugleiste oder Rand. Mit zwei Fingern auf dem Block scrollst du weiter.",
+      "en": "Drawing block on tablets: while drawing, no touch scrolls the page any more – not the resting hand (even when the tablet reports it as small as a fingertip), not a finger, not on the toolbar or the block's edge. Two fingers on the block still scroll.",
+      "fr": "Bloc de dessin sur tablette : pendant le dessin, plus aucun contact ne fait défiler la page – ni la main posée (même si la tablette la signale aussi petite qu’un doigt), ni un doigt, ni sur la barre d’outils ou le bord du bloc. Deux doigts sur le bloc font toujours défiler.",
+      "zh": "平板上的绘图块：绘图时，任何触摸都不会再滚动页面——无论是搁在屏幕上的手（即使平板将其报告为指尖大小）、手指，还是触摸工具栏或块边缘。在块上用两根手指仍可滚动。",
+      "issues": [
+        441
+      ]
     }
   ]
 }

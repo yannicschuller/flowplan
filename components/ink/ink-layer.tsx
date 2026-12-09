@@ -77,6 +77,7 @@ import {
   palmLikely,
   penNear,
   createPalmGuard,
+  createTwoFingerPan,
   pushPressure,
   samples,
   stillWriting,
@@ -257,6 +258,7 @@ export function InkLayer({
   onOutline,
   label,
   fingersScroll = false,
+  holdPage = false,
   onImageAction,
   onSaveSticker,
   imageSrc: givenSrc,
@@ -283,6 +285,11 @@ export function InkLayer({
   // Fingers scroll even with pen-only drawing off (a drawing block not
   // activated yet: the document keeps scrolling under a finger).
   fingersScroll?: boolean;
+  // No touch on the surface scrolls the page (a drawing block being drawn
+  // on): not a finger, not the hand – also where the browser reports a
+  // palm as small as a fingertip or the pen is out of range. Two fingers
+  // scroll it through `onPan`.
+  holdPage?: boolean;
   // "Save as sticker" in a picture's frame (notebooks).
   onImageAction?: (action: ImageAction, item: InkImage) => void;
   // "Als Sticker speichern" in the bar of a lasso selection (notebooks).
@@ -365,6 +372,8 @@ export function InkLayer({
   // lifts (lib/stylus.ts createPalmGuard), so moving it on to the next line
   // does not scroll the page; a finger that comes with the pen away does.
   const penOnly = fingersScroll || (editor?.penOnly ?? true);
+  const onPanRef = useRef(onPan);
+  onPanRef.current = onPan;
   useEffect(() => {
     const el = root.current;
     if (!el || !active) return;
@@ -375,13 +384,34 @@ export function InkLayer({
       if (!event.cancelable) return;
       // Fingers on the ruler or a shape's handles move those, never the page.
       if ((event.target as Element | null)?.closest?.(".ink-ruler-layer, .ink-shape-edit")) return event.preventDefault();
-      if ((event.target as Element | null)?.closest?.(".ink-ui")) return;
+      // The text box and its bars keep their taps; in a drawing block a
+      // drag on them does not scroll the page either.
+      if ((event.target as Element | null)?.closest?.(".ink-ui")) {
+        if (holdPage && event.type === "touchmove") event.preventDefault();
+        return;
+      }
+      // A drawing block: touches never scroll the page; two fingers that
+      // are not the hand scroll it through onPan (with pen-only drawing –
+      // otherwise the pointer handlers pan, startPan).
+      if (holdPage) {
+        event.preventDefault();
+        if (penOnly) panWithTwo(event);
+        return;
+      }
       const stylus = stylusTouch(event);
       const g = gesture.current;
       // A palm next to the pen (also on another page) does not scroll the pages away under it.
       if (stylus || (g && g.kind !== "tap") || !penOnly || palm) event.preventDefault();
     };
-    const lift = (event: TouchEvent) => hand.lift(event.changedTouches);
+    const pan = createTwoFingerPan();
+    const panWithTwo = (event: TouchEvent) => {
+      const moved = pan.move(event.touches, hand.has);
+      if (moved) onPanRef.current?.(-moved.dx, -moved.dy);
+    };
+    const lift = (event: TouchEvent) => {
+      hand.lift(event.changedTouches);
+      pan.reset();
+    };
     el.addEventListener("touchstart", block, { passive: false });
     el.addEventListener("touchmove", block, { passive: false });
     el.addEventListener("touchend", lift);
@@ -392,7 +422,7 @@ export function InkLayer({
       el.removeEventListener("touchend", lift);
       el.removeEventListener("touchcancel", lift);
     };
-  }, [active, penOnly]);
+  }, [active, penOnly, holdPage]);
   // While the pen is near, the surface takes no touch gesture at all
   // (touch-action: none from the class, app/globals.css): a palm coming
   // down then cannot start a scroll or a pinch, also where the browser
@@ -1040,7 +1070,7 @@ export function InkLayer({
       data-page={page}
       // Fingers scroll and zoom the page, or draw (app/globals.css sets the
       // touch-action: no style attribute, strict CSP).
-      data-fingers={active ? (penOnly ? "scroll" : "draw") : undefined}
+      data-fingers={active ? (holdPage ? "hold" : penOnly ? "scroll" : "draw") : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => onPointerUp(e)}

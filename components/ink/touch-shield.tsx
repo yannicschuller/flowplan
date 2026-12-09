@@ -12,6 +12,9 @@
 // nothing to protect: the shield lets touches through so the page scrolls
 // back to it, and the pill's Done stays (#322). The shield lies in
 // <body>, outside the document's text: nothing on it is editable.
+// While the block is in sight the page is held where it is (page-scroll.ts):
+// a touch that was already scrolling it when drawing began – its scroll can
+// no longer be cancelled – does not carry it on under the pen.
 // Placed through CSS variables on the shield (as the outline popover does);
 // modals stay above it.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -19,6 +22,7 @@ import { createPortal } from "react-dom";
 import { Check } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { penTapsWithoutScribble } from "./pen-hover";
+import { holdPage, scrollerOf } from "./page-scroll";
 
 // Room around the block for its focus ring.
 const RING = 6;
@@ -32,6 +36,10 @@ const PALM = 40;
 const LONG_PRESS = 700;
 // Less of the block than this (CSS pixels) on screen counts as away.
 const AWAY = 48;
+// How long after a wheel or a key the page follows them (ms).
+const OWN_SCROLL = 800;
+// Where a drag scrolls something of its own, not the page.
+const OWN_SCROLLERS = ".ink-menu, .modal, .fp-select-list, [role='listbox']";
 
 // The hint comes with the first shield of the session only.
 let hinted = false;
@@ -107,6 +115,33 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
+    };
+  }, [mounted, blockRef]);
+
+  // The page held while the block is in sight: only the block's own
+  // scrolling (two fingers, page-scroll.ts scrollPageBy), the wheel and the
+  // keys move it. Drags anywhere else that the panels did not get (a touch
+  // that began before the shield) are cancelled while they still can be.
+  useEffect(() => {
+    const root = shield.current,
+      block = blockRef.current;
+    if (!mounted || !root || !block) return;
+    let ownUntil = 0;
+    const away = () => root.classList.contains("is-away");
+    const release = holdPage(scrollerOf(block), () => away() || Date.now() < ownUntil);
+    const own = () => void (ownUntil = Date.now() + OWN_SCROLL);
+    const move = (event: TouchEvent) => {
+      if (!event.cancelable || away() || (event.target as Element | null)?.closest?.(OWN_SCROLLERS)) return;
+      event.preventDefault();
+    };
+    window.addEventListener("wheel", own, { capture: true, passive: true });
+    window.addEventListener("keydown", own, true);
+    document.addEventListener("touchmove", move, { capture: true, passive: false });
+    return () => {
+      release();
+      window.removeEventListener("wheel", own, { capture: true });
+      window.removeEventListener("keydown", own, true);
+      document.removeEventListener("touchmove", move, { capture: true });
     };
   }, [mounted, blockRef]);
 
