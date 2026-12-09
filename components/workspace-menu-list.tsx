@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsDownUp, Check, DotsSixVertical } from "@phosphor-icons/react";
-import { formatCombo } from "@/lib/keymap";
+import { activeKeymap, formatCombo } from "@/lib/keymap";
 import { moveWorkspaceTo, stepWorkspace } from "@/lib/workspace-order";
 import { WORKSPACE_SHORTCUT_COUNT } from "@/lib/workspace-shortcuts";
 import { useT } from "./i18n";
@@ -20,9 +20,15 @@ import { WorkspaceIcon } from "./workspace-icon";
 type Item = { id: string; name: string; icon: string };
 type Drag = { id: string; pointer: number; y: number; moving: boolean; before: number | null };
 
+// The combination opening the nth workspace under the person's chord
+// (lib/keymap.ts workspaceDigits, ⌘/Ctrl + Shift by default); "" without one.
 export function workspaceShortcutCombo(n: number) {
-  return `Mod+Shift+${n}`;
+  const chord = activeKeymap().workspaceDigits[0];
+  return chord ? `${chord}+${n}` : "";
 }
+// The same as aria-keyshortcuts writes it ("Control+Shift+2").
+const ariaCombo = (combo: string, mac: boolean) =>
+  combo.split("+").map((part) => (part === "Mod" ? (mac ? "Meta" : "Control") : part === "Ctrl" ? "Control" : part)).join("+");
 
 // A polite line for screen readers after a move (outside the menu, which
 // holds menu items only).
@@ -131,7 +137,8 @@ export function WorkspaceMenuList({
     <div ref={list} role="none" className={`workspace-menu-list${arrange ? " arranging" : ""}`}>
       {workspaces.map((w, i) => {
         const number = i < WORKSPACE_SHORTCUT_COUNT ? i + 1 : null;
-        const combo = number ? formatCombo(workspaceShortcutCombo(number), mac) : "";
+        const own = number ? workspaceShortcutCombo(number) : "";
+        const combo = own ? formatCombo(own, mac) : "";
         const handlers = {
           onPointerMove: pointerMove,
           onPointerUp: (e: React.PointerEvent<HTMLElement>) => end(e, true),
@@ -142,10 +149,10 @@ export function WorkspaceMenuList({
             key={w.id}
             data-workspace-id={w.id}
             className={`dropdown-item workspace-menu-item${drag?.moving && drag.id === w.id ? " dragging" : ""}${dropClass(i)}`}
-            aria-keyshortcuts={[number ? workspaceShortcutCombo(number).replace("Mod", mac ? "Meta" : "Control") : "", "Alt+ArrowUp", "Alt+ArrowDown"].filter(Boolean).join(" ")}
+            aria-keyshortcuts={[own ? ariaCombo(own, mac) : "", "Alt+ArrowUp", "Alt+ArrowDown"].filter(Boolean).join(" ")}
             title={
               arrange ? undefined
-              : number ? t(`${w.name} (${combo}) · Ziehen oder Alt + Pfeil hoch/runter zum Anordnen`, `${w.name} (${combo}) · Drag or Alt + arrow up/down to arrange`)
+              : combo ? t(`${w.name} (${combo}) · Ziehen oder Alt + Pfeil hoch/runter zum Anordnen`, `${w.name} (${combo}) · Drag or Alt + arrow up/down to arrange`)
               : t(`${w.name} · Ziehen oder Alt + Pfeil hoch/runter zum Anordnen`, `${w.name} · Drag or Alt + arrow up/down to arrange`)
             }
             onSelect={(e) => {

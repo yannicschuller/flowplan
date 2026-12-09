@@ -54,7 +54,7 @@ import { repeatSchema } from "./recurrence";
 import { settingsSchema } from "./database-settings-schema";
 import { studyPrefsInput, studySettingsSchema } from "./study-schema";
 import { chatFormats, hookConfigSchema, noticeEvents, templatesSchema } from "./notification-templates";
-import { MAX_COMBOS, SHORTCUT_ACTIONS } from "./keymap";
+import { ALL_SHORTCUTS, DIGIT_ACTIONS, MAX_COMBOS, type AnyShortcut } from "./keymap";
 import { toRecordsInput } from "./whiteboard-ai";
 import { tasksToDatabaseInput } from "./tasks-to-database-schema";
 import { workflowEdgeSchema, workflowNodeSchema, workflowSettingsSchema } from "./workflows/graph";
@@ -2280,11 +2280,11 @@ export const commandActions: ActionDoc[] = [
     action: "shortcuts.save",
     summary: "Save your own keyboard shortcuts",
     description:
-      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
+      "Replaces the whole set. Keys are actions (" + ALL_SHORTCUTS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); the digit shortcuts (" + DIGIT_ACTIONS.join(", ") + ") take a chord of modifiers alone such as `Mod+Shift`, held with the digits 1 … 9 (at least Mod, Ctrl, Meta or Alt); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
     input: z.object({
       action: z.literal("shortcuts.save"),
-      bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
-      set: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
+      bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
+      set: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
     }),
     result: z.object({ bindings: z.record(z.string(), z.array(z.string())) }),
   },

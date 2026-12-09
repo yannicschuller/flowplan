@@ -166,7 +166,10 @@ test("the numbers: which keys show which, and the tab numbers match ⌘/Ctrl + 1
   assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: false, metaKey: false, altKey: false }, false, false), null, "tabs only in the desktop app");
   assert.equal(keys.heldChord({ ctrlKey: false, shiftKey: false, metaKey: true, altKey: false }, true, true), "tabs");
   assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: false, metaKey: false, altKey: false }, true, true), null, "⌃ alone on the Mac");
-  assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: false, metaKey: false, altKey: true }, false, true), null);
+  assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: false, metaKey: false, altKey: true }, false, true), "favorites", "Ctrl + Alt: the favourites");
+  assert.equal(keys.heldChord({ ctrlKey: false, shiftKey: false, metaKey: true, altKey: true }, true, false), "favorites", "⌥ ⌘ on the Mac");
+  assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: true, metaKey: false, altKey: true }, false, true), null);
+  assert.equal(keys.heldChord({ ctrlKey: false, shiftKey: false, metaKey: false, altKey: true }, false, true), null, "Alt alone");
   assert.deepEqual(Array.from({ length: 3 }, (_, i) => keys.tabBadge(i, 3)), [1, 2, 3]);
   assert.deepEqual(Array.from({ length: 11 }, (_, i) => keys.tabBadge(i, 11)), [1, 2, 3, 4, 5, 6, 7, 8, null, null, 9]);
   assert.equal(keys.workspaceNumber([{ id: "a" }, { id: "b" }], "b"), 2);
@@ -202,5 +205,54 @@ test("holding: shown after the timer, gone with any other key and until all keys
   // Letting go of a key before the timer: nothing shows.
   s = keys.holdKeyDown(keys.HOLD_IDLE, ctrlShift, false, false);
   s = keys.holdKeyUp(s, { ...ctrl, shiftKey: false });
+  assert.equal(keys.holdElapsed(s).shown, null);
+});
+
+test("favourites: ⌥ ⌘ / Ctrl + Alt + 1 … 9 by the physical key; AltGr typing stays text; the editor's headings stay", () => {
+  const fav = (over: Parameters<typeof ev>[0], mac = false) => keys.familyShortcut(ev(over), "favorites", mac);
+  assert.equal(fav({ key: "¡", code: "Digit1", metaKey: true, altKey: true }, true), 1, "⌥ ⌘ 1 on the Mac, whatever ⌥ writes");
+  assert.equal(fav({ key: "2", code: "Digit2", ctrlKey: true, altKey: true }), 2);
+  assert.equal(fav({ key: "&", code: "Digit1", ctrlKey: true, altKey: true }), 1, "AZERTY: the key writes & without AltGr");
+  // Windows: Ctrl + Alt is AltGr – a character typed with it stays text.
+  assert.equal(fav({ key: "{", code: "Digit7", ctrlKey: true, altKey: true }), null, "German AltGr + 7");
+  assert.equal(fav({ key: "²", code: "Digit2", ctrlKey: true, altKey: true }), null, "German AltGr + 2");
+  const altGraph = { ...ev({ key: "8", code: "Digit8", ctrlKey: true, altKey: true }), getModifierState: (k: string) => k === "AltGraph" };
+  assert.equal(keys.familyShortcut(altGraph, "favorites", false), null, "AltGraph reported");
+  // Not: other chords, 0, composing.
+  assert.equal(fav({ key: "2", code: "Digit2", ctrlKey: true, altKey: true, shiftKey: true }), null);
+  assert.equal(fav({ key: "2", code: "Digit2", metaKey: true }, true), null);
+  assert.equal(fav({ key: "0", code: "Digit0", ctrlKey: true, altKey: true }), null);
+  assert.equal(fav({ key: "Process", code: "Digit2", ctrlKey: true, altKey: true }), null);
+  // The editor keeps ⌘/Ctrl + Alt + 1 … 6 (headings) and ⌘/Ctrl + Shift + 7 … 9 (lists).
+  assert.equal(keys.editorDigit(ev({ key: "1", code: "Digit1", ctrlKey: true, altKey: true }), false), true);
+  assert.equal(keys.editorDigit(ev({ key: "7", code: "Digit7", ctrlKey: true, altKey: true }), false), false);
+  assert.equal(keys.editorDigit(ev({ key: "/", code: "Digit7", metaKey: true, shiftKey: true }), true), true);
+  assert.equal(keys.editorDigit(ev({ key: "@", code: "Digit2", ctrlKey: true, shiftKey: true }), false), false);
+  assert.deepEqual([keys.favoriteNumber(0), keys.favoriteNumber(8), keys.favoriteNumber(9)], [1, 9, null]);
+});
+
+test("changed chords: the shortcuts and the held numbers follow them; ⌃ ⇧ only with the default", () => {
+  const map = resolveKeymap({ favoriteDigits: ["Ctrl+Alt+Shift"], workspaceDigits: ["Mod+Alt+Shift"], tabDigits: ["Alt"] });
+  // Off the Mac Ctrl + Alt + Shift is the workspaces' chord (Mod is Ctrl): they come first.
+  assert.equal(keys.workspaceShortcut(ev({ key: "@", code: "Digit2", ctrlKey: true, altKey: true, shiftKey: true }), false, map), 2);
+  assert.equal(keys.familyShortcut(ev({ key: "€", code: "Digit2", ctrlKey: true, altKey: true, shiftKey: true }), "favorites", true, map), 2, "⌃ ⌥ ⇧ on the Mac");
+  assert.equal(keys.workspaceShortcut(ev({ key: "@", code: "Digit2", ctrlKey: true, shiftKey: true }), true, map), null, "⌃ ⇧ gone with an own chord");
+  assert.equal(keys.workspaceShortcut(ev({ key: "@", code: "Digit2", metaKey: true, shiftKey: true }), true, map), null, "the old chord is free");
+  assert.equal(keys.familyShortcut(ev({ key: "3", code: "Digit3", altKey: true }), "tabs", false, map), 3);
+  assert.equal(keys.heldChord({ ctrlKey: false, shiftKey: false, metaKey: false, altKey: true }, false, true, map), "tabs");
+  assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: true, metaKey: false, altKey: false }, false, true, map), null, "Ctrl + Shift: nothing now");
+  assert.equal(keys.heldChord({ ctrlKey: false, shiftKey: true, metaKey: true, altKey: true }, true, true, map), "workspaces");
+  // No chord at all: nothing opens, nothing shows.
+  const none = resolveKeymap({ favoriteDigits: [] });
+  assert.equal(keys.familyShortcut(ev({ key: "2", code: "Digit2", ctrlKey: true, altKey: true }), "favorites", false, none), null);
+  assert.equal(keys.heldChord({ ctrlKey: true, shiftKey: false, metaKey: false, altKey: true }, false, true, none), null);
+  // Holding: ⌘ first (the tabs in the desktop app), then ⌥: the favourites.
+  const cmd = { key: "Meta", ctrlKey: false, metaKey: true, altKey: false, shiftKey: false };
+  let s = keys.holdKeyDown(keys.HOLD_IDLE, cmd, true, true);
+  assert.equal(s.armed, "tabs");
+  s = keys.holdKeyDown(s, { ...cmd, key: "Alt", altKey: true }, true, true);
+  assert.equal(keys.holdElapsed(s).shown, "favorites");
+  // ⌥ ⌘ I (the developer tools) never flashes them.
+  s = keys.holdKeyDown(keys.holdElapsed(s), { ...cmd, key: "i", altKey: true }, true, true);
   assert.equal(keys.holdElapsed(s).shown, null);
 });

@@ -12,21 +12,28 @@ import { useT } from "./i18n";
 import { Modal, reportError } from "./ui";
 import {
   actionsUsing,
+  ALL_SHORTCUTS,
+  chordFromEvent,
+  chordsFor,
+  chordUsers,
   cleanOverrides,
   comboFromEvent,
   conflictsOf,
   DEFAULT_KEYMAP,
+  formatChord,
   formatCombo,
+  isDigitAction,
   isMacPlatform,
   needsModifier,
-  platformCombo,
   SEQUENCE_TIMEOUT_MS,
   resolveKeymap,
-  SHORTCUT_ACTIONS,
   shortcutChange,
+  withoutTaken,
+  type AnyShortcut,
   type Conflict,
+  type DigitAction,
+  type Keymap,
   type KeymapOverrides,
-  type ShortcutAction,
   type ShortcutChange,
 } from "@/lib/keymap";
 import { shortcutMatches } from "@/lib/shortcut-search";
@@ -37,7 +44,7 @@ type T = (de: string, en: string) => string;
 const inGerman: T = (de) => de;
 const inEnglish: T = (_de, en) => en;
 
-export function actionLabel(action: ShortcutAction, t: T): string {
+export function actionLabel(action: AnyShortcut, t: T): string {
   switch (action) {
     case "search":
       return t("Suchen und Befehle", "Search and commands");
@@ -85,6 +92,14 @@ export function actionLabel(action: ShortcutAction, t: T): string {
       return t("Gehe zu: Startseite", "Go to: Home");
     case "goInbox":
       return t("Gehe zu: Posteingang", "Go to: Inbox");
+    // The digit chords (lib/workspace-shortcuts.ts): the chord changes,
+    // the digits stay.
+    case "workspaceDigits":
+      return t("Arbeitsbereich 1–9 öffnen", "Open workspace 1–9");
+    case "tabDigits":
+      return t("Tab 1–9 (Desktop-App)", "Tab 1–9 (desktop app)");
+    case "favoriteDigits":
+      return t("Favorit 1–9 öffnen", "Open favourite 1–9");
   }
 }
 
@@ -134,9 +149,12 @@ function conflictText(conflict: Conflict, t: T) {
 export type ShortcutGroup = { title: string; items: { label: string; keys: string[] }[] };
 
 // The fixed shortcuts (not changeable), for this overview.
-export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGroup[] {
+export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
   const k = (combo: string) => formatCombo(combo, mac);
   const desktop = !!desktopApp();
+  // Holding a digit chord shows the numbers (#991): "Hold ⌥ ⌘".
+  const held = (action: DigitAction) =>
+    chordsFor(map, action, mac).map((chord) => t(`${formatChord(chord, mac)} halten`, `Hold ${formatChord(chord, mac)}`));
   return [
     {
       title: t("Seitenbaum", "Page tree"),
@@ -224,26 +242,22 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
     },
     {
       // The workspaces in the person's own order (#991, lib/workspace-
-      // shortcuts.ts). On the Mac ⌘⇧3/4/5 are the system's screenshots:
-      // ⌃⇧ works there as well.
+      // shortcuts.ts); their digit chord is changeable above.
       title: t("Arbeitsbereiche", "Workspaces"),
       items: [
-        {
-          label: t("1. … 9. Arbeitsbereich öffnen (in deiner Reihenfolge)", "Open the 1st … 9th workspace (in your order)"),
-          keys: [k("Mod+Shift+1"), "…", k("Mod+Shift+9")],
-        },
-        ...(mac
-          ? [
-              {
-                label: t("Ebenso mit ⌃ statt ⌘ (⌘ ⇧ 3 bis 5 macht macOS Bildschirmfotos)", "The same with ⌃ instead of ⌘ (macOS takes ⌘ ⇧ 3 to 5 for screenshots)"),
-                keys: [formatCombo("Ctrl+Shift+1", mac), "…", formatCombo("Ctrl+Shift+9", mac)],
-              },
-            ]
-          : []),
-        { label: t("Nummern der Arbeitsbereiche zeigen", "Show the workspaces' numbers"), keys: [mac ? t("⌘ ⇧ halten", "Hold ⌘ ⇧") : t("Ctrl + Shift halten", "Hold Ctrl + Shift")] },
+        ...(held("workspaceDigits").length ? [{ label: t("Nummern der Arbeitsbereiche zeigen", "Show the workspaces' numbers"), keys: held("workspaceDigits") }] : []),
         { label: t("Arbeitsbereich im Menü verschieben (fokussiert)", "Move a workspace in the menu (focused)"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown")] },
       ],
     },
+    ...(held("favoriteDigits").length
+      ? [
+          {
+            // The favourites in the sidebar; their digit chord is changeable above.
+            title: t("Favoriten", "Favourites"),
+            items: [{ label: t("Nummern der Favoriten zeigen (Seitenleiste)", "Show the favourites' numbers (sidebar)"), keys: held("favoriteDigits") }],
+          },
+        ]
+      : []),
     {
       // components/frame-tabs.tsx (#279, #444). ⌘/Ctrl+W, ⌘/Ctrl+T, Ctrl+Tab
       // and ⌘/Ctrl+1…9 belong to the browser's own tabs: only in the desktop app.
@@ -253,13 +267,9 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
         { label: t("Tab schließen (nicht angeheftete)", "Close the tab (unless pinned)"), keys: [k("Alt+W"), ...(desktop ? [k("Mod+W")] : []), t("Mittlere Maustaste", "Middle mouse button")] },
         { label: t("Nächster / vorheriger Tab", "Next / previous tab"), keys: [k("Mod+Alt+PageDown"), k("Mod+Alt+PageUp"), ...(desktop ? [formatCombo("Ctrl+Tab", mac), formatCombo("Ctrl+Shift+Tab", mac)] : [])] },
         { label: t("Tab nach rechts / links verschieben", "Move the tab right / left"), keys: [k("Mod+Alt+Shift+PageDown"), k("Mod+Alt+Shift+PageUp"), ...(desktop ? [formatCombo("Ctrl+Shift+PageDown", mac)] : [])] },
-        ...(desktop
-          ? [
-              { label: t("Tab 1–8 / letzter Tab", "Tab 1–8 / last tab"), keys: [k("Mod+1"), "…", k("Mod+9")] },
-              // #991: the numbers on the tabs while the key is held.
-              { label: t("Nummern der Tabs zeigen", "Show the tabs' numbers"), keys: [mac ? t("⌘ halten", "Hold ⌘") : t("Ctrl halten", "Hold Ctrl")] },
-            ]
-          : []),
+        // #991: the numbers on the tabs while the tab chord is held (1 … 8,
+        // 9 the last tab; the chord is changeable above).
+        ...(desktop && held("tabDigits").length ? [{ label: t("Nummern der Tabs zeigen (9: letzter Tab)", "Show the tabs' numbers (9: last tab)"), keys: held("tabDigits") }] : []),
         { label: t("Zwischen Tabs bewegen (Tab fokussiert)", "Move between tabs (tab focused)"), keys: ["←", "→", "Home", "End"] },
         { label: t("Fokussierten Tab verschieben", "Move the focused tab"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
         { label: t("Fokussierten Tab schließen", "Close the focused tab"), keys: [t("Entf", "Delete")] },
@@ -296,6 +306,21 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
   ];
 }
 
+// A digit chord with its digits: "⌥ ⌘ 1–9", "Ctrl + Alt + 1–9".
+function chordText(chord: string, mac: boolean) {
+  return `${formatChord(chord, mac)}${mac ? " " : " + "}1–9`;
+}
+// What the search finds a digit row by besides its names: each digit
+// ("workspace 3", "favorit 2") and the keys of each of the nine.
+function digitSearch(action: DigitAction, map: Keymap, mac: boolean) {
+  const digits = "1 2 3 4 5 6 7 8 9";
+  const names = [actionLabel(action, inGerman), actionLabel(action, inEnglish), action === "favoriteDigits" ? "favorite favorites Favoriten" : action === "tabDigits" ? "Tabs" : "workspaces Arbeitsbereiche"];
+  return {
+    label: `${names.join(" ")} ${digits}`,
+    keys: chordsFor(map, action, mac).flatMap((chord) => [chordText(chord, mac), ...Array.from({ length: 9 }, (_, i) => formatCombo(`${chord}+${i + 1}`, mac))]),
+  };
+}
+
 function Keys({ keys }: { keys: string[] }) {
   const t = useT();
   if (!keys.length) return <span className="muted small">{t("keins", "none")}</span>;
@@ -329,11 +354,13 @@ export function KeyboardShortcuts({
   const t = useT();
   const [mac, setMac] = useState(false),
     // The action whose new combination is being recorded.
-    [recording, setRecording] = useState<ShortcutAction | null>(null),
+    [recording, setRecording] = useState<AnyShortcut | null>(null),
     // The first key of a sequence being recorded ("G", then T, #967).
     [firstStep, setFirstStep] = useState<string | null>(null),
-    // A recorded combination that another action already uses.
-    [pending, setPending] = useState<{ action: ShortcutAction; combo: string; others: ShortcutAction[] } | null>(null),
+    // Why a key pressed while recording a digit chord does not count.
+    [refused, setRefused] = useState(false),
+    // A recorded combination (or digit chord) that another action already uses.
+    [pending, setPending] = useState<{ action: AnyShortcut; combo: string; others: AnyShortcut[] } | null>(null),
     [saving, setSaving] = useState(false),
     [announce, setAnnounce] = useState(""),
     [query, setQuery] = useState("");
@@ -341,7 +368,10 @@ export function KeyboardShortcuts({
   const recordRef = useRef(recording);
   recordRef.current = recording;
   useEffect(() => setMac(isMacPlatform()), []);
-  useEffect(() => setFirstStep(null), [recording]);
+  useEffect(() => {
+    setFirstStep(null);
+    setRefused(false);
+  }, [recording]);
   useEffect(() => {
     if (!open) {
       setRecording(null);
@@ -363,10 +393,12 @@ export function KeyboardShortcuts({
       setSaving(false);
     }
   };
-  const assign = (action: ShortcutAction, combo: string, takeFrom: ShortcutAction[] = []) => {
+  // A combination as shown; a digit chord with its digits ("⌥ ⌘ 1–9").
+  const shown = (action: AnyShortcut, combo: string) => (isDigitAction(action) ? chordText(combo, mac) : formatCombo(combo, mac));
+  const assign = (action: AnyShortcut, combo: string, takeFrom: AnyShortcut[] = []) => {
     const next: KeymapOverrides = { ...overrides, [action]: [combo] };
-    for (const other of takeFrom) next[other] = map[other].filter((c) => platformCombo(c, mac) !== platformCombo(combo, mac));
-    void save(next, t(`${actionLabel(action, t)}: ${formatCombo(combo, mac)}`, `${actionLabel(action, t)}: ${formatCombo(combo, mac)}`));
+    for (const other of takeFrom) next[other] = withoutTaken(map, other, isDigitAction(action) ? { chord: combo } : { combo }, mac);
+    void save(next, t(`${actionLabel(action, t)}: ${shown(action, combo)}`, `${actionLabel(action, t)}: ${shown(action, combo)}`));
   };
   // Recording: the next combination pressed (Escape cancels). Runs before
   // the dialog and the app's own shortcuts. A bare letter or digit waits
@@ -374,9 +406,13 @@ export function KeyboardShortcuts({
   // ("G T", #967), else the letter alone.
   const firstRef = useRef<string | null>(null);
   firstRef.current = firstStep;
-  const take = (action: ShortcutAction, combo: string) => {
+  const take = (action: AnyShortcut, combo: string) => {
     setRecording(null);
-    const others = actionsUsing(map, combo, mac, action);
+    // A digit chord: whatever else uses it (with a digit). A combination:
+    // other actions on it – a digit chord holding it is no takeover, the
+    // own shortcut comes first there (lib/workspace-shortcuts.ts) and the
+    // conflict is shown.
+    const others = isDigitAction(action) ? chordUsers(map, combo, mac, action) : actionsUsing(map, combo, mac, action).filter((a) => !isDigitAction(a));
     if (others.length) setPending({ action, combo, others });
     else assign(action, combo);
   };
@@ -402,6 +438,18 @@ export function KeyboardShortcuts({
       if (!combo) return;
       const action = recordRef.current;
       if (!action) return;
+      // A digit chord: modifiers with a digit 1 … 9, at least Ctrl, ⌘ or
+      // Alt; the modifiers are kept, the digits stay 1 … 9.
+      if (isDigitAction(action)) {
+        const held = chordFromEvent(e, mac);
+        if (!held?.chord) {
+          setRefused(true);
+          setAnnounce(refusedText);
+          return;
+        }
+        take(action, held.chord);
+        return;
+      }
       const first = firstRef.current;
       if (first) {
         take(action, `${first} ${combo}`);
@@ -418,28 +466,35 @@ export function KeyboardShortcuts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, mac, overrides]);
   const editable = !!onSave;
-  const changed = SHORTCUT_ACTIONS.some((a) => overrides[a] !== undefined);
+  const changed = ALL_SHORTCUTS.some((a) => overrides[a] !== undefined);
   // The search (#204): by name in the UI language, German and English, or
-  // by keys – the own combinations included (map).
+  // by keys – the own combinations included (map). A digit row also by
+  // each digit ("workspace 3").
   const searching = query.trim() !== "";
-  const actions = SHORTCUT_ACTIONS.filter(
-    (action) =>
-      !searching ||
-      action === recording ||
-      action === pending?.action ||
-      shortcutMatches(query, {
-        labels: [
-          actionLabel(action, t),
-          actionLabel(action, inGerman),
-          actionLabel(action, inEnglish),
-          ...(overrides[action] !== undefined ? [t("eigene", "custom")] : []),
-        ],
-        keys: map[action].flatMap((c) => [formatCombo(c, mac), c]),
-      }),
-  );
-  const fixedGroups = fixedShortcutGroups(t, ai, mac),
-    germanGroups = searching ? fixedShortcutGroups(inGerman, ai, mac) : fixedGroups,
-    englishGroups = searching ? fixedShortcutGroups(inEnglish, ai, mac) : fixedGroups;
+  const actions = ALL_SHORTCUTS.filter((action) => {
+    if (!searching || action === recording || action === pending?.action) return true;
+    const digits = isDigitAction(action) ? digitSearch(action, map, mac) : null;
+    return shortcutMatches(query, {
+      labels: [
+        actionLabel(action, t),
+        actionLabel(action, inGerman),
+        actionLabel(action, inEnglish),
+        ...(digits ? [digits.label] : []),
+        ...(overrides[action] !== undefined ? [t("eigene", "custom")] : []),
+      ],
+      keys: digits ? digits.keys : map[action].flatMap((c) => [formatCombo(c, mac), c]),
+    });
+  });
+  // How an action's combinations read: a digit chord's with its digits,
+  // on the Mac the workspaces' ⌃ ⇧ as well while their default holds.
+  const keysOf = (action: AnyShortcut) =>
+    isDigitAction(action) ? chordsFor(map, action, mac).map((c) => chordText(c, mac)) : map[action].map((c) => formatCombo(c, mac));
+  const refusedText = mac
+    ? t("Halte ⌘, ⌥ oder ⌃ (gern mit ⇧) und drücke dazu eine Ziffer von 1 bis 9.", "Hold ⌘, ⌥ or ⌃ (with ⇧ if you like) and press a digit from 1 to 9.")
+    : t("Halte Ctrl oder Alt (gern mit Shift) und drücke dazu eine Ziffer von 1 bis 9.", "Hold Ctrl or Alt (with Shift if you like) and press a digit from 1 to 9.");
+  const fixedGroups = fixedShortcutGroups(t, ai, mac, map),
+    germanGroups = searching ? fixedShortcutGroups(inGerman, ai, mac, map) : fixedGroups,
+    englishGroups = searching ? fixedShortcutGroups(inEnglish, ai, mac, map) : fixedGroups;
   const groups = fixedGroups
     .map((group, g) => ({
       ...group,
@@ -501,7 +556,7 @@ export function KeyboardShortcuts({
           <h3>{t("Überall", "Everywhere")}</h3>
           {editable && !searching && (
             <p className="muted small shortcut-intro">
-              {t("Mit „Ändern“ legst du eine eigene Kombination fest – sie gilt für dein Konto auf allen Geräten. Zwei Tasten nacheinander (G, dann T) werden zur Tastenfolge.", "With “Change” you set a combination of your own – it applies to your account on all devices. Two keys one after the other (G, then T) make a key sequence.")}
+              {t("Mit „Ändern“ legst du eine eigene Kombination fest – sie gilt für dein Konto auf allen Geräten. Zwei Tasten nacheinander (G, dann T) werden zur Tastenfolge. Bei „… 1–9“ änderst du die Tasten, die du zu den Ziffern hältst.", "With “Change” you set a combination of your own – it applies to your account on all devices. Two keys one after the other (G, then T) make a key sequence. For “… 1–9” you change the keys held with the digits.")}
             </p>
           )}
           <dl>
@@ -518,12 +573,16 @@ export function KeyboardShortcuts({
                   <dd>
                     {isRecording ? (
                       <span className="shortcut-recording" role="status">
-                        {firstStep
-                          ? t(`${formatCombo(firstStep, mac)} … – zweite Taste oder warten (Esc bricht ab)`, `${formatCombo(firstStep, mac)} … – a second key, or wait (Esc cancels)`)
-                          : t("Drücke die neue Kombination … (Esc bricht ab)", "Press the new combination … (Esc cancels)")}
+                        {isDigitAction(action)
+                          ? refused
+                            ? refusedText
+                            : t("Halte die neuen Tasten und drücke eine Ziffer … (Esc bricht ab)", "Hold the new keys and press a digit … (Esc cancels)")
+                          : firstStep
+                            ? t(`${formatCombo(firstStep, mac)} … – zweite Taste oder warten (Esc bricht ab)`, `${formatCombo(firstStep, mac)} … – a second key, or wait (Esc cancels)`)
+                            : t("Drücke die neue Kombination … (Esc bricht ab)", "Press the new combination … (Esc cancels)")}
                       </span>
                     ) : (
-                      <Keys keys={map[action].map((c) => formatCombo(c, mac))} />
+                      <Keys keys={keysOf(action)} />
                     )}
                     {editable && (
                       <span className="shortcut-actions">
@@ -547,8 +606,8 @@ export function KeyboardShortcuts({
                             disabled={saving}
                             aria-label={t(`${actionLabel(action, t)}: zurücksetzen`, `${actionLabel(action, t)}: reset`)}
                             title={t(
-                              `Zurück zu ${DEFAULT_KEYMAP[action].map((c) => formatCombo(c, mac)).join(" / ") || t("keiner Kombination", "no combination")}`,
-                              `Back to ${DEFAULT_KEYMAP[action].map((c) => formatCombo(c, mac)).join(" / ") || t("keiner Kombination", "no combination")}`,
+                              `Zurück zu ${DEFAULT_KEYMAP[action].map((c) => shown(action, c)).join(" / ") || t("keiner Kombination", "no combination")}`,
+                              `Back to ${DEFAULT_KEYMAP[action].map((c) => shown(action, c)).join(" / ") || t("keiner Kombination", "no combination")}`,
                             )}
                             onClick={() => {
                               const next = { ...overrides };
@@ -580,8 +639,8 @@ export function KeyboardShortcuts({
                       <span className="shortcut-conflict-prompt" role="alert">
                         <Warning size={14} aria-hidden="true" />
                         {t(
-                          `${formatCombo(pending.combo, mac)} gehört schon zu „${pending.others.map((o) => actionLabel(o, t)).join("“, „")}“.`,
-                          `${formatCombo(pending.combo, mac)} already belongs to “${pending.others.map((o) => actionLabel(o, t)).join("”, “")}”.`,
+                          `${shown(action, pending.combo)} gehört schon zu „${pending.others.map((o) => actionLabel(o, t)).join("“, „")}“.`,
+                          `${shown(action, pending.combo)} already belongs to “${pending.others.map((o) => actionLabel(o, t)).join("”, “")}”.`,
                         )}
                         <button
                           type="button"
@@ -603,7 +662,7 @@ export function KeyboardShortcuts({
                         {conflicts.map((c, i) => (
                           <span key={i} className="shortcut-conflict">
                             <Warning size={13} aria-hidden="true" />
-                            {formatCombo(c.combo, mac)}: {conflictText(c, t)}
+                            {shown(action, c.combo)}: {conflictText(c, t)}
                           </span>
                         ))}
                       </span>

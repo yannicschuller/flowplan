@@ -38,7 +38,7 @@ import {
 } from "@phosphor-icons/react";
 import { colorLabel } from "./color-label";
 import { HeldKeyBadge } from "./held-keys";
-import { tabBadge } from "@/lib/workspace-shortcuts";
+import { familyShortcut, ownDigitShortcut, tabBadge } from "@/lib/workspace-shortcuts";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import {
@@ -92,7 +92,7 @@ import {
 import { browserGo, browserPlaceAt, LIST_SIZE, refreshSteps, setStepSource, stepOf, type Steps } from "@/lib/history-nav";
 import { OPEN_PLACE_EVENT, type OpenRequest } from "@/lib/open-place";
 import { inAppPageHash, parsePageLocation } from "@/lib/page-location";
-import { eventKey, isMacPlatform } from "@/lib/keymap";
+import { activeKeymap, eventKey, isMacPlatform } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
 import { parseSplitDirection, parseSplitRatio, SPLIT_DIRECTION_KEY, splitRatioKey, STACK_MEDIA } from "@/lib/split-layout";
 import { dividers as treeDividers, dropZoneAt, leaves, nodeAt, parentOf, rects as treeRects, sideOf, type Rect, type Side, type SplitAxis } from "@/lib/split-tree";
@@ -477,10 +477,11 @@ export function useFrameTabs({
     };
   }, [enabled, openPlace]);
 
-  // The tab shortcuts (fixed; listed in the shortcut overview). In the
-  // browser ⌘/Ctrl+W, ⌘/Ctrl+T, Ctrl+Tab and ⌘/Ctrl+1…9 belong to the
-  // browser's own tabs: only the desktop app takes them, everywhere Alt+W,
-  // Alt+T and ⌘/Ctrl+Alt+PageDown/PageUp work.
+  // The tab shortcuts (fixed and listed in the shortcut overview, but for
+  // the chord of the digits: lib/keymap.ts tabDigits, ⌘/Ctrl by default).
+  // In the browser ⌘/Ctrl+W, ⌘/Ctrl+T, Ctrl+Tab and ⌘/Ctrl+1…9 belong to
+  // the browser's own tabs: only the desktop app takes them, everywhere
+  // Alt+W, Alt+T and ⌘/Ctrl+Alt+PageDown/PageUp work.
   useEffect(() => {
     if (!enabled) return;
     const desktop = !!desktopApp();
@@ -504,7 +505,8 @@ export function useFrameTabs({
       }
       if (tabCount(l) < 2) return;
       const tab = tabOf(l.frames[frame]);
-      let next: Layout | null = null;
+      let next: Layout | null = null,
+        digit: number | null = null;
       if ((plainAlt && k === "W") || (desktop && plainMod && k === "W")) {
         // A pinned tab is closed from its menu only (#444); the shortcut
         // does nothing else either (in the desktop app: no closed window).
@@ -519,7 +521,8 @@ export function useFrameTabs({
       else if (desktop && ctrl && !e.altKey && !e.metaKey && e.key === "Tab") next = cycle(l, frame, e.shiftKey ? -1 : 1);
       else if (desktop && ctrl && !e.altKey && !e.metaKey && (e.key === "PageDown" || e.key === "PageUp"))
         next = e.shiftKey ? moveBy(l, frame, tab.id, e.key === "PageDown" ? 1 : -1) : cycle(l, frame, e.key === "PageDown" ? 1 : -1);
-      else if (desktop && plainMod && k && /^[1-9]$/.test(k)) next = nth(l, frame, k === "9" ? Infinity : Number(k) - 1);
+      else if (desktop && (digit = familyShortcut(e, "tabs", mac, activeKeymap())) && !ownDigitShortcut(e, activeKeymap(), mac))
+        next = nth(l, frame, digit === 9 ? Infinity : digit - 1);
       if (!next) return;
       e.preventDefault();
       if (next !== l) commit(next);
@@ -980,7 +983,7 @@ export function TabBar({
             {/* Pinned: the icon only; the title stays the tab's name. */}
             <span className={`frame-tab-title${tab.pinned ? " sr-only" : ""}`}>{look.title}</span>
             {tab.pinned && <span className="sr-only">{t(" (angeheftet)", " (pinned)")}</span>}
-            {/* ⌘/Ctrl held in the desktop app: the number of ⌘/Ctrl + 1 … 9 (#991). */}
+            {/* The tab chord held in the desktop app (⌘/Ctrl by default): the number of its digit (#991). */}
             {focused && !only && <HeldKeyBadge chord="tabs" number={tabBadge(i, frame.tabs.length)} />}
             {!only && !tab.pinned && (
               <button

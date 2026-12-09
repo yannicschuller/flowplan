@@ -27,7 +27,7 @@ import { CommentHub } from "./comment-hub";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceMenuList } from "./workspace-menu-list";
 import { HeldKeyBadge } from "./held-keys";
-import { EDITOR_SHIFT_DIGITS, ownDigitShortcut, workspaceNumber, workspaceShortcut } from "@/lib/workspace-shortcuts";
+import { editorDigit, familyShortcut, favoriteNumber, ownDigitShortcut, workspaceNumber } from "@/lib/workspace-shortcuts";
 import {
   useOfflineQueue,
   isQueueable,
@@ -1479,6 +1479,8 @@ export default function WorkspaceApp({
   missingRef.current = missingPage;
   const bootRef = useRef(boot);
   bootRef.current = boot;
+  // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, lib/workspace-shortcuts.ts).
+  const favoriteOpenersRef = useRef<(() => void)[]>([]);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   // How a page may be kept: never for journals (a PIN may guard them), only
@@ -2590,22 +2592,35 @@ export default function WorkspaceApp({
         if (!document.querySelector(".print-dialog")) printOpenPageRef.current();
         return;
       }
-      // Ctrl/⌘ + Shift + 1 … 9: the 1st … 9th workspace in the person's
-      // order (#991, lib/workspace-shortcuts.ts). In the editor 7 / 8 / 9
-      // stay its lists; not under a dialog; an own shortcut on the same
-      // combination comes first.
-      const nth = e.defaultPrevented ? null : workspaceShortcut(e, isMacPlatform());
-      if (
-        nth &&
-        !(EDITOR_SHIFT_DIGITS.has(nth) && (e.target as Element | null)?.closest?.('[contenteditable="true"]')) &&
+      // The digit chords (#991, lib/workspace-shortcuts.ts): Ctrl/⌘ + Shift
+      // + 1 … 9 the 1st … 9th workspace in the person's order, ⌥ ⌘ / Ctrl +
+      // Alt + 1 … 9 the 1st … 9th favourite as the sidebar shows them – or
+      // the chords the person chose. In the editor its own digits stay its
+      // own (lists, headings); not under a dialog; an own shortcut on the
+      // same combination comes first.
+      const mac = isMacPlatform(),
+        keymap = activeKeymap();
+      const digitAllowed = () =>
+        !(editorDigit(e, mac) && (e.target as Element | null)?.closest?.('[contenteditable="true"]')) &&
         !document.querySelector('[role="dialog"][aria-modal="true"]') &&
-        !ownDigitShortcut(e, activeKeymap(), isMacPlatform())
-      ) {
+        !ownDigitShortcut(e, keymap, mac);
+      const nth = e.defaultPrevented ? null : familyShortcut(e, "workspaces", mac, keymap);
+      if (nth && digitAllowed()) {
         const target = bootRef.current.workspaces[nth - 1];
         if (target) {
           e.preventDefault();
           cancelPendingSequence();
           if (target.id !== currentWorkspace.current) void switchWorkspace(target.id);
+          return;
+        }
+      }
+      const favorite = e.defaultPrevented || nth ? null : familyShortcut(e, "favorites", mac, keymap);
+      if (favorite && digitAllowed()) {
+        const open = favoriteOpenersRef.current[favorite - 1];
+        if (open) {
+          e.preventDefault();
+          cancelPendingSequence();
+          open();
           return;
         }
       }
@@ -5117,6 +5132,31 @@ export default function WorkspaceApp({
   function toggleTodayFavorite(journalId: string) {
     return act({ action: "favorite.today", pageId: journalId, value: !boot.todayFavorites?.includes(journalId) });
   }
+  // The entries of "Favoriten" as the sidebar shows them: page favourites
+  // and journals' "Heute" links (#537) in the order of the page tree – a
+  // journal's "Heute" right after the journal itself –, then the favourite
+  // records (#231). The favourite chord with 1 … 9 opens the 1st … 9th as a
+  // click does (lib/workspace-shortcuts.ts), also while the list is folded.
+  const favoritePageItems = activePages
+    .filter((p) => favorites.includes(p) || todayFavorites.includes(p))
+    .flatMap((p) => [...(favorites.includes(p) ? [{ p, today: false }] : []), ...(todayFavorites.includes(p) ? [{ p, today: true }] : [])]);
+  favoriteOpenersRef.current = [
+    ...favoritePageItems.map(({ p, today }) =>
+      today
+        ? () => {
+            setMobile(false);
+            void openJournalToday(p.id);
+          }
+        : () => {
+            if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
+            void openPage(p.id);
+          },
+    ),
+    ...(boot.favoriteRows ?? []).map((f) => () => {
+      setMobile(false);
+      location.hash = pageLocationHash({ pageId: f.pageId, rowId: f.rowId, full: true });
+    }),
+  ];
   // Whether the offline copy holds a page (the service worker's or the app's).
   async function keptOffline(id: string) {
     try {
@@ -5884,16 +5924,11 @@ export default function WorkspaceApp({
               <Collapse open={!groupFolded("favorites")} className="space-tree">
               {!groupFolded("favorites") ? (
               <div id="favorites-list">
-              {/* Page favourites and journals' "Heute" links (#537) in the
-                  order of the page tree; a journal's "Heute" right after
-                  the journal itself. */}
-              {activePages
-                .filter((p) => favorites.includes(p) || todayFavorites.includes(p))
-                .flatMap((p) => [
-                  ...(favorites.includes(p) ? [{ p, today: false }] : []),
-                  ...(todayFavorites.includes(p) ? [{ p, today: true }] : []),
-                ])
-                .map(({ p, today }) => today ? (
+              {/* Page favourites and journals' "Heute" links (#537), then the
+                  favourite records (favoritePageItems); while the favourite
+                  chord is held, the number of its digit beside the first
+                  nine. */}
+              {favoritePageItems.map(({ p, today }, index) => today ? (
                 <button
                   className={`favorite-nav today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
                   key={`today:${p.id}`}
@@ -5910,6 +5945,7 @@ export default function WorkspaceApp({
                 >
                   <CalendarDot size={16} aria-hidden="true" />
                   <span>{todayFavoriteLabel(p)}</span>
+                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
                 </button>
               ) : (
                 <button
@@ -5942,11 +5978,12 @@ export default function WorkspaceApp({
                       <span className="sr-only">{t("Geschützt", "Protected")}</span>
                     </span>
                   )}
+                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
                 </button>
               ))}
               {/* Favourite records open as pages of their own (#231), by
                   a real link: ⌘/Ctrl or the middle button open a new tab. */}
-              {boot.favoriteRows?.map((f) => {
+              {boot.favoriteRows?.map((f, row) => {
                 const target = { pageId: f.pageId, rowId: f.rowId, full: true };
                 return (
                   <a
@@ -5959,6 +5996,7 @@ export default function WorkspaceApp({
                   >
                     <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
                     <span>{f.title}</span>
+                    <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
                   </a>
                 );
               })}

@@ -1,48 +1,81 @@
-// The workspace shortcuts and the numbers shown while holding the keys
-// (#991).
+// The digit shortcuts and the numbers shown while holding their keys
+// (#991; the favourites).
 //
-// Ctrl/⌘ + Shift + 1 … 9 open the 1st … 9th workspace in the person's own
-// order (lib/workspace-order.ts), in the browser and the desktop app. The
-// digit counts by its physical key (event.code Digit1 … Digit9), so layouts
-// where Shift + digit writes a symbol ("!", "§", "/" …) work alike, and
-// never while an input method composes. On the Mac ⌘ ⇧ 3 / 4 / 5 belong to
-// the system's screenshots and never reach the page, so ⌃ ⇧ 1 … 9 work there
-// as well. In the editor ⌘/Ctrl + Shift + 7 / 8 / 9 stay its lists
-// (numbered, bulleted, task list; lib/keymap.ts EDITOR_SHORTCUTS).
+// Three chords held with the digits 1 … 9, each changeable in the keyboard
+// shortcut overview (lib/keymap.ts DIGIT_ACTIONS – the chord changes, the
+// digits stay):
+// - the 1st … 9th workspace in the person's own order (lib/workspace-
+//   order.ts), by default Ctrl/⌘ + Shift. On the Mac ⌘ ⇧ 3 / 4 / 5 belong
+//   to the system's screenshots and never reach the page, so ⌃ ⇧ 1 … 9 work
+//   there as well while the default holds (keymap chordsFor);
+// - in the desktop app the tabs of the focused frame, by default ⌘/Ctrl
+//   alone: 1 … 8 and 9 for the last tab (components/frame-tabs.tsx);
+// - the 1st … 9th entry of "Favoriten" in the sidebar as shown (page
+//   favourites, journals' "Heute" links, favourite records), by default
+//   ⌥ ⌘ / Ctrl + Alt. Nothing on the Mac types with ⌥ ⌘, and AltGr is a key
+//   of its own on Linux; on Windows Ctrl + Alt is AltGr, so a digit whose
+//   AltGr writes a character there ("{" on German keyboards) stays that
+//   character (digitShortcut) – the other digits open.
+// The digit counts by its physical key (event.code Digit1 … Digit9), so
+// layouts where Shift + digit writes a symbol ("!", "§", "/" …) work alike,
+// and never while an input method composes. In the editor its own digit
+// shortcuts stay its own (⌘/Ctrl + Shift + 7 / 8 / 9 the lists, ⌘/Ctrl +
+// Alt + 1 … 6 the headings; editorDigit), and the person's own shortcuts
+// on the same combination come first (ownDigitShortcut).
 //
-// Holding the keys about HOLD_MS shows numbers (like the Claude app):
-// Ctrl/⌘ + Shift beside the workspaces (the sidebar's current one and the
-// open workspace menu); in the desktop app ⌘/Ctrl alone on the tabs of
-// the focused frame, matching ⌘/Ctrl + 1 … 8 and 9 for the last tab
-// (components/frame-tabs.tsx). Any other key, a click, releasing a key,
-// leaving the window or hiding the page takes them away, and they do not
-// come back before every key is released – ⌘ + C never flashes numbers.
-import { eventMatches, parseCombo, SHORTCUT_ACTIONS, type KeyLike, type Keymap } from "./keymap";
+// Holding a chord about HOLD_MS shows the numbers (like the Claude app):
+// beside the workspaces (the sidebar's current one and the open workspace
+// menu), on the tabs, beside the favourites where their list is shown. Any
+// other key, a click, releasing a key, leaving the window or hiding the
+// page takes them away, and they do not come back before every key is
+// released – ⌘ + C never flashes numbers.
+import { chordsFor, DEFAULT_KEYMAP, EDITOR_SHORTCUTS, eventMatches, holdsChord, parseCombo, SHORTCUT_ACTIONS, type DigitAction, type KeyLike, type Keymap } from "./keymap";
 
 export const HOLD_MS = 400;
 export const WORKSPACE_SHORTCUT_COUNT = 9;
+export const FAVORITE_SHORTCUT_COUNT = 9;
 // The editor's own Mod + Shift + digit shortcuts (lists).
 export const EDITOR_SHIFT_DIGITS = new Set([7, 8, 9]);
 
 type Modifiers = Pick<KeyLike, "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
-// Exactly the workspace chord: ⌘ ⇧ (or ⌃ ⇧) on the Mac, Ctrl + Shift elsewhere.
-export function workspaceModifiers(e: Modifiers, mac: boolean): boolean {
-  if (!e.shiftKey || e.altKey) return false;
-  return mac ? e.metaKey !== e.ctrlKey : e.ctrlKey && !e.metaKey;
+// What the held modifiers ask to show: the numbers of the workspaces, the
+// tabs (only where the tab shortcuts work) or the favourites, or nothing.
+export type HeldChord = "workspaces" | "tabs" | "favorites" | null;
+export type DigitFamily = Exclude<HeldChord, null>;
+export const FAMILY_ACTION: Record<DigitFamily, DigitAction> = { workspaces: "workspaceDigits", tabs: "tabDigits", favorites: "favoriteDigits" };
+
+// Characters a digit key may write without AltGr (the digit; AZERTY's "&",
+// "é", "(" …): with Ctrl + Alt off the Mac anything else is AltGr typing
+// ("{", "²", "@", "~" …), which stays text.
+const PLAIN_DIGIT_KEY = /^[\p{L}\p{Nd}&"'(\-_!§+]$/u;
+
+// The digit (1 … 9) an event asks for with one of the chords, or null.
+export function digitShortcut(e: KeyLike, chords: readonly string[], mac: boolean): number | null {
+  if (e.isComposing || e.key === "Process") return null;
+  const digit = /^Digit([1-9])$/.exec(e.code || "");
+  if (!digit || !chords.some((chord) => holdsChord(e, chord, mac))) return null;
+  if (!mac && e.ctrlKey && e.altKey) {
+    if (e.getModifierState?.("AltGraph")) return null;
+    if (!e.shiftKey && e.key.length === 1 && !PLAIN_DIGIT_KEY.test(e.key)) return null;
+  }
+  return Number(digit[1]);
 }
-// Exactly the tab chord: ⌘ on the Mac, Ctrl elsewhere, nothing else.
-export function tabModifiers(e: Modifiers, mac: boolean): boolean {
-  if (e.shiftKey || e.altKey) return false;
-  return mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+// The 1st … 9th of a family an event asks for under the keymap, or null.
+export function familyShortcut(e: KeyLike, family: DigitFamily, mac: boolean, map: Keymap = DEFAULT_KEYMAP): number | null {
+  return digitShortcut(e, chordsFor(map, FAMILY_ACTION[family], mac), mac);
+}
+// The workspace (1 … 9) an event asks for, or null.
+export function workspaceShortcut(e: KeyLike, mac: boolean, map: Keymap = DEFAULT_KEYMAP): number | null {
+  return familyShortcut(e, "workspaces", mac, map);
 }
 
-// The workspace (1 … 9) an event asks for, or null.
-export function workspaceShortcut(e: KeyLike, mac: boolean): number | null {
-  if (e.isComposing || e.key === "Process") return null;
-  if (!workspaceModifiers(e, mac)) return null;
-  const digit = /^Digit([1-9])$/.exec(e.code || "");
-  return digit ? Number(digit[1]) : null;
+// Whether the editor has a shortcut of its own on this digit combination
+// (Mod + Shift + 7 a numbered list, Mod + Alt + 1 a heading …): it stays
+// the editor's while writing there.
+export function editorDigit(e: KeyLike, mac: boolean): boolean {
+  const digit = /^Digit([1-9])$/.exec(e.code || "")?.[1];
+  return !!digit && EDITOR_SHORTCUTS.some((s) => s.combo.endsWith(`+${digit}`) && holdsChord(e, s.combo.slice(0, -2), mac));
 }
 
 // Whether the person gave one of their own shortcuts (lib/keymap.ts) this
@@ -55,12 +88,13 @@ export function ownDigitShortcut(e: KeyLike, map: Keymap, mac: boolean): boolean
   );
 }
 
-// What the held modifiers ask to show: "workspaces" (Ctrl/⌘ + Shift),
-// "tabs" (⌘/Ctrl alone, only where the tab shortcuts work) or nothing.
-export type HeldChord = "workspaces" | "tabs" | null;
-export function heldChord(e: Modifiers, mac: boolean, tabs: boolean): HeldChord {
-  if (workspaceModifiers(e, mac)) return "workspaces";
-  if (tabs && tabModifiers(e, mac)) return "tabs";
+// Which numbers the held modifiers ask for. Two families on one chord (a
+// conflict the overview shows): the workspaces, then the favourites.
+export function heldChord(e: Modifiers, mac: boolean, tabs: boolean, map: Keymap = DEFAULT_KEYMAP): HeldChord {
+  const holds = (family: DigitFamily) => chordsFor(map, FAMILY_ACTION[family], mac).some((chord) => holdsChord(e, chord, mac));
+  if (holds("workspaces")) return "workspaces";
+  if (holds("favorites")) return "favorites";
+  if (tabs && holds("tabs")) return "tabs";
   return null;
 }
 
@@ -72,9 +106,13 @@ export function workspaceNumber(list: readonly { id: string }[], id: string): nu
   const at = list.findIndex((w) => w.id === id);
   return at >= 0 && at < WORKSPACE_SHORTCUT_COUNT ? at + 1 : null;
 }
+// The number of the favourite at an index of the shown list (1 … 9), or null.
+export function favoriteNumber(index: number): number | null {
+  return index >= 0 && index < FAVORITE_SHORTCUT_COUNT ? index + 1 : null;
+}
 
 // The number a tab shows, as its shortcut opens it (lib/frame-tabs.ts nth):
-// ⌘/Ctrl + 1 … 8 the first eight, 9 the last one.
+// 1 … 8 the first eight, 9 the last one.
 export function tabBadge(index: number, count: number): number | null {
   if (index < 0 || index >= count) return null;
   if (index < 8) return index + 1;
@@ -87,10 +125,10 @@ export function tabBadge(index: number, count: number): number | null {
 export type HoldState = { armed: HeldChord; shown: HeldChord; spoiled: boolean };
 export const HOLD_IDLE: HoldState = { armed: null, shown: null, spoiled: false };
 
-export function holdKeyDown(s: HoldState, e: KeyLike & { repeat?: boolean }, mac: boolean, tabs: boolean): HoldState {
+export function holdKeyDown(s: HoldState, e: KeyLike & { repeat?: boolean }, mac: boolean, tabs: boolean, map: Keymap = DEFAULT_KEYMAP): HoldState {
   if (!isModifierKey(e.key)) return { armed: null, shown: null, spoiled: true };
   if (s.spoiled) return s;
-  const chord = heldChord(e, mac, tabs);
+  const chord = heldChord(e, mac, tabs, map);
   if (chord === s.armed || chord === s.shown) return s;
   return { armed: chord, shown: null, spoiled: false };
 }

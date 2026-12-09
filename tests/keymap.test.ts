@@ -8,18 +8,27 @@ import {
   actionForEvent,
   actionsUsing,
   allConflicts,
+  chordFromEvent,
+  chordKeys,
+  chordsFor,
+  chordUsers,
   cleanOverrides,
   comboFromEvent,
   conflictsOf,
   DEFAULT_KEYMAP,
   eventMatches,
+  formatChord,
   formatCombo,
+  holdsChord,
   needsModifier,
+  normalizeChord,
   normalizeCombo,
   parseCombo,
+  platformChord,
   platformCombo,
   resolveKeymap,
   shortcutLetter,
+  withoutTaken,
   type KeyLike,
 } from "../lib/keymap";
 
@@ -171,6 +180,62 @@ test("shortcuts are stored per person (shortcuts.save)", async () => {
   await assert.rejects(async () => await command(me, { action: "shortcuts.save", bindings: { search: ["Mod+A", "Mod+B", "Mod+C", "Mod+D"] } }));
   await command(me, { action: "shortcuts.save", bindings: {} });
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
+  // The digit chords: modifiers alone, at least Ctrl, ⌘, Meta or Alt.
+  const chords = (await command(me, { action: "shortcuts.save", set: { favoriteDigits: ["ctrl+alt+shift"], workspaceDigits: ["Mod+Shift"] } })) as {
+    bindings: Record<string, string[]>;
+  };
+  assert.deepEqual(chords.bindings, { favoriteDigits: ["Ctrl+Alt+Shift"] }, "the default is left out");
+  assert.deepEqual((await bootstrap(me, mine)).shortcuts, { favoriteDigits: ["Ctrl+Alt+Shift"] });
+  for (const bad of ["Shift", "Mod+Shift+1", "Mod+K", ""])
+    await assert.rejects(async () => await command(me, { action: "shortcuts.save", set: { tabDigits: [bad] } }), bad);
+  await assert.rejects(async () => await command(me, { action: "shortcuts.save", set: { search: ["Mod+Alt"] } }), "a chord is no combination");
+  await command(me, { action: "shortcuts.save", set: { favoriteDigits: null } });
+  assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
+});
+
+test("digit chords: written form, defaults, conflicts and takeovers", () => {
+  assert.equal(normalizeChord("shift + mod"), "Mod+Shift");
+  assert.equal(normalizeChord("⌥+⌘"), "Mod+Alt");
+  assert.equal(normalizeChord("Ctrl+Alt+Shift"), "Ctrl+Alt+Shift");
+  for (const bad of ["", "Shift", "Mod+K", "Mod+Shift+1", "Mod+Mod", "Hyper"]) assert.equal(normalizeChord(bad), null, bad);
+  assert.deepEqual([DEFAULT_KEYMAP.workspaceDigits, DEFAULT_KEYMAP.tabDigits, DEFAULT_KEYMAP.favoriteDigits], [["Mod+Shift"], ["Mod"], ["Mod+Alt"]]);
+  assert.deepEqual(cleanOverrides({ favoriteDigits: ["Mod+Alt"], tabDigits: ["Alt+Shift", "Shift"], workspaceDigits: "Mod" }), { tabDigits: ["Alt+Shift"] });
+  assert.equal(formatChord("Mod+Alt", true), "⌥ ⌘");
+  assert.equal(formatChord("Mod+Alt", false), "Ctrl + Alt");
+  assert.deepEqual(chordKeys("Mod+Shift", false), ["Ctrl + Shift + 1", "…", "Ctrl + Shift + 9"]);
+  // ⌃ ⇧ for the workspaces on the Mac only while their default holds.
+  assert.deepEqual(chordsFor(DEFAULT_KEYMAP, "workspaceDigits", true), ["Mod+Shift", "Ctrl+Shift"]);
+  assert.deepEqual(chordsFor(DEFAULT_KEYMAP, "workspaceDigits", false), ["Mod+Shift"]);
+  assert.deepEqual(chordsFor(resolveKeymap({ workspaceDigits: ["Mod+Alt+Shift"] }), "workspaceDigits", true), ["Mod+Alt+Shift"]);
+  assert.deepEqual(platformChord("Mod+Alt", false), "Ctrl+Alt");
+  // Two families on one chord, an action on the chord with a digit, the browser's tabs.
+  const map = resolveKeymap({ favoriteDigits: ["Mod+Shift"], theme: ["Mod+Alt+Shift+3"], tabDigits: ["Alt+Shift"], workspaceDigits: ["Mod"] });
+  assert.deepEqual(conflictsOf(map, "favoriteDigits", false), [], "free once the workspaces moved away");
+  assert.deepEqual(conflictsOf(map, "workspaceDigits", false), [{ combo: "Mod", kind: "browser" }]);
+  const same = resolveKeymap({ favoriteDigits: ["Mod+Shift"], theme: ["Ctrl+Shift+3"] });
+  assert.deepEqual(conflictsOf(same, "favoriteDigits", false), [
+    { combo: "Mod+Shift", kind: "action", with: "workspaceDigits" },
+    { combo: "Mod+Shift", kind: "action", with: "theme" },
+  ]);
+  assert.deepEqual(conflictsOf(same, "theme", false), [
+    { combo: "Ctrl+Shift+3", kind: "action", with: "workspaceDigits" },
+    { combo: "Ctrl+Shift+3", kind: "action", with: "favoriteDigits" },
+  ]);
+  // On the Mac Ctrl+Shift is ⌃ ⇧: the workspaces' second chord.
+  assert.deepEqual(conflictsOf(resolveKeymap({ theme: ["Ctrl+Shift+3"] }), "theme", true), [{ combo: "Ctrl+Shift+3", kind: "action", with: "workspaceDigits" }]);
+  assert.deepEqual(chordUsers(same, "Mod+Shift", false, "favoriteDigits"), ["theme", "workspaceDigits"]);
+  assert.deepEqual(actionsUsing(same, "Mod+Shift+5", false, "theme"), ["workspaceDigits", "favoriteDigits"]);
+  // Taking a chord over: the other family has none left, the action loses its digit combination.
+  assert.deepEqual(withoutTaken(same, "workspaceDigits", { chord: "Mod+Shift" }, false), []);
+  assert.deepEqual(withoutTaken(same, "theme", { chord: "Mod+Shift" }, false), []);
+  assert.deepEqual(withoutTaken(same, "search", { chord: "Mod+Shift" }, false), ["Mod+K"]);
+  // Recording: modifiers with a digit key, whatever it writes.
+  assert.deepEqual(chordFromEvent(key("{", { ctrlKey: true, altKey: true }, "Digit7"), false), { chord: "Mod+Alt", digit: 7 });
+  assert.deepEqual(chordFromEvent(key("¡", { metaKey: true, altKey: true }, "Digit1"), true), { chord: "Mod+Alt", digit: 1 });
+  assert.deepEqual(chordFromEvent(key("!", { shiftKey: true }, "Digit1"), false), { chord: null, digit: 1 }, "Shift alone: refused");
+  assert.equal(chordFromEvent(key("k", { ctrlKey: true }), false), null, "no digit");
+  assert.ok(holdsChord({ ctrlKey: true, altKey: true, metaKey: false, shiftKey: false }, "Mod+Alt", false));
+  assert.ok(!holdsChord({ ctrlKey: true, altKey: true, metaKey: false, shiftKey: true }, "Mod+Alt", false));
 });
 
 test("shortcut letters: the Latin letter of the layout, else the physical key (#319)", () => {

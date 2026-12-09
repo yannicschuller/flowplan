@@ -47,9 +47,19 @@ export const SHORTCUT_ACTIONS = [
   "goInbox",
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
-export type Keymap = Record<ShortcutAction, string[]>;
+// The digit shortcuts (#991 and the favourites): a chord of modifiers held
+// with the digits 1 … 9 – the 1st … 9th workspace, tab (desktop app) or
+// favourite (lib/workspace-shortcuts.ts). The person changes the chord, the
+// digits stay; it is written as its modifiers alone ("Mod+Shift") and needs
+// Ctrl, ⌘, the Windows key or Alt (Shift alone writes symbols).
+export const DIGIT_ACTIONS = ["workspaceDigits", "tabDigits", "favoriteDigits"] as const;
+export type DigitAction = (typeof DIGIT_ACTIONS)[number];
+export type AnyShortcut = ShortcutAction | DigitAction;
+export const ALL_SHORTCUTS: readonly AnyShortcut[] = [...SHORTCUT_ACTIONS, ...DIGIT_ACTIONS];
+export const isDigitAction = (action: string): action is DigitAction => (DIGIT_ACTIONS as readonly string[]).includes(action);
+export type Keymap = Record<AnyShortcut, string[]>;
 // Only the actions that differ from the defaults; an empty list: no shortcut.
-export type KeymapOverrides = Partial<Record<ShortcutAction, string[]>>;
+export type KeymapOverrides = Partial<Record<AnyShortcut, string[]>>;
 
 export const DEFAULT_KEYMAP: Keymap = {
   search: ["Mod+K"],
@@ -93,6 +103,16 @@ export const DEFAULT_KEYMAP: Keymap = {
   goTasks: ["G T"],
   goHome: ["G H"],
   goInbox: ["G I"],
+  // ⌘ ⇧ / Ctrl + Shift + 1 … 9 (on the Mac ⌃ ⇧ as well while this default
+  // holds: ⌘ ⇧ 3 … 5 are the system's screenshots).
+  workspaceDigits: ["Mod+Shift"],
+  // ⌘ / Ctrl + 1 … 9, in the desktop app only (the browser's own tabs).
+  tabDigits: ["Mod"],
+  // ⌥ ⌘ / Ctrl + Alt + 1 … 9. Nothing on the Mac types with ⌥ ⌘, and
+  // AltGr is a key of its own on Linux. On Windows Ctrl + Alt is AltGr:
+  // a digit whose AltGr writes a character in the layout (German 2 3 7 8
+  // 9 → ² ³ { [ ]) stays that character (digitShortcut), the others open.
+  favoriteDigits: ["Mod+Alt"],
 };
 // At most this many combinations per action.
 export const MAX_COMBOS = 3;
@@ -269,6 +289,20 @@ export const isSequence = (text: string) => (comboSteps(text)?.length ?? 0) > 1;
 export function normalizeCombo(text: string): string | null {
   return comboSteps(text)?.join(" ") ?? null;
 }
+// A digit chord ("Mod+Shift") in its written form, or null: modifiers only,
+// at least one of Mod, Ctrl, Meta or Alt.
+export function normalizeChord(text: string): string | null {
+  if (typeof text !== "string" || !text.trim() || text.length > 40) return null;
+  const c = parseCombo(`${text.trim().replace(/\s*\+\s*/g, "+")}+1`);
+  if (!c || c.key !== "1" || !(c.mod || c.ctrl || c.meta || c.alt)) return null;
+  return comboText({ ...c, key: "" }).replace(/\+$/, "");
+}
+// The written form for an action: a chord for the digit shortcuts, else a
+// combination or sequence.
+export function normalizeFor(action: AnyShortcut, text: string): string | null {
+  return isDigitAction(action) ? normalizeChord(text) : normalizeCombo(text);
+}
+
 // The same combination on this platform with "Mod" spelled out, so
 // "Mod+K" and "Ctrl+K" are recognised as equal off the Mac; a sequence
 // step by step.
@@ -404,9 +438,9 @@ export function editsText(text: string): boolean {
 
 export function resolveKeymap(overrides?: KeymapOverrides | null): Keymap {
   const map = { ...DEFAULT_KEYMAP };
-  for (const action of SHORTCUT_ACTIONS) {
+  for (const action of ALL_SHORTCUTS) {
     const own = overrides?.[action];
-    if (Array.isArray(own)) map[action] = own.flatMap((c) => normalizeCombo(c) ?? []).slice(0, MAX_COMBOS);
+    if (Array.isArray(own)) map[action] = own.flatMap((c) => normalizeFor(action, c) ?? []).slice(0, MAX_COMBOS);
   }
   return map;
 }
@@ -416,10 +450,10 @@ export function resolveKeymap(overrides?: KeymapOverrides | null): Keymap {
 export function cleanOverrides(input: unknown): KeymapOverrides {
   const out: KeymapOverrides = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
-  for (const action of SHORTCUT_ACTIONS) {
+  for (const action of ALL_SHORTCUTS) {
     const value = (input as Record<string, unknown>)[action];
     if (!Array.isArray(value)) continue;
-    const combos = [...new Set(value.flatMap((c) => (typeof c === "string" ? normalizeCombo(c) ?? [] : [])))].slice(0, MAX_COMBOS);
+    const combos = [...new Set(value.flatMap((c) => (typeof c === "string" ? normalizeFor(action, c) ?? [] : [])))].slice(0, MAX_COMBOS);
     if (combos.join("|") === DEFAULT_KEYMAP[action].join("|")) continue;
     out[action] = combos;
   }
@@ -431,10 +465,10 @@ export function cleanOverrides(input: unknown): KeymapOverrides {
 // merged on the server into the set as stored, so a shortcut changed
 // meanwhile in another tab or app stays. "Alle zurücksetzen" sends the
 // whole (empty) set instead.
-export type ShortcutChange = { bindings: KeymapOverrides } | { set: Partial<Record<ShortcutAction, string[] | null>> };
+export type ShortcutChange = { bindings: KeymapOverrides } | { set: Partial<Record<AnyShortcut, string[] | null>> };
 export function shortcutChange(before: KeymapOverrides, after: KeymapOverrides): ShortcutChange {
-  const set: Partial<Record<ShortcutAction, string[] | null>> = {};
-  for (const action of SHORTCUT_ACTIONS) {
+  const set: Partial<Record<AnyShortcut, string[] | null>> = {};
+  for (const action of ALL_SHORTCUTS) {
     const was = before[action],
       now = after[action];
     if (was === undefined ? now === undefined : now !== undefined && was.join("|") === now.join("|")) continue;
@@ -459,13 +493,64 @@ const clashing = (map: Keymap, action: ShortcutAction, at: string, mac: boolean)
   });
 
 export type Conflict =
-  | { combo: string; kind: "action"; with: ShortcutAction }
+  | { combo: string; kind: "action"; with: AnyShortcut }
   | { combo: string; kind: "editor"; with: string }
   | { combo: string; kind: "browser" };
 
-// What else a combination of an action collides with on this platform.
-export function conflictsOf(map: Keymap, action: ShortcutAction, mac: boolean): Conflict[] {
+// ---- The digit chords ----
+
+// The chords of a digit action in effect: its own, and on the Mac ⌃ ⇧ for
+// the workspaces as well while their default holds (⌘ ⇧ 3 … 5 are the
+// system's screenshots).
+export function chordsFor(map: Keymap, action: DigitAction, mac: boolean): string[] {
+  const own = map[action];
+  const fallback = action === "workspaceDigits" && mac && own.join("|") === DEFAULT_KEYMAP.workspaceDigits.join("|");
+  return fallback ? [...own, "Ctrl+Shift"] : own;
+}
+// A chord on this platform with Mod spelled out ("Ctrl+Shift" off the Mac).
+export function platformChord(chord: string, mac: boolean): string | null {
+  const at = platformCombo(`${chord}+1`, mac);
+  return at ? at.slice(0, -2) : null;
+}
+// The chord of a single combination with a digit 1 … 9 ("Ctrl+Alt" for
+// "Mod+Alt+3" off the Mac), or null.
+function digitComboChord(combo: string, mac: boolean): string | null {
+  const at = platformCombo(combo, mac);
+  const m = at && !at.includes(" ") ? /^(.+)\+[1-9]$/.exec(at) : null;
+  return m ? m[1] : null;
+}
+const usesChord = (map: Keymap, action: DigitAction, at: string, mac: boolean) =>
+  chordsFor(map, action, mac).some((c) => platformChord(c, mac) === at);
+// Chords a page cannot rely on for the digits: ⌘/Ctrl alone and, off the
+// Mac, Alt alone switch the browser's own tabs.
+const browserChord = (at: string, mac: boolean) => (mac ? at === "Meta" : at === "Ctrl" || at === "Alt");
+// How a chord reads: "⌥ ⌘" on the Mac, "Ctrl + Alt" elsewhere.
+export function formatChord(chord: string, mac: boolean): string {
+  return formatCombo(`${chord}+1`, mac).replace(mac ? / 1$/ : / \+ 1$/, "");
+}
+// The keys of a digit chord, as listed: "⌥ ⌘ 1", "…", "⌥ ⌘ 9".
+export function chordKeys(chord: string, mac: boolean): string[] {
+  return [formatCombo(`${chord}+1`, mac), "…", formatCombo(`${chord}+9`, mac)];
+}
+
+// What else a combination of an action collides with on this platform. For
+// a digit chord: another digit chord, an action on the same chord with a
+// digit, the browser's tabs. The editor's own digits (headings, lists)
+// stay the editor's while writing there, by design (lib/workspace-
+// shortcuts.ts editorDigit), and are no conflict.
+export function conflictsOf(map: Keymap, action: AnyShortcut, mac: boolean): Conflict[] {
   const found: Conflict[] = [];
+  if (isDigitAction(action)) {
+    for (const chord of map[action]) {
+      const at = platformChord(chord, mac);
+      if (!at) continue;
+      for (const other of DIGIT_ACTIONS) if (other !== action && usesChord(map, other, at, mac)) found.push({ combo: chord, kind: "action", with: other });
+      for (const other of SHORTCUT_ACTIONS)
+        if (map[other].some((c) => digitComboChord(c, mac) === at)) found.push({ combo: chord, kind: "action", with: other });
+      if (action !== "tabDigits" && browserChord(at, mac)) found.push({ combo: chord, kind: "browser" });
+    }
+    return found;
+  }
   const editor = EDITOR_SHORTCUTS.map((s) => ({ ...s, at: platformCombo(s.combo, mac) }));
   const browser = new Set(BROWSER_RESERVED.map((c) => platformCombo(c, mac)));
   for (const combo of map[action]) {
@@ -475,24 +560,71 @@ export function conflictsOf(map: Keymap, action: ShortcutAction, mac: boolean): 
     const first = at.split(" ")[0];
     for (const other of SHORTCUT_ACTIONS)
       if (other !== action && clashing(map, other, at, mac)) found.push({ combo, kind: "action", with: other });
+    const chord = digitComboChord(combo, mac);
+    if (chord) for (const other of DIGIT_ACTIONS) if (usesChord(map, other, chord, mac)) found.push({ combo, kind: "action", with: other });
     for (const e of editor) if (e.at === first) found.push({ combo, kind: "editor", with: e.id });
     if (browser.has(first)) found.push({ combo, kind: "browser" });
   }
   return found;
 }
-export function allConflicts(map: Keymap, mac: boolean): Partial<Record<ShortcutAction, Conflict[]>> {
-  const out: Partial<Record<ShortcutAction, Conflict[]>> = {};
-  for (const action of SHORTCUT_ACTIONS) {
+export function allConflicts(map: Keymap, mac: boolean): Partial<Record<AnyShortcut, Conflict[]>> {
+  const out: Partial<Record<AnyShortcut, Conflict[]>> = {};
+  for (const action of ALL_SHORTCUTS) {
     const list = conflictsOf(map, action, mac);
     if (list.length) out[action] = list;
   }
   return out;
 }
-// The other actions already using a combination.
-export function actionsUsing(map: Keymap, combo: string, mac: boolean, except?: ShortcutAction): ShortcutAction[] {
+// The other actions already using a combination (a digit chord with this
+// digit included).
+export function actionsUsing(map: Keymap, combo: string, mac: boolean, except?: AnyShortcut): AnyShortcut[] {
   const at = platformCombo(combo, mac);
   if (!at) return [];
-  return SHORTCUT_ACTIONS.filter((a) => a !== except && clashing(map, a, at, mac));
+  const chord = digitComboChord(combo, mac);
+  return [
+    ...SHORTCUT_ACTIONS.filter((a) => a !== except && clashing(map, a, at, mac)),
+    ...(chord ? DIGIT_ACTIONS.filter((a) => a !== except && usesChord(map, a, chord, mac)) : []),
+  ];
+}
+// The other actions already using a digit chord: digit actions, and
+// actions with the chord and a digit.
+export function chordUsers(map: Keymap, chord: string, mac: boolean, except?: AnyShortcut): AnyShortcut[] {
+  const at = platformChord(chord, mac);
+  if (!at) return [];
+  return [
+    ...SHORTCUT_ACTIONS.filter((a) => a !== except && map[a].some((c) => digitComboChord(c, mac) === at)),
+    ...DIGIT_ACTIONS.filter((a) => a !== except && usesChord(map, a, at, mac)),
+  ];
+}
+// An action's combinations without what another action takes over: a
+// combination (with a digit: also the chord holding it), or a chord (with
+// any digit).
+export function withoutTaken(map: Keymap, action: AnyShortcut, taken: { combo?: string; chord?: string }, mac: boolean): string[] {
+  const combo = taken.combo ? platformCombo(taken.combo, mac) : null,
+    comboChord = taken.combo ? digitComboChord(taken.combo, mac) : null,
+    chord = taken.chord ? platformChord(taken.chord, mac) : null;
+  return map[action].filter((c) => {
+    if (isDigitAction(action)) {
+      const at = platformChord(c, mac);
+      return at !== chord && at !== comboChord;
+    }
+    return platformCombo(c, mac) !== combo && !(chord && digitComboChord(c, mac) === chord);
+  });
+}
+// What an event holds with a digit key 1 … 9, for recording a digit chord:
+// the digit and the chord of its modifiers (Mod for ⌘ on the Mac, Ctrl
+// elsewhere) – null without Ctrl, ⌘ or Alt. Null without a digit key.
+export function chordFromEvent(e: KeyLike, mac: boolean): { chord: string | null; digit: number } | null {
+  const digit = /^Digit([1-9])$/.exec(e.code || "");
+  if (!digit) return null;
+  const mods = comboText({ mod: mac ? e.metaKey : e.ctrlKey, ctrl: mac && e.ctrlKey, meta: !mac && e.metaKey, alt: e.altKey, shift: e.shiftKey, key: "" });
+  return { chord: mods ? normalizeChord(mods) : null, digit: Number(digit[1]) };
+}
+// Whether an event holds exactly a chord's modifiers, no more and no less.
+export function holdsChord(e: Pick<KeyLike, "ctrlKey" | "metaKey" | "altKey" | "shiftKey">, chord: string, mac: boolean): boolean {
+  const c = parseCombo(`${chord}+1`);
+  if (!c) return false;
+  return e.ctrlKey === (c.ctrl || (c.mod && !mac)) && e.metaKey === (c.meta || (c.mod && mac)) && e.altKey === c.alt && e.shiftKey === c.shift;
 }
 
 // The first action whose combination the event presses. While typing (in a
