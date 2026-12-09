@@ -3731,7 +3731,10 @@ async function runCommand(
         await manageRowTemplate(user, pid(), b.templateId, "delete");
         break;
       case "rows.import": {
-        await write();
+        // The database's version before the import (once per editing
+        // session): an import has no "Rückgängig", a large one comes in
+        // several calls (lib/import-batches.ts).
+        await autoDatabaseSnapshot(user, await write());
         const imported = z
           .array(z.record(z.string(), z.unknown()))
           .max(5000)
@@ -3777,6 +3780,10 @@ async function runCommand(
           .optional()
           .parse(b.documents);
         result = { imported: imported.length, newOptions: options.added, ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}) };
+        // After the database's last record – also after the batch before,
+        // when the batches of one file follow each other within seconds.
+        const last = (await one<{ p: number | null }>("SELECT MAX(position) AS p FROM rows WHERE page_id=?", pid()))?.p;
+        const start = Math.max(Date.now(), Number(last ?? 0) + 1);
         await forEachAsync(imported, async (cells, i) => {
           const rid = id();
           const html = documents?.[i] ? cleanHtml(documents[i]) : "";
@@ -3795,7 +3802,7 @@ async function runCommand(
                 mode: "missing",
               }),
             ),
-            Date.now() + i,
+            start + i,
             user.id,
             user.id,
             html,

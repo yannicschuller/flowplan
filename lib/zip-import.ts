@@ -38,6 +38,7 @@ import { importReport } from "./importers/types";
 import { writeImportReport } from "./importers/report";
 import { ct } from "./content-locale";
 import { publishUpload } from "./storage";
+import { IMPORT_MAX_ROWS } from "./import-batches";
 
 // Imports Markdown/CSV exports (Notion, AppFlowy, Obsidian-like folders):
 // every .md becomes a document, every .csv a database; a folder named like a
@@ -47,7 +48,10 @@ import { publishUpload } from "./storage";
 // (#234) is read the same way: its .html pages become documents
 // (lib/importers/notion-html.ts) – with toggles, callouts and colours –, the
 // CSV beside a database's HTML table the database.
-export const MAX_IMPORT_ROWS = 5000;
+// Records of one CSV of the ZIP (a database): as many as the CSV import into
+// a database takes (lib/import-batches.ts IMPORT_MAX_ROWS) – they are written
+// in short transactions like everything here (lib/importers/batches.ts).
+export const MAX_IMPORT_ROWS = IMPORT_MAX_ROWS;
 const NOTION_ID = /\s+([0-9a-f]{32})$/i;
 const mimeTypes: Record<string, string> = {
   png: "image/png",
@@ -761,7 +765,12 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     }
     const databaseOf = new Map(allRows.map((r) => [r.rid, r.pid]));
     const byTitle = new Map<string, string[]>();
-    for (const r of allRows) if (r.title) byTitle.set(r.title, [...(byTitle.get(r.title) || []), r.rid]);
+    for (const r of allRows)
+      if (r.title) {
+        const same = byTitle.get(r.title);
+        if (same) same.push(r.rid);
+        else byTitle.set(r.title, [r.rid]);
+      }
     const notionId = (href: string) => {
       const bare = href.split(/[?#]/)[0].replace(/\.(md|html?)$/i, "");
       return (/([0-9a-f]{32})$/i.exec(bare) || /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(bare))?.[1].replaceAll("-", "").toLowerCase();

@@ -19,6 +19,7 @@ import { isEmptyValue } from "@/lib/empty-value";
 import { RecordPropertyValue } from "./record-property-value";
 import { LinkCellDisplay, LinkValue } from "./link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/lib/database-csv";
+import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
 import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboard";
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { parentField, treeOrder } from "@/lib/subtasks";
@@ -601,7 +602,9 @@ function DatabaseViewBody({
   compact?: boolean;
   searchRequest?: number;
   routeNavigation?: boolean;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  // `refresh: false` (where the caller supports it): no reload after this
+  // change – the batches of a large import reload once at the end.
+  mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
 }) {
@@ -1865,22 +1868,68 @@ function DatabaseViewBody({
   // (#779, lib/sheet-records.ts): properties with a column in the file;
   // names become ids again; rows.import checks and adds missing options –
   // and first the new properties the mapping step asked for
-  // (components/import-mapping.tsx).
-  async function importCsvRows(result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[] }) {
+  // (components/import-mapping.tsx). A large file goes in batches of 5,000
+  // (lib/import-batches.ts) with its progress in the dialog; the view
+  // reloads once at the end. Refused before anything was imported: throws
+  // (the dialog stays open with the message).
+  async function importCsvRows(
+    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[] },
+    progress?: (p: ImportProgress) => void,
+    signal?: AbortSignal,
+  ) {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
-    const imported = result.rows.map(
+    const records = await mapInSlices(
+      result.rows,
       csvImporter(
         all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
         all,
         csvContext(),
       ),
+      2000,
+      signal,
     );
-    const done = (await act({ action: "rows.import", rows: imported, timeZone: browserZone(), ...(result.newFields.length ? { newFields: result.newFields } : {}) })) as
-      | { newOptions?: { name: string; options: string[] }[] }
-      | null;
+    if (!records) return;
+    // The limit of new options holds for the whole file, not per batch.
+    const options = countNewOptions(all, records);
+    if (options > IMPORT_NEW_OPTIONS_LIMIT)
+      throw new Error(
+        t(
+          `Der Import würde ${options} neue Auswahl-Optionen anlegen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
+          `The import would add ${options} new select options (at most ${IMPORT_NEW_OPTIONS_LIMIT}). Does the column match the property?`,
+        ),
+      );
+    const timeZone = browserZone();
+    const outcome = await importInBatches({
+      records,
+      newFields: result.newFields,
+      onProgress: progress,
+      signal,
+      send: async (batch) =>
+        (await rowChange({ action: "rows.import", ...batch, timeZone }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))) as BatchAnswer,
+    });
+    const count = (n: number) => n.toLocaleString(LOCALE_TAG);
+    if (outcome.failed && !outcome.imported) throw new Error(outcome.failed.message);
+    if (outcome.imported) await onRefresh().catch(() => {});
+    if (outcome.failed) {
+      const { from, to, message } = outcome.failed;
+      onError(
+        t(
+          `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert. Die Datensätze ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
+          `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
+        ),
+      );
+    } else if (outcome.cancelled)
+      showToast({
+        text: t(
+          `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert.`,
+          `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
+        ),
+      });
+    else if (outcome.total > IMPORT_BATCH_ROWS)
+      showToast({ text: t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
     // Values that were not options yet were added as options: say where.
-    const added = done?.newOptions || [];
+    const added = outcome.newOptions;
     if (added.length)
       showToast({
         text: added
@@ -5998,13 +6047,30 @@ function DatabaseViewBody({
             e.target.value = "";
             return;
           }
+          e.target.value = "";
+          // Up to IMPORT_MAX_ROWS records (lib/import-batches.ts): they go
+          // to the server in batches.
+          const mb = Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024);
+          if (f.size > IMPORT_MAX_FILE_BYTES) {
+            onError(t(`Die CSV-Datei ist zu groß (höchstens ${mb} MB).`, `The CSV file is too large (at most ${mb} MB).`));
+            return;
+          }
           const result = parseCsvFile(await f.text());
           if (result.unreadable) {
             onError(t("CSV konnte nicht gelesen werden.", "The CSV could not be read."));
             return;
           }
+          if (result.rows.length > IMPORT_MAX_ROWS) {
+            const [rows, max] = [result.rows.length.toLocaleString(LOCALE_TAG), IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG)];
+            onError(
+              t(
+                `Die CSV-Datei hat ${rows} Datensätze; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
+                `The CSV file has ${rows} records; one import takes at most ${max}. Split the file.`,
+              ),
+            );
+            return;
+          }
           setImporting(result);
-          e.target.value = "";
         }}
       />
       {sheetFile && (
@@ -6026,13 +6092,14 @@ function DatabaseViewBody({
             canCreate={editable && allowFieldChanges}
             onClose={() => setImporting(null)}
             onError={onError}
-            onImport={async (mapped) => {
-              await importCsvRows(mapped);
+            onImport={async (mapped, progress, signal) => {
+              await importCsvRows(mapped, progress, signal);
+              const max = IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG);
               if (importing.truncated)
                 showToast({
                   text: t(
-                    "Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.",
-                    "At most the first 5,000 rows and 200 columns of the sheet were taken over.",
+                    `Übernommen wurden höchstens die ersten ${max} Zeilen und 200 Spalten des Blatts.`,
+                    `At most the first ${max} rows and 200 columns of the sheet were taken over.`,
                   ),
                 });
             }}

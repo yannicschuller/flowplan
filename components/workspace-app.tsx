@@ -1702,8 +1702,10 @@ export default function WorkspaceApp({
   // the server's message. Destructive and bulk changes then offer
   // "Rückgängig" (lib/undo.ts), unless the command is itself an undo.
   const undoRef = useRef<(plan: UndoPlan) => Promise<void>>(async () => {});
+  // `refresh: false`: the caller reloads once itself when it is done – the
+  // batches of a large import (lib/import-batches.ts).
   const mutate = useCallback(
-    async (b: Record<string, unknown>) => {
+    async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -1757,6 +1759,7 @@ export default function WorkspaceApp({
         const plan = undoing.has(b) || !UNDOABLE.has(String(b.action)) ? null : (await import("@/lib/undo")).undoFor(b, before, openBefore, result);
         if (plan) showUndo(plan.message, () => undoRef.current(plan));
         // The page beside it may show the same page or database (#652).
+        if (options?.refresh === false) return result;
         for (const reload of splitReloads.current.values()) void reload.current?.().catch(() => {});
         await refresh();
         return result;

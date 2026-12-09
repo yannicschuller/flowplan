@@ -56,6 +56,12 @@
       "en": "SFTP backup: “Back up now” keeps running in the background even when you close the page; the card shows the step, progress, files, megabytes and time so far – after a reload too. Only one backup runs at a time, and the card shows the free space on the target.",
       "fr": "Sauvegarde SFTP : « Sauvegarder maintenant » continue en arrière-plan même si vous fermez la page ; la carte affiche l’étape, la progression, les fichiers, les mégaoctets et la durée – même après un rechargement. Une seule sauvegarde à la fois, et l’espace libre sur la cible.",
       "zh": "SFTP 备份：“立即备份”会在后台继续运行，即使关闭页面也不受影响；卡片显示当前步骤、进度条、文件数、兆字节和已用时间——重新加载或在其他设备上也能看到。同一时间只运行一个备份，卡片还会显示目标上的可用空间。"
+    },
+    {
+      "de": "CSV- und Excel-Import in eine Datenbank: Große Dateien mit bis zu 100.000 Datensätzen teilen sich selbst in Schritte zu je 5.000 auf. Der Dialog zeigt den Fortschritt und lässt sich abbrechen; stoppt ein Schritt, nennt er, was importiert ist. Auch CSV-Dateien in einem ZIP-Import dürfen so groß sein.",
+      "en": "CSV and Excel import into a database: large files with up to 100,000 records split themselves into steps of 5,000. The dialog shows the progress and can be cancelled; if a step fails, it says what was imported. CSV files in a ZIP import may be that large too.",
+      "fr": "Import CSV et Excel dans une base de données : les gros fichiers jusqu’à 100 000 enregistrements se découpent d’eux-mêmes en étapes de 5 000. Le dialogue affiche la progression et peut être annulé ; si une étape échoue, il indique ce qui a été importé. De même pour les CSV d’un import ZIP.",
+      "zh": "CSV 和 Excel 导入数据库：最多 100,000 条记录的大文件会自动拆分为每步 5,000 条。对话框显示进度，可随时取消；若某一步失败，会说明已导入的内容。ZIP 导入中的 CSV 文件也可以这么大。"
     }
   ],
   "fixes": [

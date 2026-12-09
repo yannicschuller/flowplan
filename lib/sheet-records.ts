@@ -1,7 +1,7 @@
 // Spreadsheet cells as database records (#779): the rows of one sheet of an
 // .xlsx or .numbers (or .csv) file as the spreadsheet preview reads them
 // (lib/sheet-preview.ts, lib/sheet-xlsx.ts, lib/sheet-numbers.ts – at most
-// 5,000 rows and 200 columns, dates as ISO, formulas' cached values) in the
+// 5,000 rows – 100,000 for the database import – and 200 columns, dates as ISO, formulas' cached values) in the
 // shapes the two ways in take. Client-safe and pure.
 //
 // - sheetRecords: the database import ("Import CSV, Excel, Numbers or

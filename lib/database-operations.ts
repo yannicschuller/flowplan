@@ -22,6 +22,7 @@ import { parseAliases } from "./page-aliases";
 import { colorOptions } from "./option-colors";
 import { clearedRequired, requiredMessage } from "./field-required";
 import type { Identity, Field, Page, Row } from "./types";
+import { IMPORT_NEW_OPTIONS_LIMIT } from "./import-batches";
 const computed = [
   "formula",
   "rollup",
@@ -50,9 +51,9 @@ export function assertEditableTitle(next: Field[], before: Field[]) {
     "Die erste Eigenschaft ist der Titel und kann keine ID oder automatisch gefüllte Eigenschaft sein.",
   );
 }
-// Most new options one import may add to select properties – a column of
-// free text matched to a select property would otherwise make thousands.
-export const IMPORT_NEW_OPTIONS_LIMIT = 100;
+// Most new options one import may add to select properties (per call; the
+// browser checks a whole file that goes in batches, lib/import-batches.ts).
+export { IMPORT_NEW_OPTIONS_LIMIT };
 const OPTIONS_MAX = 1000;
 const fold = (v: string) => v.normalize("NFKC").trim().toLocaleLowerCase();
 

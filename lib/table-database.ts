@@ -11,8 +11,10 @@
 import type { Field, FieldType } from "./types";
 import { escapeInline } from "./inline-markdown";
 
-// The limits of the CSV import (lib/zip-import.ts MAX_IMPORT_ROWS and its
-// 80 columns, 200 characters per name, 10,000 per value).
+// The limits of a document's table that becomes a database (written in one
+// transaction): 5,000 rows – a CSV goes in batches and may have more
+// (lib/import-batches.ts) –, 80 columns, 200 characters per name, 10,000
+// per value.
 export const TABLE_DATABASE_LIMITS = { rows: 5000, columns: 80, name: 200, text: 10_000, href: 2000 } as const;
 
 // `markdown`: the cell's text with its inline formatting (#126) – kept in

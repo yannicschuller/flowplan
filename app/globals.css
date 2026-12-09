@@ -30018,6 +30018,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* A large import's progress (lib/import-batches.ts). */
+.import-progress {
+  display: grid;
+  gap: 8px;
+}
+.import-progress progress {
+  width: 100%;
+}
+.import-progress p {
+  margin: 0;
+}
 
 /* Moving a page into a database: what ends. */
 .page-to-record p {

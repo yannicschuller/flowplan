@@ -7,8 +7,13 @@
 // properties only for whoever may change the properties (the server checks
 // it again, rows.import). When every column is named like a property (a
 // CSV exported from Flowplan) nothing is asked: the import goes ahead.
+// A file of more than one batch (lib/import-batches.ts) shows how far the
+// import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
+// two batches.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/lib/import-batches";
 import { applyMapping, chooseTarget, importTargets, mappingNeeded, NEW_FIELD_TYPES, proposeMapping, type ColumnTarget, type ImportRows, type NewFieldType } from "@/lib/import-mapping";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
 import { Select } from "./select";
@@ -37,7 +42,8 @@ export default function ImportMapping({
   fields: Field[];
   // Whether new properties may be made (the person may change them).
   canCreate: boolean;
-  onImport: (mapped: MappedImport) => Promise<void>;
+  // `progress` reports each batch; `signal` asks to stop before the next.
+  onImport: (mapped: MappedImport, progress: (p: ImportProgress) => void, signal: AbortSignal) => Promise<void>;
   onClose: () => void;
   onError: (message: string) => void;
 }) {
@@ -46,15 +52,29 @@ export default function ImportMapping({
   const needed = mappingNeeded(named.columns, fields);
   const [mappings, setMappings] = useState(() => proposeMapping(named, fields, canCreate));
   const [busy, setBusy] = useState(false);
+  // A large file: how far it is, and whether cancel was asked for.
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const stop = useRef<AbortController | null>(null);
   const run = async (mapped: MappedImport) => {
     setBusy(true);
+    const controller = new AbortController();
+    stop.current = controller;
+    const large = mapped.rows.length > IMPORT_BATCH_ROWS;
+    if (large) setProgress({ done: 0, total: mapped.rows.length });
     try {
-      await onImport(mapped);
+      await onImport(mapped, large ? setProgress : () => {}, controller.signal);
       onClose();
     } catch (e) {
       onError((e as Error).message);
       setBusy(false);
+      setProgress(null);
+      setStopping(false);
     }
+  };
+  const cancel = () => {
+    setStopping(true);
+    stop.current?.abort();
   };
   // Every column has its property: nothing to ask (once, also when React
   // runs the effect twice).
@@ -65,6 +85,30 @@ export default function ImportMapping({
     void run(applyMapping(mappings, named, fields));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  if (progress) {
+    const count = (n: number) => n.toLocaleString(LOCALE_TAG);
+    return (
+      <Modal sheet open onClose={cancel} title={t("Import läuft", "Importing")}>
+        <div className="import-progress">
+          <progress max={progress.total || 1} value={progress.done} aria-label={t("Fortschritt des Imports", "Import progress")} />
+          <p role="status">
+            {t(`${count(progress.done)} von ${count(progress.total)} Datensätzen`, `${count(progress.done)} of ${count(progress.total)} records`)}
+          </p>
+          <p className="muted small">
+            {t(
+              "Der Import geht in Schritten zu je 5.000 Datensätzen. „Rückgängig“ gibt es dafür nicht: Den Stand vor dem Import findest du im Versionsverlauf der Datenbank.",
+              "The import goes in steps of 5,000 records. It cannot be undone with “Undo”: the state before the import is in the database's version history.",
+            )}
+          </p>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={cancel} disabled={stopping}>
+              {stopping ? t("Wird abgebrochen …", "Cancelling …") : t("Abbrechen", "Cancel")}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   if (!needed) return null;
   const typeNames: Record<NewFieldType, string> = {
     text: t("Text", "Text"),

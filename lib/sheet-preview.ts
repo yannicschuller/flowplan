@@ -12,9 +12,12 @@ import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { localUpload, uploadPath } from "./storage";
 import { SHEET_MAX_COLUMNS, SHEET_MAX_ROWS, SHEET_PREVIEW_LIMIT, sheetKindOf, type SheetPreview } from "./sheet-files";
-import { readXlsx } from "./sheet-xlsx";
+import { XLSX_LIMITS, readXlsx } from "./sheet-xlsx";
 // SheetJS only when a Numbers file is read.
-const readNumbers = async (bytes: Buffer, sheet: number) => (await import("./sheet-numbers")).readNumbers(bytes, sheet);
+const readNumbers = async (bytes: Buffer, sheet: number, rows: number) => {
+  const numbers = await import("./sheet-numbers");
+  return numbers.readNumbers(bytes, sheet, { ...numbers.NUMBERS_LIMITS, rows });
+};
 
 // The largest file the preview reads: FLOWPLAN_SHEET_PREVIEW_MB, default
 // 20 MB, at most 100 MB – the whole file is read into memory.
@@ -68,15 +71,17 @@ export function csvRows(text: string, limits = { rows: SHEET_MAX_ROWS, columns: 
   return { rows, columns, truncated, delimiter };
 }
 
-export async function readSheet(bytes: Buffer, name: string, sheet = 0): Promise<SheetPreview> {
+// `maxRows`: more rows than the preview's (the import into a database,
+// lib/sheet-database.ts importSheetCells).
+export async function readSheet(bytes: Buffer, name: string, sheet = 0, maxRows = SHEET_MAX_ROWS): Promise<SheetPreview> {
   const kind = sheetKindOf(name);
-  const limits = { rows: SHEET_MAX_ROWS, columns: SHEET_MAX_COLUMNS };
+  const limits = { rows: maxRows, columns: SHEET_MAX_COLUMNS };
   if (kind === "csv") {
     const { text, encoding } = csvText(bytes);
     return { kind, sheets: [""], sheet: 0, ...csvRows(text, limits), limits, encoding };
   }
-  if (kind === "xlsx") return { kind, ...(await readXlsx(bytes, sheet)), limits };
-  if (kind === "numbers") return { kind, ...(await readNumbers(bytes, sheet)), limits };
+  if (kind === "xlsx") return { kind, ...(await readXlsx(bytes, sheet, { ...XLSX_LIMITS, rows: maxRows })), limits };
+  if (kind === "numbers") return { kind, ...(await readNumbers(bytes, sheet, maxRows)), limits };
   throw notPreviewable(name);
 }
 const notPreviewable = (name: string) =>

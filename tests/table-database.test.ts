@@ -126,7 +126,9 @@ test("the first row names the properties, the first column is the title", () => 
   // Only a header (or nothing): properties without records.
   assert.deepEqual(tableToDatabase([cells("A", "B")]).rows, []);
   assert.equal(tableToDatabase([[]]).fields[0].name, "Spalte 1");
-  assert.equal(TABLE_DATABASE_LIMITS.rows, MAX_IMPORT_ROWS);
+  // A CSV in a ZIP may have more records than a document's table (it is
+  // written in short transactions).
+  assert.ok(TABLE_DATABASE_LIMITS.rows <= MAX_IMPORT_ROWS);
 });
 
 const schema = documentSchema();

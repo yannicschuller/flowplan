@@ -28,7 +28,7 @@ const { createSession, cookieName } = await import("../lib/auth");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const { bootstrap } = await import("../lib/api");
 const { writeZip, ARCHIVE_LIMIT } = await import("../lib/archive");
-const { importZip } = await import("../lib/zip-import");
+const { importZip, MAX_IMPORT_ROWS } = await import("../lib/zip-import");
 const { writeImport } = await import("../lib/importers/write");
 const { importRun, sweepAbandonedImports, IMPORT_RUN_STALE_MS } = await import("../lib/importers/batches");
 const { uploadsDir } = await import("../lib/storage");
@@ -298,15 +298,27 @@ test("a ZIP import that fails midway leaves no page, record or file of it behind
   const entries = new Map<string, Buffer>();
   for (let i = 0; i < 300; i++) entries.set(`Seiten/Seite ${i}.md`, Buffer.from(`# Seite ${i}\n\n![Bild](../bild.png)\n`));
   entries.set("bild.png", png);
-  entries.set("Zz Tabelle.csv", Buffer.from(["Name", ...Array.from({ length: 5001 }, (_, i) => `Eintrag ${i}`)].join("\n")));
+  entries.set("Zz Tabelle.csv", Buffer.from(["Name", ...Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => `Eintrag ${i}`)].join("\n")));
   const path = join(zips, "Kaputt.zip");
   writeFileSync(path, await writeZip(entries));
-  await assert.rejects(importZip(owner, wid, target, { path }), /Maximal 5000 Einträge/);
+  await assert.rejects(importZip(owner, wid, target, { path }), new RegExp(`Maximal ${MAX_IMPORT_ROWS} Einträge`));
   assert.equal(await pagesIn(target), before, "the pages made before the failure are gone");
   assert.equal(await runRecords(), 0);
   // The stored picture goes with its page (removed after the commit).
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(readdirSync(uploadsDir()).length, filesBefore);
+});
+
+test("a CSV of the ZIP with more than 5,000 records becomes one database with all of them", async () => {
+  const target = (await bootstrap(owner, wid)).spaces[0].id;
+  const entries = new Map<string, Buffer>();
+  entries.set("Bestellungen.csv", Buffer.from(["Name,Betrag", ...Array.from({ length: 12_000 }, (_, i) => `Bestellung ${i},${i}`)].join("\n")));
+  const path = join(zips, "Gross.zip");
+  writeFileSync(path, await writeZip(entries));
+  await importZip(owner, wid, target, { path });
+  const page = (await one<{ id: string }>("SELECT id FROM pages WHERE space_id=? AND title=? AND kind='database'", target, "Bestellungen"))!;
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE page_id=?", page.id))!.n), 12_000);
+  assert.equal(await runRecords(), 0);
 });
 
 test("writeImport that fails midway deletes what it made", async () => {
