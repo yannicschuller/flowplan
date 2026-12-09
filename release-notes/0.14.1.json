@@ -8,6 +8,12 @@
       "issues": [
         1010
       ]
+    },
+    {
+      "de": "Arbeitsbereich erstellen: Ein Name genügt weiterhin – oder du richtest ihn Schritt für Schritt ein: Der Zweck (Team, Projekt, Wissensbasis, Privat oder Leer) füllt Funktionen, Bereiche und Aussehen vor, dazu Einladungen per E-Mail oder Link, Symbol, Farbe und Bibliothek, mit einer Vorschau der Seitenleiste. Alles wird in einem Zug angelegt.",
+      "en": "Create workspace: a name is still enough – or set it up step by step: the purpose (team, project, knowledge base, personal or empty) fills in features, spaces and look, plus invitations by e-mail or link, icon, colour and library, with a preview of the sidebar. Everything is created in one go.",
+      "fr": "Créer un espace de travail : un nom suffit toujours – ou configurez-le étape par étape : l’objectif (équipe, projet, base de connaissances, personnel ou vide) préremplit les fonctions, les espaces et l’apparence, avec des invitations par e-mail ou par lien, l’icône, la couleur et la bibliothèque, et un aperçu de la barre latérale. Tout est créé d’un seul coup.",
+      "zh": "创建工作区：只填名称依然可以——也可以逐步设置：选择用途（团队、项目、知识库、个人或空白）后会预先填好功能、空间和外观，还可通过电子邮件或链接邀请成员，设置图标、颜色和书库模式，并实时预览侧边栏。所有内容一次性创建完成。"
     }
   ],
   "improvements": [

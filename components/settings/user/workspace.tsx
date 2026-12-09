@@ -88,6 +88,23 @@ export default function WorkspaceSection() {
         </SettingGroup>
       )}
       {owner && <InboundMailSettings workspaceId={boot.workspace.id} pages={boot.pages} onError={onError} />}
+      {/* Another workspace: the configurator of the workspace menu opens over the settings. */}
+      {boot.instance?.allowWorkspaceCreation !== false && (
+        <SettingGroup
+          id="new-workspace"
+          title={t("Weiterer Arbeitsbereich", "Another workspace")}
+          description={t(
+            "Ein eigener Arbeitsbereich mit Zweck, Funktionen, Bereichen, Mitgliedern und Aussehen – Schritt für Schritt, oder nur mit einem Namen.",
+            "A workspace of its own with purpose, features, spaces, members and look – step by step, or with just a name.",
+          )}
+        >
+          <SettingRow label={t("Arbeitsbereich erstellen", "Create workspace")}>
+            <button type="button" className="button" onClick={() => window.dispatchEvent(new CustomEvent("flowplan:create-workspace"))}>
+              {t("Arbeitsbereich erstellen …", "Create workspace …")}
+            </button>
+          </SettingRow>
+        </SettingGroup>
+      )}
       <WorkspaceLifecycle key={boot.workspace.id} boot={boot} onExit={onWorkspaceExit} />
     </>
   );

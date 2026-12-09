@@ -175,6 +175,7 @@ import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
 import { cleanRequired } from "./field-required";
 import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
+import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
 import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./record-layout";
 import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
 import {
@@ -346,7 +347,7 @@ import { noteDangerousHtml } from "./security-events";
 import { deleteGroup, groupUsage, renameGroup, spaceAccess } from "./workspace-groups";
 import { HttpError, acceptInvite, acceptPendingInvites, inviteToken, type Invite } from "./auth";
 import { chosenInviteGroups } from "./invite-groups";
-import { createInviteLink, revokeInviteLink } from "./invite-links";
+import { createInviteLink, inviteLinksEnabled, revokeInviteLink } from "./invite-links";
 import { documentRevision } from "./document-revision";
 import { upgradePageChips } from "./page-chip-upgrade";
 import {
@@ -643,6 +644,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // instance (#386): diagrams stay as pictures, the editor does not open.
       drawio: (await moduleOffIn("drawio", workspace.id)) ? null : drawioServerConfig(),
       mail: !!mailConfig(),
+      // Invitation links (#320): for the configurator of a new workspace.
+      inviteLinks: await inviteLinksEnabled(),
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1084,6 +1087,10 @@ export async function command(
   // An Idempotency-Key, reserved and answered in the action's transaction
   // (lib/idempotency.ts idempotencyHook).
   keyed?: TransactionHook,
+  // Inside another command's transaction (withinTransaction): its work for
+  // after the commit goes to the outer command's list instead of running
+  // before the commit (lib/workspace-setup.ts).
+  deferred?: (() => unknown)[],
 ): Promise<unknown> {
   // Time per action and the CPU of live sync for the monitoring
   // (lib/metrics.ts, lib/server-metrics.ts): two counters, no I/O.
@@ -1096,7 +1103,7 @@ export async function command(
     upstream = false;
   try {
     // Permission lookups are remembered until the next write (lib/read-memo.ts).
-    return await withReadMemo(async () => await runCommand(user, input, withinTransaction, keyed));
+    return await withReadMemo(async () => await runCommand(user, input, withinTransaction, keyed, deferred));
   } catch (error) {
     failed = !(error instanceof HttpError) || error.status >= 500;
     // A failing third-party service is not the command's error (#514).
@@ -1139,6 +1146,7 @@ async function runCommand(
   input: unknown,
   withinTransaction: boolean,
   keyed: TransactionHook | undefined,
+  deferred?: (() => unknown)[],
 ): Promise<unknown> {
   const base = z.object({ action: str }).passthrough().parse(input);
   const action = base.action;
@@ -1253,6 +1261,24 @@ async function runCommand(
             "Neue Arbeitsbereiche legen auf dieser Instanz nur Admins an.",
           );
         await assertMayCreateWorkspace(user);
+        // With the configurator's settings (lib/workspace-setup.ts): checked
+        // before anything is made, applied in this transaction – a failing
+        // step takes the new workspace back with it.
+        if (b.setup !== undefined && b.setup !== null) {
+          const setup = workspaceSetupSchema.parse(b.setup);
+          const name = str.parse(b.name);
+          const made = await applyWorkspaceSetup(
+            {
+              create: () => createWorkspaceInner(user.id, name),
+              firstSpace: async (workspaceId) => (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", workspaceId))!.id,
+              run: (body) => command(user, body, true, undefined, afterCommit),
+            },
+            setup,
+          );
+          await audit(user.id, "workspace.setup", made.id, setupSummary(setup));
+          result = made;
+          break;
+        }
         result = { id: await createWorkspaceInner(user.id, str.parse(b.name)) };
         break;
       case "admin.settings": {
@@ -5352,6 +5378,10 @@ async function runCommand(
     await gettingStartedAfterCommand(user, action, b, result);
   } catch (error) {
     console.error("Checkliste „Erste Schritte“ nicht aktualisiert", error);
+  }
+  if (deferred && withinTransaction) {
+    deferred.push(...afterCommit);
+    return result;
   }
   for (const task of afterCommit)
     try {
