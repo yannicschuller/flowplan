@@ -139,6 +139,33 @@ export function createPalmGuard({ within = PALM_MS }: { within?: number } = {}) 
   };
 }
 
+// Two fingers scrolling a surface that holds the page still (a drawing
+// block being drawn on, #441): the centre of the touches that are not the
+// hand (createPalmGuard), from one touchmove to the next. Fewer than two
+// such fingers, or other fingers than before, start over.
+type PanTouch = { identifier: number; clientX: number; clientY: number };
+export function createTwoFingerPan() {
+  let last: { ids: string; x: number; y: number } | null = null;
+  return {
+    // How far the fingers moved since the last call (screen pixels; the
+    // page scrolls the other way), or null.
+    move(touches: ArrayLike<PanTouch>, isHand: (identifier: number) => boolean): { dx: number; dy: number } | null {
+      const fingers = Array.from(touches).filter((touch) => !isHand(touch.identifier));
+      if (fingers.length < 2) return (last = null);
+      const ids = fingers
+        .map((touch) => touch.identifier)
+        .sort((a, b) => a - b)
+        .join(" ");
+      const x = fingers.reduce((sum, touch) => sum + touch.clientX, 0) / fingers.length;
+      const y = fingers.reduce((sum, touch) => sum + touch.clientY, 0) / fingers.length;
+      const moved = last?.ids === ids ? { dx: x - last.x, dy: y - last.y } : null;
+      last = { ids, x, y };
+      return moved;
+    },
+    reset: () => void (last = null),
+  };
+}
+
 // ---- Pressure ----
 
 // The pressures of a stroke, one per point (0–1, two decimals; 0.5 for pens

@@ -26111,6 +26111,7 @@ h3 .block-reactions {
   touch-action: pan-x pan-y pinch-zoom;
 }
 .ink-layer[data-editing][data-fingers="draw"],
+.ink-layer[data-editing][data-fingers="hold"],
 .ink-layer[data-editing].is-pen-near {
   touch-action: none;
 }
@@ -40697,6 +40698,13 @@ label.ws-search input {
 .ink-block.is-active {
   border-color: var(--blue);
   box-shadow: 0 0 0 3px var(--blue-light);
+}
+/* Being drawn on, no touch on any part of the block – surface, frame,
+   toolbar – scrolls the page (draw-block-editor.tsx); two fingers on the
+   surface scroll it from script. Panning menus inside keep theirs (a
+   scroller re-enables panning for its content). */
+.ink-block.is-active {
+  touch-action: none;
 }
 .ink-block-surface {
   position: relative;

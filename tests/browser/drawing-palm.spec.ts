@@ -4,7 +4,9 @@ import { test, expect, type CDPSession, type Locator, type Page } from "@playwri
 // - palm rejection: the hand resting on the block while the pen draws
 //   neither draws nor scrolls the page – also once the pen is lifted for a
 //   moment and the hand slides on (lib/stylus.ts createPalmGuard), and when
-//   the hand was there before the pen; a finger with the pen away scrolls;
+//   the hand was there before the pen; with the pen away a single finger
+//   scrolls nothing either (an Android tablet reports the hand as small as
+//   a fingertip), two fingers do;
 // - a block inserted at the end of a long page comes into view with its
 //   toolbar, also when the window grows as the on-screen keyboard goes, and
 //   the page can be scrolled (two fingers while drawing, one after Done).
@@ -98,7 +100,7 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
   }
   // The pen down (and pen-only drawing on now): the surface takes no touch gesture.
   await expect(layer).toHaveClass(/is-pen-near/);
-  await expect(layer).toHaveAttribute("data-fingers", "scroll");
+  await expect(layer).toHaveAttribute("data-fingers", "hold");
   const end = first[first.length - 1];
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: end.x, y: end.y, clickCount: 1, ...pen });
   // Lifted for longer than the palm window: the hand slides on (to the next line).
@@ -164,10 +166,13 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
   expect(await scrollTop()).toBe(before);
   await expect(strokes(block)).toHaveCount(3);
 
-  // 3. With the pen away, a fingertip on the block scrolls the page (and draws nothing).
+  // 3. With the pen away, a fingertip on the block does not scroll the
+  // page (it may be the hand); two fingers do. Neither draws.
   await page.waitForTimeout(PALM_MS * 2);
   await expect(layer).not.toHaveClass(/is-pen-near/);
   await swipe(cdp, page, box.x + box.width / 2, box.y + box.height - 20, box.y + 20);
+  expect(await scrollTop()).toBe(before);
+  await swipe(cdp, page, box.x + box.width / 3, box.y + box.height - 20, box.y + 20, 2);
   await expect.poll(scrollTop).toBeGreaterThan(before);
   await expect(strokes(block)).toHaveCount(3);
   expect(errors).toEqual([]);

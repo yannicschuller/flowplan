@@ -10,10 +10,10 @@
 // resting hand from the rest of the app until Done (#311). Beside
 // "Zeichnen", a "…" menu deletes, duplicates and moves the block – the
 // block handle is out of reach on a tablet (#322). A new block comes into
-// view with its toolbar (#440); while fingers draw, two of them scroll the
-// page. The palm resting on the block while the pen draws neither draws nor
-// scrolls (ink-layer.tsx, lib/stylus.ts, #441). Loaded with the first
-// block.
+// view with its toolbar (#440). While drawing, no touch on the block
+// scrolls the page – not the palm resting on it while the pen draws (#441),
+// not a finger, not on its toolbar or frame; two fingers on the surface do
+// (ink-layer.tsx holdPage). Loaded with the first block.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NodeViewProps } from "@tiptap/react";
@@ -34,6 +34,7 @@ import { useEditorEditable } from "../editor-editable";
 import { surfaceUrl, useSurfaceSync } from "./use-surface-sync";
 import { convertSelection } from "./convert";
 import { InkTouchShield } from "./touch-shield";
+import { scrollerOf, scrollPageBy } from "./page-scroll";
 import { PaperSvg } from "../notebook/paper";
 import { STROKE_ERASER_RADIUS } from "@/lib/ink/eraser";
 import { emptyInk, parseInk, type InkDoc } from "@/lib/ink/model";
@@ -55,15 +56,6 @@ function releaseText(text: HTMLElement) {
   if (selection?.rangeCount && text.contains(selection.anchorNode)) selection.removeAllRanges();
 }
 const onInkUi = (target: EventTarget | null) => !!(target as Element | null)?.closest?.(".ink-ui");
-// What scrolls the block: the document's pane (.main-scroll), a dialog, or
-// the document itself.
-function scrollerOf(el: HTMLElement | null): HTMLElement {
-  for (let at = el?.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
-  }
-  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
-}
 // The block and its toolbar (above it while drawing) into view (#440): the
 // part of the screen the person sees, inside the scrolling pane, without
 // the bars, the on-screen keyboard and the safe areas (popoverArea).
@@ -84,7 +76,7 @@ function revealBlock(block: HTMLElement) {
     area.bottom = Math.min(area.bottom, pane.bottom);
   }
   const by = revealOffset(box, area);
-  if (by) scroller.scrollBy({ top: by, behavior: "instant" });
+  scrollPageBy(scroller, by);
 }
 // How long a new block keeps coming into view: the on-screen keyboard goes
 // with the text's focus and the window grows a moment later (the Android
@@ -299,6 +291,21 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
       surface.removeEventListener("pointerdown", pointer);
     };
   }, [writable, loaded, active]);
+  // No part of the block being drawn on scrolls the page under a touch:
+  // besides touch-action (app/globals.css), its drags are cancelled –
+  // also those of a touch that began before drawing did, whose
+  // touch-action was taken at its start. Not passive (React's are);
+  // taps stay. Menus that scroll inside keep their drags.
+  useEffect(() => {
+    const block = root.current;
+    if (!block || !writable || !active) return;
+    const move = (event: TouchEvent) => {
+      if (!event.cancelable || (event.target as Element | null)?.closest?.(".ink-menu, .fp-select-list")) return;
+      event.preventDefault();
+    };
+    block.addEventListener("touchmove", move, { passive: false });
+    return () => block.removeEventListener("touchmove", move);
+  }, [writable, active]);
   // The hovering Pencil (#315): its controls light up under it, pen taps on
   // them feed no Scribble, and a dot shows where it would draw.
   const activeRef = useRef(active);
@@ -356,9 +363,12 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .ink-shield, .fp-select-list")) return;
-      // The block flung out of sight: the shield lets touches through to
-      // scroll back to it (#322), and drawing goes on until Done.
-      if (event.pointerType !== "mouse" && document.querySelector(".ink-shield.is-away")) return;
+      // Shielded, a pen or a touch never ends drawing – only Done or
+      // Escape do: not on the strip the shield leaves open around the block
+      // for its focus ring, where a resting hand's edge lands (#441), and
+      // not with the block flung out of sight, where the shield lets touches
+      // through to scroll back to it (#322).
+      if (event.pointerType !== "mouse" && document.querySelector(".ink-shield")) return;
       finishRef.current();
     };
     // Escape ends drawing once nothing inside wants it (a selection, a menu).
@@ -586,9 +596,10 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
             editor={ink}
             editing={writable && active}
             fingersScroll={!active}
-            // Fingers drawing (no pen yet): two of them scroll the page,
-            // also while the shield holds the rest of it (#440).
-            onPan={active ? (_dx, dy) => scrollerOf(root.current).scrollBy({ top: dy, behavior: "instant" }) : undefined}
+            holdPage={writable && active}
+            // Two fingers scroll the page, also while the shield holds the
+            // rest of it (#440).
+            onPan={active ? (_dx, dy) => scrollPageBy(scrollerOf(root.current), dy) : undefined}
             onConvert={writable && canRecognize ? () => void convert() : undefined}
             aiPageId={writable ? pageId : undefined}
             label={t("Handschrift", "Handwriting")}
