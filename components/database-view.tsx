@@ -71,7 +71,7 @@ import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleVi
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneLayoutSwitch, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
 import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
@@ -4533,8 +4533,21 @@ function DatabaseViewBody({
     if (!f || isEmptyValue(value, f.type)) return null;
     return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
   };
+  // The round "+" of table views on phones, as cards or the table (#1013).
+  function phoneQuickAdd() {
+    if (!editable || phoneLocked || selection.size > 0) return null;
+    const quick = quickAddFields(view, phoneTitleFirst, hiddenFields, phoneReadOnly, data.database.settings);
+    return (
+      <PhoneQuickAdd
+        titleName={fields[0]?.name || t("Titel", "Title")}
+        fields={quick.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
+        editor={phoneQuickEditor}
+        preview={phoneQuickPreview}
+        onSave={(title, values) => createRow(quickAddCells(fields, title, values), false)}
+      />
+    );
+  }
   function phoneList() {
-    const quick = editable && !phoneLocked ? quickAddFields(view, phoneTitleFirst, hiddenFields, phoneReadOnly, data.database.settings) : [];
     const groupedCards = grouped && !treeParent;
     const all = groupedCards ? [] : viewOrder();
     return (
@@ -4589,15 +4602,7 @@ function DatabaseViewBody({
               {all.length > rowLimit && <MoreRows auto remaining={all.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />}
             </>
           )}
-        {editable && !phoneLocked && selection.size === 0 && (
-          <PhoneQuickAdd
-            titleName={fields[0]?.name || t("Titel", "Title")}
-            fields={quick.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
-            editor={phoneQuickEditor}
-            preview={phoneQuickPreview}
-            onSave={(title, values) => createRow(quickAddCells(fields, title, values), false)}
-          />
-        )}
+        {phoneQuickAdd()}
         {selection.size > 0 && (
           <PhoneSelectBar
             count={selection.size}
@@ -4669,8 +4674,9 @@ function DatabaseViewBody({
           {editable && (
             <>
               <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
-              {/* Phones with cards: the round "+" (quick add) instead. */}
-              {!phoneCards && (
+              {/* Table views on phones, as cards or the table: the round
+                  "+" (quick add) instead. */}
+              {!phoneTableView && (
                 <button
                   className="button primary compact"
                   onClick={() => createRow()}
@@ -4730,7 +4736,8 @@ function DatabaseViewBody({
         query={query}
         onQuery={setQuery}
         onConfigure={() => setConfig(true)}
-        onTable={() => setPhoneTable(view.id, true)}
+        table={!phoneCards}
+        onTable={(table) => setPhoneTable(view.id, table)}
         onReset={
           viewEditable
             ? {
@@ -4849,9 +4856,10 @@ function DatabaseViewBody({
           <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
         </div>
       )}
-      {phoneCards && phoneTools()}
-      {phoneTableView && !phoneCards && <PhoneLayoutSwitch table onChange={(table) => setPhoneTable(view.id, table)} />}
-      {!compact && !phoneCards && (<>
+      {/* Phones (#992, #1013): the same view chips and tools for the cards
+          and the real table. */}
+      {phoneTableView && phoneTools()}
+      {!compact && !phoneTableView && (<>
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
@@ -5109,6 +5117,7 @@ function DatabaseViewBody({
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
       {phoneCards && phoneList()}
+      {phoneTableView && !phoneCards && phoneQuickAdd()}
       {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"

@@ -12,6 +12,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowRight,
   CalendarBlank,
+  Cards,
   CaretDown,
   CaretLeft,
   CaretRight,
@@ -89,23 +90,6 @@ export function usePhoneTables() {
     for (const listener of tableListeners) listener();
   }, []);
   return [views, setTable] as const;
-}
-
-/** "Karten | Tabelle": which presentation a table view has on this phone. */
-export function PhoneLayoutSwitch({ table, onChange }: { table: boolean; onChange: (table: boolean) => void }) {
-  const t = useT();
-  return (
-    <div className="phone-layout-switch" role="group" aria-label={t("Darstellung auf dem Handy", "Layout on the phone")}>
-      <button type="button" aria-pressed={!table} onClick={() => onChange(false)}>
-        <Rows size={15} aria-hidden />
-        {t("Karten", "Cards")}
-      </button>
-      <button type="button" aria-pressed={table} onClick={() => onChange(true)}>
-        <Table size={15} aria-hidden />
-        {t("Tabelle", "Table")}
-      </button>
-    </div>
-  );
 }
 
 // ---- Folded groups per person ----
@@ -198,7 +182,7 @@ export function PhoneFieldsSetting({
                   onChange={(e) => onChange(e.target.checked ? [...list, f.id].slice(0, max) : list.filter((id) => id !== f.id))}
                 />
                 {f.icon}
-                {f.name}
+                <span>{f.name}</span>
               </label>
             </li>
           );
@@ -569,8 +553,9 @@ export type PhoneSheet = "search" | "filter" | "sort" | "group" | null;
 
 /**
  * The views as chips, then a row with search, filter, sort and group (each
- * a bottom sheet), the switch to the table and the view settings; below
- * them the active filters as chips that remove themselves.
+ * a bottom sheet), the switch between the cards and the table and the
+ * view settings; below them the active filters as chips that remove
+ * themselves. The cards and the table show the same (#1013).
  */
 export function PhoneTools({
   views,
@@ -586,6 +571,7 @@ export function PhoneTools({
   query,
   onQuery,
   onConfigure,
+  table,
   onTable,
   onReset,
   extra,
@@ -604,7 +590,10 @@ export function PhoneTools({
   query: string;
   onQuery: (query: string) => void;
   onConfigure: () => void;
-  onTable: () => void;
+  // Cards or the real table (#1013): the same tools in both, and one
+  // button in their row that switches to the other.
+  table: boolean;
+  onTable: (table: boolean) => void;
   // "Zurücksetzen" at the foot of the sort and group sheets (the filter
   // sheet has its own, components/database-toolbar.tsx).
   onReset?: { sort?: () => void; group?: () => void };
@@ -656,8 +645,14 @@ export function PhoneTools({
         {tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
         {tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
         <span className="phone-tool-gap" />
-        <button type="button" className="icon-button phone-tool-icon" aria-label={t("Als Tabelle zeigen", "Show as a table")} title={t("Tabelle", "Table")} onClick={onTable}>
-          <Table size={18} />
+        <button
+          type="button"
+          className="icon-button phone-tool-icon"
+          aria-label={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
+          title={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
+          onClick={() => onTable(!table)}
+        >
+          {table ? <Cards size={18} /> : <Table size={18} />}
         </button>
         <button type="button" className="icon-button phone-tool-icon" aria-label={t("Ansicht und Eigenschaften", "View and properties")} title={t("Ansicht und Eigenschaften", "View and properties")} onClick={onConfigure}>
           <SlidersHorizontal size={18} />

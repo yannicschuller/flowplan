@@ -234,7 +234,6 @@ label.hit-check {
       .hit-check,
       .home-customize,
       .inline-comment-tools > .button,
-      .phone-layout-switch > button,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     )::after {
@@ -246,7 +245,6 @@ label.hit-check {
       .hit-check,
       .home-customize,
       .inline-comment-tools > .button,
-      .phone-layout-switch > button,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     ) {
