@@ -520,7 +520,10 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
 
 // ---- Administration → KI ----
 
-export function AdminAi({ onError, onChange }: { onError: (message: string) => void; onChange?: () => void }) {
+// `part`: Administration → KI shows the provider and access (the default)
+// and the prices (tab "Kontingente & Preise") in separate tabs; each part
+// saves the whole settings with its own changes.
+export function AdminAi({ onError, onChange, part = "provider" }: { onError: (message: string) => void; onChange?: () => void; part?: "provider" | "prices" }) {
   const t = useT();
   const [view, setView] = useState<AdminView | null>(null),
     [draft, setDraft] = useState<InstanceAi | null>(null),
@@ -569,7 +572,7 @@ export function AdminAi({ onError, onChange }: { onError: (message: string) => v
     <form
       key={formKey}
       className="ai-admin"
-      id="ai-admin"
+      id={part === "provider" ? "ai-admin" : undefined}
       aria-label={t("KI-Einstellungen der Instanz", "AI settings of the instance")}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -587,200 +590,206 @@ export function AdminAi({ onError, onChange }: { onError: (message: string) => v
         }
       }}
     >
-      <AdminStatus items={items} action={saved.enabled && !saved.provider && !saved.userProviders ? <FixLink href="#settings/instance/ai/ai-provider">{t("Anbieter einrichten", "Set up provider")}</FixLink> : undefined}>
-        {saved.enabled
-          ? saved.provider?.kind === "ollama"
-            ? t("Texte bleiben auf deinem Server.", "Text stays on your server.")
-            : saved.provider
-              ? t("Texte gehen an den Anbieter im Internet.", "Text goes to the provider on the internet.")
-              : saved.userProviders
-                ? t("Personen nutzen nur eigene Anbieter.", "People only use their own providers.")
-                : t("Ohne Anbieter gibt es keine KI-Funktionen.", "Without a provider there are no AI features.")
-          : saved.device !== false
-            ? t("Keine KI über den Server. In den Apps auf Apple-Geräten laufen leichte KI-Aktionen auf dem Gerät (unten abschaltbar).", "No AI through the server. In the apps on Apple devices light AI actions run on the device (can be switched off below).")
-            : t("Nirgends gibt es KI-Funktionen.", "There are no AI features anywhere.")}
-      </AdminStatus>
-      <SettingGroup
-        id="ai-switch"
-        title={t("Künstliche Intelligenz", "Artificial intelligence")}
-        description={t(
-          "Ausgeschaltet gibt es keine KI über den Server (die KI auf Apple-Geräten hat ihren eigenen Schalter, unten). Eingeschaltet gehen Texte, mit denen jemand eine KI-Funktion nutzt, an den gewählten Anbieter. Mit Ollama bleibt alles auf deinem Server.",
-          "When off, there is no AI through the server (AI on Apple devices has its own switch, below). When on, text someone uses an AI feature with goes to the chosen provider. With Ollama everything stays on your server.",
-        )}
-      >
-        <SwitchRow label={t("KI einschalten", "Turn on AI")} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
-      </SettingGroup>
-
-      <SettingGroup
-        id="ai-device"
-        title={t("KI auf dem Gerät (Apple)", "On-device AI (Apple)")}
-        description={t(
-          "Optional und standardmäßig erlaubt: In den Flowplan-Apps für iPhone, iPad und Mac mit Apple Intelligence laufen der Schreibassistent und Zusammenfassungen offener Seiten auf dem Gerät – ohne Anbieter, der Text verlässt das Gerät nicht. Jede Person kann es für sich ausschalten; für die KI gesperrte Seiten und Bereiche bleiben gesperrt, die Schalter der Funktionen und „Wer darf KI nutzen“ gelten auch hier. Ausgeschaltet fragt Flowplan die Geräte nie.",
-          "Optional and allowed by default: in the Flowplan apps for iPhone, iPad and Mac with Apple Intelligence the writing assistant and summaries of open pages run on the device – no provider, the text does not leave the device. Everyone can switch it off for themselves; pages and spaces closed to the AI stay closed, the feature switches and “Who may use AI” apply here too. When off, Flowplan never asks the devices.",
-        )}
-      >
-        <SwitchRow label={t("KI auf Apple-Geräten erlauben", "Allow AI on Apple devices")} checked={draft.device !== false} onChange={(device) => set({ device })} />
-      </SettingGroup>
-
-      <SettingGroup
-        id="ai-provider"
-        title={t("Anbieter der Instanz", "Instance provider")}
-        description={
-          provider
-            ? local
-              ? t("Ollama: Texte verlassen den Server nicht (sofern Ollama im eigenen Netz läuft).", "Ollama: text does not leave the server (as long as Ollama runs in your own network).")
-              : t("Texte gehen an diesen Anbieter im Internet. Prüfe dessen Datenschutz- und Aufbewahrungsregeln.", "Text goes to this provider on the internet. Check its privacy and retention terms.")
-            : t("Ohne Anbieter der Instanz nutzen Personen nur eigene Anbieter (falls erlaubt).", "Without an instance provider people only use their own providers (if allowed).")
-        }
-        actions={
-          provider ? (
-            <button type="button" className="button compact" onClick={() => set({ provider: null })}>
-              {t("Kein Anbieter", "No provider")}
-            </button>
-          ) : (
-            <button type="button" className="button compact" onClick={() => set({ provider: blankProvider("ollama") })}>
-              {t("Anbieter einrichten", "Set up provider")}
-            </button>
-          )
-        }
-      >
-        {provider && (
-          <>
-            <ProviderFields
-              idPrefix="ai-admin"
-              value={provider}
-              saved={view.settings.provider}
-              keyInfo={view.key}
-              keyChange={keyChange}
-              onChange={(next) => set({ provider: next })}
-              onKeyChange={setKeyChange}
-              own={false}
-              modelsUrl="/api/ai/admin/models"
-            />
-            <SettingRow label={t("Verbindung", "Connection")} description={t("Prüft Adresse, Schlüssel und Modell mit einer kurzen Anfrage.", "Checks address, key and model with a short request.")}>
-              <TestButton url="/api/ai/admin/test" disabled={dirty || !view.settings.provider} onError={onError} />
-            </SettingRow>
-            {provider.kind === "ollama" && view.settings.provider?.kind === "ollama" && !dirty && (
-              <OllamaModels onPick={(model) => set({ provider: { ...provider, model } })} onError={onError} />
+      {part === "provider" && (
+        <>
+          <AdminStatus items={items} action={saved.enabled && !saved.provider && !saved.userProviders ? <FixLink href="#settings/instance/ai/ai-provider">{t("Anbieter einrichten", "Set up provider")}</FixLink> : undefined}>
+            {saved.enabled
+              ? saved.provider?.kind === "ollama"
+                ? t("Texte bleiben auf deinem Server.", "Text stays on your server.")
+                : saved.provider
+                  ? t("Texte gehen an den Anbieter im Internet.", "Text goes to the provider on the internet.")
+                  : saved.userProviders
+                    ? t("Personen nutzen nur eigene Anbieter.", "People only use their own providers.")
+                    : t("Ohne Anbieter gibt es keine KI-Funktionen.", "Without a provider there are no AI features.")
+              : saved.device !== false
+                ? t("Keine KI über den Server. In den Apps auf Apple-Geräten laufen leichte KI-Aktionen auf dem Gerät (unten abschaltbar).", "No AI through the server. In the apps on Apple devices light AI actions run on the device (can be switched off below).")
+                : t("Nirgends gibt es KI-Funktionen.", "There are no AI features anywhere.")}
+          </AdminStatus>
+          <SettingGroup
+            id="ai-switch"
+            title={t("Künstliche Intelligenz", "Artificial intelligence")}
+            description={t(
+              "Ausgeschaltet gibt es keine KI über den Server (die KI auf Apple-Geräten hat ihren eigenen Schalter, unten). Eingeschaltet gehen Texte, mit denen jemand eine KI-Funktion nutzt, an den gewählten Anbieter. Mit Ollama bleibt alles auf deinem Server.",
+              "When off, there is no AI through the server (AI on Apple devices has its own switch, below). When on, text someone uses an AI feature with goes to the chosen provider. With Ollama everything stays on your server.",
             )}
-          </>
-        )}
-        {view.env.provider && (
-          <SettingRow
-            label={t("Aus der Umgebung", "From the environment")}
-            description={t("FLOWPLAN_AI_PROVIDER / OLLAMA_URL geben die Voreinstellung vor; gespeicherte Werte haben Vorrang. Ein Schlüssel aus FLOWPLAN_AI_API_KEY gilt nur für genau diesen Anbieter und diese Adresse.", "FLOWPLAN_AI_PROVIDER / OLLAMA_URL set the defaults; saved values take precedence. A key from FLOWPLAN_AI_API_KEY only applies to exactly this provider and address.")}
           >
-            <span className="setting-value">
-              {t(AI_PROVIDER_NAMES[view.env.provider.kind], AI_PROVIDER_NAMES_EN[view.env.provider.kind])} · {view.env.provider.baseUrl}
-            </span>
-          </SettingRow>
-        )}
-      </SettingGroup>
+            <SwitchRow label={t("KI einschalten", "Turn on AI")} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
+          </SettingGroup>
 
-      <SettingGroup id="ai-who" title={t("Wer KI nutzen darf", "Who may use AI")}>
-        <SettingRow
-          id="ai-access"
-          label={t("Personen", "People")}
-          description={
-            <>
-              {t("„Ausgewählte“: pro Person freischalten unter", "“Selected”: enable per person under")} <a href="#settings/instance/users">{t("Benutzer", "Users")}</a>.
-            </>
-          }
-        >
-          <Select id="ai-access" value={draft.access} onChange={(e) => set({ access: e.target.value as InstanceAi["access"] })}>
-            <option value="everyone">{t("Alle", "Everyone")}</option>
-            <option value="selected">{t("Ausgewählte Personen", "Selected people")}</option>
-          </Select>
-        </SettingRow>
-        <SwitchRow
-          label={t("Auch Gäste", "Guests too")}
-          description={t("Gäste sehen nur, was mit ihnen geteilt ist. Ausgeschaltet haben sie keine KI-Funktionen.", "Guests only see what is shared with them. When off, they have no AI features.")}
-          checked={draft.guests}
-          onChange={(guests) => set({ guests })}
-        />
-        <SwitchRow
-          label={t("Nutzer dürfen eigene Anbieter/Schlüssel hinterlegen", "People may add their own provider/key")}
-          description={t("Unabhängig vom Anbieter der Instanz: Personen nutzen dann auch ihr eigenes Konto bei einem Anbieter. Eigene Anbieter erreichen nur öffentliche https-Adressen.", "Independent of the instance provider: people can use their own account with a provider. Own providers only reach public https addresses.")}
-          checked={draft.userProviders}
-          onChange={(userProviders) => set({ userProviders })}
-        />
-        <SwitchRow
-          label={t("API-Tokens mit „KI und Transkription“", "API tokens with “AI and transcription”")}
-          description={t(
-            "Tokens, bei deren Erstellung diese Berechtigung gewählt wurde, dürfen KI-Funktionen, Transkription und Besprechungsnotizen nutzen – mit denselben Grenzen wie die Oberfläche. Ausgeschaltet gilt die Berechtigung bei keinem Token.",
-            "Tokens created with this permission may use AI features, transcription and meeting notes – with the same limits as the interface. When off, no token gets this permission.",
-          )}
-          checked={draft.tokens !== false}
-          onChange={(tokens) => set({ tokens })}
-        />
-      </SettingGroup>
-
-      <SettingGroup id="ai-allowed" title={t("Funktionen", "Features")} description={t("Jede Funktion lässt sich einzeln erlauben. Personen können erlaubte Funktionen für sich ausschalten.", "Each feature can be allowed separately. People can switch allowed features off for themselves.")}>
-        {AI_FEATURES.map((f) => (
-          <SwitchRow
-            key={f.id}
-            label={t(f.label[0], f.label[1])}
-            description={t(f.description[0], f.description[1])}
-            checked={draft.features[f.id] !== false}
-            onChange={(on) => set({ features: { ...draft.features, [f.id]: on } })}
-          />
-        ))}
-      </SettingGroup>
-      <SettingGroup
-        id="ai-semantic"
-        title={t("Suche nach Bedeutung", "Semantic search")}
-        description={t(
-          "Für „KI fragen“: Inhalte werden zusätzlich mit dem Embedding-Modell des Instanz-Anbieters als Vektoren gespeichert, damit Fragen auch ohne gleiche Wörter passende Stellen finden. Journale mit PIN, für die KI gesperrte Seiten und Bereiche sowie der Papierkorb werden nie eingebettet; persönliche KI-Regeln und Berechtigungen gelten bei jeder Frage. Speicherbedarf: 4 Byte je Dimension und Abschnitt (768 Dimensionen ≈ 3 KB je Abschnitt von bis zu ~900 Zeichen, etwa das 3- bis 4-Fache des Textes).",
-          "For “Ask AI”: content is also stored as vectors with the instance provider's embedding model, so questions find matching passages without the same words. Journals with a PIN, pages and spaces closed to the AI and the trash are never embedded; personal AI rules and permissions apply to every question. Storage: 4 bytes per dimension and chunk (768 dimensions ≈ 3 KB per chunk of up to ~900 characters, roughly 3–4 times the text).",
-        )}
-      >
-        <SwitchRow
-          label={t("Suche nach Bedeutung einschalten", "Turn on semantic search")}
-          description={
-            !provider?.embeddingModel?.trim() || provider.kind === "anthropic"
-              ? t("Braucht ein Embedding-Modell beim Anbieter der Instanz (z. B. nomic-embed-text bei Ollama). Anthropic bietet keines.", "Needs an embedding model at the instance provider (e.g. nomic-embed-text with Ollama). Anthropic has none.")
-              : t(`Mit ${provider.embeddingModel}. Ausschalten löscht alle gespeicherten Vektoren.`, `With ${provider.embeddingModel}. Turning it off deletes all stored vectors.`)
-          }
-          checked={!!draft.semanticSearch}
-          onChange={(semanticSearch) => set({ semanticSearch })}
-        />
-        {view.semantic && (view.semantic.active || view.semantic.chunks > 0) && (
-          <SettingRow label={t("Gespeichert", "Stored")}>
-            <span className="setting-value">
-              {view.semantic.pending
-                ? t(
-                    `${view.semantic.chunks} Abschnitte aus ${view.semantic.sources} Seiten und Einträgen · ${mb(view.semantic.bytes)} MB · ${view.semantic.pending} warten`,
-                    `${view.semantic.chunks} chunks from ${view.semantic.sources} pages and records · ${mb(view.semantic.bytes)} MB · ${view.semantic.pending} waiting`,
-                  )
-                : t(
-                    `${view.semantic.chunks} Abschnitte aus ${view.semantic.sources} Seiten und Einträgen · ${mb(view.semantic.bytes)} MB`,
-                    `${view.semantic.chunks} chunks from ${view.semantic.sources} pages and records · ${mb(view.semantic.bytes)} MB`,
-                  )}
-            </span>
-          </SettingRow>
-        )}
-      </SettingGroup>
-      <SettingGroup
-        id="ai-prices"
-        title={t("Preise für die Kostenschätzung", "Prices for the cost estimate")}
-        description={t(
-          "Trag für jedes Modell ein, was dein Anbieter je eine Million Tokens berechnet. Die KI-Statistik schätzt damit die Kosten; ohne Preis zeigt sie nur Tokens. Flowplan lädt keine Preisliste.",
-          "Enter for each model what your provider charges per million tokens. The AI statistics estimate the costs with it; without a price they show tokens only. Flowplan fetches no price list.",
-        )}
-      >
-        <PriceRows prices={draft.prices || []} currency={draft.currency || "EUR"} model={provider?.model} onChange={(prices, currency) => set({ prices, currency })} />
-      </SettingGroup>
-      <p className="muted ai-secrets-note">
-        {view.secretsKey === "file"
-          ? t(
-              "Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert, mit einem Schlüssel in secrets.key im Datenordner. Diese Datei ist nicht Teil der Instanzsicherung: Nach einer Wiederherstellung auf einem anderen Server müssen die API-Schlüssel neu eingegeben werden.",
-              "Keys are stored encrypted with AES-256-GCM, using a key in secrets.key in the data folder. This file is not part of the instance backup: after restoring on another server the API keys have to be entered again.",
-            )
-          : t(
-              "Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert, abgeleitet aus dem Schlüssel in der Umgebung (FLOWPLAN_ENCRYPTION_KEY bzw. FLOWPLAN_SECRETS_KEY).",
-              "Keys are stored encrypted with AES-256-GCM, derived from the key in the environment (FLOWPLAN_ENCRYPTION_KEY or FLOWPLAN_SECRETS_KEY).",
+          <SettingGroup
+            id="ai-device"
+            title={t("KI auf dem Gerät (Apple)", "On-device AI (Apple)")}
+            description={t(
+              "Optional und standardmäßig erlaubt: In den Flowplan-Apps für iPhone, iPad und Mac mit Apple Intelligence laufen der Schreibassistent und Zusammenfassungen offener Seiten auf dem Gerät – ohne Anbieter, der Text verlässt das Gerät nicht. Jede Person kann es für sich ausschalten; für die KI gesperrte Seiten und Bereiche bleiben gesperrt, die Schalter der Funktionen und „Wer darf KI nutzen“ gelten auch hier. Ausgeschaltet fragt Flowplan die Geräte nie.",
+              "Optional and allowed by default: in the Flowplan apps for iPhone, iPad and Mac with Apple Intelligence the writing assistant and summaries of open pages run on the device – no provider, the text does not leave the device. Everyone can switch it off for themselves; pages and spaces closed to the AI stay closed, the feature switches and “Who may use AI” apply here too. When off, Flowplan never asks the devices.",
             )}
-      </p>
+          >
+            <SwitchRow label={t("KI auf Apple-Geräten erlauben", "Allow AI on Apple devices")} checked={draft.device !== false} onChange={(device) => set({ device })} />
+          </SettingGroup>
+
+          <SettingGroup
+            id="ai-provider"
+            title={t("Anbieter der Instanz", "Instance provider")}
+            description={
+              provider
+                ? local
+                  ? t("Ollama: Texte verlassen den Server nicht (sofern Ollama im eigenen Netz läuft).", "Ollama: text does not leave the server (as long as Ollama runs in your own network).")
+                  : t("Texte gehen an diesen Anbieter im Internet. Prüfe dessen Datenschutz- und Aufbewahrungsregeln.", "Text goes to this provider on the internet. Check its privacy and retention terms.")
+                : t("Ohne Anbieter der Instanz nutzen Personen nur eigene Anbieter (falls erlaubt).", "Without an instance provider people only use their own providers (if allowed).")
+            }
+            actions={
+              provider ? (
+                <button type="button" className="button compact" onClick={() => set({ provider: null })}>
+                  {t("Kein Anbieter", "No provider")}
+                </button>
+              ) : (
+                <button type="button" className="button compact" onClick={() => set({ provider: blankProvider("ollama") })}>
+                  {t("Anbieter einrichten", "Set up provider")}
+                </button>
+              )
+            }
+          >
+            {provider && (
+              <>
+                <ProviderFields
+                  idPrefix="ai-admin"
+                  value={provider}
+                  saved={view.settings.provider}
+                  keyInfo={view.key}
+                  keyChange={keyChange}
+                  onChange={(next) => set({ provider: next })}
+                  onKeyChange={setKeyChange}
+                  own={false}
+                  modelsUrl="/api/ai/admin/models"
+                />
+                <SettingRow label={t("Verbindung", "Connection")} description={t("Prüft Adresse, Schlüssel und Modell mit einer kurzen Anfrage.", "Checks address, key and model with a short request.")}>
+                  <TestButton url="/api/ai/admin/test" disabled={dirty || !view.settings.provider} onError={onError} />
+                </SettingRow>
+                {provider.kind === "ollama" && view.settings.provider?.kind === "ollama" && !dirty && (
+                  <OllamaModels onPick={(model) => set({ provider: { ...provider, model } })} onError={onError} />
+                )}
+              </>
+            )}
+            {view.env.provider && (
+              <SettingRow
+                label={t("Aus der Umgebung", "From the environment")}
+                description={t("FLOWPLAN_AI_PROVIDER / OLLAMA_URL geben die Voreinstellung vor; gespeicherte Werte haben Vorrang. Ein Schlüssel aus FLOWPLAN_AI_API_KEY gilt nur für genau diesen Anbieter und diese Adresse.", "FLOWPLAN_AI_PROVIDER / OLLAMA_URL set the defaults; saved values take precedence. A key from FLOWPLAN_AI_API_KEY only applies to exactly this provider and address.")}
+              >
+                <span className="setting-value">
+                  {t(AI_PROVIDER_NAMES[view.env.provider.kind], AI_PROVIDER_NAMES_EN[view.env.provider.kind])} · {view.env.provider.baseUrl}
+                </span>
+              </SettingRow>
+            )}
+          </SettingGroup>
+
+          <SettingGroup id="ai-who" title={t("Wer KI nutzen darf", "Who may use AI")}>
+            <SettingRow
+              id="ai-access"
+              label={t("Personen", "People")}
+              description={
+                <>
+                  {t("„Ausgewählte“: pro Person freischalten unter", "“Selected”: enable per person under")} <a href="#settings/instance/users">{t("Benutzer", "Users")}</a>.
+                </>
+              }
+            >
+              <Select id="ai-access" value={draft.access} onChange={(e) => set({ access: e.target.value as InstanceAi["access"] })}>
+                <option value="everyone">{t("Alle", "Everyone")}</option>
+                <option value="selected">{t("Ausgewählte Personen", "Selected people")}</option>
+              </Select>
+            </SettingRow>
+            <SwitchRow
+              label={t("Auch Gäste", "Guests too")}
+              description={t("Gäste sehen nur, was mit ihnen geteilt ist. Ausgeschaltet haben sie keine KI-Funktionen.", "Guests only see what is shared with them. When off, they have no AI features.")}
+              checked={draft.guests}
+              onChange={(guests) => set({ guests })}
+            />
+            <SwitchRow
+              label={t("Nutzer dürfen eigene Anbieter/Schlüssel hinterlegen", "People may add their own provider/key")}
+              description={t("Unabhängig vom Anbieter der Instanz: Personen nutzen dann auch ihr eigenes Konto bei einem Anbieter. Eigene Anbieter erreichen nur öffentliche https-Adressen.", "Independent of the instance provider: people can use their own account with a provider. Own providers only reach public https addresses.")}
+              checked={draft.userProviders}
+              onChange={(userProviders) => set({ userProviders })}
+            />
+            <SwitchRow
+              label={t("API-Tokens mit „KI und Transkription“", "API tokens with “AI and transcription”")}
+              description={t(
+                "Tokens, bei deren Erstellung diese Berechtigung gewählt wurde, dürfen KI-Funktionen, Transkription und Besprechungsnotizen nutzen – mit denselben Grenzen wie die Oberfläche. Ausgeschaltet gilt die Berechtigung bei keinem Token.",
+                "Tokens created with this permission may use AI features, transcription and meeting notes – with the same limits as the interface. When off, no token gets this permission.",
+              )}
+              checked={draft.tokens !== false}
+              onChange={(tokens) => set({ tokens })}
+            />
+          </SettingGroup>
+
+          <SettingGroup id="ai-allowed" title={t("Funktionen", "Features")} description={t("Jede Funktion lässt sich einzeln erlauben. Personen können erlaubte Funktionen für sich ausschalten.", "Each feature can be allowed separately. People can switch allowed features off for themselves.")}>
+            {AI_FEATURES.map((f) => (
+              <SwitchRow
+                key={f.id}
+                label={t(f.label[0], f.label[1])}
+                description={t(f.description[0], f.description[1])}
+                checked={draft.features[f.id] !== false}
+                onChange={(on) => set({ features: { ...draft.features, [f.id]: on } })}
+              />
+            ))}
+          </SettingGroup>
+          <SettingGroup
+            id="ai-semantic"
+            title={t("Suche nach Bedeutung", "Semantic search")}
+            description={t(
+              "Für „KI fragen“: Inhalte werden zusätzlich mit dem Embedding-Modell des Instanz-Anbieters als Vektoren gespeichert, damit Fragen auch ohne gleiche Wörter passende Stellen finden. Journale mit PIN, für die KI gesperrte Seiten und Bereiche sowie der Papierkorb werden nie eingebettet; persönliche KI-Regeln und Berechtigungen gelten bei jeder Frage. Speicherbedarf: 4 Byte je Dimension und Abschnitt (768 Dimensionen ≈ 3 KB je Abschnitt von bis zu ~900 Zeichen, etwa das 3- bis 4-Fache des Textes).",
+              "For “Ask AI”: content is also stored as vectors with the instance provider's embedding model, so questions find matching passages without the same words. Journals with a PIN, pages and spaces closed to the AI and the trash are never embedded; personal AI rules and permissions apply to every question. Storage: 4 bytes per dimension and chunk (768 dimensions ≈ 3 KB per chunk of up to ~900 characters, roughly 3–4 times the text).",
+            )}
+          >
+            <SwitchRow
+              label={t("Suche nach Bedeutung einschalten", "Turn on semantic search")}
+              description={
+                !provider?.embeddingModel?.trim() || provider.kind === "anthropic"
+                  ? t("Braucht ein Embedding-Modell beim Anbieter der Instanz (z. B. nomic-embed-text bei Ollama). Anthropic bietet keines.", "Needs an embedding model at the instance provider (e.g. nomic-embed-text with Ollama). Anthropic has none.")
+                  : t(`Mit ${provider.embeddingModel}. Ausschalten löscht alle gespeicherten Vektoren.`, `With ${provider.embeddingModel}. Turning it off deletes all stored vectors.`)
+              }
+              checked={!!draft.semanticSearch}
+              onChange={(semanticSearch) => set({ semanticSearch })}
+            />
+            {view.semantic && (view.semantic.active || view.semantic.chunks > 0) && (
+              <SettingRow label={t("Gespeichert", "Stored")}>
+                <span className="setting-value">
+                  {view.semantic.pending
+                    ? t(
+                        `${view.semantic.chunks} Abschnitte aus ${view.semantic.sources} Seiten und Einträgen · ${mb(view.semantic.bytes)} MB · ${view.semantic.pending} warten`,
+                        `${view.semantic.chunks} chunks from ${view.semantic.sources} pages and records · ${mb(view.semantic.bytes)} MB · ${view.semantic.pending} waiting`,
+                      )
+                    : t(
+                        `${view.semantic.chunks} Abschnitte aus ${view.semantic.sources} Seiten und Einträgen · ${mb(view.semantic.bytes)} MB`,
+                        `${view.semantic.chunks} chunks from ${view.semantic.sources} pages and records · ${mb(view.semantic.bytes)} MB`,
+                      )}
+                </span>
+              </SettingRow>
+            )}
+          </SettingGroup>
+          <p className="muted ai-secrets-note">
+            {view.secretsKey === "file"
+              ? t(
+                  "Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert, mit einem Schlüssel in secrets.key im Datenordner. Diese Datei ist nicht Teil der Instanzsicherung: Nach einer Wiederherstellung auf einem anderen Server müssen die API-Schlüssel neu eingegeben werden.",
+                  "Keys are stored encrypted with AES-256-GCM, using a key in secrets.key in the data folder. This file is not part of the instance backup: after restoring on another server the API keys have to be entered again.",
+                )
+              : t(
+                  "Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert, abgeleitet aus dem Schlüssel in der Umgebung (FLOWPLAN_ENCRYPTION_KEY bzw. FLOWPLAN_SECRETS_KEY).",
+                  "Keys are stored encrypted with AES-256-GCM, derived from the key in the environment (FLOWPLAN_ENCRYPTION_KEY or FLOWPLAN_SECRETS_KEY).",
+                )}
+          </p>
+        </>
+      )}
+      {part === "prices" && (
+        <SettingGroup
+          id="ai-prices"
+          title={t("Preise für die Kostenschätzung", "Prices for the cost estimate")}
+          description={t(
+            "Trag für jedes Modell ein, was dein Anbieter je eine Million Tokens berechnet. Die KI-Statistik schätzt damit die Kosten; ohne Preis zeigt sie nur Tokens. Flowplan lädt keine Preisliste.",
+            "Enter for each model what your provider charges per million tokens. The AI statistics estimate the costs with it; without a price they show tokens only. Flowplan fetches no price list.",
+          )}
+        >
+          <PriceRows prices={draft.prices || []} currency={draft.currency || "EUR"} model={provider?.model} onChange={(prices, currency) => set({ prices, currency })} />
+        </SettingGroup>
+      )}
       <SaveBar
         dirty={dirty}
         busy={busy}

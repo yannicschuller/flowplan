@@ -1,4 +1,4 @@
-/* The building blocks as cards (#836, components/feature-cards.tsx):
+/* The building blocks as a compact list (#836, components/feature-cards.tsx):
    Settings → Funktionen, the workspace's and the instance's switches, and
    the hint on a page of a hidden feature. */
 .feature-groups {
@@ -19,22 +19,31 @@
   color: var(--secondary);
   font-size: var(--text-sm-plus);
 }
+/* One row per block: icon, name and sentence, the switch and the arrow
+   that opens the picture. Two columns where the settings are wide. */
+.feature-groups {
+  container-type: inline-size;
+}
 .feature-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+@container (min-width: 620px) {
+  .feature-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .feature-card {
-  display: grid;
-  grid-template-rows: auto 1fr;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
-  transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+  transition: border-color 0.18s ease, background 0.18s ease;
 }
 .feature-card:hover {
   border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
@@ -43,27 +52,127 @@
   background: var(--surface);
   border-style: dashed;
 }
-.feature-card.off .feature-card-media,
-.feature-card.off .feature-card-head strong {
-  opacity: 0.55;
-}
 .feature-card.locked {
   border-style: dashed;
 }
 .feature-card.locked .feature-card-body > p:not(.feature-card-reason) {
   color: var(--muted);
 }
-/* The picture: 16:10 like the demos (640×400), the still with the loop
-   over it once that plays (#837, FeatureMediaSlot), else the icon. */
+.feature-card-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 6px 8px 10px;
+}
+.feature-card-row.openable {
+  cursor: pointer;
+}
+.feature-card-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--blue-light) 55%, var(--surface));
+  color: var(--blue);
+}
+.feature-card.off .feature-card-icon {
+  background: var(--hover);
+  color: var(--muted);
+}
+.feature-card-body {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+}
+.feature-card-body > strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.feature-card.off .feature-card-body > strong {
+  opacity: 0.6;
+}
+.feature-card-body > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.feature-card-body > p.feature-card-reason {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.feature-card.fixed .feature-card-reason {
+  color: var(--blue);
+}
+/* The switch and the arrow: each at least 40 px to tap. */
+.feature-card-controls {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 40px;
+}
+.feature-card-controls .switch {
+  margin: 0 4px;
+}
+.feature-card-controls .switch::before {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+.feature-card-more {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.feature-card-more:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.feature-card-more:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.feature-card-more svg {
+  transition: transform 0.18s ease;
+}
+.feature-card.open .feature-card-more svg {
+  transform: rotate(180deg);
+}
+/* The picture, once opened: 16:10 like the demos (640×400), the still with
+   the loop over it once that plays (#837, FeatureMediaSlot). */
+.feature-card-preview {
+  padding: 0 10px 10px;
+}
 .feature-card-media {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 10;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
   color: var(--blue);
+}
+.feature-card.off .feature-card-media {
+  opacity: 0.55;
 }
 .feature-card-media img,
 .feature-card-media video {
@@ -84,44 +193,6 @@
 .feature-card-media.icon {
   aspect-ratio: auto;
   min-height: 64px;
-  background: color-mix(in srgb, var(--blue-light) 55%, var(--surface));
-}
-.feature-card.off .feature-card-media.icon {
-  background: var(--hover);
-  color: var(--muted);
-}
-.feature-card-body {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 10px 12px 12px;
-}
-.feature-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.feature-card-head strong {
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.feature-card-body > p {
-  margin: 0;
-  color: var(--secondary);
-  font-size: var(--text-sm-plus);
-  line-height: 1.4;
-}
-.feature-card-body > p.feature-card-reason {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-  color: var(--muted);
-  font-weight: 550;
-}
-.feature-card.fixed .feature-card-reason {
-  color: var(--blue);
 }
 /* A member's view of the workspace's switches. */
 .feature-cards-note {
@@ -145,9 +216,4 @@
 }
 .hidden-feature-hint .text-button {
   margin-left: auto;
-}
-@media (max-width: 640px) {
-  .feature-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

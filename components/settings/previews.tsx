@@ -291,7 +291,7 @@ export function InstanceStorageChart({ databaseBytes, uploadBytes, accounts }: {
   const top = accounts.filter((a) => a.bytes > 0).sort((a, b) => b.bytes - a.bytes).slice(0, 5);
   const max = Math.max(1, ...top.map((a) => a.bytes));
   return (
-    <SettingGroup id="storage-chart" title={t("Belegung", "Usage")} description={t(`Zusammen ${sizeText(databaseBytes + uploadBytes)} – live aus der Instanz.`, `${sizeText(databaseBytes + uploadBytes)} in total – live from the instance.`)}>
+    <SettingGroup id="storage-chart" title={t("Auf einen Blick", "At a glance")} description={t(`Zusammen ${sizeText(databaseBytes + uploadBytes)} – live aus der Instanz.`, `${sizeText(databaseBytes + uploadBytes)} in total – live from the instance.`)}>
       <StorageStack databaseBytes={databaseBytes} uploadBytes={uploadBytes} />
       {top.length > 0 && (
         <div className="sv-hbars">

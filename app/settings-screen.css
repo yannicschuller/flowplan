@@ -1474,3 +1474,83 @@
     scroll-margin-top: 12px;
   }
 }
+
+/* ---------- Tabs inside a long section ----------
+   components/settings/settings-tabs.tsx (lib/settings-tabs.ts): the same
+   look as the monitoring's tabs. On narrow screens the row scrolls
+   sideways by itself, never the page. */
+.settings-tabbed {
+  min-width: 0;
+}
+.settings-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+.settings-tabs [role="tab"] {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-tabs [role="tab"]:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.settings-tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+}
+.settings-tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+}
+.settings-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+}
+.settings-tab-panel {
+  min-width: 0;
+}
+.settings-tab-panel > :last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 640px) {
+  .settings-tabs {
+    margin-inline: -2px;
+  }
+  .settings-tabs [role="tab"] {
+    padding: 0 12px;
+  }
+}
+/* Angriffe & Vorfälle: a tab's cards keep the section's grid spacing. */
+.security-center .settings-tab-panel {
+  display: grid;
+  gap: 18px;
+}
+.security-center .settings-tabs {
+  margin-bottom: 0;
+}
