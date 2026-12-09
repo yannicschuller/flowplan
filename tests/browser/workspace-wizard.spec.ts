@@ -60,9 +60,9 @@ test("a name and Enter create the workspace right away, as before", async ({ pag
   expect(boot.navigation ?? { library: false, hidden: [] }).toEqual({ library: false, hidden: [] });
 });
 
-test("the whole way: Team, a block off, a space renamed, an invite link and a colour", async ({ page }, info) => {
-  test.skip(info.project.name === "mobile", "the full run on desktop; phones below");
-  for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const)) {
+for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
+  test(`the whole way: Team, a block off, a space renamed, an invite link and a colour (${theme})`, async ({ page }, info) => {
+    test.skip(info.project.name === "mobile", "the full run on desktop; phones below");
     await page.emulateMedia({ colorScheme: theme });
     await signIn(page);
     const dialog = await openWizard(page, false);
@@ -128,8 +128,7 @@ test("the whole way: Team, a block off, a space renamed, an invite link and a co
     const settings = await (await page.request.get(`/api/settings?workspace=${id}`)).json();
     expect(settings.inviteLinks.map((l: { role: string }) => l.role)).toEqual(["editor"]);
     expect(settings.invites).toEqual([]);
-  }
-});
+  });
 
 test("Escape asks before discarding what was set", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "desktop");
