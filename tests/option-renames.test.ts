@@ -1,3 +1,4 @@
+import type { StoredVersionContent } from "../lib/version-payload";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -51,6 +52,7 @@ test("the options text: renames and merges in place; additions, removals and mov
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-option-renames-"));
 const { id, run, one, all } = await import("../lib/db");
+const { versionHtml } = await import("../lib/version-payload");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { databaseSettings } = await import("../lib/database-settings");
@@ -271,7 +273,7 @@ test("a merge gives the merged option's rules up to the target's; editors stay w
 
 const rowVersion = async (rowId: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
 const latestVersion = async (pageId: string) =>
-  (await one<{ id: string; html: string }>("SELECT id,html FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 1", pageId))!;
+  (await one<{ id: string } & StoredVersionContent>("SELECT id,html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 1", pageId))!;
 
 test("restoring the version from before a rename brings the settings back with the options", async () => {
   const { pageId, working } = await setup();
@@ -342,10 +344,11 @@ test("restoring the version from before a rename brings the settings back with t
   // A version from before settings were kept leaves them as they are.
   await rename(pageId, withOptions("status", ["Offen", "In Arbeit", "Fertig"]), [{ field: "status", from: "Erledigt", to: "Fertig" }]);
   const old = await latestVersion(pageId);
-  const { settings: _settings, issueSyncStatus: _status, ...withoutSettings } = JSON.parse(old.html);
+  const { settings: _settings, issueSyncStatus: _status, ...withoutSettings } = JSON.parse(versionHtml(old));
   void _settings;
   void _status;
-  await run("UPDATE snapshots SET html=? WHERE id=?", JSON.stringify(withoutSettings), old.id);
+  // Stored as before schema 195: plain, not compressed.
+  await run("UPDATE snapshots SET html=?,html_gzip=NULL,html_bytes=NULL WHERE id=?", JSON.stringify(withoutSettings), old.id);
   await act({ action: "snapshot.restore", pageId, snapshotId: old.id });
   assert.equal((await cells(working)).status, "Erledigt");
   assert.deepEqual((await databaseSettings(pageId)).done!.values, ["Fertig"]);

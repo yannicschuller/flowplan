@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 194;
+export const SCHEMA_VERSION = 195;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1901,6 +1901,9 @@ function migrate(d: DatabaseSync) {
   // Schema 194 – the records of a database in their order: an index
   // rows(page_id,position).
   migrateRowOrder(d);
+  // Schema 195 – versions of a database stored compressed
+  // (lib/version-payload.ts): snapshots.html_gzip and snapshots.html_bytes.
+  migrateVersionCompression(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3481,6 +3484,18 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
     d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
+}
+// Schema 195 – a version of a database (the whole database as JSON, about
+// 50 MB at 70,000 records, kept daily for 180 days) is stored
+// gzip-compressed (lib/version-payload.ts): snapshots.html_gzip holds the
+// compressed JSON and html stays NULL; snapshots.html_bytes its size before
+// compression (what an archive makes room for). NULL in both: the plain
+// html as before. An older version would find a database version without
+// content, hence the number.
+export function migrateVersionCompression(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(snapshots)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("html_gzip")) d.exec("ALTER TABLE snapshots ADD COLUMN html_gzip BLOB");
+  if (!columns.includes("html_bytes")) d.exec("ALTER TABLE snapshots ADD COLUMN html_bytes INTEGER");
 }
 // Schema 194 – rows_page_position: a database's records in their order
 // (`WHERE page_id=? ORDER BY position`, every opening of a database) and the

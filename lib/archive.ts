@@ -102,6 +102,7 @@ import { PAGE_PROPERTY_TYPES } from "./page-properties";
 import { HttpError } from "./auth";
 import { field, view } from "./database-schema";
 import { cleanHtml, htmlState } from "./document-server";
+import { packVersion, versionHtml } from "./version-payload";
 import type { Identity, Page, Field, Space } from "./types";
 import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
@@ -438,11 +439,14 @@ export const archiveSchema = z.object({
     )
     .max(MAX_ARCHIVE_FILES),
 });
-type StoredVersion = { html: string; title: string | null; created_at: string; appearance: string | null };
+// A version as stored: a database's compressed or not (schema 195,
+// lib/version-payload.ts); in the archive always plain.
+type StoredVersion = { html: string | null; html_gzip: Uint8Array | null; title: string | null; created_at: string; appearance: string | null };
 type ArchivedVersion = { html: string; title: string; created_at: string; appearance: unknown };
 type VersionSize = { id: string; page_id: string; bytes: number; created_at: string };
-const archivedVersion = (s: StoredVersion): ArchivedVersion => ({
+const archivedVersion = ({ html_gzip, ...s }: StoredVersion): ArchivedVersion => ({
   ...s,
+  html: versionHtml({ html: s.html, html_gzip }),
   title: s.title || "",
   appearance: s.appearance ? JSON.parse(String(s.appearance)) : null,
 });
@@ -461,7 +465,7 @@ async function addDatabaseVersions(
   let room = MANIFEST_LIMIT - Buffer.byteLength(JSON.stringify(manifest)) - 1024 * 1024;
   for (const v of [...versions].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (v.bytes + 1024 > room) continue;
-    const stored = await one<StoredVersion>("SELECT html,title,created_at,appearance FROM snapshots WHERE id=?", v.id);
+    const stored = await one<StoredVersion>("SELECT html,html_gzip,title,created_at,appearance FROM snapshots WHERE id=?", v.id);
     if (!stored) continue;
     const version = archivedVersion(stored);
     const cost = Buffer.byteLength(JSON.stringify(version)) + 16;
@@ -506,7 +510,7 @@ async function snapshotFor(user: Identity, wid: string) {
   const laterVersions = async (p: Page): Promise<ArchivedVersion[]> => {
     if ((await pageRole(user, p)) === "owner")
       databaseVersions.push(
-        ...await all<VersionSize>(`SELECT id,page_id,${sql.byteLength("html")} bytes,created_at FROM snapshots WHERE page_id=?`, p.id),
+        ...await all<VersionSize>(`SELECT id,page_id,COALESCE(html_bytes,${sql.byteLength("html")}) bytes,created_at FROM snapshots WHERE page_id=?`, p.id),
       );
     return [];
   };
@@ -784,7 +788,7 @@ async function snapshotFor(user: Identity, wid: string) {
         snapshots: p.kind === "database"
           ? (await laterVersions(p))
           : (await all<StoredVersion>(
-              "SELECT html,title,created_at,appearance FROM snapshots WHERE page_id=? ORDER BY created_at,seq",
+              "SELECT html,html_gzip,title,created_at,appearance FROM snapshots WHERE page_id=? ORDER BY created_at,seq",
               p.id,
             )).map(archivedVersion),
         inlineThreads: (await exportInlineComments(p.id)).filter((t) => shown(p.id, t.row_id)),
@@ -1851,12 +1855,17 @@ async function importEntries(
             }
           }
           const snapshotId = id();
+          // A database's version is stored compressed (schema 195,
+          // lib/version-payload.ts).
+          const packed = p.kind === "document" || p.kind === "journal" ? null : await packVersion(html);
           await run(
-            "INSERT INTO snapshots(id,page_id,state,html,title,created_by,created_at,appearance,kind) VALUES(?,?,?,?,?,?,?,?,'manual')",
+            "INSERT INTO snapshots(id,page_id,state,html,html_gzip,html_bytes,title,created_by,created_at,appearance,kind) VALUES(?,?,?,?,?,?,?,?,?,?,'manual')",
             snapshotId,
             pid,
             state,
-            html,
+            packed ? null : html,
+            packed?.html_gzip ?? null,
+            packed?.html_bytes ?? null,
             snap.title,
             user.id,
             snap.created_at,

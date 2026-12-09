@@ -83,6 +83,12 @@
       "en": "Large databases: filtering, sorting and grouping many records is about three times faster (70,000 records: about 0.15 instead of 0.5 seconds), and opening a database reads its records in order straight from an index.",
       "fr": "Grandes bases de données : filtrer, trier et grouper de nombreux enregistrements est environ trois fois plus rapide (70 000 enregistrements : environ 0,15 au lieu de 0,5 seconde), et à l’ouverture les enregistrements sont lus dans l’ordre directement depuis un index.",
       "zh": "大型数据库：对大量记录进行筛选、排序和分组的速度提升约三倍（70,000 条记录：约 0.15 秒，而非 0.5 秒）；打开数据库时，记录直接按顺序从索引读取。"
+    },
+    {
+      "de": "Große Datenbanken: Versionen werden komprimiert gespeichert (70.000 Einträge: rund 5 statt 50 MB, ältere Versionen folgen im Hintergrund). Die Suche in der Ansicht filtert erst nach einer kurzen Tipppause und ist wie das Sortieren nach Text mehrfach schneller.",
+      "en": "Large databases: versions are stored compressed (70,000 records: about 5 instead of 50 MB, older versions follow in the background). The search in a view filters after a short pause in typing and, like sorting by text, is several times faster.",
+      "fr": "Grandes bases de données : les versions sont stockées compressées (70 000 enregistrements : environ 5 au lieu de 50 Mo, les anciennes suivent en arrière-plan). La recherche dans une vue filtre après une courte pause de frappe et, comme le tri par texte, est plusieurs fois plus rapide.",
+      "zh": "大型数据库：版本以压缩方式保存（70,000 条记录：约 5 MB，而非 50 MB；旧版本在后台陆续压缩）。视图内搜索会在输入短暂停顿后再筛选，并且与按文本排序一样快了数倍。"
     }
   ],
   "fixes": [

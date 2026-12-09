@@ -1,3 +1,4 @@
+import type { StoredVersionContent } from "../lib/version-payload";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -15,6 +16,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-inline-comments-"),
 );
 const { one, all, run, id } = await import("../lib/db");
+const { versionHtml } = await import("../lib/version-payload");
 const { runDataSteps, REACTION_EMOJI_STEP } = await import("../lib/data-steps");
 const { command } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
@@ -594,11 +596,11 @@ test("archived database versions remap row threads and reject foreign row refere
   const bytes = await exportArchive(f.owner, f.wid),
     imported = await importArchive(f.owner, f.wid, bytes),
     copy = imported.pageIds[database];
-  const snapshot = (await one<{ id: string; html: string }>(
-      "SELECT id,html FROM snapshots WHERE page_id=?",
+  const snapshot = (await one<{ id: string } & StoredVersionContent>(
+      "SELECT id,html,html_gzip FROM snapshots WHERE page_id=?",
       copy,
     ))!,
-    payload = JSON.parse(snapshot.html);
+    payload = JSON.parse(versionHtml(snapshot));
   assert.equal(payload.inlineThreads[0].row_id, payload.rows[0].id);
   await f.act({ action: "snapshot.restore", pageId: copy, snapshotId: snapshot.id });
   const thread = (await inlineThreads(f.owner, copy, payload.rows[0].id))[0];

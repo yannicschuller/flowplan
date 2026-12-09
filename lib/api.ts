@@ -300,6 +300,7 @@ import {
   assertNoNewTimes,
   assertEditableTitle,
 } from "./database-operations";
+import { versionHtml } from "./version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "./date-values";
 import { cleanMultiPerson, personCell, personIds } from "./person-values";
 import { convertPersonValues } from "./person-values-server";
@@ -3092,6 +3093,7 @@ async function runCommand(
           s = await one<{
             state: Uint8Array | null;
             html: string;
+            html_gzip: Uint8Array | null;
             title: string;
             appearance: string | null;
           }>(
@@ -3145,7 +3147,8 @@ async function runCommand(
           );
           documentChanged(p.id);
         } else {
-          const data = JSON.parse(s.html);
+          // Compressed or not (schema 195, lib/version-payload.ts).
+          const data = JSON.parse(versionHtml(s));
           // Versions with restricted records are restored by owners only.
           if (
             (await pageRole(user, p)) !== "owner" &&
