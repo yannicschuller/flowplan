@@ -45,6 +45,8 @@ export function windowUrl(pageId: string, request: { view?: string; query?: stri
   return `/api/pages/${pageId}/rows?${params}`;
 }
 const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
+// What the person may see (the cursor's print, lib/row-delta.ts).
+const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 
 export function useRowWindow({
   pageId,
@@ -84,7 +86,7 @@ export function useRowWindow({
   const want = { viewId: all ? "" : viewId, query: all ? "" : search, all };
   const current = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all;
   // Up to date: loaded since the page's records last changed.
-  const fresh = current && seqOf(info!.cursor) >= seqOf(cursor);
+  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
