@@ -161,9 +161,10 @@ test.describe("feature media on the cards", () => {
       expect(o.csp).toContain("media-src 'self'");
       const imgs = o.cards.locator(".feature-card-media img");
       await expect(imgs).toHaveCount(STILLS);
-      // Pictures still pending: the icon, no picture, no loop.
+      // Pictures still pending: only the row's icon, nothing to open, no picture, no loop.
       for (const id of MEDIA_PENDING) {
-        await expect(card(o.cards, id).locator(".feature-card-media.icon")).toHaveCount(1);
+        await expect(card(o.cards, id).locator(".feature-card-icon")).toHaveCount(1);
+        await expect(card(o.cards, id).locator(".feature-card-more")).toHaveCount(0);
         await expect(card(o.cards, id).locator(".feature-card-media img")).toHaveCount(0);
       }
       const facts = await imgs.evaluateAll((list) =>

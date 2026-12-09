@@ -69,6 +69,12 @@ test.describe("tabs in long settings sections", () => {
     // Only the chosen tab can be reached with Tab.
     await expect(tabs.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
 
+    // Every choice is a step: back goes through End and the arrow keys.
+    await page.goBack();
+    await expect(usage).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/#settings\/instance\/ai\/usage$/);
+    await page.goBack();
+    await expect(provider).toHaveAttribute("aria-selected", "true");
     await page.goBack();
     await expect(usage).toHaveAttribute("aria-selected", "true");
     await page.goBack();

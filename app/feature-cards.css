@@ -58,13 +58,15 @@
 .feature-card.locked .feature-card-body > p:not(.feature-card-reason) {
   color: var(--muted);
 }
+/* First line: icon, name, switch and arrow; the sentence and the notes
+   below take the width from the name on (the body is no box of its own). */
 .feature-card-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
+  align-items: center;
+  gap: 1px 10px;
   min-height: 48px;
-  padding: 8px 6px 8px 10px;
+  padding: 4px 6px 8px 10px;
 }
 .feature-card-row.openable {
   cursor: pointer;
@@ -74,7 +76,8 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  margin-top: 1px;
+  grid-column: 1;
+  grid-row: 1;
   border-radius: 8px;
   background: color-mix(in srgb, var(--blue-light) 55%, var(--surface));
   color: var(--blue);
@@ -84,10 +87,15 @@
   color: var(--muted);
 }
 .feature-card-body {
-  display: grid;
-  align-content: start;
-  gap: 1px;
+  display: contents;
+}
+.feature-card-body > * {
+  grid-column: 2 / -1;
   min-width: 0;
+}
+.feature-card-body > strong {
+  grid-column: 2;
+  grid-row: 1;
 }
 .feature-card-body > strong {
   font-size: var(--text-md);
@@ -120,6 +128,8 @@
 }
 /* The switch and the arrow: each at least 40 px to tap. */
 .feature-card-controls {
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 0;
