@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 193;
+export const SCHEMA_VERSION = 194;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1898,6 +1898,9 @@ function migrate(d: DatabaseSync) {
   // workspace's default (#1015, lib/discovery-panels.ts):
   // users.discovery_panels and workspaces.discovery_panels.
   migrateDiscoveryPanels(d);
+  // Schema 194 – the records of a database in their order: an index
+  // rows(page_id,position).
+  migrateRowOrder(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3478,6 +3481,17 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
     d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
+}
+// Schema 194 – rows_page_position: a database's records in their order
+// (`WHERE page_id=? ORDER BY position`, every opening of a database) and the
+// end of that order (rows.import: `MAX(position)`) come from the index
+// instead of sorting every record – a database of 70,000 records sorted
+// them on each opening. With `id` as its last column: as (page_id,position)
+// alone it won over the partial index rows_restricted for the restricted
+// records of a database while the tables had no statistics yet
+// (tests/db-indexes-383.test.ts).
+export function migrateRowOrder(d: DatabaseSync) {
+  d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
 }
 // Schema 193 – the panels below pages and records (#1015,
 // lib/discovery-panels.ts): users.discovery_panels, the person's own choice

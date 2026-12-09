@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { Field, Identity } from "../lib/types";
 import { countNewOptions, importBatches, importInBatches, mapInSlices, IMPORT_BATCH_ROWS, IMPORT_NEW_OPTIONS_LIMIT } from "../lib/import-batches";
 import { csvImporter, databaseCsv, parseCsvFile } from "../lib/database-csv";
+import { sqliteOnly } from "./helpers/backend";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-batches-"));
 const { run, id } = await import("../lib/db");
@@ -191,4 +192,35 @@ test("the import keeps the database's state before it in the version history", a
   const { all } = await import("../lib/db");
   // Once per editing session, not per batch.
   assert.equal((await all("SELECT id FROM snapshots WHERE page_id=?", pageId)).length, 1);
+});
+
+test("a database's records come in their order from the index (schema 194)", { skip: sqliteOnly }, async () => {
+  const { all } = await import("../lib/db");
+  const plans = [
+    await all<{ detail: string }>("EXPLAIN QUERY PLAN SELECT * FROM rows WHERE page_id=? ORDER BY position", "x"), // sqlite-only
+    await all<{ detail: string }>("EXPLAIN QUERY PLAN SELECT MAX(position) AS p FROM rows WHERE page_id=?", "x"), // sqlite-only
+  ];
+  for (const plan of plans) {
+    assert.ok(plan.some((step) => /rows_page_position/.test(step.detail)), JSON.stringify(plan));
+    assert.ok(!plan.some((step) => /TEMP B-TREE/.test(step.detail)), JSON.stringify(plan));
+  }
+});
+
+test("computed cells: stored values as they are, computed ones worked out", async () => {
+  const { computedCells } = await import("../lib/database");
+  const fields: Field[] = [
+    { id: "title", name: "Nr", type: "text" },
+    { id: "n", name: "Betrag", type: "number" },
+    { id: "gone", name: "Leer", type: "text" },
+    { id: "f", name: "Doppelt", type: "formula", formula: 'prop("Betrag") * 2' },
+    { id: "__proto__", name: "Seltsam", type: "text" },
+  ];
+  const row = { id: "r", page_id: "p", cells: { title: "A-1", n: 21, bad: 1 }, position: 0 } as unknown as Parameters<typeof computedCells>[0];
+  const cells = computedCells(row, fields);
+  assert.equal(cells.title, "A-1");
+  assert.equal(cells.f, 42);
+  assert.ok(Object.hasOwn(cells, "gone") && cells.gone === undefined);
+  assert.ok(Object.hasOwn(cells, "__proto__") && Object.getPrototypeOf(cells) === Object.prototype);
+  assert.equal(cells.bad, 1, "cells without a property stay");
+  assert.equal(computedCells({ ...row, cells: { n: Infinity } } as typeof row, fields).n, "#ERROR");
 });

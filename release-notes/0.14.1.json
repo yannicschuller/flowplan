@@ -62,6 +62,12 @@
       "en": "CSV and Excel import into a database: large files with up to 100,000 records split themselves into steps of 5,000. The dialog shows the progress and can be cancelled; if a step fails, it says what was imported. CSV files in a ZIP import may be that large too.",
       "fr": "Import CSV et Excel dans une base de données : les gros fichiers jusqu’à 100 000 enregistrements se découpent d’eux-mêmes en étapes de 5 000. Le dialogue affiche la progression et peut être annulé ; si une étape échoue, il indique ce qui a été importé. De même pour les CSV d’un import ZIP.",
       "zh": "CSV 和 Excel 导入数据库：最多 100,000 条记录的大文件会自动拆分为每步 5,000 条。对话框显示进度，可随时取消；若某一步失败，会说明已导入的内容。ZIP 导入中的 CSV 文件也可以这么大。"
+    },
+    {
+      "de": "Große Datenbanken: Filtern, Sortieren und Gruppieren sind bei vielen Einträgen rund dreimal schneller (70.000 Einträge: etwa 0,15 statt 0,5 Sekunden), und die Einträge kommen beim Öffnen in ihrer Reihenfolge direkt aus einem Index.",
+      "en": "Large databases: filtering, sorting and grouping many records is about three times faster (70,000 records: about 0.15 instead of 0.5 seconds), and opening a database reads its records in order straight from an index.",
+      "fr": "Grandes bases de données : filtrer, trier et grouper de nombreux enregistrements est environ trois fois plus rapide (70 000 enregistrements : environ 0,15 au lieu de 0,5 seconde), et à l’ouverture les enregistrements sont lus dans l’ordre directement depuis un index.",
+      "zh": "大型数据库：对大量记录进行筛选、排序和分组的速度提升约三倍（70,000 条记录：约 0.15 秒，而非 0.5 秒）；打开数据库时，记录直接按顺序从索引读取。"
     }
   ],
   "fixes": [

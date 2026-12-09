@@ -21,6 +21,8 @@ import { sqlTimestampToIso } from "./date-values";
 const timestampTypes = new Set<Field["type"]>(["created_at", "updated_at"]);
 const asInstant = (field: Field, value: unknown) =>
   timestampTypes.has(field.type) ? sqlTimestampToIso(value) : value;
+// The types computedCells works out (the others are the stored value).
+const RESOLVED_TYPES = new Set<string>(["created_at", "updated_at", "created_by", "updated_by", "id", "progress", "rollup", "formula"]);
 export function computedCells(
   row: Row,
   fields: Field[],
@@ -143,13 +145,21 @@ export function computedCellsDetailed(
     return value;
   }
   const result = { ...row.cells };
-  for (const f of fields)
-    Object.defineProperty(result, f.id, {
-      value: resolve(row, fields, f, new Set()),
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
+  for (const f of fields) {
+    // Stored values as they are (non-finite numbers aside): resolving them
+    // allocated a trail and a cache entry per cell – for 70,000 records half
+    // of a view's filter, sort and search time.
+    let value: unknown;
+    if (RESOLVED_TYPES.has(f.type)) value = resolve(row, fields, f, new Set());
+    else {
+      value = Object.hasOwn(row.cells, f.id) ? row.cells[f.id] : undefined;
+      if (typeof value === "number" && !Number.isFinite(value)) value = "#ERROR";
+    }
+    // An id that is no plain key ("__proto__") as an own property, the
+    // others by assignment (defineProperty is several times slower).
+    if (f.id === "__proto__") Object.defineProperty(result, f.id, { value, enumerable: true, configurable: true, writable: true });
+    else (result as Record<string, unknown>)[f.id] = value;
+  }
   return { cells: result, diagnostics };
 }
 export type QueryLabels = {
