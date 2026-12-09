@@ -7,6 +7,7 @@
 // a double click entered a group – the next group inside it, or the
 // element itself on the innermost level.
 import type { WhiteboardItem } from "./whiteboard-model";
+import { MIN_FONT_SIZE, hasTextFit, textFitOf } from "./whiteboard-text-fit";
 
 type Grouped = Pick<WhiteboardItem, "id" | "groups">;
 type Box = { x: number; y: number; w: number; h: number };
@@ -138,7 +139,8 @@ export function selectedGroup(selected: Grouped[], items: Grouped[]) {
 
 // Resizing several elements as one – a group or any selection of two or
 // more (#985): positions and sizes scale with the box; texts grow and
-// shrink with it.
+// shrink with it, down to 6 px – except texts that grow their element
+// (#1017), which keep their size and wrap to the new width.
 export type ScaleOrigin = {
   id: string;
   x: number;
@@ -170,7 +172,7 @@ export function scaleItems(origins: ScaleOrigin[], from: Box, to: Box) {
       w: Math.max(1, Math.round(o.w * sx)),
       h: Math.max(1, Math.round(o.h * sy)),
     };
-    if (o.fontSize) props.fontSize = Math.max(6, Math.round(o.fontSize * font));
+    if (o.fontSize) props.fontSize = Math.max(MIN_FONT_SIZE, Math.round(o.fontSize * font));
     if (o.from) props.from = { x: Math.round(mapX(o.from.x)), y: Math.round(mapY(o.from.y)) };
     if (o.to) props.to = { x: Math.round(mapX(o.to.x)), y: Math.round(mapY(o.to.y)) };
     return props;
@@ -191,7 +193,10 @@ export function scaleOrigin(i: WhiteboardItem): ScaleOrigin {
     y: i.y,
     w: i.w,
     h: i.h,
-    fontSize: i.fontSize,
+    // Text that grows with its element (#1017) keeps its size and wraps
+    // anew (the board then grows the element to fit); "fixed" and "shrink"
+    // scale the font with the element.
+    fontSize: hasTextFit(i) && textFitOf(i) === "grow" ? undefined : i.fontSize,
     ...(i.type === "comment" ? { fixed: true } : {}),
     ...(i.type === "connector"
       ? {

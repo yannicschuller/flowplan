@@ -239,6 +239,9 @@ import { BoardColorPicker } from "./board-color-picker";
 import { focusMenu, useMenuKeys } from "../menu-keys";
 import { PenLookControls, PenOptions } from "./pen-options";
 import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
+// Text that fits its element (#1017).
+import { NEW_TEXT_FIT, fitProps, fontSizes, hasTextFit, shownFontSize, textFitOf, type TextFit } from "@/lib/whiteboard-text-fit";
+import { textMeasure } from "./text-fit-measure";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -311,6 +314,8 @@ const TOOL_MENUS: ReadonlySet<Tool> = new Set<Tool>(["shape", "sticky", "stamp",
 // A finger that comes up within this time and distance was a tap, not a pan.
 const TAP_MS = 500,
   TAP_PX = 8;
+// Changes after which a text is fitted to its element again (#1017).
+const FIT_KEYS: ReadonlySet<string> = new Set(["w", "h", "text", "fontSize", "textFit", "bold", "italic", "underline", "type", "lib"]);
 type View = { x: number; y: number; zoom: number };
 type Gesture =
   // `tap`: a pan of the select tool from the empty board – lifted again
@@ -1358,14 +1363,43 @@ export default function Whiteboard({
   }, [fullscreen]);
 
   // ---- editing the board ----
+  // Text that fits its element (#1017): the elements whose size, text or
+  // font changed in a change get their height or shown font size measured
+  // and stored at its end – in the same transaction, so one undo step, and
+  // only by the person who changed them (others get the stored outcome).
+  const fitPending = useRef(new Map<string, boolean>());
+  // The top edge is being dragged: a growing element grows upwards.
+  const fitKeepBottom = useRef(false);
+  const applyFits = useCallback(() => {
+    const pending = fitPending.current;
+    if (!pending.size) return;
+    const host = container.current;
+    for (const [id] of pending) {
+      const map = itemsMap.get(id);
+      if (!map) continue;
+      const item = map.toJSON() as WhiteboardItem;
+      if (!hasTextFit(item)) continue;
+      const measure = item.text?.trim() ? textMeasure(host, item) : null;
+      const props = measure ? fitProps(item, measure, fitKeepBottom.current) : item.fitSize !== undefined ? { fitSize: undefined } : {};
+      for (const [key, value] of Object.entries(props))
+        if (value === undefined) map.delete(key);
+        else map.set(key, value);
+    }
+    pending.clear();
+  }, [itemsMap]);
   const change = useCallback(
-    (fn: () => void) => doc.transact(fn, LOCAL),
-    [doc],
+    (fn: () => void) =>
+      doc.transact(() => {
+        fn();
+        applyFits();
+      }, LOCAL),
+    [doc, applyFits],
   );
   const setProps = useCallback(
     (id: string, props: Partial<WhiteboardItem>) => {
       const map = itemsMap.get(id);
       if (!map) return;
+      if (Object.keys(props).some((key) => FIT_KEYS.has(key))) fitPending.current.set(id, true);
       // A collapsed frame keeps its full height; only its bar is drawn
       // shorter (#455).
       if ("h" in props && map.get("type") === "frame" && Array.isArray(map.get("collapsed"))) {
@@ -1675,6 +1709,7 @@ export default function Whiteboard({
       for (const [key, value] of Object.entries({ ...item, z }))
         if (value !== undefined) map.set(key, value);
       itemsMap.set(id, map);
+      if (hasTextFit(item)) fitPending.current.set(id, true);
       return id;
     },
     [itemsMap, read],
@@ -1850,6 +1885,7 @@ export default function Whiteboard({
               stroke: parent.type === "shape" ? parent.stroke || "#1f2937" : "#1f2937",
               strokeWidth: 2,
               text: "",
+              textFit: NEW_TEXT_FIT,
             });
       addItem({
         type: "connector",
@@ -1885,7 +1921,8 @@ export default function Whiteboard({
     let id = "";
     undo.stopCapturing();
     change(() => {
-      id = addItem({ ...draft, ...box });
+      // New shapes grow with their text (#1017).
+      id = addItem({ ...draft, ...box, ...(hasTextFit(draft) && !draft.textFit ? { textFit: NEW_TEXT_FIT } : {}) });
       const target = { ...draft, ...box, id, z: 0 } as WhiteboardItem;
       addItem(connectingLine(source!, side, target, sideMidpoint(drop ? facingSide(target, from) : oppositeSide(side))));
     });
@@ -2115,6 +2152,7 @@ export default function Whiteboard({
           text: "",
           fontSize: 20,
           align: "left",
+          textFit: NEW_TEXT_FIT,
         });
       else if (kind === "shape")
         id = addItem({
@@ -2128,6 +2166,7 @@ export default function Whiteboard({
           stroke: "#1f2937",
           strokeWidth: 2,
           text: "",
+          textFit: NEW_TEXT_FIT,
         });
       else if (kind === "frame")
         id = addItem({
@@ -2542,7 +2581,9 @@ export default function Whiteboard({
         if (handle.includes("w")) x = origin.x + origin.w - w;
         if (handle.includes("n")) y = origin.y + origin.h - h;
       }
+      fitKeepBottom.current = handle.includes("n");
       change(() => setProps(g.id, clampResize(origin, handle, { x, y, w, h })));
+      fitKeepBottom.current = false;
     } else if (g.kind === "rotate") {
       let angle =
         (Math.atan2(p.y - g.center.y, p.x - g.center.x) * 180) / Math.PI + 90;
@@ -2683,6 +2724,7 @@ export default function Whiteboard({
                   stroke: pen.stroke || penColor,
                   strokeWidth: pen.strokeWidth ?? 3,
                   text: "",
+                  textFit: NEW_TEXT_FIT,
                 });
         });
         setSelection(new Set([id]));
@@ -3220,6 +3262,7 @@ export default function Whiteboard({
           text: text.slice(0, 5000),
           fontSize: 20,
           align: "left",
+          textFit: NEW_TEXT_FIT,
         });
       });
       setSelection(new Set([id]));
@@ -3550,12 +3593,30 @@ export default function Whiteboard({
                 value={first.fontSize || 16}
                 onChange={(e) => set({ fontSize: Number(e.target.value) })}
               >
-                {[12, 14, 16, 20, 24, 32, 48, 64].map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
+                {/* From 6 px (#1017); a size from scaling stays listed. */}
+                {[...new Set([...fontSizes, first.fontSize || 16])]
+                  .sort((a, b) => a - b)
+                  .map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
               </Select>
+              {selected.some(hasTextFit) && (
+                <Select
+                  aria-label={t("Text anpassen", "Text fit")}
+                  title={t("Wie der Text in das Element passt", "How the text fits the element")}
+                  value={textFitOf(selected.find(hasTextFit)!)}
+                  onChange={(e) => {
+                    const textFit = e.target.value as TextFit;
+                    change(() => selected.forEach((i) => !i.locked && hasTextFit(i) && setProps(i.id, { textFit })));
+                  }}
+                >
+                  <option value="grow">{t("Form wächst mit dem Text", "Grow shape to fit text")}</option>
+                  <option value="shrink">{t("Text passt sich an", "Shrink text to fit")}</option>
+                  <option value="fixed">{t("Feste Größe", "Fixed||text fit")}</option>
+                </Select>
+              )}
               <button
                 className={first.bold ? "active" : ""}
                 aria-pressed={!!first.bold}
@@ -3853,7 +3914,7 @@ export default function Whiteboard({
                 ? 14
                 : it.type === "connector"
                   ? 13
-                  : it.fontSize || 16) * view.zoom,
+                  : shownFontSize(it)) * view.zoom,
             fontWeight: it.bold ? 700 : undefined,
             textAlign:
               it.type === "text" ? it.align || "left" : it.align || "center",

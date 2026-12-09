@@ -17,7 +17,10 @@ import type { WhiteboardItem } from "@/lib/whiteboard-model";
 
 // Styles of the elements, inside the file (the page's style sheet is not).
 export const EXPORT_CSS =
-  ".wb-text{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;white-space:pre-wrap;word-break:break-word;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}" +
+  ".wb-text{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;white-space:pre-wrap;word-break:break-word;line-height:1.3;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}" +
+  // Text that grows or shrinks to fit (#1017): the board's line height, and
+  // never cut where the export's font runs wider than the board's.
+  ".wb-text[data-fit=grow],.wb-text[data-fit=shrink]{overflow:visible}" +
   ".wb-rich{white-space:normal}.wb-rich p{margin:0;min-height:1.2em}.wb-rich ul,.wb-rich ol{margin:0;padding-left:1.3em;text-align:left}.wb-link{color:inherit;text-decoration:underline}" +
   ".wb-frame-title{font:600 14px system-ui,sans-serif;color:#495057;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   // Highlighter strokes and collapsed frames (#455).

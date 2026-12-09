@@ -18,6 +18,7 @@ import { groupPath } from "./whiteboard-groups";
 import { COMMENT_COLORS } from "./comment-colors";
 import type { WhiteboardItem } from "./whiteboard-model";
 import { MAX_TABLE_COLS, MAX_TABLE_LINKS, MAX_TABLE_ROWS, TABLE_FILL } from "./whiteboard-tables";
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, textFitModes } from "./whiteboard-text-fit";
 
 export const PDF_SOURCE = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
 // The same sandbox as embeds in documents (lib/document-schema.ts).
@@ -109,6 +110,9 @@ export const boardExtrasSchema = z.object({
   highlight: z.boolean().optional(),
   collapsed: z.array(z.string().regex(/^[\w-]{1,64}$/)).max(5000).optional(),
   ownColors: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).max(6).optional(),
+  // #1017: how the text fits the element, the font size shown in "shrink".
+  textFit: z.enum(textFitModes).optional(),
+  fitSize: z.number().finite().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).optional(),
 });
 export type BoardExtras = z.infer<typeof boardExtrasSchema>;
 export function boardExtras(item: Partial<WhiteboardItem>): BoardExtras {
