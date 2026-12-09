@@ -121,7 +121,10 @@ function TabBar({ tab, names, onOpen }: { tab: MonitoringTab; names: Record<Moni
     else if (left + button.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + button.offsetWidth - row.clientWidth + 16;
   }, [tab]);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const at = MONITORING_TABS.indexOf(tab);
+    // From the focused tab, not the chosen one: a second key pressed before
+    // the address change has re-rendered would otherwise step from the old tab.
+    const focused = MONITORING_TABS.find((id) => refs.current[id] === e.target);
+    const at = MONITORING_TABS.indexOf(focused ?? tab);
     const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
     const step = e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
     const next = e.key === "Home" ? 0 : e.key === "End" ? MONITORING_TABS.length - 1 : step ? (at + step + MONITORING_TABS.length) % MONITORING_TABS.length : -1;
