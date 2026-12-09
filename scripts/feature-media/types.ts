@@ -17,6 +17,9 @@ export type DemoContext = {
   lang: MediaLocale;
   theme: MediaTheme;
   origin: string;
+  // The throwaway server's data directory (its SQLite file): the demos
+  // that need colleagues add them there (as tests/browser does).
+  dataDir: string;
   ids: DemoIds;
   api: APIRequestContext;
   // The text of the demo's language: tx("Deutsch", "English").
@@ -57,4 +60,8 @@ export type Demo = {
   sidebar?: boolean;
   // Time runs from FIXED_TIME instead of standing still (a stopwatch).
   clockRuns?: boolean;
+  // After the recording, also when it failed: closes what the demo opened
+  // besides its page (a colleague's browser), removes what fixture() does
+  // not (meetings).
+  after?: (ctx: DemoContext) => Promise<void>;
 };

@@ -18,7 +18,7 @@ import { MEDIA_PENDING, featureMedia } from "../../lib/feature-media";
 //      for a German account, loaded from this server (CSP img-src 'self',
 //      no violation), alt text = the block's sentence; no video element and
 //      no request for a loop before anyone asks for one. A block whose
-//      pictures are still pending (MEDIA_PENDING: chat, calls) shows its
+//      pictures are still pending (MEDIA_PENDING, if any) shows its
 //      icon instead, no picture.
 //   2. Hover plays (desktop): the loop of that block starts – muted,
 //      looped, inline, no audio, time advancing – and lies over the still;
