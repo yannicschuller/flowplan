@@ -151,9 +151,10 @@ test("Escape asks before discarding what was set", async ({ page }, info) => {
   await expect(again).toBeHidden();
 });
 
-test("phones: the configurator fills the screen, one step at a time", async ({ page }, info) => {
-  test.skip(info.project.name !== "mobile", "phone layout");
-  for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const)) {
+// One test per colour scheme: each starts with a fresh page (the drawer closed).
+for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
+  test(`phones: the configurator fills the screen, one step at a time (${theme})`, async ({ page }, info) => {
+    test.skip(info.project.name !== "mobile", "phone layout");
     await page.emulateMedia({ colorScheme: theme });
     await signIn(page);
     const dialog = await openWizard(page, true);
@@ -182,5 +183,4 @@ test("phones: the configurator fills the screen, one step at a time", async ({ p
     const { boot } = await bootOf(page, name);
     expect(boot.navigation).toEqual({ library: true, hidden: ["tasks", "journal"] });
     expect(boot.spaces.map((s: { name: string }) => s.name).sort()).toEqual(["Anleitungen", "Handbuch", "Richtlinien"]);
-  }
-});
+  });
