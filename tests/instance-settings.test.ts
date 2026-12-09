@@ -76,6 +76,8 @@ test("admins configure the instance; stored values override the environment", as
     // No DRAWIO_URL and no shipped copy: the public diagrams.net (lib/drawio.ts).
     drawio: { url: "https://embed.diagrams.net/", origin: "https://embed.diagrams.net", external: true },
     mail: false,
+    // Invitation links (lib/invite-links.ts), for the configurator of a new workspace.
+    inviteLinks: true,
     // No IMPRINT_URL or PRIVACY_URL set.
     legal: {},
     // No FLOWPLAN_MARKETPLACE_URL: the public marketplace (lib/marketplace-config.ts).

@@ -14,6 +14,12 @@
       "en": "Favourites by keyboard: holding ⌥ ⌘ (Ctrl + Alt) shows numbers beside the first nine favourites, ⌥ ⌘ 1 … 9 opens them. The keys held with the digits – for workspaces and the desktop app's tabs too – can be changed in the keyboard shortcut overview.",
       "fr": "Favoris au clavier : en maintenant ⌥ ⌘ (Ctrl + Alt), des numéros s’affichent près des neuf premiers favoris ; ⌥ ⌘ 1 … 9 les ouvre. Les touches tenues avec les chiffres – aussi pour les espaces de travail et les onglets de l’app de bureau – se changent dans l’aperçu des raccourcis.",
       "zh": "用键盘打开收藏：按住 ⌥ ⌘（Ctrl + Alt）时，前九个收藏旁会显示编号，⌥ ⌘ 1 … 9 即可打开。与数字一起按住的按键（也适用于工作区和桌面应用的标签页）可在键盘快捷键概览中更改。"
+    },
+    {
+      "de": "Arbeitsbereich erstellen: Ein Name genügt weiterhin – oder du richtest ihn Schritt für Schritt ein. Der Zweck (Team, Projekt, Wissensbasis, Privat, Leer) füllt Funktionen, Bereiche und Aussehen vor; dazu Einladungen, Symbol und Farbe, mit Vorschau der Seitenleiste.",
+      "en": "Create workspace: a name is still enough – or set it up step by step. The purpose (team, project, knowledge base, personal, empty) fills in features, spaces and look; plus invitations, icon and colour, with a preview of the sidebar.",
+      "fr": "Créer un espace de travail : un nom suffit toujours – ou configurez-le étape par étape. L’objectif (équipe, projet, base de connaissances, personnel, vide) préremplit fonctions, espaces et apparence ; plus invitations, icône et couleur, avec un aperçu de la barre latérale.",
+      "zh": "创建工作区：只填名称依然可以——也可以逐步设置。选择用途（团队、项目、知识库、个人、空白）会预先填好功能、空间和外观；还可设置邀请、图标和颜色，并预览侧边栏。"
     }
   ],
   "improvements": [

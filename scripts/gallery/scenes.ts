@@ -2434,11 +2434,45 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace",
     path: "#home",
-    devices: ["desktop"],
-    steps: async (page) => {
-      await page.getByRole("button", { name: /My workspace/ }).first().click();
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // The configurator's later steps: the purpose, then spaces and members.
+  {
+    id: "new-workspace-purpose",
+    group: "Dialogs",
+    title: "New workspace: purpose",
+    path: "#home",
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await accountMenu(page, ctx);
+      await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
+      const wizard = page.getByRole("dialog").last();
+      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("button", { name: "Continue setting up" }).click();
+      await wizard.getByRole("radio", { name: /^Team/ }).check();
+    },
+  },
+  {
+    id: "new-workspace-spaces",
+    group: "Dialogs",
+    title: "New workspace: spaces & members",
+    path: "#home",
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await accountMenu(page, ctx);
+      await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
+      const wizard = page.getByRole("dialog").last();
+      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("button", { name: "Continue setting up" }).click();
+      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.getByRole("button", { name: "Next" }).click();
+      await wizard.getByRole("button", { name: "Next" }).click();
+      await wizard.getByRole("heading", { name: /Spaces & members/ }).waitFor();
     },
   },
   {

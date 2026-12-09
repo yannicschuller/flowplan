@@ -1,0 +1,296 @@
+/* "Arbeitsbereich erstellen" as a configurator (components/workspace-wizard.tsx)
+   on the step dialog (app/step-dialog.css): the steps' own parts and the
+   live preview of the new sidebar. The preview's accent comes from script
+   as --wizard-accent (strict CSP: no style attributes). */
+.wizard-hint {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+  line-height: 1.45;
+}
+.wizard-name label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+}
+.wizard-name input {
+  font-size: var(--text-lg);
+}
+.wizard-name {
+  display: grid;
+  gap: 10px;
+}
+.wizard-limit {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-sm-plus);
+}
+.wizard-purpose {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 12px;
+}
+.wizard-purpose legend {
+  padding: 0;
+  margin-bottom: 12px;
+}
+.wizard-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wizard-tiles[data-count] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wizard-tile-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wizard-tile-text small {
+  color: var(--secondary);
+  font-weight: 400;
+  font-size: var(--text-sm-plus);
+  line-height: 1.35;
+}
+.wizard-features {
+  display: grid;
+  gap: 12px;
+}
+.wizard-ai {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.wizard-ai label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+.wizard-ai textarea {
+  width: 100%;
+  resize: vertical;
+}
+.wizard-section {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.wizard-section + .wizard-section {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.wizard-section h4 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.wizard-section > * {
+  max-width: 100%;
+}
+.wizard-spaces-step,
+.wizard-look {
+  display: grid;
+  gap: 8px;
+}
+.wizard-spaces-step:not([data-members]) .wizard-section:last-child {
+  opacity: 0.9;
+}
+.wizard-spaces,
+.wizard-invites {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wizard-spaces li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary);
+}
+.wizard-spaces input {
+  width: 100%;
+}
+.wizard-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+.wizard-invites li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.wizard-invites small {
+  color: var(--muted);
+}
+.wizard-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.wizard-link-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wizard-switch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.wizard-switch-row > span,
+.wizard-link label > span {
+  display: grid;
+  gap: 2px;
+}
+.wizard-switch-row small {
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.wizard-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+.wizard-places legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+
+/* ---- The sidebar preview */
+.wizard-preview {
+  display: grid;
+  gap: 6px;
+}
+.wizard-preview-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wizard-preview-frame {
+  --wizard-tint: var(--blue);
+  display: grid;
+  gap: 2px;
+  padding: 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sidebar);
+  font-size: var(--text-md);
+}
+.wizard-preview-frame[data-accent] {
+  --wizard-tint: var(--wizard-accent);
+}
+.wizard-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 10px;
+  min-width: 0;
+}
+.wizard-preview-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wizard-preview-places,
+.wizard-preview-spaces {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wizard-preview-places li,
+.wizard-preview-spaces li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wizard-preview-places li[data-current] {
+  background: color-mix(in srgb, var(--wizard-tint) 14%, transparent);
+  color: var(--text);
+}
+.wizard-preview-places li[data-current] svg {
+  color: var(--wizard-tint);
+}
+.wizard-preview-section {
+  margin: 10px 8px 2px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.wizard-preview-blocks {
+  margin: 10px 8px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.wizard-created {
+  display: grid;
+  gap: 12px;
+}
+.wizard-created > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+.wizard-created > p:first-child svg {
+  color: var(--ok);
+}
+.wizard-created label {
+  display: grid;
+  gap: 6px;
+}
+
+/* Phones: one tile per row, the address field on a line of its own. */
+@media (max-width: 600px) {
+  .wizard-tiles,
+  .wizard-tiles[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wizard-invite {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wizard-invite input {
+    grid-column: 1 / -1;
+  }
+}

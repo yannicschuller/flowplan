@@ -6,6 +6,7 @@
 // /api/openapi.json, readable at /api/docs; tests/openapi.test.ts keeps the
 // routes, the command actions and the SDKs in step with it.
 import { WORKSPACE_PLACES } from "./workspace-navigation";
+import { workspaceSetupSchema } from "./workspace-setup";
 import { LOOK_CHOICES, personalLookPatchSchema, personalLookSchema, workspaceThemeSchema } from "./workspace-theme";
 import { autoLinkRulesSchema } from "./auto-link";
 import { textMenuPrefSchema } from "./text-menu-pref";
@@ -498,8 +499,10 @@ export const commandActions: ActionDoc[] = [
   {
     action: "workspace.create",
     summary: "Create a workspace",
-    input: z.object({ action: z.literal("workspace.create"), name: str }),
-    result: idResult,
+    description:
+      "Without `setup` the workspace gets one space “Teamspace” and the defaults. With `setup` (the configurator of “Create workspace”) it is set up in the same transaction, through the commands that change each part later (space.update and space.create, workspace.modules, workspace.update, workspace.theme, inviteLink.create, member.invite – each with its own permissions and limits): `spaces` the starter spaces (the first renames “Teamspace”), `modulesOff` the building blocks switched off in the workspace (all others on, also chat and calls), `icon`, `accent`, `library`, `hidden`, `inviteLink` an invitation link valid for 7 days (its address comes back as `inviteLink`), `invites` invitations by e-mail. If one part fails, nothing is created.",
+    input: z.object({ action: z.literal("workspace.create"), name: str, setup: workspaceSetupSchema.optional() }),
+    result: z.object({ id: z.string(), inviteLink: z.string().optional() }),
   },
   {
     action: "workspace.update",

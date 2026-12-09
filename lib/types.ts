@@ -574,6 +574,8 @@ export type Bootstrap = {
     // when the address is unusable.
     drawio?: import("./drawio").DrawioConfig | null;
     mail?: boolean;
+    // Invitation links switched on (lib/invite-links.ts).
+    inviteLinks?: boolean;
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (lib/marketplace-config.ts); null: switched off.

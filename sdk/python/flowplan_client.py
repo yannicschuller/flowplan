@@ -1127,14 +1127,16 @@ CommandStudyStatsResult = TypedDict("CommandStudyStatsResult", {
 
 }, total=False)
 
-# Create a workspace
+# Create a workspace. Without `setup` the workspace gets one space “Teamspace” and the defaults. With `setup` (the configurator of “Create workspace”) it is set up in the same transaction, through the commands that change each part later (space.update and space.create, workspace.modules, workspace.update, workspace.theme, inviteLink.create, member.invite – each with its own permissions and limits): `spaces` the starter spaces (the first renames “Teamspace”), `modulesOff` the building blocks switched off in the workspace (all others on, also chat and calls), `icon`, `accent`, `library`, `hidden`, `inviteLink` an invitation link valid for 7 days (its address comes back as `inviteLink`), `invites` invitations by e-mail. If one part fails, nothing is created.
 CommandWorkspaceCreate = TypedDict("CommandWorkspaceCreate", {
     "action": Required[Literal["workspace.create"]],
     "name": Required[str],
+    "setup": dict[str, Any],
 }, total=False)
 
 CommandWorkspaceCreateResult = TypedDict("CommandWorkspaceCreateResult", {
     "id": Required[str],
+    "inviteLink": str,
 }, total=False)
 
 # Change a workspace's name, icon or library mode. Needs the owner role. Fields left out keep their value. `library`: show every space of the workspace as a library (shelves of books, also spaces created later) without changing the spaces' own `library` – switched off, each space shows as it is set. `hidden`: places of the sidebar the workspace does without for every member (tasks: My tasks, journal: “Journal: Today”, study: flashcard study, graph: the graph of links) – their entries in the sidebar, the quick search and the start page's widgets go; nothing is deleted and their addresses still open. With either field the answer carries the new `navigation`. Members get it in the bootstrap (`navigation`); there the spaces carry `library: 1` while the workspace is a library and their own choice in `own_library`.

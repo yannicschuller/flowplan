@@ -1,0 +1,209 @@
+/* A large dialog that goes through steps (components/step-dialog.tsx): the
+   step bar on top, the step and an optional aside (a live preview) side by
+   side, the actions below, sticky. On phones the dialog fills the screen,
+   one step at a time, without the aside; the step bar shows the numbers
+   and the current step's name. */
+.modal.step-dialog {
+  width: min(980px, calc(100% - 32px));
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+.step-dialog .modal-heading {
+  margin-bottom: 14px;
+}
+.step-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+/* ---- Step bar */
+.step-dialog-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step-dialog-steps li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.step-dialog-steps button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.step-dialog-steps button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.step-dialog-steps button:not(:disabled):hover {
+  color: var(--text);
+}
+.step-dialog-steps li[data-done] button {
+  color: var(--secondary);
+  border-bottom-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+}
+.step-dialog-steps li[aria-current="step"] button {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--blue);
+}
+.step-dialog-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.step-dialog-steps li[aria-current="step"] .step-dialog-number {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--on-accent);
+}
+.step-dialog-steps li[data-done] .step-dialog-number {
+  border: 0;
+  background: none;
+  color: var(--blue);
+}
+.step-dialog-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Step and aside */
+.step-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.step-dialog-body.with-aside {
+  grid-template-columns: minmax(0, 1fr) 250px;
+}
+.step-dialog-body > aside {
+  position: sticky;
+  top: 0;
+}
+.step-dialog-step {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.step-dialog-title {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--text-lg);
+  outline: none;
+}
+.step-dialog-title:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.step-dialog-count {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.step-dialog-failed {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-sm-plus);
+}
+
+/* ---- Actions */
+.step-dialog-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-pad-bottom));
+  margin: 0 calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad-bottom));
+  padding: 12px var(--modal-pad) var(--modal-pad-bottom);
+  border-top: 1px solid var(--border);
+  background: var(--modal-bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+.step-dialog-gap {
+  flex: 1 1 auto;
+}
+.step-dialog-skip {
+  border-color: transparent;
+  background: none;
+}
+
+@media (max-width: 860px) {
+  .step-dialog-body.with-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step-dialog-body > aside {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .modal.step-dialog {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: 100dvh;
+    border-radius: 0;
+    --modal-pad: 16px;
+    padding-top: max(var(--modal-pad-top), env(safe-area-inset-top));
+  }
+  .modal.step-dialog .step-dialog-actions {
+    padding-bottom: max(var(--modal-pad-bottom), env(safe-area-inset-bottom));
+  }
+  .step-dialog-form,
+  .step-dialog-body {
+    flex: 1 1 auto;
+  }
+  .step-dialog-steps li:not([aria-current="step"]) .step-dialog-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .step-dialog-steps li {
+    flex: 0 0 auto;
+  }
+  .step-dialog-steps li[aria-current="step"] {
+    flex: 1 1 auto;
+  }
+  .step-dialog-actions .step-dialog-gap {
+    display: none;
+  }
+  .step-dialog-actions .button.primary {
+    flex: 1 1 100%;
+    order: 10;
+  }
+}

@@ -444,6 +444,8 @@ const DocumentEditor = dynamic(() => loadView(loadEditor), {
 const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <ViewSkeleton /> });
 // The collection editor with its filter builder (#86): loaded when opened.
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
+// "Arbeitsbereich erstellen" as a configurator: loads when opened.
+const WorkspaceWizard = dynamic(() => loadView(() => import("./workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
 // The page's QR code (#448): loaded when opened.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
 // "Eingang sortieren" (#940): loaded when opened.
@@ -810,7 +812,6 @@ export default function WorkspaceApp({
     [iconPicker, setIconPicker] = useState(false),
     [coverPicker, setCoverPicker] = useState(false),
     [newWorkspace, setNewWorkspace] = useState(false),
-    [workspaceName, setWorkspaceName] = useState(""),
     [newSpace, setNewSpace] = useState(false),
     [spaceName, setSpaceName] = useState(""),
     [spaceIcon, setSpaceIcon] = useState("folder"),
@@ -2019,6 +2020,13 @@ export default function WorkspaceApp({
       window.removeEventListener("focus", check);
     };
   }, [hasJournal, rollJournal]);
+  // "Arbeitsbereich erstellen" from elsewhere (Settings → Arbeitsbereich →
+  // Allgemein): the configurator opens over it.
+  useEffect(() => {
+    const open = () => setNewWorkspace(true);
+    window.addEventListener("flowplan:create-workspace", open);
+    return () => window.removeEventListener("flowplan:create-workspace", open);
+  }, []);
   const act = useCallback(
     async (b: Record<string, unknown>, retry?: () => void) => {
       try {
@@ -5278,6 +5286,10 @@ export default function WorkspaceApp({
       { label: t("Graph der Verlinkungen", "Graph of links"), keywords: "graph netz verbindungen links karte", icon: Graph, run: () => go("graph"), place: "graph" },
       { label: t("Papierkorb", "Trash"), keywords: t("trash gelöscht wiederherstellen", "trash gelöscht wiederherstellen papierkorb deleted restore"), icon: Trash, run: () => go("trash") },
       { label: t("Einstellungen", "Settings"), keywords: t("settings konto mitglieder profil sprache", "settings konto mitglieder preferences account members profile language"), icon: GearSix, run: () => go("settings") },
+      // The configurator of a new workspace, as in the workspace menu.
+      ...(boot.instance?.allowWorkspaceCreation !== false
+        ? [{ label: t("Arbeitsbereich erstellen", "Create workspace"), keywords: t("neuer arbeitsbereich anlegen team einrichten", "neuer arbeitsbereich anlegen team einrichten new workspace create team set up"), icon: Plus, run: () => setNewWorkspace(true) }]
+        : []),
       { label: t("Tastenkürzel", "Keyboard shortcuts"), keywords: t("shortcuts tasten hilfe tastatur", "shortcuts tasten hilfe keyboard keys help hotkeys"), icon: Keyboard, run: () => setShortcuts(true) },
       // Feedback (#846): report a bug, suggest an idea, ask in Discord – or
       // the instance's own form; none when the instance switched it off.
@@ -8642,43 +8654,14 @@ export default function WorkspaceApp({
       {spaceKeys && (
         <EncryptedSpaceMembers spaceId={spaceKeys} userId={boot.user.id} open onClose={() => setSpaceKeys(null)} onChanged={() => void refresh()} />
       )}
-      <Modal sheet
-        open={newWorkspace}
-        onClose={() => setNewWorkspace(false)}
-        title={t("Arbeitsbereich erstellen", "Create workspace")}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const r = await act({
-              action: "workspace.create",
-              name: workspaceName,
-            });
-            if (r?.id) {
-              await switchWorkspace(String(r.id), { fromSidebar: true });
-              setNewWorkspace(false);
-            }
-          }}
-        >
-          <label>
-            {t("Name", "Name")}
-            <input
-              required
-              autoFocus
-              value={workspaceName}
-              onChange={(e) => setWorkspaceName(e.target.value)}
-              placeholder="z. B. Design-Team"
-            />
-          </label>
-          {/* Like the other dialogs: cancel and the main action, right-aligned. */}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={() => setNewWorkspace(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary">{t("Erstellen", "Create")}</button>
-          </div>
-        </form>
-      </Modal>
+      {newWorkspace && (
+        <WorkspaceWizard
+          boot={boot}
+          act={act}
+          onCreated={(id) => switchWorkspace(id, { fromSidebar: true })}
+          onClose={() => setNewWorkspace(false)}
+        />
+      )}
       <Modal sheet
         open={newSpace}
         onClose={() => setNewSpace(false)}
