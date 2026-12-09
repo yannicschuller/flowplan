@@ -21,7 +21,7 @@ import { allow } from "./action-limits";
 import { command } from "./api";
 import { cellText } from "./cell-text";
 import { ct } from "./content-locale";
-import { myTasks, taskKey } from "./doc-tasks";
+import { taskKey } from "./doc-tasks";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { hiddenFieldsFor, visibleFields } from "./field-access";
 import { databaseSettings } from "./database-settings";
@@ -40,6 +40,7 @@ import {
   habitDatabases,
   pageAccess,
   spaceInfo,
+  url as recordUrl,
   widgetContext,
   widgetData,
   widgetOptions,
@@ -103,6 +104,16 @@ function editableIn(user: Identity) {
 
 type Builder<K extends ServerWidgetKind> = (ctx: Context, scope: Scope, config: WidgetConfig<K>) => Record<string, unknown> | Promise<Record<string, unknown>>;
 
+// Records of end-to-end encrypted spaces stay out of the lists that show
+// titles: the server cannot show them.
+async function shownRecords<R extends { spaceId: string }>(records: R[]) {
+  const encrypted = new Map<string, boolean>();
+  return await filterAsync(records, async (r) => {
+    if (!encrypted.has(r.spaceId)) encrypted.set(r.spaceId, !!(await spaceInfo(r.spaceId))?.encrypted);
+    return !encrypted.get(r.spaceId);
+  });
+}
+
 const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   const { today } = ctx;
   const keep = (due: string | null) =>
@@ -120,12 +131,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   const canEdit = editableIn(ctx.user);
   const range = config.filter === "open" ? "any" : config.filter === "overdue" ? "overdue" : "today";
   const lists = await myTaskLists(ctx.user, scope.workspaceId, range, today);
-  // Records of end-to-end encrypted spaces: the server cannot show their titles.
-  const encrypted = new Map<string, boolean>();
-  const readable = await filterAsync(lists.records, async (r) => {
-    if (!encrypted.has(r.spaceId)) encrypted.set(r.spaceId, !!(await spaceInfo(r.spaceId))?.encrypted);
-    return !encrypted.get(r.spaceId);
-  });
+  const readable = await shownRecords(lists.records);
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
     ...lists.tasks.filter((t) => keep(t.due)).map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, doc: t })),
@@ -179,9 +185,21 @@ const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
     ? (await widgetData(ctx, "calendar", { sources, range: config.range, tasks: false, max: 10 }, HOME_WIDGET_BYTES))
     : { from: ctx.today, to: last, items: [] as Record<string, unknown>[], total: 0 };
   const items = [...((data.items as Record<string, unknown>[]) || [])];
-  if (config.tasks)
-    for (const t of (await myTasks(ctx.user, scope.workspaceId)).filter((t) => t.due && t.due >= ctx.today && t.due <= last))
-      items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
+  // My tasks of these days, as My tasks lists them (#1019): the tasks from
+  // documents and the records of task databases given to the person.
+  if (config.tasks) {
+    const lists = await myTaskLists(ctx.user, scope.workspaceId, "dated", ctx.today);
+    const inside = (due: string | null): due is string => !!due && due >= ctx.today && due <= last;
+    for (const t of lists.tasks)
+      if (inside(t.due))
+        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
+    // A record a chosen calendar already shows on that day stays an event
+    // (the default task database has a calendar view).
+    const shown = new Set(items.map((i) => `${i.url}:${i.day}`));
+    for (const r of await shownRecords(lists.records))
+      if (inside(r.due) && !shown.has(`${recordUrl(r.pageId, r.rowId)}:${r.due}`))
+        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
+  }
   items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event") || String(a.start).localeCompare(String(b.start)));
   return { from: ctx.today, to: last, calendars: sources.length, total: items.length, items: items.slice(0, config.max) };
 };
@@ -359,7 +377,10 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
     workspaceId,
     from,
   ), async (l) => await countable(l.page_id, l.row_id));
-  const open = await myTasks(user, workspaceId);
+  // Open and overdue as My tasks counts them (#1019): tasks from documents
+  // and the records of task databases given to the person.
+  const lists = await myTaskLists(user, workspaceId, "any", ctx.today);
+  const open = [...lists.tasks, ...lists.records];
   const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number };
   return {
     from: monday.toString(),

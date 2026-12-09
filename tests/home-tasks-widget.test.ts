@@ -132,3 +132,41 @@ test("the dashboard's tile lists the dated records too", async () => {
   assert.ok(data.tasks.some((t) => t.text === "Record later"));
   assert.ok(!data.tasks.some((t) => t.text === "Record undated"));
 });
+
+// The calendar widget's "Meine Aufgaben" and the stats widget's open and
+// overdue tasks follow the same lists (#1019).
+const home = async (kind: string, config: Record<string, unknown>) => {
+  const [answer] = (await homeData(saskia, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "w", kind, config }] })).widgets as unknown as { ok: boolean; data: Record<string, any> }[];
+  assert.ok(answer.ok);
+  return answer.data;
+};
+
+test("the calendar widget lists the records due these days among my tasks", async () => {
+  await record("Record tomorrow", saskia.id, "2026-12-10");
+  await record("Record tomorrow of someone else", other.id, "2026-12-10");
+  // A calendar without records, so the tasks are not shown as its events.
+  const empty = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })).id;
+  const data = await home("calendar", { sources: [{ pageId: empty, viewId: "calendar" }], range: "week", max: 10 });
+  const tasksShown = (data.items as { type: string; title: string; day: string; rowId?: string }[]).filter((i) => i.type === "task");
+  assert.deepEqual(tasksShown.map((i) => `${i.day} ${i.title}`).sort(), [
+    "2026-12-09 Doc task for me @Saskia",
+    "2026-12-09 Doc task today",
+    "2026-12-10 Record tomorrow",
+  ]);
+  assert.ok(tasksShown.find((i) => i.title === "Record tomorrow")!.rowId);
+  // Today only.
+  const todayOnly = (await home("calendar", { sources: [{ pageId: empty, viewId: "calendar" }], range: "today" })).items as { title: string }[];
+  assert.ok(!todayOnly.some((i) => i.title === "Record tomorrow"));
+  // With the task database's own calendar as a source the record shows once, as its event.
+  const both = (await home("calendar", { sources: [{ pageId: tasks, viewId: "calendar" }], range: "week", max: 10 })).items as { type: string; title: string }[];
+  assert.equal(both.filter((i) => i.title === "Record tomorrow").length, 1);
+});
+
+test("the stats widget counts open and overdue tasks as My tasks lists them", async () => {
+  const data = await home("stats", {});
+  const open = await page("any");
+  assert.equal(data.openTasks, open.length);
+  assert.ok(open.includes("Record overdue") && open.includes("Record undated"));
+  // Overdue: the one record due before today (no document task is).
+  assert.equal(data.overdueTasks, 1);
+});
