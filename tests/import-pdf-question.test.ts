@@ -1,10 +1,12 @@
-// The PDF question in the import preview (#936, components/import-sources.tsx):
-// a PDF the server only recognised (the source "auto") gets a preview with
-// `pdfAs`, and the preview asks "Als Datei-Seite" (chosen) or "Als Notizbuch
-// zum Beschriften". Another answer previews the kept upload again with
-// pdfAs; the import sends the answer. GoodNotes chosen: no question. The
-// server is a fake XMLHttpRequest (POST /api/import/source) and fetch (the
-// job's outcome); the server side is in tests/pdf-import-choice.test.ts.
+// The PDF question in the import assistant (#936, components/import-wizard.tsx):
+// a PDF dropped on the first step is recognised and goes straight to "Was &
+// wohin" with the server's preview (the source "auto", file pages first);
+// "Optionen" asks "Als Datei-Seite" (chosen) or "Als Notizbuch zum
+// Beschriften". Another answer previews the kept upload again with pdfAs;
+// the import sends the answer and the result opens the page. GoodNotes
+// chosen as the source: no question. The server is a fake XMLHttpRequest
+// (POST /api/import/source) and fetch (the job's outcome); the server side
+// is in tests/pdf-import-choice.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
@@ -81,22 +83,29 @@ Object.assign(globalThis, {
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
-const { ImportSources } = await import("../components/import-sources");
+const { ImportWizard } = await import("../components/import-wizard");
 
-let mounts = 0;
 async function mount() {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const errors: string[] = [];
-  // A workspace of its own: the panel's state outlives it (import-state.ts).
-  const workspaceId = `w${++mounts}`;
+  let closed = false;
   await act(async () =>
     root.render(
-      React.createElement(ImportSources, { workspaceId, spaces: [{ id: "s1", name: "Bereich" }], canWrite: true, onRefresh: () => {}, onError: (m: string) => void errors.push(m) }),
+      React.createElement(ImportWizard, {
+        workspace: { id: "w1", name: "Arbeit" },
+        spaces: [{ id: "s1", name: "Bereich" }],
+        canWrite: true,
+        importLimit: null,
+        mutate: async () => null,
+        onRefresh: () => {},
+        onClose: () => void (closed = true),
+        onAnki: () => {},
+        onSlack: () => {},
+      }),
     ),
   );
-  return { host, errors, unmount: async () => act(async () => root.unmount()) };
+  return { closed: () => closed, unmount: async () => act(async () => root.unmount()) };
 }
 // Waits (real time: the page polls the job after a second) until `ready`.
 async function until(ready: () => unknown, ms = 8000) {
@@ -106,68 +115,75 @@ async function until(ready: () => unknown, ms = 8000) {
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
   }
 }
-async function pick(host: HTMLElement, name: string) {
-  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+const dialog = () => document.querySelector<HTMLElement>(".step-dialog")!;
+const text = () => dialog()?.textContent || "";
+const button = (name: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!;
+const currentStep = () => dialog().querySelector('li[aria-current="step"]')?.textContent || "";
+async function pick(name: string) {
+  const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(input, "files", { configurable: true, value: [new win.File(["%PDF-1.7"], name, { type: "application/pdf" })] });
   await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
 }
-const radios = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[name="import-pdf-as"]')];
-const preview = (host: HTMLElement) => host.querySelector(".import-sources-preview");
+const radios = () => [...dialog().querySelectorAll<HTMLInputElement>('input[name="import-pdf-as"]')];
+const found = () => dialog().querySelector('[aria-label="Vorschau des Imports"]');
 
-test("a recognised PDF: the preview asks, file page first; notebook previews again and is what the import sends", async () => {
+test("a dropped PDF: recognised, previewed as file pages; notebook previews again and is what the import sends", async () => {
   sent.length = 0;
-  const { host, errors, unmount } = await mount();
-  await pick(host, "Bericht.pdf");
-  await until(() => preview(host));
+  const { unmount } = await mount();
+  assert.match(currentStep(), /Quelle/);
+  await pick("Bericht.pdf");
+  // The quick path: straight to "Was & wohin" with the preview.
+  await until(() => /1 Seiten/.test(found()?.textContent || ""));
+  assert.match(currentStep(), /Was & wohin/);
   assert.equal(sent[0].get("source"), "auto");
   assert.equal(sent[0].get("pdfAs"), "file", "file pages by default");
-  const fieldset = host.querySelector("fieldset.import-sources-pdf-as")!;
+  assert.equal(sent[0].get("dryRun"), "1");
+  assert.match(found()!.textContent || "", /PDF: Bericht/);
+
+  // Options: the question, file page first.
+  await act(async () => void button("Weiter").click());
+  assert.match(currentStep(), /Optionen/);
+  const fieldset = dialog().querySelector("fieldset.import-wizard-pdf-as")!;
   assert.ok(fieldset, "the question is shown");
   assert.equal(fieldset.querySelector("legend")?.textContent, "PDF importieren als");
-  const [file, notebook] = radios(host);
+  const [file, notebook] = radios();
   assert.ok(file.checked);
   assert.ok(!notebook.checked);
   assert.match(file.closest("label")!.textContent || "", /Als Datei-Seite/);
   assert.match(notebook.closest("label")!.textContent || "", /Als Notizbuch zum Beschriften/);
-  assert.ok(file.closest("label")!.classList.contains("chosen"));
-  assert.match(preview(host)!.textContent || "", /PDF: Bericht/);
-  assert.match(preview(host)!.textContent || "", /1 Seiten/);
 
   // As a notebook: the kept upload is previewed again, without the file.
   await act(async () => void notebook.click());
-  await until(() => sent.length === 2 && preview(host) && /Notizbücher/.test(preview(host)!.textContent || ""));
+  await until(() => sent.length === 2 && !button("Jetzt importieren").disabled);
   assert.equal(sent[1].get("pdfAs"), "notebook");
   assert.equal(sent[1].get("dryRun"), "1");
   assert.equal(sent[1].get("upload"), "u1");
-  assert.ok(radios(host)[1].checked);
-  assert.match(preview(host)!.textContent || "", /1 Notizbücher mit 3 Blättern/);
+  assert.ok(radios()[1].checked);
 
-  // The import names the answer.
-  const start = [...host.querySelectorAll("button")].find((b) => b.textContent === "Importieren")!;
-  await act(async () => void start.click());
-  await until(() => sent.length === 3 && host.querySelector(".ws-result"));
+  // The import names the answer; the result offers to open the page.
+  await act(async () => void button("Jetzt importieren").click());
+  await until(() => sent.length === 3 && /Import abgeschlossen/.test(text()));
   assert.equal(sent[2].get("pdfAs"), "notebook");
   assert.equal(sent[2].get("dryRun"), null);
   assert.equal(sent[2].get("upload"), "u1");
+  await act(async () => void button("Öffnen").click());
   assert.equal(win.location.hash, "#page=p1", "the imported page opens");
-  assert.deepEqual(errors, []);
   await unmount();
 });
 
-test("GoodNotes chosen: notebooks without the question", async () => {
+test("GoodNotes chosen as the source: notebooks without the question", async () => {
   sent.length = 0;
-  const { host, errors, unmount } = await mount();
-  const select = host.querySelector<HTMLSelectElement>("#import-source")!;
-  await act(async () => {
-    select.value = "goodnotes";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await pick(host, "Heft.pdf");
-  await until(() => preview(host));
+  const { unmount } = await mount();
+  const tile = dialog().querySelector<HTMLInputElement>('label[data-source="goodnotes"] input')!;
+  await act(async () => void tile.click());
+  await act(async () => void button("Weiter").click());
+  assert.match(currentStep(), /Datei/);
+  await pick("Heft.pdf");
+  await until(() => /Notizbücher/.test(found()?.textContent || ""));
   assert.equal(sent[0].get("source"), "goodnotes");
   assert.equal(sent[0].get("pdfAs"), null);
-  assert.equal(host.querySelector("fieldset.import-sources-pdf-as"), null);
-  assert.match(preview(host)!.textContent || "", /GoodNotes: Bericht/);
-  assert.deepEqual(errors, []);
+  assert.match(found()!.textContent || "", /GoodNotes: Bericht/);
+  await act(async () => void button("Weiter").click());
+  assert.equal(dialog().querySelector("fieldset.import-wizard-pdf-as"), null);
   await unmount();
 });

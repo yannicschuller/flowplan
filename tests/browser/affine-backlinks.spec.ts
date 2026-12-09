@@ -29,9 +29,13 @@ test("the AFFiNE preview counts documents with one link to them; switched off th
   });
 
   await page.goto("/#settings/data");
-  await page.getByLabel("Datei für den Import").setInputFiles({ name: "Verweise.affine", mimeType: "application/octet-stream", buffer: bytes });
-  const preview = page.getByRole("region", { name: "Vorschau des Imports" });
-  await expect(preview).toBeVisible({ timeout: 30000 });
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "Verweise.affine", mimeType: "application/octet-stream", buffer: bytes });
+  await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText("AFFiNE", { timeout: 30000 });
+  // The option is the importer's own: step "Optionen".
+  await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+  const preview = wizard.locator(".import-wizard-options");
   const toggle = preview.getByRole("switch", { name: "Dokumente mit genau einem Verweis darunter einordnen" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(preview).toContainText("2 Dokumente, auf die genau ein anderes Dokument verweist, kommen unter dieses Dokument");
@@ -41,9 +45,9 @@ test("the AFFiNE preview counts documents with one link to them; switched off th
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(preview).toContainText("bleiben auf der obersten Ebene");
   if (shots) await preview.screenshot({ path: `${shots}/affine-preview-off.png` });
-  await preview.getByRole("button", { name: "Importieren", exact: true }).click();
-  // Once imported, the first imported page opens (its "… importiert" line
-  // in the settings shows only until then).
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  // Once imported, "Öffnen" opens the first imported page.
+  await wizard.getByRole("button", { name: "Öffnen" }).click({ timeout: 30000 });
   await expect(page).toHaveURL(/#page=/, { timeout: 30000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const byTitle = (title: string) => boot.pages.find((p: { title: string }) => p.title === title) as { id: string; parent_id: string | null };

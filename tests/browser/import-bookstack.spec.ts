@@ -105,8 +105,11 @@ test("import from BookStack: token, shelves and books, preview, import", async (
   };
   try {
     await page.goto("/#settings/data");
-    await page.getByLabel("Quelle des Imports").selectOption("bookstack");
-    const load = page.getByRole("button", { name: "Regale und Bücher laden" });
+    await page.getByRole("button", { name: "Importieren …" }).click();
+    const wizard = page.getByRole("dialog", { name: "Importieren" });
+    await wizard.locator('label[data-source="bookstack"]').click();
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    const load = wizard.getByRole("button", { name: "Verbindung testen" });
     await expect(load).toBeDisabled();
     await page.getByLabel("Adresse von BookStack").fill(`${mock.base}/`);
     await page.getByLabel("Token-ID").fill(TOKEN_ID);
@@ -116,7 +119,7 @@ test("import from BookStack: token, shelves and books, preview, import", async (
     await shoot("form");
     await load.click();
 
-    const choice = page.getByRole("region", { name: "Regale und Bücher aus BookStack" });
+    const choice = wizard.getByRole("group", { name: "Regale und Bücher aus BookStack" });
     await expect(choice.getByRole("checkbox", { name: `Handbuch ${tag} Regal` })).toBeChecked();
     await expect(choice.getByRole("checkbox", { name: `Betrieb ${tag}` })).toBeChecked();
     await expect(choice.getByText("Bücher ohne Regal")).toBeVisible();
@@ -126,12 +129,13 @@ test("import from BookStack: token, shelves and books, preview, import", async (
     await shoot("choice");
     await choice.getByRole("button", { name: "Prüfen" }).click();
 
-    const preview = page.getByRole("region", { name: "Vorschau des Imports" });
-    await expect(preview).toBeVisible({ timeout: 30_000 });
+    const preview = wizard.getByRole("region", { name: "Vorschau des Imports" });
+    await expect(preview.getByText("1 Regale", { exact: true })).toBeVisible({ timeout: 30_000 });
     for (const line of ["1 Regale", "1 Bücher", "1 Kapitel", "2 Seiten", "1 Bilder", "1 Anhänge", "1 Tags"]) await expect(preview.getByText(line, { exact: true })).toBeVisible();
     await preview.scrollIntoViewIfNeeded();
     await shoot("preview");
-    await preview.getByRole("button", { name: "Importieren" }).click();
+    await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+    await wizard.getByRole("button", { name: "Öffnen" }).click({ timeout: 30_000 });
 
     // The first imported page – the shelf – opens.
     await expect(page.getByText("Unser Wissen.")).toBeVisible({ timeout: 30_000 });

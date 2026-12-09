@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // A Trello export becomes a database with its cards.
-test("import a Trello board from the settings", async ({ page }) => {
+test("import a Trello board with the import assistant", async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -14,7 +14,14 @@ test("import a Trello board from the settings", async ({ page }) => {
     cards: [{ id: "c1", name: "Erste Karte", idList: "l1", labels: [] }],
   };
   await page.goto("/#settings/data");
-  await page.getByLabel("Jira- oder Trello-Export importieren").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
+  // Recognised as Trello: its cards counted before the import.
+  await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText(`Trello: ${name}`);
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  await expect(wizard).toContainText("1 Einträge und 0 Kommentare importiert.", { timeout: 30_000 });
+  await wizard.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Erste Karte").first()).toBeVisible();
   expect(errors).toEqual([]);

@@ -150,8 +150,11 @@ test("a Markdown ZIP above the threshold is imported after going up in parts", a
   );
   expect(archive.length).toBeGreaterThan(MB);
   await page.goto("/#settings/data");
-  await page.getByLabel("Export-ZIP importieren").setInputFiles({ name: "notizen.zip", mimeType: "application/zip", buffer: archive });
-  await expect(page.getByRole("status").filter({ hasText: "importiert" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "notizen.zip", mimeType: "application/zip", buffer: archive });
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  await expect(wizard.getByText("Import abgeschlossen")).toBeVisible({ timeout: 30_000 });
   expect(seen).toEqual(["POST /api/uploads", "PUT /api/uploads/ID?0", `PUT /api/uploads/ID?${MB}`, "POST /api/uploads/ID/complete", "POST /api/import/zip"]);
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const pages = boot.pages.filter((p: { title: string }) => p.title.includes(tag));

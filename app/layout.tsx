@@ -53,6 +53,7 @@ import "./feature-cards.css";
 import "./feature-assistant.css";
 import "./step-dialog.css";
 import "./workspace-wizard.css";
+import "./import-wizard.css";
 import "./comment-margin.css";
 import "./comment-content.css";
 import "./side-panel.css";

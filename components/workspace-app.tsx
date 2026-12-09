@@ -266,6 +266,7 @@ import type {
 } from "@/lib/types";
 import { PageExportDialog } from "./page-export";
 import { queueNotebookImport } from "./notebook/pending-import";
+import { importLimitOf } from "@/lib/import-limit";
 import { MobileTabBar, guardChromeTouches, useShellDocument, useSoftKeyboard } from "./mobile-tab-bar";
 import { useClassicScrollbars } from "./classic-scrollbars";
 import { HideKeyboardButton } from "./hide-keyboard-button";
@@ -446,6 +447,10 @@ const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loa
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
 const WorkspaceWizard = dynamic(() => loadView(() => import("./workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
+// "Importieren" (the quick search, "Erste Schritte"): the import assistant
+// and the Anki import it hands packages over to, loaded when opened.
+const ImportWizard = dynamic(() => loadView(() => import("./import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
+const StudyAnkiImport = dynamic(() => loadView(() => import("./study/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
 // The page's QR code (#448): loaded when opened.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
 // "Eingang sortieren" (#940): loaded when opened.
@@ -812,6 +817,8 @@ export default function WorkspaceApp({
     [iconPicker, setIconPicker] = useState(false),
     [coverPicker, setCoverPicker] = useState(false),
     [newWorkspace, setNewWorkspace] = useState(false),
+    [importWizard, setImportWizard] = useState(false),
+    [ankiImport, setAnkiImport] = useState<{ file: File | null; spaceId: string } | null>(null),
     [newSpace, setNewSpace] = useState(false),
     [spaceName, setSpaceName] = useState(""),
     [spaceIcon, setSpaceIcon] = useState("folder"),
@@ -5239,6 +5246,19 @@ export default function WorkspaceApp({
         ? [{ label: t("Instanz einrichten", "Set up the instance"), keywords: t("admin status ampel mail sso sicherung backup ki https", "admin status ampel mail sso sicherung backup ki https traffic light setup backup ai"), icon: Compass, run: () => { setOnboardingStep("setup"); setOnboarding(true); } }]
         : []),
       { label: t("Vorlagen öffnen", "Open templates"), keywords: "template galerie", icon: SquaresFour, run: () => setTemplates(true) },
+      ...(boot.workspace.role !== "viewer" && !boot.workspace.guest
+        ? [
+            {
+              label: t("Importieren …", "Import …"),
+              keywords: t(
+                "import notion obsidian markdown csv excel word confluence evernote trello jira anki bookstack zip datei hochladen",
+                "import notion obsidian markdown csv excel word confluence evernote trello jira anki bookstack zip datei hochladen file upload",
+              ),
+              icon: UploadSimple,
+              run: () => setImportWizard(true),
+            },
+          ]
+        : []),
       { label: t("Zur Startseite", "Go to home"), keywords: "home start", icon: House, run: () => go("home") },
       {
         label: t("Startseite anpassen", "Customize home page"),
@@ -5569,10 +5589,9 @@ export default function WorkspaceApp({
           const name = catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en").shortcuts?.name ?? "";
           if (first) newPageFromTemplate({ starter: "shortcuts", name, kind: "database" }, first.id, null, false);
         }
-        else
-          location.hash = settingsHash(
-            item === "invite" ? { area: "settings", section: "members" } : item === "app" ? { area: "settings", section: "devices" } : { area: "settings", section: "data", anchor: "import" },
-          );
+        // "Importieren": the import assistant.
+        else if (item === "import") setImportWizard(true);
+        else location.hash = settingsHash(item === "invite" ? { area: "settings", section: "members" } : { area: "settings", section: "devices" });
       }}
     />
   ) : null;
@@ -8653,6 +8672,41 @@ export default function WorkspaceApp({
       )}
       {spaceKeys && (
         <EncryptedSpaceMembers spaceId={spaceKeys} userId={boot.user.id} open onClose={() => setSpaceKeys(null)} onChanged={() => void refresh()} />
+      )}
+      {importWizard && (
+        <ImportWizard
+          workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
+          spaces={liveSpaces.filter((sp) => !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
+          pages={boot.pages}
+          spaceId={currentSpaceId}
+          canWrite={boot.workspace.role !== "viewer"}
+          importLimit={importLimitOf(boot.myLimits)}
+          slack={boot.workspace.role === "owner" && chatShown}
+          mutate={(b) => mutate(b)}
+          onRefresh={() => refresh()}
+          onClose={() => setImportWizard(false)}
+          onAnki={(file, spaceId) => {
+            setImportWizard(false);
+            setAnkiImport({ file, spaceId });
+          }}
+          onSlack={() => {
+            setImportWizard(false);
+            location.hash = settingsHash({ area: "settings", section: "data", anchor: "slack" });
+          }}
+        />
+      )}
+      {ankiImport && (
+        <StudyAnkiImport
+          open
+          initialFile={ankiImport.file}
+          spaceId={ankiImport.spaceId}
+          workspaceId={boot.workspace.id}
+          spaces={liveSpaces}
+          onClose={() => {
+            setAnkiImport(null);
+            void refresh();
+          }}
+        />
       )}
       {newWorkspace && (
         <WorkspaceWizard

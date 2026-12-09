@@ -2475,6 +2475,33 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("heading", { name: /Spaces & members/ }).waitFor();
     },
   },
+  // The import assistant: the sources, then a CSV dropped (the quick path).
+  {
+    id: "import-wizard",
+    group: "Dialogs",
+    title: "Import",
+    path: "#settings/data",
+    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Import …" }).click();
+      await page.getByRole("dialog", { name: "Import" }).waitFor();
+    },
+  },
+  {
+    id: "import-wizard-csv",
+    group: "Dialogs",
+    title: "Import: a CSV recognised",
+    path: "#settings/data",
+    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Import …" }).click();
+      const wizard = page.getByRole("dialog", { name: "Import" });
+      await wizard
+        .getByLabel("File to import")
+        .setInputFiles({ name: "Customers.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Revenue,Since\nACME,10,2024-01-02\nGlobex,20,2023-05-06\nInitech,7,2022-11-30\n") });
+      await wizard.getByRole("region", { name: "Preview of the import" }).getByText("3 records, 3 columns", { exact: false }).waitFor();
+    },
+  },
   {
     id: "workspace-switcher",
     group: "Dialogs",
