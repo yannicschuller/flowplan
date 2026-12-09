@@ -45,6 +45,15 @@
     {
       "de": "Anrufe: Gäste sehen eine im Anruf freigegebene Seite wieder neben dem Anruf statt einer leeren weißen Fläche – auch auf Instanzen mit einer eigenen Adresse für öffentliche Seiten.",
       "en": "Calls: guests see a page shared in the call beside the call again instead of an empty white panel – on instances with their own address for public pages too."
+    },
+    {
+      "de": "Datenbanken auf dem Handy: Karten und Tabelle sehen gleich aus – dieselben Ansichts-Chips, dieselbe kompakte Werkzeugzeile und der runde +-Knopf; dasselbe Symbol in der Zeile wechselt zwischen beiden. „Auf dem Handy zeigen“ listet die Eigenschaften kompakt, eine pro Zeile.",
+      "en": "Databases on phones: cards and table look the same – the same view chips, the same compact tools row and the round + button; the same icon in that row switches between them. “Show on phones” lists the properties compactly, one per line.",
+      "fr": "Bases de données sur téléphone : cartes et tableau ont le même aspect – les mêmes puces de vues, la même ligne d’outils compacte et le bouton rond + ; la même icône de cette ligne passe de l’un à l’autre. « Afficher sur les téléphones » liste les propriétés de façon compacte, une par ligne.",
+      "zh": "手机上的数据库：卡片和表格外观一致——相同的视图标签、相同的紧凑工具栏和圆形 + 按钮；工具栏中的同一个图标可在两者之间切换。“在手机上显示”以紧凑列表列出属性，每行一个。",
+      "issues": [
+        1013
+      ]
     }
   ]
 }

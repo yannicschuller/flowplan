@@ -140,7 +140,7 @@ test("a record dragged across a 200-row table: once per frame, boxes measured on
   const handle = `tr[data-row-id="${ids[2]}"] .row-order-handle`;
   // From the top of the table, so the target is on screen (not under the
   // phone's tab bar, where the page would scroll): on a phone the table
-  // starts below "Karten | Tabelle" and the view's tools.
+  // starts below the view's chips and tools.
   await page.locator(".main-scroll").evaluate((el) => {
     const table = el.querySelector(".data-table")!;
     const top = table.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;

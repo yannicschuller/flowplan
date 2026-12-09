@@ -171,31 +171,6 @@
   padding: 0;
   border: 0;
 }
-.phone-layout-switch {
-  display: inline-flex;
-  margin: 0 0 8px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.phone-layout-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--secondary);
-  font-size: var(--text-md, 13px);
-}
-.phone-layout-switch button[aria-pressed="true"] {
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 1px 2px #0000001a;
-}
 
 /* ---- Cards ---- */
 .phone-cards {
@@ -529,18 +504,41 @@
   margin: 0 0 6px;
   font-size: var(--text-sm-plus, 12.5px);
 }
+/* One line per property – box, icon, name – as the other checkbox lists
+   of the dialog (#1013); a whole row is the target. */
 .phone-fields-auto,
 .phone-fields-list label {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 40px;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.phone-fields-auto input,
+.phone-fields-list label input {
+  flex: none;
+  width: 16px;
+  margin: 0;
+}
+.phone-fields-list label > svg {
+  flex: none;
+  color: var(--muted);
+}
+.phone-fields-list label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .phone-fields-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 0 12px;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

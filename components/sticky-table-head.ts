@@ -12,8 +12,9 @@ import { stickLine, stickyHeadOffset, type TopBar } from "@/lib/sticky-head";
 
 // Bars that stick to the top of a scroller themselves: the header sticks
 // below them (formatting toolbar, dialog heading, a sheet's handle, the bar
-// of a record opened as a page).
-const TOP_BARS = ".editor-toolbar, .modal-heading, .sheet-handle, .record-page-bar";
+// of a record opened as a page, the view's tools of a table on a phone –
+// #1013 – while they are not slid away).
+const TOP_BARS = ".editor-toolbar, .modal-heading, .sheet-handle, .record-page-bar, .phone-tools";
 const SCROLLS = /^(auto|scroll|overlay)$/;
 
 /** The nearest ancestor that really scrolls vertically, or null for the window. */
@@ -102,12 +103,16 @@ export function useStickyTableHead() {
     // knowing which one moves the table.
     document.addEventListener("scroll", schedule, { capture: true, passive: true });
     window.addEventListener("resize", schedule, { passive: true });
+    // A bar that slides in or away (the phone's tools) moves without a
+    // scroll: once more when it is in place.
+    document.addEventListener("transitionend", schedule, { capture: true, passive: true });
     const sizes = new ResizeObserver(schedule);
     sizes.observe(el);
     sizes.observe(scroll);
     schedule();
     return () => {
       document.removeEventListener("scroll", schedule, { capture: true });
+      document.removeEventListener("transitionend", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
       sizes.disconnect();
       if (frame) cancelAnimationFrame(frame);

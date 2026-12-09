@@ -6,8 +6,10 @@
 //   unset, Flowplan picks one of each kind in this order: status/select,
 //   date, person, checkbox, tags – skipping hidden properties and those
 //   no record of the view has a value in.
-// - "Tabelle" shows the real table again, remembered per view on the
-//   device (localStorage, PHONE_TABLE_KEY; "*" stands for every view).
+// - "Als Tabelle zeigen" in the tools' row shows the real table again,
+//   remembered per view on the device (localStorage, PHONE_TABLE_KEY; "*"
+//   stands for every view); the table keeps the same view chips and tools,
+//   and the same button ("Als Karten zeigen") goes back (#1013).
 // - Swipes on a card: right completes the record (its checkbox) or sets the
 //   next status option, left reveals More. A finger that moved first
 //   mostly up or down scrolls and never swipes (direction lock).

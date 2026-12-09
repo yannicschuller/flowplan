@@ -100,9 +100,55 @@ test("cards with their chips; 'Tabelle' shows the real table and back", async ({
   await expect(first.locator(".phone-card-chips")).toContainText("Offen");
   await page.getByRole("button", { name: "Als Tabelle zeigen" }).tap();
   await expect(page.getByRole("grid")).toBeVisible();
-  await page.getByRole("button", { name: "Karten" }).tap();
+  await page.getByRole("button", { name: "Als Karten zeigen" }).tap();
   await expect(page.locator(".phone-card")).toHaveCount(3);
   expect(errors).toEqual([]);
+});
+
+// #1013: one look on the phone – the table keeps the cards' view chips and
+// tool row (no "Karten | Tabelle" above, no desktop tabs or chips), and
+// "Auf dem Handy zeigen" lists one property per line.
+test("cards and table show the same view chips and tools; the phone fields as one line each", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  const row = page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
+  const tools = async () => ({
+    views: await page.locator(".phone-view-chips").getByRole("button").allTextContents(),
+    tools: await row.locator(".phone-tool").allTextContents(),
+    height: Math.round((await row.boundingBox())!.height),
+  });
+  const cards = await tools();
+  expect(cards.tools).toEqual(["Suchen", "Filter", "Sortieren", "Gruppieren"]);
+  await row.getByRole("button", { name: "Als Tabelle zeigen" }).tap();
+  await expect(page.getByRole("grid")).toBeVisible();
+  // One row in both, and none of the desktop's tabs, chips or "Neu".
+  expect(await tools()).toEqual(cards);
+  await expect(page.locator(".database-tabs, .database-toolbar, .phone-layout-switch")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Neu", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Schnell hinzufügen" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Als Tabelle zeigen" })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Als Karten zeigen" })).toBeVisible();
+  // "Auf dem Handy zeigen": box, icon and name on one line, each row a target.
+  await row.getByRole("button", { name: "Ansicht und Eigenschaften" }).tap();
+  const labels = page.locator(".phone-fields-list label");
+  await expect(labels).not.toHaveCount(0);
+  for (const label of await labels.all()) {
+    const box = (await label.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.height).toBeLessThan(56);
+    const mid = async (selector: string) => {
+      const b = (await label.locator(selector).boundingBox())!;
+      return b.y + b.height / 2;
+    };
+    const input = await mid("input");
+    expect(Math.abs(input - (await mid("svg")))).toBeLessThan(4);
+    expect(Math.abs(input - (await mid("span")))).toBeLessThan(4);
+    // Left-aligned: the box at the row's start.
+    expect((await label.locator("input").boundingBox())!.x - box.x).toBeLessThan(4);
+  }
 });
 
 test("a tap opens the record full screen; a swipe and the arrows go to the next one", async ({ page }, info) => {
