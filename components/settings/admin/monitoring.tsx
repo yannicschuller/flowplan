@@ -40,9 +40,23 @@ export default function MonitoringSection() {
       const parsed = parseSettingsHash(location.hash);
       if (parsed?.area === "admin" && parsed.section === "monitoring") setAnchor(parsed.anchor ?? null);
     };
+    // Back and forward: hashchange alone was seen to leave the tab of
+    // the entry before (rare, with other routers reacting first); read
+    // the address again once they are done.
+    let frame = 0;
+    const settle = () => {
+      follow();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(follow);
+    };
     follow();
-    window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
+    window.addEventListener("hashchange", settle);
+    window.addEventListener("popstate", settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", settle);
+      window.removeEventListener("popstate", settle);
+    };
   }, []);
   const tab = tabOfAnchor(anchor);
   const card = cardOfAnchor(anchor);
