@@ -126,3 +126,19 @@ test("Markdown: “#Name” in plain Markdown, a directive with the id in Flowpl
   // Plain Markdown "#word" stays text (not a heading, not a chip).
   assert.match(markdownToHtml("Siehe #Urgent"), /<p>Siehe #Urgent<\/p>/);
 });
+
+// The chip's colour (app/page-properties.css): the gray of stored chips
+// (.tag-mention alone) must not reach the editor's chips (.tag-mention
+// .page-tag .page-tag-<colour>). In v0.14.0 a plain .tag-mention rule set
+// --tag-bg/--tag-fg after .page-tag-<colour>, with the same weight, and every
+// chip in the text was gray (tests/browser/tag-mention.spec.ts checks the
+// drawn colour).
+test("only stored chips without .page-tag set the gray of a tag chip", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../app/page-properties.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+  const setting = rules.filter((rule) => /--tag-(bg|fg)\s*:/.test(rule.body) && /\.tag-mention\b(?!-)/.test(rule.selector));
+  assert.ok(setting.length > 0, "stored chips keep their gray");
+  for (const rule of setting)
+    for (const part of rule.selector.split(",")) if (/\.tag-mention\b(?!-)/.test(part)) assert.match(part, /:not\(\.page-tag\)/, `${part.trim()} would turn the editor's chips gray`);
+});

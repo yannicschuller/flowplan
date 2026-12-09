@@ -48,6 +48,22 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   const chip = editor.locator(`span.tag-mention[data-tag="${roadmap}"]`);
   await expect(chip).toHaveText(`#${s}Roadmap`);
   await expect(chip).toHaveClass(/page-tag-teal/);
+  // Drawn in that colour, not only named so: in v0.14.0 a rule of
+  // .tag-mention turned every chip in the text gray again.
+  const look = await chip.evaluate((element) => {
+    const paint = (className: string) => {
+      const probe = document.createElement("span");
+      probe.className = className;
+      document.body.append(probe);
+      const { backgroundColor, color } = getComputedStyle(probe);
+      probe.remove();
+      return `${backgroundColor} ${color}`;
+    };
+    const { backgroundColor, color } = getComputedStyle(element);
+    return { chip: `${backgroundColor} ${color}`, teal: paint("page-tag page-tag-teal"), gray: paint("page-tag") };
+  });
+  expect(look.teal).not.toBe(look.gray);
+  expect(look.chip).toBe(look.teal);
   await expect(chip.locator("svg")).toHaveCount(1);
   await expect(editor.locator("p").first()).toHaveText(`Plan für #${s}Roadmap `);
 

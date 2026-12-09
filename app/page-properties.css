@@ -1154,10 +1154,14 @@ button.page-tag:focus-visible,
 /* ---- Tags in the text (#984, components/tag-mention-view.tsx) ---- */
 /* A chip in the line, in the tag's colour (.page-tag-<colour>); stored
    HTML outside the editor (public pages, exports) has only .tag-mention
-   and looks like a gray tag. */
-.tag-mention {
+   and looks like a gray tag. The gray goes only on that stored HTML: set
+   on every .tag-mention, it came after .page-tag-<colour> with the same
+   weight and turned every chip in the editor gray. */
+.tag-mention:not(.page-tag) {
   --tag-bg: var(--chip-gray-bg);
   --tag-fg: var(--chip-gray-fg);
+}
+.tag-mention {
   border-radius: 999px;
   padding: 0 0.45em;
   background: var(--tag-bg);
