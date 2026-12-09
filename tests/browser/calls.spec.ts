@@ -79,8 +79,8 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await skipCheck(page);
     const panel = page.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
-    await panel.getByRole("button", { name: "Mikrofon an" }).click();
-    await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible();
+    await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible();
 
     // Whoever opens the page sees the running call and joins it.
     await open(other, board.id);
@@ -91,11 +91,11 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     const otherPanel = other.locator(".side-panel-call");
     await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
-    await otherPanel.getByRole("button", { name: "Kamera an" }).click();
+    await otherPanel.getByRole("button", { name: "Kamera an", exact: true }).click();
 
     // Peer to peer: the connection comes up, the other's microphone plays.
-    await expect(otherPanel.locator(".call-badge.subtle")).toHaveCount(0, { timeout: 30_000 });
-    await expect(panel.locator(".call-badge.subtle")).toHaveCount(0, { timeout: 30_000 });
+    await expect(otherPanel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
+    await expect(panel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
     await expect
       .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
@@ -244,7 +244,7 @@ test("the same account on a second tab adds the device or transfers the call", a
     await expect(panel.locator(".call-tile")).toHaveCount(1);
     await expect(panel.locator(".call-tile [aria-label='Auf 2 Geräten im Anruf']")).toHaveCount(1, { timeout: 15_000 });
     // The added device starts muted, with the others' sound off.
-    await expect(secondPanel.getByRole("button", { name: "Mikrofon an" })).toBeVisible();
+    await expect(secondPanel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible();
     await expect(secondPanel.getByRole("button", { name: "Ton auf diesem Gerät an" })).toBeVisible();
 
     // A third tab takes the call over: the first one shows it moved.

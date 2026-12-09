@@ -150,7 +150,7 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
     if (path.startsWith("/calls-media/") || path.startsWith("/call-effects/")) loaded.push(`${r.status()} ${path}`);
   });
   const panel = await startCall(page, board.id);
-  await panel.getByRole("button", { name: "Kamera an" }).click();
+  await panel.getByRole("button", { name: "Kamera an", exact: true }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
   expect(loaded).toEqual([]);
 
@@ -185,18 +185,18 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
 
   // The enhanced noise suppression: RNNoise from Flowplan itself, on and off.
-  await panel.getByRole("button", { name: "Mikrofon an" }).click();
+  await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
   const sound = panel.locator("[data-noise]");
   await expect(sound).toHaveAttribute("data-noise", "off");
   await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).check();
   await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
   // (The worklet's module is fetched by the audio worklet, which the page's responses do not list.)
   expect(loaded.some((l) => /^200 \/calls-media\/rnnoise(_simd)?\.wasm$/.test(l))).toBe(true);
-  await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible();
   // Muted and on again: it comes back with the microphone.
-  await panel.getByRole("button", { name: "Stummschalten" }).click();
+  await panel.getByRole("button", { name: "Stummschalten", exact: true }).click();
   await expect(sound).toHaveAttribute("data-noise", "off");
-  await panel.getByRole("button", { name: "Mikrofon an" }).click();
+  await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
   await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
   await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).uncheck();
   await expect(sound).toHaveAttribute("data-noise", "off");
@@ -216,7 +216,7 @@ test("without the model the oval stands in, with a notice; without the canvas's 
   await page.route("**/calls-media/vision_wasm_internal.*", (route) => route.fulfill({ status: 404, body: "" }));
   const { board } = await setup(page);
   const panel = await startCall(page, board.id);
-  await panel.getByRole("button", { name: "Kamera an" }).click();
+  await panel.getByRole("button", { name: "Kamera an", exact: true }).click();
   await more(panel, "Geräte und Einstellungen");
   await panel.getByRole("button", { name: "Stark weichzeichnen" }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });

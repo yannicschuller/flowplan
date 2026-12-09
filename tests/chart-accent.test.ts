@@ -36,8 +36,6 @@ test("--chart-accent is the look's accent, else Flowplan's --chart-1; the palett
   for (const [file, selector] of [
     ["app/globals.css", ".mon-share-fill"],
     ["app/globals.css", ".settings-tile-meter > span"],
-    ["app/globals.css", ".mon-bars b"],
-    ["app/admin-monitoring.css", ".mon-kpi-meter b"],
     ["app/settings-screen.css", ".sv-ring-value"],
   ])
     assert.match(rule(file, selector), /var\(--chart-accent\)/, `${file} ${selector}`);

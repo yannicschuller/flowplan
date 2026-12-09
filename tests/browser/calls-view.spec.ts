@@ -103,7 +103,7 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     const otherPanel = other.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
     await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
-    await otherPanel.getByRole("button", { name: "Kamera an" }).click();
+    await otherPanel.getByRole("button", { name: "Kamera an", exact: true }).click();
 
     // The speaker view: the other person large, oneself in the strip.
     await expect(panel.locator(`.call-view-stage [data-tile="${uid}"]`)).toBeVisible();
@@ -162,20 +162,20 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     await blur(page);
     await page.keyboard.down("Space");
     await expect(panel.locator(".call-talking")).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(otherPanel.locator(".call-tile:not(.me) [aria-label='Stummgeschaltet']")).toHaveCount(0, { timeout: 15_000 });
     await page.keyboard.up("Space");
-    await expect(panel.getByRole("button", { name: "Mikrofon an" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(otherPanel.locator(".call-tile:not(.me) [aria-label='Stummgeschaltet']")).toHaveCount(1, { timeout: 15_000 });
     // ⌘/Ctrl+D: the microphone on and off; ⌘/Ctrl+E: the camera.
     await page.keyboard.press("ControlOrMeta+d");
-    await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press("ControlOrMeta+d");
-    await expect(panel.getByRole("button", { name: "Mikrofon an" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press("ControlOrMeta+e");
-    await expect(panel.getByRole("button", { name: "Kamera aus" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Kamera aus", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press("ControlOrMeta+e");
-    await expect(panel.getByRole("button", { name: "Kamera an" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Kamera an", exact: true })).toBeVisible({ timeout: 15_000 });
 
     // A shared screen takes the stage; the others point only once the presenter lets them.
     await panel.getByRole("button", { name: "Bildschirm teilen" }).click();

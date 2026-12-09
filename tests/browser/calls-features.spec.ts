@@ -117,10 +117,10 @@ test("a poll with a live result, and asking someone to switch on – she accepts
     await panel.getByRole("button", { name: /bitten, das Mikrofon einzuschalten/ }).click();
     const ask = otherPanel.getByRole("alert").filter({ hasText: "bittet dich, dein Mikrofon einzuschalten" });
     await expect(ask).toBeVisible({ timeout: 15_000 });
-    await expect(otherPanel.getByRole("button", { name: "Mikrofon an" })).toBeVisible();
+    await expect(otherPanel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible();
     await shot(other, "ask-to-unmute-desktop-light");
     await ask.getByRole("button", { name: "Einschalten" }).click();
-    await expect(otherPanel.getByRole("button", { name: "Stummschalten" })).toBeVisible({ timeout: 15_000 });
+    await expect(otherPanel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(ask).toHaveCount(0);
 
     // The moderator ends the poll.
