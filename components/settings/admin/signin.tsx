@@ -4,7 +4,10 @@
 // sessions last (browser and apps, lib/session-policy.ts), single
 // sign-on, the SSO groups mapped centrally, and the directories (SCIM,
 // LDAP) – each as a card with its state.
+import { useState } from "react";
+import { MagicWand } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { SsoWizard } from "../../sso-wizard";
 import { SsoMappings } from "../../sso-mappings";
 import { AdminDirectory, useDirectory } from "../../admin-directory";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
@@ -18,6 +21,8 @@ export default function SigninSection() {
   const docs = useDocs();
   const { data, act, onError } = useAdminData();
   const directory = useDirectory(onError);
+  // "SSO / Verzeichnis einrichten …" (components/sso-wizard.tsx).
+  const [wizard, setWizard] = useState(false);
   if (!data) return <AdminLoading />;
   const s = data.settings;
   const local = Object.values(data.localAccounts || {});
@@ -339,8 +344,23 @@ export default function SigninSection() {
           "Anmeldung über einen Identitätsanbieter wie Keycloak, Authentik, Entra ID oder Google.",
           "Sign-in through an identity provider such as Keycloak, Authentik, Entra ID or Google.",
         )}
-        actions={data.oidcConfigured ? <StatusBadge tone="ok">{t("Eingerichtet", "Set up")}</StatusBadge> : <StatusBadge tone="off">{t("Nicht eingerichtet", "Not set up")}</StatusBadge>}
+        actions={
+          <>
+            {data.oidcConfigured ? <StatusBadge tone="ok">{t("Eingerichtet", "Set up")}</StatusBadge> : <StatusBadge tone="off">{t("Nicht eingerichtet", "Not set up")}</StatusBadge>}
+            <button type="button" className="button compact" onClick={() => setWizard(true)}>
+              <MagicWand size={15} aria-hidden /> {t("SSO / Verzeichnis einrichten …", "Set up SSO / directory …")}
+            </button>
+          </>
+        }
       >
+        {wizard && (
+          <SsoWizard
+            onClose={() => {
+              setWizard(false);
+              void directory.reload();
+            }}
+          />
+        )}
         <SettingRow
           label={t("OIDC-Anbieter", "OIDC provider")}
           description={

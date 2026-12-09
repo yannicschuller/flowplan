@@ -835,6 +835,48 @@ const pages: Scene[] = [
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
+  // The setup wizards of the settings (step dialog): SSO / directory,
+  // the backup target, a publication's custom domain.
+  {
+    id: "admin-sso-wizard",
+    group: "Admin",
+    title: "Set up SSO / directory",
+    covers: ["components/sso-wizard.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/signin");
+      await button(page, "Set up SSO / directory …").click();
+      await waitDialog(page, "Set up SSO / directory");
+    },
+  },
+  {
+    id: "admin-backup-wizard",
+    group: "Admin",
+    title: "Set up a backup target",
+    covers: ["components/backup-target-wizard.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/storage");
+      await button(page, "Set up a backup target …").click();
+      await waitDialog(page, "Set up a backup target");
+    },
+  },
+  {
+    id: "domain-wizard",
+    group: "Dialogs",
+    title: "Set up a custom domain",
+    path: docPath,
+    covers: ["components/domain-wizard.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "admin.settings", settings: { customDomains: true } });
+      await ctx.command({ action: "page.publish", pageId: ctx.ids.documentId, enabled: true });
+      await page.reload();
+      await openShare(page, ctx);
+      const share = dialog(page, "Share page");
+      await share.getByRole("tab", { name: /Web/ }).click();
+      await share.locator(".sh-opt-block").filter({ hasText: "Custom domain" }).locator("button.sh-value").click();
+      await button(share, "Set up a custom domain …").click();
+      await waitDialog(page, "Set up a custom domain");
+    },
+  },
   { id: "admin-home", group: "Pages", title: "Settings start page: instance at a glance", path: "#settings/instance" },
   { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady },
   {

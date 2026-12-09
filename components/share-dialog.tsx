@@ -432,7 +432,7 @@ export function ShareDialog({
                       )}
                     </div>
                   ))}
-                  <PublicationDomain pageId={page.id} editable={editable} password={!!publication?.password} onError={onError} />
+                  <PublicationDomain pageId={page.id} title={page.title} pages={count} editable={editable} password={!!publication?.password} onError={onError} />
                 </div>
                 <p className="sh-note sh-web-note">
                   {count === 1 ? t("1 Seite veröffentlicht.", "1 page published.") : t(`${count} Seiten veröffentlicht.`, `${count} pages published.`)}{" "}
