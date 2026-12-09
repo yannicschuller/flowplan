@@ -417,6 +417,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "tintColumns": bool,
     "phoneFields": list[str],
     "timerField": str,
     "eventText": dict[str, Any],

@@ -16614,6 +16614,7 @@
   "Times": "Czasy",
   "Times are compared in UTC. The range counts days actually elapsed.": "Czasy porównywane są w formacie UTC. Zakres liczy dni, które faktycznie upłynęły.",
   "timestamp(date)": "znacznik czasu (data)",
+  "Tint columns": "Koloruj kolumny",
   "Tinted": "Przyciemniane",
   "Tip": "Wskazówka",
   "Tip: a click into the error chart shows only that time slot.": "Wskazówka: kliknięcie wykresu błędów pokazuje tylko wybrany przedział czasu.",

@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../lib/types";
-import { AUTO_COLORS, autoColors, carryColors, choiceChipClass, colorOptions, fillOptionColors, newOptionColor, nextColor, placeColor, withOptionColors } from "../lib/option-colors";
+import { AUTO_COLORS, autoColors, carryColors, choiceChipClass, colorOptions, columnTint, fillOptionColors, newOptionColor, nextColor, placeColor, withOptionColors } from "../lib/option-colors";
 import { databaseSetup } from "../lib/database-setup";
 import { catalogFor } from "../lib/template-catalogs";
 import { notionOptionColors } from "../lib/importers/notion-html";
@@ -303,4 +303,19 @@ test("data step option-colors-163: options from before get their colours once (#
   // The bar's safety net (an option without a colour) follows the same rule.
   assert.equal(barColor(old[1], { cells: { phase: "Offen" } }), "orange");
   assert.equal(choiceChipClass(fields[1], "Erledigt"), "tag tag-choice tag-colored opt-green");
+});
+
+// #1014: board columns take the light tint of their option's colour;
+// columns without one (people, "no value") stay neutral.
+test("a board column's tint is its option's colour", () => {
+  const status: Field = { id: "s", name: "Status", type: "select", options: ["Geplant", "Erledigt", "Neu"], optionColors: { Geplant: "purple" } };
+  assert.equal(columnTint(status, "Geplant"), "purple");
+  // The earlier look of the fixed words, grey for the others.
+  assert.equal(columnTint(status, "Erledigt"), "green");
+  assert.equal(columnTint(status, "Neu"), "gray");
+  assert.equal(columnTint(status, null), undefined);
+  assert.equal(columnTint({ type: "person" }, "Ben"), undefined);
+  assert.equal(columnTint(undefined, "Geplant"), undefined);
+  const tags: Field = { id: "t", name: "Tags", type: "multiselect", tagOptions: true };
+  assert.equal(columnTint(tags, "Wichtig", () => "red"), "red");
 });

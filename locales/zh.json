@@ -16614,6 +16614,7 @@
   "Times": "时间",
   "Times are compared in UTC. The range counts days actually elapsed.": "时间以协调世界时（UTC）进行比较。范围计算实际经过的天数。",
   "timestamp(date)": "timestamp(日期)",
+  "Tint columns": "为列着色",
   "Tinted": "着色",
   "Tip": "小贴士",
   "Tip: a click into the error chart shows only that time slot.": "提示：点击错误图表可只显示该时间段。",

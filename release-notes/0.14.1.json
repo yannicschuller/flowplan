@@ -41,6 +41,15 @@
       "en": "Features: the building blocks are a compact list with icon, sentence and switch – about a third as long as before. The preview picture appears when you open a row.",
       "fr": "Fonctionnalités : les briques forment une liste compacte avec icône, phrase et interrupteur – environ un tiers de la longueur d’avant. L’image d’aperçu apparaît quand vous dépliez une ligne.",
       "zh": "功能：各功能模块以紧凑列表显示，包含图标、一句说明和开关——长度约为之前的三分之一。展开某一行时会显示预览图。"
+    },
+    {
+      "de": "Board: ruhigere Karten – Titel zuerst, darunter auf festen Zeilen Projekt (grau statt Akzentfarbe), Personen, Datum; leere Eigenschaften fallen weg. Griff und Öffnen-Symbol erscheinen beim Darüberfahren. Spalten sind hell in ihrer Statusfarbe getönt („Spalten einfärben“). Aktive Chips sind neutral.",
+      "en": "Board: calmer cards – title first, then fixed lines for project (grey instead of the accent colour), people and date; empty properties are left out. Handle and open icon appear on hover. Columns are lightly tinted in their status colour (“Tint columns”). Active chips are neutral.",
+      "fr": "Tableau : cartes plus calmes – le titre d’abord, puis des lignes fixes pour le projet (gris au lieu de la couleur d’accent), les personnes et la date ; les propriétés vides disparaissent. Poignée et icône d’ouverture au survol. Colonnes teintées de leur statut (« Teinter les colonnes »).",
+      "zh": "看板：卡片更清爽——标题在前，下方按固定行显示项目（灰色而非强调色）、人员和日期；空属性不再显示。拖动手柄和打开图标在悬停时出现。各列以状态颜色浅色着色（“为列着色”）。已启用的标签改为中性样式。",
+      "issues": [
+        1014
+      ]
     }
   ],
   "fixes": [
