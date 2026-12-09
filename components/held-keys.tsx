@@ -1,11 +1,11 @@
 "use client";
-// The numbers shown while holding Ctrl/⌘ + Shift (the workspaces) or, in the
-// desktop app, ⌘/Ctrl alone (the tabs) – #991, lib/workspace-shortcuts.ts.
+// The numbers shown while holding a digit chord (lib/workspace-shortcuts.ts,
+// #991): the workspaces, the favourites, in the desktop app the tabs.
 // One set of listeners for the whole page, started by the first component
 // that asks; the badges themselves are aria-hidden (the shortcuts are in
 // the keyboard shortcuts dialog and the titles).
 import { useSyncExternalStore } from "react";
-import { isMacPlatform } from "@/lib/keymap";
+import { activeKeymap, isMacPlatform } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
 import { HOLD_IDLE, HOLD_MS, holdElapsed, holdKeyDown, holdKeyUp, type HeldChord, type HoldState } from "@/lib/workspace-shortcuts";
 
@@ -23,7 +23,7 @@ function set(next: HoldState) {
   if (next.shown !== shownBefore) listeners.forEach((listener) => listener());
 }
 const reset = () => set(HOLD_IDLE);
-const down = (e: KeyboardEvent) => set(holdKeyDown(state, e, isMacPlatform(), !!desktopApp()));
+const down = (e: KeyboardEvent) => set(holdKeyDown(state, e, isMacPlatform(), !!desktopApp(), activeKeymap()));
 const up = (e: KeyboardEvent) => set(holdKeyUp(state, e));
 const pointer = () => {
   if (state.armed || state.shown) set({ armed: null, shown: null, spoiled: true });
@@ -53,7 +53,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Which numbers to show now: "workspaces", "tabs" or none. */
+/** Which numbers to show now: "workspaces", "tabs", "favorites" or none. */
 export function useHeldKeys(): HeldChord {
   return useSyncExternalStore(
     subscribe,

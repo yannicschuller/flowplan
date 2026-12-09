@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { one, run, sql } from "./db";
 import { HttpError } from "./auth";
-import { cleanOverrides, MAX_COMBOS, normalizeCombo, SHORTCUT_ACTIONS, type KeymapOverrides } from "./keymap";
+import { ALL_SHORTCUTS, cleanOverrides, MAX_COMBOS, normalizeFor, type AnyShortcut, type KeymapOverrides } from "./keymap";
 import type { Identity } from "./types";
 
 export async function userShortcuts(user: Pick<Identity, "id">): Promise<KeymapOverrides> {
@@ -21,18 +21,19 @@ const combos = z.array(z.string().max(40)).max(MAX_COMBOS);
 const input = z
   .object({
     // The whole set of own shortcuts; {} resets everything to the defaults.
-    bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), combos).optional(),
+    bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), combos).optional(),
     // Only what changed (#945): per action its combinations, null for its
     // default – merged into the set as it is stored now, so a tab does not
     // write back shortcuts another tab or app changed meanwhile.
-    set: z.partialRecord(z.enum(SHORTCUT_ACTIONS), combos.nullable()).optional(),
+    set: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), combos.nullable()).optional(),
   })
   .refine((b) => (b.bindings === undefined) !== (b.set === undefined), "Either bindings or set.");
 
 export async function saveShortcuts(user: Identity, body: unknown): Promise<{ bindings: KeymapOverrides }> {
   const b = input.parse(body);
-  for (const list of [...Object.values(b.bindings ?? {}), ...Object.values(b.set ?? {})])
-    if (list?.some((c) => !normalizeCombo(c))) throw new HttpError(400, "Ungültige Eingabe.");
+  // A digit chord (lib/keymap.ts DIGIT_ACTIONS) needs Ctrl, ⌘ or Alt.
+  for (const [action, list] of [...Object.entries(b.bindings ?? {}), ...Object.entries(b.set ?? {})])
+    if (list?.some((c) => !normalizeFor(action as AnyShortcut, c))) throw new HttpError(400, "Ungültige Eingabe.");
   let whole: Record<string, unknown> | undefined = b.bindings;
   if (b.set) {
     // The person's row locked (PostgreSQL): two merges at once do not both

@@ -1,4 +1,12 @@
 {
+  "features": [
+    {
+      "de": "Favoriten per Tastatur: Hältst du ⌥ ⌘ (Strg + Alt), stehen Nummern neben den ersten neun Favoriten, ⌥ ⌘ 1 … 9 öffnet sie. Die Tasten zu den Ziffern – auch für Arbeitsbereiche und die Tabs der Desktop-App – änderst du in der Übersicht der Tastenkürzel.",
+      "en": "Favourites by keyboard: holding ⌥ ⌘ (Ctrl + Alt) shows numbers beside the first nine favourites, ⌥ ⌘ 1 … 9 opens them. The keys held with the digits – for workspaces and the desktop app's tabs too – can be changed in the keyboard shortcut overview.",
+      "fr": "Favoris au clavier : en maintenant ⌥ ⌘ (Ctrl + Alt), des numéros s’affichent près des neuf premiers favoris ; ⌥ ⌘ 1 … 9 les ouvre. Les touches tenues avec les chiffres – aussi pour les espaces de travail et les onglets de l’app de bureau – se changent dans l’aperçu des raccourcis.",
+      "zh": "用键盘打开收藏：按住 ⌥ ⌘（Ctrl + Alt）时，前九个收藏旁会显示编号，⌥ ⌘ 1 … 9 即可打开。与数字一起按住的按键（也适用于工作区和桌面应用的标签页）可在键盘快捷键概览中更改。"
+    }
+  ],
   "improvements": [
     {
       "de": "Favoriten zeigen gesperrte und geschützte Seiten mit ihrem Schloss, wie der Seitenbaum.",

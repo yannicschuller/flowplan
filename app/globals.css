@@ -5371,6 +5371,16 @@ kbd.shortcut-badge {
 .frame-tab kbd.shortcut-badge {
   margin-left: 0;
 }
+/* The favourites' numbers (⌥ ⌘ / Ctrl + Alt held): at the row's end, not
+   on phones (no keys to hold there). */
+.favorite-nav > kbd.shortcut-badge {
+  align-self: center;
+}
+@media (max-width: 600px) {
+  .favorite-nav > kbd.shortcut-badge {
+    display: none;
+  }
+}
 .command-search {
   display: flex;
   align-items: center;
