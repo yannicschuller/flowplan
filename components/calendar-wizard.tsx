@@ -628,6 +628,7 @@ function SyncStep({ draft, change, calendars, status }: StepProps & { calendars:
       <label className="cw-field">
         {t("Kalender", "Calendar")}
         <Select
+          aria-label={t("Kalender", "Calendar")}
           value={draft.calendarId}
           disabled={!calendars?.length}
           onChange={(e) => change({ calendarId: e.target.value, calendarName: calendars?.find((c) => c.id === e.target.value)?.name ?? "" })}
@@ -697,7 +698,7 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
       <div className="cw-place">
         <label className="cw-field">
           {t("Journal", "Journal")}
-          <Select value={draft.journalId} onChange={(e) => change({ journalId: e.target.value })}>
+          <Select aria-label={t("Journal", "Journal")} value={draft.journalId} onChange={(e) => change({ journalId: e.target.value })}>
             {journals.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.title || t("Ohne Titel", "Untitled")}
@@ -717,7 +718,7 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
     <div className="cw-place">
       <label className="cw-field">
         {t("Datenbank", "Database")}
-        <Select value={draft.pageId} onChange={(e) => change({ pageId: e.target.value, viewId: "" })}>
+        <Select aria-label={t("Datenbank", "Database")} value={draft.pageId} onChange={(e) => change({ pageId: e.target.value, viewId: "" })}>
           <option value="">{t("Datenbank wählen …", "Choose a database …")}</option>
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
@@ -729,7 +730,7 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
       {draft.pageId && (
         <label className="cw-field">
           {t("Ansicht", "View")}
-          <Select value={draft.viewId} disabled={!dated.length} onChange={(e) => change({ viewId: e.target.value })}>
+          <Select aria-label={t("Ansicht", "View")} value={draft.viewId} disabled={!dated.length} onChange={(e) => change({ viewId: e.target.value })}>
             {!views && <option value="">{t("Lädt …", "Loading …")}</option>}
             {dated.map((v) => (
               <option key={v.id} value={v.id}>

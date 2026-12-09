@@ -624,7 +624,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
           ))}
         </dl>
         {calendar && <p className="mw-note">{t("Dazu ein Eintrag im Kalender, aus dem du planst.", "Plus a record in the calendar you plan from.")}</p>}
-        {full && (draft.agenda.trim() || slots.length > 0) && (
+        {full && (draft.agenda.trim() || (poll && slots.length > 0)) && (
           <div className="mw-card-more">
             {poll && (
               <ul className="mw-slots" aria-label={t("Vorgeschlagene Zeiten", "Proposed times")}>
