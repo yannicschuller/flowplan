@@ -1,18 +1,15 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 
-// A drawing block on an Android tablet with a stylus (the Android app's web
-// view, landscape):
+// A drawing block on an Android tablet with a stylus (as in the Android
+// app's web view, landscape):
 // - while drawing, no touch scrolls the page – not a finger or the resting
 //   hand on the block with the pen lifted, not on its toolbar or its edge,
 //   not a touch that began before drawing did; two fingers on the block do;
 // - a block inserted with /draw at the end of a long page shows its top and
 //   toolbar, also after the on-screen keyboard went, and stays there.
-test.use({
-  viewport: { width: 1280, height: 800 },
-  isMobile: true,
-  hasTouch: true,
-  userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 FlowplanMobile/1.0.0",
-});
+// (Touch emulation on a landscape tablet; an Android user agent would bring
+// the "Flowplan as an app" offer over the page.)
+test.use({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true });
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 type Point = { x: number; y: number };
@@ -102,26 +99,39 @@ test("while drawing on a tablet, no touch scrolls the page; two fingers on the b
   const before = await scrollTop();
   expect(before).toBe(40);
 
+  // Each case on its own (soft): the page where it was, the block still
+  // drawing – and both put back for the next case.
+  const still = async (label: string) => {
+    expect.soft(await scrollTop(), `${label}: the page did not scroll`).toBe(before);
+    const drawing = /is-active/.test((await block.getAttribute("class")) || "");
+    expect.soft(drawing, `${label}: the block is still drawing`).toBe(true);
+    await scroller.evaluate((el, top) => (el.scrollTop = top), before);
+    if (!drawing) {
+      await block.getByRole("button", { name: "Zeichnen" }).tap();
+      await expect(block).toHaveClass(/is-active/);
+    }
+  };
+
   // 1. The hand comes down on the block with the pen away – reported as
   // small as a fingertip – and slides up and down: the page stays.
   await drag(cdp, page, [{ ...at(0.7, 0.85), radiusX: 6, radiusY: 6 }], -160);
-  expect(await scrollTop()).toBe(before);
+  await still("small hand sliding up");
   await drag(cdp, page, [{ ...at(0.7, 0.3), radiusX: 6, radiusY: 6 }], 160);
-  expect(await scrollTop()).toBe(before);
+  await still("small hand sliding down");
   // A palm-sized one too.
   await drag(cdp, page, [{ ...at(0.6, 0.8), radiusX: 30, radiusY: 34 }], -160);
-  expect(await scrollTop()).toBe(before);
+  await still("palm-sized hand");
 
-  // 2. On the block's toolbar (beside its buttons) and on its edge, just
-  // outside the surface (inside the shield's hole).
+  // 2. On the block's toolbar (beside its buttons) and on the strip just
+  // outside the block that the shield leaves open (its focus ring).
   const bar = (await block.locator(".ink-toolbar").boundingBox())!;
   const status = (await block.locator(".ink-status").boundingBox())!;
   await drag(cdp, page, [{ x: status.x + status.width / 2, y: bar.y + bar.height / 2, radiusX: 20, radiusY: 20 }], 160);
-  expect(await scrollTop()).toBe(before);
+  await still("toolbar");
   await drag(cdp, page, [{ x: surface.x - 4, y: surface.y + surface.height * 0.6, radiusX: 6, radiusY: 6 }], -160);
-  expect(await scrollTop()).toBe(before);
+  await still("left edge");
   await drag(cdp, page, [{ x: surface.x + surface.width * 0.5, y: surface.y + surface.height + 4, radiusX: 6, radiusY: 6 }], -160);
-  expect(await scrollTop()).toBe(before);
+  await still("bottom edge");
   // Nothing of this drew.
   await expect(strokes(block)).toHaveCount(1);
   await expect(block).toHaveClass(/is-active/);

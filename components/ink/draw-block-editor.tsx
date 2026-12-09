@@ -363,9 +363,12 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .ink-shield, .fp-select-list")) return;
-      // The block flung out of sight: the shield lets touches through to
-      // scroll back to it (#322), and drawing goes on until Done.
-      if (event.pointerType !== "mouse" && document.querySelector(".ink-shield.is-away")) return;
+      // Shielded, a pen or a touch never ends drawing – only Done or
+      // Escape do: not on the strip the shield leaves open around the block
+      // for its focus ring, where a resting hand's edge lands (#441), and
+      // not with the block flung out of sight, where the shield lets touches
+      // through to scroll back to it (#322).
+      if (event.pointerType !== "mouse" && document.querySelector(".ink-shield")) return;
       finishRef.current();
     };
     // Escape ends drawing once nothing inside wants it (a selection, a menu).
