@@ -190,3 +190,63 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A run of the SFTP backup going on, and the space on the target: the bar's
+   width comes from --sftp-progress, set from script (strict CSP). */
+.sftp-progress {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-md);
+}
+.sftp-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.sftp-progress-head span,
+.sftp-progress small {
+  color: var(--muted);
+}
+.sftp-progress small {
+  font-variant-numeric: tabular-nums;
+}
+.sftp-progress .sftp-bar {
+  width: 100%;
+  height: 8px;
+}
+.sftp-space-bar {
+  width: 140px;
+  max-width: 100%;
+}
+.sftp-bar > span {
+  width: var(--sftp-progress, 2%);
+  transition: width 0.4s ease;
+}
+/* Phases without totals: a short band moving through. */
+.sftp-bar.indeterminate > span {
+  width: 30%;
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sftp-bar.indeterminate > span {
+    animation: sftp-indeterminate 1.4s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sftp-bar > span {
+    transition: none;
+  }
+  .sftp-bar.indeterminate > span {
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+@keyframes sftp-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}

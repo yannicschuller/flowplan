@@ -156,8 +156,27 @@ export async function sftpReplace(sftp: SFTPWrapper, from: string, to: string) {
   }
 }
 
-export function sftpUpload(sftp: SFTPWrapper, local: string, remote: string) {
-  return call<void>((cb) => sftp.fastPut(local, remote, (e) => cb(e, undefined)));
+export function sftpUpload(sftp: SFTPWrapper, local: string, remote: string, step?: (done: number, total: number) => void) {
+  return call<void>((cb) => sftp.fastPut(local, remote, { step: step ? (done, _chunk, total) => step(done, total) : undefined }, (e) => cb(e, undefined)));
+}
+// The space of the file system the folder lives on (statvfs@openssh.com;
+// OpenSSH and most hosted storage offer it), null when the server does not.
+export function sftpSpace(sftp: SFTPWrapper, dir: string) {
+  return new Promise<{ total: number; free: number; used: number } | null>((done) => {
+    try {
+      sftp.ext_openssh_statvfs(dir, (error, info: Record<string, unknown> | undefined) => {
+        if (error || !info) return done(null);
+        const block = Number(info.f_frsize) || Number(info.f_bsize) || 0;
+        const total = Number(info.f_blocks) * block;
+        const free = Number(info.f_bavail) * block;
+        const used = (Number(info.f_blocks) - Number(info.f_bfree)) * block;
+        done(Number.isFinite(total) && total > 0 && Number.isFinite(free) && Number.isFinite(used) ? { total, free, used } : null);
+      });
+    } catch {
+      // Not offered by the server: thrown right away.
+      done(null);
+    }
+  });
 }
 export function sftpDownload(sftp: SFTPWrapper, remote: string, local: string, step?: (done: number, total: number) => void) {
   return call<void>((cb) =>

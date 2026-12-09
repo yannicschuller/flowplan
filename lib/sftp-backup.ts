@@ -13,6 +13,11 @@
 // never shown again or logged. Host key: trust on first use – "Test
 // connection" shows the fingerprint, the admin confirms it; a changed key
 // stops every backup until it is confirmed again.
+//
+// One run at a time (lib/run-lock.ts): "Back up now" starts it in the
+// background and the page follows its progress (sftpBackupStatus().run); a
+// scheduled run while one is going on is skipped. The space on the target
+// is read on "Test connection", after each run and on request.
 import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -32,16 +37,22 @@ import {
   sftpList,
   sftpMkdirs,
   sftpReplace,
+  sftpSpace,
   sftpUnlink,
   sftpUpload,
   type SftpLogin,
   type SftpSession,
 } from "./sftp";
 import { localCacheMode, localUploadNames, withUploadFile } from "./storage";
+import { acquireRun, readRun, RunBusyError, type RunHandle, type RunState } from "./run-lock";
 
 const SETTING = "sftpBackup";
 const LAST = "sftpBackup";
 const SEEN = "sftpBackupSeen";
+// The run going on or the last one, with its progress (lib/run-lock.ts).
+const RUN = "sftpBackupRun";
+// The space on the target, as last read.
+const SPACE = "sftpBackupSpace";
 const UPLOAD = /^[A-Za-z0-9_-]{1,100}$/;
 const dataDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
 
@@ -61,6 +72,28 @@ type Stored = {
 };
 // removed: moved to .deleted/uploads/; purged: removed from there for good.
 export type SftpRun = { at: number; name: string; bytes: number; files: number; removed: number; purged?: number; error: string | null };
+// prepare: the copy of the database; upload: it goes to the server;
+// cleanup: old backups go, deleted files move to .deleted/; files: the
+// uploads are mirrored.
+export type SftpPhase = "prepare" | "upload" | "cleanup" | "files";
+export type SftpProgress = {
+  trigger: "manual" | "scheduled";
+  phase: SftpPhase;
+  name: string;
+  bytesDone: number;
+  bytesTotal: number;
+  filesDone: number;
+  filesTotal: number;
+  fileBytesDone: number;
+  // Unknown in cache mode (the files are partly in the bucket only).
+  fileBytesTotal: number | null;
+};
+export type SftpRunState = RunState<SftpProgress>;
+// total/free/used: the file system (statvfs), null when the server does not
+// say; folder: what Flowplan's backups take in the folder.
+export type SftpSpace = { at: number; total: number | null; free: number | null; used: number | null; folder: number; error: string | null };
+type Report = (patch: Partial<SftpProgress>, now?: boolean) => void;
+const BUSY = "Eine Sicherung läuft schon.";
 
 async function readJson<T>(table: "instance_settings" | "instance_state", key: string): Promise<T | null> {
   const row = await one<{ value: string }>(`SELECT value FROM ${table} WHERE key=?`, key);
@@ -120,7 +153,13 @@ export async function sftpBackupSettings() {
 }
 export async function sftpBackupStatus() {
   const s = await stored();
-  return { enabled: !!s?.enabled && !!s.host, hostKey: s?.hostKey || null, last: await readJson<SftpRun>("instance_state", LAST) };
+  return {
+    enabled: !!s?.enabled && !!s.host,
+    hostKey: s?.hostKey || null,
+    last: await readJson<SftpRun>("instance_state", LAST),
+    run: await readRun<SftpProgress>(RUN),
+    space: await readJson<SftpSpace>("instance_state", SPACE),
+  };
 }
 
 // A secret field: left out keeps the stored one, "" removes it.
@@ -177,7 +216,7 @@ export async function saveSftpBackup(actor: string, input: unknown) {
 }
 export async function removeSftpBackup(actor: string) {
   await run("DELETE FROM instance_settings WHERE key=?", SETTING);
-  await run("DELETE FROM instance_state WHERE key IN (?,?)", LAST, SEEN);
+  await run("DELETE FROM instance_state WHERE key IN (?,?,?)", LAST, SEEN, SPACE);
   await audit(actor, "backup.sftp.removed", "");
   return await sftpBackupSettings();
 }
@@ -208,6 +247,7 @@ export async function testSftpBackup() {
     await new Promise<void>((done, fail) => session.sftp.writeFile(probe, "flowplan", (e) => (e ? fail(e) : done())));
     await sftpUnlink(session.sftp, probe);
     const backups = (await sftpList(session.sftp, s.directory)).filter((e) => BACKUP_FILE.test(e.filename)).length;
+    await measure(session, s.directory);
     return { state: "ok" as const, fingerprint: session.fingerprint, expected: s.hostKey, backups };
   } catch (error) {
     if (error instanceof HttpError) throw error;
@@ -234,7 +274,7 @@ export async function trustSftpHostKey(actor: string, fingerprint: unknown) {
 // that comes back here is moved back instead of uploaded again. A file the
 // files table still lists is never moved or removed there, even when it is
 // missing here (an uploads folder not mounted, a lost volume).
-async function mirrorUploads(session: SftpSession, folder: string, now: number, oldest: number | null) {
+async function mirrorUploads(session: SftpSession, folder: string, now: number, oldest: number | null, report: Report) {
   const local = resolve(dataDir(), "uploads");
   // Cache mode (cluster, S3_LOCAL_CACHE): the folder holds only part of the
   // files – the ones confirmed in the bucket count as here; those the target
@@ -259,12 +299,24 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
     .filter((c): c is DeletedCopy => !!c);
   const back = newestDeleted(trash);
   const encrypted = encryptionEnabled();
+  // What is to do, for the progress: the files the target lacks.
+  const todo = mine.filter((name) => !theirs.has(name));
+  let fileBytesTotal: number | null = cached ? null : 0;
+  if (fileBytesTotal !== null)
+    for (const name of todo)
+      try {
+        fileBytesTotal += statSync(resolve(local, name)).size;
+      } catch {}
+  report({ phase: "files", filesDone: 0, filesTotal: todo.length, fileBytesDone: 0, fileBytesTotal }, true);
+  let filesDone = 0,
+    fileBytesDone = 0;
   let files = 0,
     removed = 0,
     purged = 0;
   const gone = new Set<string>();
   for (const name of mine) {
     if (theirs.delete(name)) continue;
+    report({ filesDone: ++filesDone });
     const path = resolve(local, name);
     if (!cached && !statSync(path).isFile()) continue;
     // Deleted here before and back now (e.g. restored): moved back.
@@ -283,6 +335,10 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
     const send = async (source: string) => {
       if (encrypted) await pipeline(createReadStream(source), sealStream(), session.sftp.createWriteStream(part));
       else await sftpUpload(session.sftp, source, part);
+      try {
+        fileBytesDone += statSync(source).size;
+      } catch {}
+      report({ fileBytesDone });
       return true;
     };
     if (!(cached ? await withUploadFile(name, send) : await send(path))) continue;
@@ -290,6 +346,7 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
     files++;
   }
   for (const name of theirs) if (listed.has(name)) theirs.delete(name);
+  report({ phase: "cleanup" }, true);
   if (theirs.size) await sftpMkdirs(session.sftp, trashDir);
   for (const name of theirs) {
     await sftpReplace(session.sftp, remotePath(remoteDir, name), remotePath(trashDir, deletedName(name, now)));
@@ -305,29 +362,64 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
   return { files, removed, purged, error: null };
 }
 
-// Sends a finished copy (lib/scheduled-backup.ts makes one for all targets)
-// and records the outcome; never throws.
-export async function sendToSftp(copy: { copy: string; name: string; bytes: number }, now = Date.now()): Promise<SftpRun> {
+// The space on the target (statvfs where the server offers it) and what
+// Flowplan's backups take in the folder; kept for the page, never throws.
+async function measure(session: SftpSession, folder: string): Promise<SftpSpace> {
+  let result: SftpSpace;
+  try {
+    const fs = await sftpSpace(session.sftp, folder);
+    const size = async (dir: string, only?: RegExp) =>
+      (await sftpList(session.sftp, dir).catch(() => []))
+        .filter((e) => e.attrs.isFile() && (!only || only.test(e.filename)))
+        .reduce((sum, e) => sum + (Number(e.attrs.size) || 0), 0);
+    const own = (await size(folder, BACKUP_FILE)) + (await size(remotePath(folder, "uploads"))) + (await size(remotePath(folder, DELETED_UPLOADS)));
+    result = { at: Date.now(), total: fs?.total ?? null, free: fs?.free ?? null, used: fs?.used ?? null, folder: own, error: null };
+  } catch (error) {
+    const before = await readJson<SftpSpace>("instance_state", SPACE);
+    result = { ...(before ?? { total: null, free: null, used: null, folder: 0 }), at: Date.now(), error: failureText(error) };
+  }
+  await writeJson("instance_state", SPACE, result).catch(() => {});
+  return result;
+}
+// "Refresh" next to the space: signs in with the confirmed key only.
+export async function refreshSftpSpace() {
+  const s = await stored();
+  if (!s?.host) throw new HttpError(400, "Zuerst das SFTP-Ziel speichern.");
+  if (!s.hostKey) throw new HttpError(409, "Der Hostschlüssel des SFTP-Servers ist noch nicht bestätigt.");
+  const session = await connectSftp(login(s), s.hostKey);
+  try {
+    return await measure(session, s.directory);
+  } finally {
+    session.end();
+  }
+}
+
+const failureText = (error: unknown) => (error instanceof HttpError ? error.message : `SFTP: ${String((error as Error)?.message || error)}`).slice(0, 300);
+
+// Sends a finished copy and records the outcome; never throws.
+async function transfer(copy: { copy: string; name: string; bytes: number }, now: number, report: Report): Promise<SftpRun> {
   let result: SftpRun;
   let session: SftpSession | null = null;
   try {
     const s = await stored();
     if (!s?.host) throw new HttpError(400, "Kein SFTP-Ziel eingerichtet.");
     if (!s.hostKey) throw new HttpError(409, "Der Hostschlüssel des SFTP-Servers ist noch nicht bestätigt.");
+    report({ phase: "upload", name: copy.name, bytesDone: 0, bytesTotal: copy.bytes }, true);
     session = await connectSftp(login(s), s.hostKey);
     await sftpMkdirs(session.sftp, s.directory);
     const part = remotePath(s.directory, `${copy.name}.part`);
-    await sftpUpload(session.sftp, copy.copy, part);
+    await sftpUpload(session.sftp, copy.copy, part, (done) => report({ bytesDone: done }));
     await sftpReplace(session.sftp, part, remotePath(s.directory, copy.name));
+    report({ phase: "cleanup", bytesDone: copy.bytes }, true);
     const names = (await sftpList(session.sftp, s.directory)).map((e) => e.filename).filter((n) => BACKUP_FILE.test(n));
     const old = beyondKeep(names, s.keep);
     for (const name of old) await sftpUnlink(session.sftp, remotePath(s.directory, name));
     const oldest = oldestBackup(names.filter((n) => !old.includes(n)));
-    const mirrored = s.uploads ? await mirrorUploads(session, s.directory, now, oldest) : { files: 0, removed: 0, purged: 0, error: null };
+    const mirrored = s.uploads ? await mirrorUploads(session, s.directory, now, oldest, report) : { files: 0, removed: 0, purged: 0, error: null };
     result = { at: now, name: copy.name, bytes: copy.bytes, ...mirrored };
+    await measure(session, s.directory);
   } catch (error) {
-    const message = error instanceof HttpError ? error.message : `SFTP: ${String((error as Error)?.message || error)}`;
-    result = { at: now, name: copy.name, bytes: 0, files: 0, removed: 0, purged: 0, error: message.slice(0, 300) };
+    result = { at: now, name: copy.name, bytes: 0, files: 0, removed: 0, purged: 0, error: failureText(error) };
   } finally {
     session?.end();
   }
@@ -335,21 +427,83 @@ export async function sendToSftp(copy: { copy: string; name: string; bytes: numb
   return result;
 }
 
-// "Back up now" of the SFTP target alone.
-export async function runSftpBackup(now = Date.now()) {
-  if (!(await stored())?.host) throw new HttpError(400, "Zuerst das SFTP-Ziel speichern.");
-  const path = copyPath();
+const progress = (trigger: SftpProgress["trigger"], phase: SftpPhase): SftpProgress => ({
+  trigger,
+  phase,
+  name: "",
+  bytesDone: 0,
+  bytesTotal: 0,
+  filesDone: 0,
+  filesTotal: 0,
+  fileBytesDone: 0,
+  fileBytesTotal: null,
+});
+const reporter =
+  (lock: RunHandle<SftpProgress>): Report =>
+  (patch, now) =>
+    lock.update(patch, now);
+
+// The scheduled backup (lib/scheduled-backup.ts makes one copy for all
+// targets) sends its copy here. Skipped – null – while another SFTP run is
+// going on; never throws.
+export async function sendToSftp(copy: { copy: string; name: string; bytes: number }, now = Date.now()): Promise<SftpRun | null> {
+  let lock: RunHandle<SftpProgress>;
   try {
-    let made: Awaited<ReturnType<typeof databaseCopy>>;
-    try {
-      made = await databaseCopy(now, path);
-    } catch (error) {
-      const result: SftpRun = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: String((error as Error)?.message || error).slice(0, 300) };
-      await writeJson("instance_state", LAST, result);
-      return result;
-    }
-    return await sendToSftp(made, now);
-  } finally {
-    if (existsSync(path)) rmSync(path);
+    lock = await acquireRun<SftpProgress>(RUN, progress("scheduled", "upload"), BUSY);
+  } catch (error) {
+    if (error instanceof RunBusyError) console.warn("SFTP backup skipped: another SFTP backup is still running.");
+    else console.error("SFTP backup not started", (error as Error)?.message);
+    return null;
   }
+  let result: SftpRun | null = null;
+  try {
+    result = await transfer(copy, now, reporter(lock));
+    return result;
+  } finally {
+    await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+  }
+}
+
+// "Back up now" of the SFTP target alone: takes the run (409 while one is
+// going on) and returns at once with its state; `done` is the outcome,
+// recorded as the last run as well – every failure ends up there, none is
+// thrown at the page.
+export async function startSftpBackup(now = Date.now()): Promise<{ run: SftpRunState; done: Promise<SftpRun> }> {
+  if (!(await stored())?.host) throw new HttpError(400, "Zuerst das SFTP-Ziel speichern.");
+  const lock = await acquireRun<SftpProgress>(RUN, progress("manual", "prepare"), BUSY);
+  const work = async (): Promise<SftpRun> => {
+    let path = "";
+    let result: SftpRun | null = null;
+    try {
+      path = copyPath();
+      let made: Awaited<ReturnType<typeof databaseCopy>>;
+      try {
+        made = await databaseCopy(now, path);
+      } catch (error) {
+        result = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: String((error as Error)?.message || error).slice(0, 300) };
+        await writeJson("instance_state", LAST, result);
+        return result;
+      }
+      result = await transfer(made, now, reporter(lock));
+      return result;
+    } catch (error) {
+      // Whatever else went wrong (disk, database): recorded all the same.
+      result = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: failureText(error) };
+      await writeJson("instance_state", LAST, result).catch(() => {});
+      return result;
+    } finally {
+      try {
+        if (path && existsSync(path)) rmSync(path);
+      } catch {}
+      await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+    }
+  };
+  const done = work();
+  // The page may be gone by then: nothing of this may go unhandled.
+  done.catch((error) => console.error("SFTP backup failed", (error as Error)?.message));
+  return { run: { ...lock.state }, done };
+}
+// The same, waiting for the end (tests, scripts).
+export async function runSftpBackup(now = Date.now()) {
+  return await (await startSftpBackup(now)).done;
 }
