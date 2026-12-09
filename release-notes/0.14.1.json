@@ -77,6 +77,12 @@
       "issues": [
         1014
       ]
+    },
+    {
+      "de": "Große Datenbanken: Filtern, Sortieren und Gruppieren sind bei vielen Einträgen rund dreimal schneller (70.000 Einträge: etwa 0,15 statt 0,5 Sekunden), und die Einträge kommen beim Öffnen in ihrer Reihenfolge direkt aus einem Index.",
+      "en": "Large databases: filtering, sorting and grouping many records is about three times faster (70,000 records: about 0.15 instead of 0.5 seconds), and opening a database reads its records in order straight from an index.",
+      "fr": "Grandes bases de données : filtrer, trier et grouper de nombreux enregistrements est environ trois fois plus rapide (70 000 enregistrements : environ 0,15 au lieu de 0,5 seconde), et à l’ouverture les enregistrements sont lus dans l’ordre directement depuis un index.",
+      "zh": "大型数据库：对大量记录进行筛选、排序和分组的速度提升约三倍（70,000 条记录：约 0.15 秒，而非 0.5 秒）；打开数据库时，记录直接按顺序从索引读取。"
     }
   ],
   "fixes": [
