@@ -1,0 +1,134 @@
+// #1019: the start page's "Meine Aufgaben" widget (and the dashboard's
+// "Meine fälligen Aufgaben" tile) said "Nichts fällig – schön!" while My
+// tasks listed several tasks due today. Both read only the tasks from
+// documents (lib/doc-tasks.ts myTasks); My tasks also lists the open
+// records of a task database with the person in a person property
+// (lib/cross-records.ts) – the way a new account usually keeps its tasks,
+// since a new database starts as a task list. Now both show what My tasks
+// shows, from the same lists and the same filter (lib/my-tasks-filter.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Identity } from "../lib/types";
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-home-tasks-"));
+const { run, id, one } = await import("../lib/db");
+const { createWorkspace } = await import("../lib/seed");
+const { command, bootstrap } = await import("../lib/api");
+const { withContentLocale } = await import("../lib/content-locale");
+const { homeData, homeAction } = await import("../lib/home-widgets");
+const { dashboardData } = await import("../lib/dashboard");
+const { myTasks } = await import("../lib/doc-tasks");
+const { crossRecords } = await import("../lib/cross-records");
+const { MY_TASKS_DEFAULTS, docTaskShown, recordsFilter } = await import("../lib/my-tasks-filter");
+import type { Page } from "../lib/types";
+
+const person = async (name: string) => {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+};
+type Result = { id: string } & Record<string, unknown>;
+// A fresh sign-up: one person, their own workspace with its welcome pages.
+const saskia = await person("Saskia");
+const other = await person("Other");
+const wid = await createWorkspace(saskia.id, "Saskia");
+await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
+const act = async (input: Record<string, unknown>, as = saskia) => (await command(as, input)) as Result;
+const space = (await bootstrap(saskia, wid)).spaces[0].id;
+
+const TODAY = "2026-12-09";
+const OVERDUE = "2026-12-01";
+const LATER = "2026-12-20";
+
+// A new database starts as a task list ("Aufgabe", Status, "Fällig am",
+// "Verantwortlich"): records due today, given to her – as created in the
+// table – one without a person, one done, one of someone else.
+const tasks = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id;
+const record = async (title: string, assignee: string | null, date: string | null, status = "Nicht begonnen") =>
+  (await act({ action: "row.create", pageId: tasks, cells: { title, status, ...(assignee ? { assignee } : {}), ...(date ? { date } : {}) } })).id;
+await record("Record today", saskia.id, TODAY);
+await record("Record overdue", saskia.id, OVERDUE);
+await record("Record later", saskia.id, LATER);
+await record("Record undated", saskia.id, null);
+await record("Record without person", null, TODAY);
+await record("Record done", saskia.id, TODAY, "Erledigt");
+await record("Record of someone else", other.id, TODAY);
+// A task in a document: `[ ]` with a date, and one given to her with @.
+const mention = `<span data-mention="${saskia.id}" class="mention">@Saskia</span>`;
+const item = (text: string, due?: string) => `<li data-type="taskItem" data-checked="false"${due ? ` data-due="${due}"` : ""}><p>${text}</p></li>`;
+await act({
+  action: "page.import",
+  workspaceId: wid,
+  spaceId: space,
+  title: "Notizen",
+  content: `<ul data-type="taskList">${item("Doc task today", TODAY)}${item(`Doc task for me ${mention}`, TODAY)}${item("Doc task later", LATER)}</ul>`,
+  format: "html",
+});
+
+// What My tasks lists for a range (components/my-tasks.tsx): the documents'
+// list filtered on the client, the records as /api/records answers.
+const page = async (range: "today" | "any") => {
+  const f = { ...MY_TASKS_DEFAULTS, range };
+  const docs = (await myTasks(saskia, wid, f.done)).filter((t) => docTaskShown(t, f, TODAY)).map((t) => t.text);
+  const records = (await crossRecords(saskia, wid, recordsFilter(f, TODAY))).records.map((r) => r.title);
+  return [...docs, ...records].sort();
+};
+type Item = { text: string; source: string; pageId: string; rowId: string | null; due: string | null; canEdit: boolean };
+const widget = async (config: Record<string, unknown>) => {
+  const [answer] = (await withContentLocale("de", async () => await homeData(saskia, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "t", kind: "tasks", config: { max: 10, ...config } }] }))).widgets as unknown as { ok: boolean; data: { items: Item[]; total: number } }[];
+  assert.ok(answer.ok);
+  return answer.data;
+};
+
+test("My tasks lists the task records due today (the reporter's list)", async () => {
+  assert.deepEqual(await page("today"), ["Doc task for me @Saskia", "Doc task today", "Record overdue", "Record today"]);
+});
+
+test("the widget shows what My tasks shows for “due” and for “all open”", async () => {
+  const due = await widget({ filter: "due" });
+  assert.deepEqual(due.items.map((t) => t.text).sort(), await page("today"));
+  assert.equal(due.total, 4);
+  const open = await widget({ filter: "open" });
+  assert.deepEqual(open.items.map((t) => t.text).sort(), await page("any"));
+  assert.equal(open.total, (await page("any")).length);
+  // Only today; only overdue.
+  assert.deepEqual((await widget({ filter: "today" })).items.map((t) => t.text).sort(), ["Doc task for me @Saskia", "Doc task today", "Record today"]);
+  assert.deepEqual((await widget({ filter: "overdue" })).items.map((t) => t.text), ["Record overdue"]);
+  // Overdue first, then today; a record is ticked off as a record.
+  assert.equal(due.items[0].text, "Record overdue");
+  const row = due.items.find((t) => t.text === "Record today")!;
+  assert.equal(row.source, "row");
+  assert.equal(row.pageId, tasks);
+  assert.ok(row.rowId);
+  assert.equal(row.canEdit, true);
+  assert.equal(due.items.find((t) => t.text === "Doc task today")!.source, "doc");
+});
+
+test("ticking a record off in the widget sets it done and it leaves the list", async () => {
+  const row = (await widget({ filter: "due" })).items.find((t) => t.text === "Record today")!;
+  await homeAction(saskia, { action: "task.complete", source: "row", pageId: row.pageId, rowId: row.rowId, done: true });
+  assert.ok(!(await widget({ filter: "due" })).items.some((t) => t.text === "Record today"));
+  assert.ok(!(await page("today")).includes("Record today"));
+});
+
+test("a reader sees the records but cannot tick them off", async () => {
+  await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, other.id);
+  const [answer] = (await homeData(other, { workspaceId: wid, today: TODAY, zone: "UTC", widgets: [{ id: "t", kind: "tasks", config: { filter: "due" } }] })).widgets as unknown as { data: { items: Item[] } }[];
+  const mine = answer.data.items.find((t) => t.text === "Record of someone else")!;
+  assert.ok(mine);
+  assert.equal(mine.canEdit, false);
+  await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, other.id);
+});
+
+test("the dashboard's tile lists the dated records too", async () => {
+  const dashboard = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Übersicht" })).id;
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "t1", type: "tasks" }] });
+  const p = (await one<Page>("SELECT * FROM pages WHERE id=?", dashboard))!;
+  const data = (await dashboardData(saskia, p, "owner")).data.t1 as { tasks: { text: string; due: string | null; rowId: string | null }[] };
+  const dueByToday = data.tasks.filter((t) => t.due && t.due <= TODAY).map((t) => t.text).sort();
+  assert.deepEqual(dueByToday, await page("today"));
+  assert.ok(data.tasks.some((t) => t.text === "Record later"));
+  assert.ok(!data.tasks.some((t) => t.text === "Record undated"));
+});

@@ -12,7 +12,7 @@ import { relatedData } from "./related-data";
 import { computeMetric } from "./dashboard-metric";
 import { defaultChart, type ChartConfig } from "./database-chart";
 import { journalDayDetails, journalLocked, lockedPageIds, requireUnlocked } from "./journal-extras";
-import { myTasks } from "./doc-tasks";
+import { myTaskLists } from "./task-badges";
 import { markdownToHtml } from "./markdown-import";
 import { escaped } from "./document-server";
 import { ct } from "./content-locale";
@@ -143,7 +143,19 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
     }
     case "tasks": {
       // "Meine Aufgaben" with a due date; the browser picks today and earlier.
-      const tasks = (await myTasks(user, dashboard.workspace_id)).filter((t) => t.due && !t.checked);
+      // As My tasks (#1019): the tasks from documents and the open records
+      // of task databases given to the person (not of end-to-end encrypted
+      // spaces, whose titles the server cannot show).
+      const lists = await myTaskLists(user, dashboard.workspace_id, "dated");
+      const encrypted = new Map<string, boolean>();
+      const records = await filterAsync(lists.records, async (r) => {
+        if (!encrypted.has(r.spaceId)) encrypted.set(r.spaceId, !!(await one<{ e: number }>("SELECT COALESCE(encrypted,0) e FROM spaces WHERE id=?", r.spaceId))?.e);
+        return !encrypted.get(r.spaceId);
+      });
+      const tasks = [
+        ...lists.tasks.filter((t) => t.due && !t.checked),
+        ...records.map((r) => ({ pageId: r.pageId, rowId: r.rowId, index: 0, text: r.title || ct("Ohne Titel", "Untitled"), due: r.due, title: r.database, icon: r.icon })),
+      ].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
       return { available: true, tasks: tasks.slice(0, 100) };
     }
     case "recent": {

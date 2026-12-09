@@ -108,6 +108,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     editable: boolean;
     statusEditable: boolean;
     dueEditable: boolean;
+    // #1019 (the start page's task widget): the person may tick it off –
+    // change the record and its status or checkbox.
+    doneEditable: boolean;
     // #962 ("Titel bearbeiten" in My tasks): the title property (the
     // first, when it is plain text the reader sees) and whether the person
     // may write it.
@@ -194,6 +197,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const statusSelect = rule && rule.field.type === "select" ? rule.field : null;
     const statusWritable = !!statusSelect && !unwritable.has(statusSelect.id);
     const dueWritable = !!due && !unwritable.has(due.id);
+    const doneWritable = !!rule && !unwritable.has(rule.field.id);
     const titleText = titleField && titleField.type === "text" ? titleField : undefined;
     const titleWritable = !!titleText && !unwritable.has(titleText.id);
     const writer = (rowRole: string | null | undefined) =>
@@ -248,6 +252,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         editable: writer(r.role),
         statusEditable: writer(r.role) && statusWritable,
         dueEditable: writer(r.role) && dueWritable,
+        doneEditable: writer(r.role) && doneWritable,
         titleField: titleText?.id ?? null,
         titleEditable: writer(r.role) && titleWritable,
         ...repeatOf(r),

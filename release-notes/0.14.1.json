@@ -167,6 +167,15 @@
       "issues": [
         1018
       ]
+    },
+    {
+      "de": "Startseite und Dashboards: Das Widget „Meine Aufgaben“ zeigt auch die Einträge aus Aufgaben-Datenbanken, in denen du verantwortlich bist – wie die Seite „Meine Aufgaben“ – statt „Nichts fällig – schön!“.",
+      "en": "Home page and dashboards: the “My tasks” widget also lists the records of task databases you are assigned to – as the My tasks page does – instead of “Nothing due – nice!”.",
+      "fr": "Page d’accueil et tableaux de bord : le widget « Mes tâches » affiche aussi les entrées des bases de tâches qui vous sont assignées – comme la page « Mes tâches » – au lieu de « Rien à faire – parfait ! ».",
+      "zh": "首页和仪表板：“我的任务”小组件现在也会列出分配给你的任务数据库条目（与“我的任务”页面一致），不再显示“没有到期事项——太好了！”。",
+      "issues": [
+        1019
+      ]
     }
   ]
 }

@@ -33,11 +33,13 @@ import { pagePreview } from "./page-preview";
 import { pageRole, requireMember, requirePage } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
-import { sortTasks } from "./task-order";
+import { sortTasks, type OrderedTask } from "./task-order";
+import { myTaskLists } from "./task-badges";
 import {
   calendarSourceList,
   habitDatabases,
   pageAccess,
+  spaceInfo,
   widgetContext,
   widgetData,
   widgetOptions,
@@ -113,28 +115,56 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
     const items = ((data.items as WidgetTask[] | undefined) || []).filter((t) => keep(t.due));
     return { ...data, items: items.slice(0, config.max), total: config.filter === "due" ? items.length : data.total };
   }
+  // What My tasks lists (#1019): the tasks from documents and the open
+  // records of task databases given to the person, from the same lists.
   const canEdit = editableIn(ctx.user);
-  const mine = (await myTasks(ctx.user, scope.workspaceId)).filter((t) => keep(t.due));
-  const sorted = sortTasks(
-    mine.map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, task: t })),
-    today,
-  );
+  const range = config.filter === "open" ? "any" : config.filter === "overdue" ? "overdue" : "today";
+  const lists = await myTaskLists(ctx.user, scope.workspaceId, range, today);
+  // Records of end-to-end encrypted spaces: the server cannot show their titles.
+  const encrypted = new Map<string, boolean>();
+  const readable = await filterAsync(lists.records, async (r) => {
+    if (!encrypted.has(r.spaceId)) encrypted.set(r.spaceId, !!(await spaceInfo(r.spaceId))?.encrypted);
+    return !encrypted.get(r.spaceId);
+  });
+  type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
+  const entries: Entry[] = [
+    ...lists.tasks.filter((t) => keep(t.due)).map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, doc: t })),
+    ...readable.filter((r) => keep(r.due)).map((r) => ({ due: r.due, priority: r.priority, page: r.database, pageId: r.pageId, rowId: r.rowId, record: r })),
+  ];
+  const sorted = sortTasks(entries, today);
   return {
     title: ct("Meine Aufgaben", "My tasks"),
     total: sorted.length,
-    items: await mapAsync(sorted.slice(0, config.max), async ({ task: t }) => ({
-      source: "doc",
-      pageId: t.pageId,
-      rowId: t.rowId,
-      index: t.index,
-      key: taskKey(t.text),
-      text: clip(t.text, 200),
-      due: t.due,
-      done: false,
-      page: clip(t.title || untitled(), 80),
-      icon: t.icon,
-      canEdit: await canEdit(t.pageId),
-    })),
+    items: await mapAsync(sorted.slice(0, config.max), async (entry) => {
+      if ("record" in entry) {
+        const r = entry.record;
+        return {
+          source: "row",
+          pageId: r.pageId,
+          rowId: r.rowId,
+          text: clip(r.title || untitled(), 200),
+          due: r.due,
+          done: false,
+          page: clip(r.database || untitled(), 80),
+          icon: r.icon,
+          canEdit: r.doneEditable,
+        };
+      }
+      const t = entry.doc;
+      return {
+        source: "doc",
+        pageId: t.pageId,
+        rowId: t.rowId,
+        index: t.index,
+        key: taskKey(t.text),
+        text: clip(t.text, 200),
+        due: t.due,
+        done: false,
+        page: clip(t.title || untitled(), 80),
+        icon: t.icon,
+        canEdit: await canEdit(t.pageId),
+      };
+    }),
   };
 };
 
