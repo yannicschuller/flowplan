@@ -20,6 +20,7 @@ import { cellText } from "./cell-text";
 import type { Field, Identity } from "./types";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
+import { versionHtml, type StoredVersionContent } from "./version-payload";
 
 // Text blocks of stored document HTML, one entry per paragraph-like element.
 export const htmlParagraphs = (html: string) =>
@@ -109,13 +110,13 @@ export async function snapshotChanges(
   const page = await requirePage(user, pageId);
   await requireUnlocked(user, page);
   const load = async (sid: string) => {
-    const found = await one<{ html: string | null }>(
-      "SELECT html FROM snapshots WHERE id=? AND page_id=?",
+    const found = await one<StoredVersionContent>(
+      "SELECT html,html_gzip FROM snapshots WHERE id=? AND page_id=?",
       sid,
       page.id,
     );
     if (!found) throw new HttpError(404, "Version nicht gefunden.");
-    return found.html || "";
+    return versionHtml(found);
   };
   const before = await load(snapshotId);
   if (page.kind === "database") {

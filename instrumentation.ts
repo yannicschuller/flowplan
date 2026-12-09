@@ -116,6 +116,10 @@ export async function register() {
     // Content hashes of older uploads (#947, lib/file-hashes.ts).
     const { startFileHashWorker } = await import("./lib/file-hashes");
     startFileHashWorker();
+    // Versions of databases from before schema 195, compressed
+    // (lib/version-payload.ts).
+    const { startVersionPackWorker } = await import("./lib/version-payload");
+    startVersionPackWorker();
     const { startRetentionWorker } = await import("./lib/version-history");
     await startRetentionWorker();
     const { startMailWorker } = await import("./lib/mail");

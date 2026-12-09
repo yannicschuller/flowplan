@@ -3,6 +3,7 @@
 // sorting, groups and formulas read plain text, plain sources (CSV, forms,
 // old archives) are escaped, AFFiNE keeps its formatting, the API writes
 // and reads inline Markdown, and a type change keeps the text.
+import type { StoredVersionContent } from "../lib/version-payload";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import type { Field, Identity, Row, View } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-formatted-"));
 const { all, one, run, id } = await import("../lib/db");
+const { versionHtml } = await import("../lib/version-payload");
 const { runDataSteps } = await import("../lib/data-steps");
 const { createWorkspace } = await import("../lib/seed");
 const { bootstrap, command, database, rows } = await import("../lib/api");
@@ -86,7 +88,7 @@ test("schema 90: existing text values are escaped once, titles and other types s
   assert.equal(first.n, 3);
   assert.equal(second.notes, "nothing special");
   assert.equal(JSON.parse((await one<{ cells: string }>("SELECT cells FROM row_templates WHERE page_id=?", pageId))!.cells).notes, "\\*\\*fett?\\*\\*");
-  const snapshot = JSON.parse((await one<{ html: string }>("SELECT html FROM snapshots WHERE page_id=? ORDER BY seq DESC", pageId))!.html);
+  const snapshot = JSON.parse(versionHtml((await one<StoredVersionContent>("SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY seq DESC", pageId))!));
   assert.deepEqual(snapshot.rows[0].cells, { title: "*t*", notes: "\\_v\\_" });
   const trashed = JSON.parse((await one<{ payload: string }>("SELECT payload FROM row_trash WHERE page_id=?", pageId))!.payload);
   assert.deepEqual(JSON.parse(trashed.row.cells), { title: "*weg*", notes: "\\~\\~nicht\\~\\~" });

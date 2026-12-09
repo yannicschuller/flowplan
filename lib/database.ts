@@ -215,12 +215,20 @@ const collator = new Intl.Collator("de", { numeric: true });
 // A value that sorts as empty: nothing, an empty text or an empty list.
 const sortsEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 // `cells` are the computed cells, at least those of the sorted properties.
+// `population`: the records the comparator will see (their cells); text
+// sorts then compare collation ranks worked out once – the distinct texts
+// sorted with the collator – instead of collating the texts on every
+// comparison. `rankCache` keeps those ranks across calls (QueryCache).
+// Records outside the population are collated as before; both give the
+// same order.
 export function rowComparator(
   fields: Field[],
   view: Pick<View, "sorts" | "rowOrder">,
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   labels: QueryLabels = {},
+  population?: readonly { cells: Record<string, unknown> }[],
+  rankCache?: Map<string, WeakMap<object, number>>,
 ) {
   const ranks = rowOrderRanks(view.rowOrder);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
@@ -237,6 +245,47 @@ export function rowComparator(
     }
     return text;
   };
+  // Collation ranks per sort, worked out when first needed; for this
+  // comparator in a Map (faster to read than the kept WeakMap).
+  const collation: (Map<object, number> | null | undefined)[] = sorts.map(() => undefined);
+  const rankMap = (i: number) => {
+    if (collation[i] !== undefined) return collation[i];
+    if (!population) return (collation[i] = null);
+    const id = sorts[i].field;
+    const cached = rankCache?.get(id);
+    if (cached) {
+      const local = new Map<object, number>();
+      let complete = true;
+      for (const r of population) {
+        if (sortsEmpty(r.cells[id])) continue;
+        const rank = cached.get(r.cells);
+        if (rank === undefined) {
+          complete = false;
+          break;
+        }
+        local.set(r.cells, rank);
+      }
+      if (complete) return (collation[i] = local);
+    }
+    const texts = new Map<object, string>();
+    for (const r of population) if (!sortsEmpty(r.cells[id])) texts.set(r.cells, sortText(i, r.cells));
+    const order = collationOrder(texts.values());
+    const local = new Map<object, number>(),
+      kept = new WeakMap<object, number>();
+    for (const [cells, text] of texts) {
+      const rank = order.get(text)!;
+      local.set(cells, rank);
+      kept.set(cells, rank);
+    }
+    rankCache?.set(id, kept);
+    return (collation[i] = local);
+  };
+  const compareText = (i: number, a: Record<string, unknown>, b: Record<string, unknown>) => {
+    const map = rankMap(i);
+    const ra = map?.get(a),
+      rb = map?.get(b);
+    return ra !== undefined && rb !== undefined ? ra - rb : collator.compare(sortText(i, a), sortText(i, b));
+  };
   return (a: Pick<Row, "id" | "position" | "cells">, b: Pick<Row, "id" | "position" | "cells">) => {
     for (let i = 0; i < sorts.length; i++) {
       const s = sorts[i];
@@ -252,7 +301,7 @@ export function rowComparator(
       const n =
         typeof av === "number" && typeof bv === "number"
           ? av - bv
-          : collator.compare(sortText(i, a.cells), sortText(i, b.cells));
+          : compareText(i, a.cells, b.cells);
       if (n) return s.direction === "asc" ? n : -n;
     }
     return (
@@ -260,6 +309,19 @@ export function rowComparator(
       a.position - b.position
     );
   };
+}
+// The collation rank of each distinct text: equal ranks for texts the
+// collator holds equal ("01" and "1" with numeric collation), so comparing
+// ranks gives the sign collator.compare gives.
+export function collationOrder(texts: Iterable<string>) {
+  const distinct = [...new Set(texts)].sort(collator.compare);
+  const order = new Map<string, number>();
+  let rank = 0;
+  for (let i = 0; i < distinct.length; i++) {
+    if (i && collator.compare(distinct[i - 1], distinct[i]) !== 0) rank++;
+    order.set(distinct[i], rank);
+  }
+  return order;
 }
 // Whether a query has to read records of other databases: rollups and
 // subtask progress compute from them, sorting and search by a relation
@@ -272,6 +334,25 @@ export function needsRelatedRows(fields: Field[], view: Pick<View, "sorts">, que
     (!!query && fields.some((f) => f.type === "relation"))
   );
 }
+// What queryRows() can keep between calls for one view – a search typed
+// letter by letter in a large database: per record version its computed
+// cells and the lower-cased texts the search reads, and per sorted
+// property the collation ranks. Kept while the properties, the related
+// records, their schemas, the clock and the labels are the same (the same
+// objects); a record by its object, as long as its cells object, version
+// and time of change are the same.
+export type QueryCache = {
+  deps: unknown[];
+  computed: WeakMap<object, { source: object; version: number; updated: string; cells: Record<string, unknown> }>;
+  search: WeakMap<object, { cells: object; preview: unknown; text: string }>;
+  ranks: Map<string, WeakMap<object, number>>;
+};
+export function createQueryCache(): QueryCache {
+  return { deps: [], computed: new WeakMap(), search: new WeakMap(), ranks: new Map() };
+}
+// The search texts of a record joined by NUL: a query without NUL is found
+// in the joined text exactly when it is found in one of them.
+const SEARCH_JOIN = "\u0000";
 export function queryRows<T extends Row>(
   rows: T[],
   fields: Field[],
@@ -282,24 +363,47 @@ export function queryRows<T extends Row>(
   now: Date = new Date(),
   // Names for people and sprints, so they sort and are found by name.
   labels: QueryLabels = {},
+  cache?: QueryCache,
 ) {
   const filters = effectiveFilterGroup(view);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const q = query.toLowerCase();
-  return rows
-    .map((r) => ({
-      ...r,
-      cells: computedCells(r, fields, related, schemas, now),
-    }))
-    .filter(
-      (r) =>
-        matchesFilterGroup(r.cells, filters, fields, now) &&
-        (!query ||
-          r.preview?.text.toLowerCase().includes(q) ||
-          Object.entries(r.cells).some(([id, v]) =>
-            textOf(id, v).toLowerCase().includes(q) ||
-            !!labelOf(id, v)?.toLowerCase().includes(q),
-          )),
-    )
-    .sort(rowComparator(fields, view, related, schemas, labels));
+  if (cache) {
+    // Left out (a new {} on every call) counts as the same.
+    const empty = (o: object) => (Object.keys(o).length ? o : null);
+    const deps = [fields, empty(related), empty(schemas), now.getTime(), labels.members, labels.sprints];
+    if (deps.length !== cache.deps.length || deps.some((d, i) => d !== cache.deps[i])) Object.assign(cache, createQueryCache(), { deps });
+  }
+  const computed = (r: T) => {
+    const kept = cache?.computed.get(r);
+    if (kept && kept.source === r.cells && kept.version === r.version && kept.updated === r.updated_at) return kept.cells;
+    const cells = computedCells(r, fields, related, schemas, now);
+    cache?.computed.set(r, { source: r.cells, version: r.version, updated: r.updated_at, cells });
+    return cells;
+  };
+  const texts = (r: T, cells: Record<string, unknown>) => {
+    const parts: string[] = [];
+    if (r.preview) parts.push(r.preview.text.toLowerCase());
+    for (const [id, v] of Object.entries(cells)) {
+      parts.push(textOf(id, v).toLowerCase());
+      const label = labelOf(id, v);
+      if (label) parts.push(label.toLowerCase());
+    }
+    return parts;
+  };
+  const found = (r: T, cells: Record<string, unknown>) => {
+    if (q.includes(SEARCH_JOIN)) return texts(r, cells).some((text) => text.includes(q));
+    const kept = cache?.search.get(r);
+    if (kept && kept.cells === cells && kept.preview === r.preview) return kept.text.includes(q);
+    const text = texts(r, cells).join(SEARCH_JOIN);
+    cache?.search.set(r, { cells, preview: r.preview, text });
+    return text.includes(q);
+  };
+  const all = rows.map((r) => ({ row: r, cells: computed(r) }));
+  const shown = all
+    .filter(({ row, cells }) => matchesFilterGroup(cells, filters, fields, now) && (!query || found(row, cells)))
+    .map(({ row, cells }) => ({ ...row, cells }));
+  // The ranks of text sorts over all records (kept for the next search),
+  // or over the shown ones only.
+  return shown.sort(rowComparator(fields, view, related, schemas, labels, cache ? all : shown, cache?.ranks));
 }

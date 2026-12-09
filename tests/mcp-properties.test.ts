@@ -1,6 +1,7 @@
 // Database properties through MCP (#912): create_page with own properties,
 // add_property, update_property and delete_property (lib/mcp.ts,
 // lib/mcp-properties.ts) – the same command as the property dialog.
+import type { StoredVersionContent } from "../lib/version-payload";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -11,6 +12,7 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mcp-properties-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, one, id } = await import("../lib/db");
+const { versionHtml } = await import("../lib/version-payload");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const { identityFromToken } = await import("../lib/auth");
 const { command, database } = await import("../lib/api");
@@ -285,7 +287,7 @@ test("delete_property removes the column and keeps the database before as a vers
   assert.equal(answer.properties.some((f) => f.id === property!.id), false);
   // The version before holds the property and its value.
   assert.equal(await snapshots(db), versions + 1);
-  const version = JSON.parse((await one<{ html: string }>("SELECT html FROM snapshots WHERE page_id=? ORDER BY created_at DESC, seq DESC LIMIT 1", db))!.html) as {
+  const version = JSON.parse(versionHtml((await one<StoredVersionContent>("SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC, seq DESC LIMIT 1", db))!)) as {
     database: { fields: Field[] };
     rows: { cells: Record<string, unknown> }[];
   };

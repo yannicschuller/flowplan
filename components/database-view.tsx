@@ -322,7 +322,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
-import { cellText, computedCells, queryRows } from "@/lib/database";
+import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
+import { useAppliedSearch } from "./use-applied-search";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
 import type {
   Database,
@@ -1081,9 +1082,15 @@ function DatabaseViewBody({
     fieldDraft.type === "formula" &&
     rewriteFormulaReferences(fieldDraft.formula || "", formulaFields, "store")
       .length > FORMULA_MAX_LENGTH;
+  // The search as applied to the records: after a pause in typing in a
+  // large database (components/use-applied-search.ts).
+  const appliedQuery = useAppliedSearch(query, data.rows.length);
+  // Computed cells, search texts and sort ranks kept between searches
+  // (lib/database.ts QueryCache).
+  const [queryCache] = useState(createQueryCache);
   useEffect(
     () => setSelection(new Map()),
-    [view.id, query, JSON.stringify(effectiveFilterGroup(view))],
+    [view.id, appliedQuery, JSON.stringify(effectiveFilterGroup(view))],
   );
   // The next placeholder of this database has the shape of this view.
   useEffect(() => rememberViewShape(page.id, view.type), [page.id, view.type]);
@@ -1179,7 +1186,7 @@ function DatabaseViewBody({
   useEffect(() => {
     setRowLimit(ROW_STEP);
     setGroupLimits({});
-  }, [viewId, query]);
+  }, [viewId, appliedQuery]);
   const filterNow = useFilterClock(
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       hasClockFormulas(fields, data.relatedSchemas),
@@ -1190,13 +1197,14 @@ function DatabaseViewBody({
         data.rows,
         fields,
         resolveThisRecord(view, fields, data.thisRecord),
-        query,
+        appliedQuery,
         related,
         data.relatedSchemas,
         new Date(filterNow),
         { members, sprints: data.database.settings?.sprints },
+        queryCache,
       ),
-    [data, fields, view, query, filterNow, members],
+    [data, fields, view, appliedQuery, filterNow, members, related, queryCache],
   );
   // How the event settings' preview names people, related records and sprints (#844).
   const eventLabels = useMemo(
@@ -4631,8 +4639,8 @@ function DatabaseViewBody({
       <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
         {!shown.length && (
           <div className="phone-cards-empty">
-            {query || activeFilterCount ? <MagnifyingGlass size={28} aria-hidden /> : <Rows size={28} aria-hidden />}
-            <p>{query || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}</p>
+            {appliedQuery || activeFilterCount ? <MagnifyingGlass size={28} aria-hidden /> : <Rows size={28} aria-hidden />}
+            <p>{appliedQuery || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}</p>
             {query ? (
               <button type="button" className="button" onClick={() => setQuery("")}>
                 {t("Suche leeren", "Clear search")}
@@ -5846,7 +5854,7 @@ function DatabaseViewBody({
           display={(row, field) => display(row, field, "block")}
           onOpen={setRowId}
           orderHandle={(r) => (editable ? orderHandle(r) : null)}
-          query={query}
+          query={appliedQuery}
           rowEvents={(r) => ({ className: dropClass(r) })}
           editor={
             editable
@@ -6035,9 +6043,9 @@ function DatabaseViewBody({
         // no notice of their own. The funnel only while a search or filter
         // hides records; "Add your first record" is a button.
         <div className="empty-state database-empty">
-          {query || activeFilterCount ? <Funnel size={30} aria-hidden /> : <Rows size={30} aria-hidden />}
+          {appliedQuery || activeFilterCount ? <Funnel size={30} aria-hidden /> : <Rows size={30} aria-hidden />}
           <h3>{t("Keine Einträge", "No records")}</h3>
-          {query || activeFilterCount ? (
+          {appliedQuery || activeFilterCount ? (
             <p>{t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")}</p>
           ) : editable ? (
             <button type="button" className="button primary compact" onClick={() => void createRow()}>
