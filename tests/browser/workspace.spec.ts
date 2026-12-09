@@ -1091,7 +1091,7 @@ test("iOS web app metadata and push settings are available without prompting on 
     };
   });
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  await page.goto("/#settings/notifications");
+  await page.goto("/#settings/notifications/push");
   await expect(
     page.getByRole("heading", { name: "Push-Benachrichtigungen", exact: true }),
   ).toBeVisible();

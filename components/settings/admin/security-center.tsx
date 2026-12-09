@@ -3,7 +3,10 @@
 // visible): the state at a glance, open incidents of the detection rules
 // with what to do about them, addresses with failed sign-ins, the security
 // events, signed-in people, open ways in (API tokens, share links, public
-// pages), blocked addresses and how the events leave the instance.
+// pages), blocked addresses and how the events leave the instance – in
+// three tabs (lib/settings-tabs.ts): Übersicht (state, numbers, sign-ins,
+// incidents), Ereignisse & Sitzungen (events, signed-in people, open ways
+// in) and Sperren & Regeln (addresses with failures, blocks, detection).
 // Anchors: #settings/instance/threats/<incidents|addresses|events|sessions|access|blocks|setup>;
 // an incident's own page: #settings/instance/threats/incident/<id>.
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,6 +25,8 @@ import { Kpi, LiveBadge } from "./live";
 import { useLive } from "./use-live";
 import { ago, clock, dateTime, num } from "./monitoring-format";
 import { useDocs } from "./parts";
+import { SECTION_TABS } from "@/lib/settings-tabs";
+import { SettingsTabs } from "../settings-tabs";
 
 type Overview = Awaited<ReturnType<typeof securityOverview>>;
 type EventPage = Awaited<ReturnType<typeof securityEvents>>;
@@ -80,24 +85,46 @@ export default function SecurityCenterSection() {
           </a>
         </span>
       </div>
-      <Verdict d={d} />
-      <div className="security-kpis">
-        <Kpi label={t("Offene Vorfälle", "Open incidents")} value={num(d.summary.openIncidents)} note={d.summary.criticalIncidents ? t(`${d.summary.criticalIncidents} kritisch`, `${d.summary.criticalIncidents} critical`) : undefined} />
-        <Kpi label={t("Fehlgeschlagene Anmeldungen (24 h)", "Failed sign-ins (24 h)")} value={num(d.summary.failedSignIns)} />
-        <Kpi label={t("Anmeldungen (24 h)", "Sign-ins (24 h)")} value={num(d.summary.signIns)} />
-        <Kpi label={t("Abgewiesen (24 h)", "Refused (24 h)")} value={num(d.summary.refused)} />
-        <Kpi label={t("Exporte (24 h)", "Exports (24 h)")} value={num(d.summary.exports)} />
-        <Kpi label={t("Admin-Sitzungen", "Admin sessions")} value={num(d.summary.adminSessions)} />
-        <Kpi label={t("Gesperrt", "Blocked")} value={num(d.summary.blocks)} />
-      </div>
-      <SignInChart d={d} />
-      <Incidents d={d} act={act} busy={busy} />
-      <Addresses d={d} act={act} busy={busy} />
-      <Events first={d.events} act={act} busy={busy} />
-      <Sessions d={d} act={act} busy={busy} />
-      <Access d={d} act={act} busy={busy} />
-      <Blocks d={d} act={act} busy={busy} />
-      <Setup d={d} />
+      <SettingsTabs
+        def={SECTION_TABS.threats}
+        label={t("Bereiche von Angriffe & Vorfälle", "Parts of threats & incidents")}
+        names={{
+          overview: t("Übersicht", "Overview"),
+          "events-sessions": t("Ereignisse & Sitzungen", "Events & sessions"),
+          "blocks-rules": t("Sperren & Regeln", "Blocks & rules"),
+        }}
+      >
+        {(tab) =>
+          tab === "events-sessions" ? (
+            <>
+              <Events first={d.events} act={act} busy={busy} />
+              <Sessions d={d} act={act} busy={busy} />
+              <Access d={d} act={act} busy={busy} />
+            </>
+          ) : tab === "blocks-rules" ? (
+            <>
+              <Addresses d={d} act={act} busy={busy} />
+              <Blocks d={d} act={act} busy={busy} />
+              <Setup d={d} />
+            </>
+          ) : (
+            <>
+              <Verdict d={d} />
+              <div className="security-kpis">
+                <Kpi label={t("Offene Vorfälle", "Open incidents")} value={num(d.summary.openIncidents)} note={d.summary.criticalIncidents ? t(`${d.summary.criticalIncidents} kritisch`, `${d.summary.criticalIncidents} critical`) : undefined} />
+                <Kpi label={t("Fehlgeschlagene Anmeldungen (24 h)", "Failed sign-ins (24 h)")} value={num(d.summary.failedSignIns)} />
+                <Kpi label={t("Anmeldungen (24 h)", "Sign-ins (24 h)")} value={num(d.summary.signIns)} />
+                <Kpi label={t("Abgewiesen (24 h)", "Refused (24 h)")} value={num(d.summary.refused)} />
+                <Kpi label={t("Exporte (24 h)", "Exports (24 h)")} value={num(d.summary.exports)} />
+                <Kpi label={t("Admin-Sitzungen", "Admin sessions")} value={num(d.summary.adminSessions)} />
+                <Kpi label={t("Gesperrt", "Blocked")} value={num(d.summary.blocks)} />
+              </div>
+              <SignInChart d={d} />
+              <Incidents d={d} act={act} busy={busy} />
+            </>
+          )
+        }
+      </SettingsTabs>
     </div>
   );
 }

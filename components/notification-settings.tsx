@@ -156,7 +156,7 @@ export function NotificationSettings({
       description={`${t(
         "Was dich direkt betrifft, kommt standardmäßig überall an; Änderungen an Seiten, denen du folgst, und Automationen nur im Posteingang. Per E-Mail kommt eine Zusammenfassung, wenn eine Benachrichtigung zehn Minuten ungelesen bleibt (geteilte Seiten sofort) – sofern die Instanz E-Mails versenden kann.",
         "What concerns you directly arrives everywhere by default; changes on pages you follow and automations only in the inbox. By e-mail you get a summary when a notification stays unread for ten minutes (shared pages right away) – if the instance can send e-mail.",
-      )}${messenger ? ` ${t("Chat-Apps bekommen sie sofort, sobald du unten eine verbunden hast.", "Chat apps get them right away once you connected one below.")}` : ""}`}
+      )}${messenger ? ` ${t("Chat-Apps bekommen sie sofort, sobald du unter „Kanäle“ eine verbunden hast.", "Chat apps get them right away once you connected one under “Channels”.")}` : ""}`}
       actions={
         <>
           <SaveState status={status} />

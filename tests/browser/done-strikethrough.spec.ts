@@ -44,7 +44,7 @@ test("done tasks are struck through by default and only faded with the setting o
   expect(docOn.line).toBe("line-through");
 
   // Off in the settings: saved for the person, the line gone right away.
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/strike-done-tasks");
   const toggle = page.getByRole("switch", { name: "Erledigte Aufgaben durchstreichen" });
   await expect(toggle).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
   await toggle.click();

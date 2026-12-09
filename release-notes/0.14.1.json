@@ -18,6 +18,18 @@
       "en": "Calls: the controls sit in one row at the bottom – “React” with raise hand, “More” for background and devices, leave on the right. Below, the tabs “People”, “Chat” and “Tools” count unread messages, people waiting and raised hands. Tiles use the width; only whoever speaks gets a ring.",
       "fr": "Appels : les commandes tiennent sur une ligne en bas – « Réagir » et lever la main, « Plus » pour l’arrière-plan et les appareils, raccrocher à droite. En dessous, les onglets « Personnes », « Chat » et « Outils » comptent non-lus, attente et mains levées. Seule la personne qui parle est encadrée.",
       "zh": "通话：控制按钮在底部排成一行——带举手的“回应”、包含背景和设备的“更多”，挂断在右侧。下方的“成员”“聊天”“工具”标签页显示未读消息、等候人数和举手人数。画面块利用整个宽度；只有正在说话的人才有边框。"
+    },
+    {
+      "de": "Einstellungen: Lange Seiten sind in Tabs aufgeteilt – Instanz → Name & Version, KI, Angriffe & Vorfälle und Speicher & Sicherung, dazu Benachrichtigungen und Darstellung & Sprache. Jeder Tab hat seine eigene Adresse, Links und die Suche öffnen den richtigen.",
+      "en": "Settings: long pages are split into tabs – Instance → Name & version, AI, Threats & incidents and Storage & backup, as well as Notifications and Appearance & language. Every tab has its own address; links and the search open the right one.",
+      "fr": "Paramètres : les pages longues sont réparties en onglets – Instance → Nom et version, IA, Attaques et incidents et Stockage et sauvegarde, ainsi que Notifications et Apparence et langue. Chaque onglet a sa propre adresse ; les liens et la recherche ouvrent le bon.",
+      "zh": "设置：较长的页面已拆分为标签页——实例 → 名称与版本、AI、威胁与事件、存储与备份，以及通知和外观与语言。每个标签页都有自己的地址，链接和搜索会打开正确的标签页。"
+    },
+    {
+      "de": "Funktionen: Die Bausteine stehen als kompakte Liste mit Symbol, Satz und Schalter untereinander – etwa ein Drittel so lang wie vorher. Das Vorschaubild erscheint, wenn du eine Zeile aufklappst.",
+      "en": "Features: the building blocks are a compact list with icon, sentence and switch – about a third as long as before. The preview picture appears when you open a row.",
+      "fr": "Fonctionnalités : les briques forment une liste compacte avec icône, phrase et interrupteur – environ un tiers de la longueur d’avant. L’image d’aperçu apparaît quand vous dépliez une ligne.",
+      "zh": "功能：各功能模块以紧凑列表显示，包含图标、一句说明和开关——长度约为之前的三分之一。展开某一行时会显示预览图。"
     }
   ],
   "fixes": [

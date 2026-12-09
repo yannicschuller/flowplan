@@ -24,6 +24,8 @@ import { useEffect, useRef, useState } from "react";
 import { LANGUAGES, LOCALES, isLocale } from "@/lib/i18n";
 import { clearLocale, setLocale, useT } from "../../i18n";
 import { Select } from "../../select";
+import { SECTION_TABS } from "@/lib/settings-tabs";
+import { SettingsTabs } from "../settings-tabs";
 import { CONTROL, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState } from "../../settings-ui";
 import { setLineNumbersByDefault, useLineNumbersByDefault } from "@/lib/code-block-prefs";
 import { setBlockHandlesAlways, useBlockHandlesAlways } from "@/lib/block-handle-prefs";
@@ -320,536 +322,552 @@ export default function AppearanceSection() {
     });
   };
   return (
-    <>
-      <AppearancePreview />
-      <SettingGroup id="language" title={t("Sprache und Erscheinungsbild", "Language and appearance")}>
-        <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
-          <SaveState status={status} />
-          <Select
-            className={`language-select ${CONTROL.md}`}
-            name="profile-language"
-            aria-label={t("Sprache", "Language")}
-            value={boot.language ?? ""}
-            onChange={(e) => {
-              const value = isLocale(e.target.value) ? e.target.value : null;
-              void run(async () => {
-                await mutate({ action: "profile.language", language: value });
-                if (value) setLocale(value);
-                else clearLocale();
-              });
-            }}
-          >
-            <option value="">{`🌐 ${inApp ? t("Automatisch (folgt dem Gerät)", "Automatic (follows the device)") : t("Automatisch (folgt dem Browser)", "Automatic (follows the browser)")}`}</option>
-            {LOCALES.map((l) => (
-              <option key={l} value={l} lang={l}>{`${LANGUAGES[l].flag} ${LANGUAGES[l].name}`}</option>
-            ))}
-          </Select>
-        </SettingRow>
-        <SettingRow
-          anchor="clock"
-          label={t("Uhrzeit", "Time format")}
-          description={t(
-            "Automatisch folgt in der App für iPhone, iPad und Android der 24-Stunden-Einstellung des Geräts, sonst der Sprache. Datumseigenschaften in Datenbanken behalten ihr eigenes Format. Gilt auf allen Geräten.",
-            "Automatic follows the device's 24-hour setting in the iPhone, iPad and Android app, otherwise the language. Date properties in databases keep their own format. Applies on all devices.",
-          )}
-        >
-          <SaveState status={clockStatus} />
-          <small className="muted clock-example" aria-live="polite">{clockExample}</small>
-          <div className="segmented" role="radiogroup" aria-label={t("Uhrzeit", "Time format")}>
-            {(
-              [
-                ["auto", t("Automatisch", "Automatic")],
-                ["24", t("24 Stunden", "24 hours")],
-                ["12", t("12 Stunden", "12 hours")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={clock === value}>
-                <input type="radio" name="clock" checked={clock === value} onChange={() => chooseClock(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="color-theme"
-          label={t("Erscheinungsbild", "Appearance")}
-          description={t("Automatisch folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "Automatic follows the device's light or dark mode. On this device only.")}
-        >
-          <div className="segmented" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
-            <label data-active={theme === "system"}>
-              <input type="radio" name="profile-theme" checked={theme === "system"} onChange={() => setTheme("system")} />
-              <CircleHalf size={15} aria-hidden /> {t("Automatisch", "Automatic")}
-            </label>
-            <label data-active={theme === "light"}>
-              <input type="radio" name="profile-theme" checked={theme === "light"} onChange={() => setTheme("light")} />
-              <Sun size={15} aria-hidden /> {t("Hell", "Light")}
-            </label>
-            <label data-active={theme === "dark"}>
-              <input type="radio" name="profile-theme" checked={theme === "dark"} onChange={() => setTheme("dark")} />
-              <Moon size={15} aria-hidden /> {t("Dunkel", "Dark")}
-            </label>
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="whiteboard-canvas"
-          label={t("Whiteboard-Fläche", "Whiteboard canvas")}
-          description={t(
-            "Im Dunkelmodus ist die Fläche der Whiteboards dunkel: Schwarze Striche und Texte erscheinen hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
-            "In dark mode the whiteboard canvas is dark: black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
-          )}
-        >
-          <SaveState status={canvasStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Whiteboard-Fläche", "Whiteboard canvas")}>
-            {(
-              [
-                ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
-                ["light", t("Immer hell", "Always light")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={canvas === value}>
-                <input type="radio" name="whiteboard-canvas" checked={canvas === value} onChange={() => chooseCanvas(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="motion"
-          label={t("Animationen", "Animations")}
-          description={t(
-            "Normal: Menüs und Dialoge blenden kurz ein, Seitenleisten gleiten herein. Reduziert: nur kurzes Einblenden, nichts gleitet oder wächst. Aus: nichts bewegt sich. Ist auf dem Gerät „Bewegung reduzieren“ an, bleiben Animationen immer aus. Gilt auf allen Geräten.",
-            "Normal: menus and dialogs fade in briefly, side panels slide in. Reduced: only a short fade, nothing slides or grows. Off: nothing moves. With “Reduce motion” on in the device's settings, animations always stay off. Applies on all devices.",
-          )}
-        >
-          <SaveState status={motionStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Animationen", "Animations")}>
-            {(
-              [
-                ["normal", t("Normal", "Normal")],
-                ["reduced", t("Reduziert", "Reduced")],
-                ["off", t("Aus", "Off")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={motion === value}>
-                <input type="radio" name="motion" checked={motion === value} onChange={() => chooseMotion(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <LookChoiceRows boot={boot} status={lookStatus} save={(b) => runLook(async () => await mutate(b))} />
-        <SettingRow
-          anchor="font"
-          label={t("Schriftart", "Font")}
-          description={t(
-            "Die Schrift von Menüs, Texten und Seiten, auch in Einträgen und Kommentaren. Große Überschriften, Code und Seiten in Serif oder Mono behalten ihre Schrift. Standard: die Schrift des Arbeitsbereichs oder Flowplans eigene. Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
-            "The typeface of menus, text and pages, also in records and comments. Large headings, code and pages set in serif or mono keep theirs. Default: the workspace's typeface or Flowplan's own. Pages you share or publish look the same to others. Applies on all devices.",
-          )}
-        >
-          <SaveState status={fontStatus} />
-          <PersonalFontSelect boot={boot} onChange={(font) => void runFont(async () => await mutate({ action: "profile.font", font }))} />
-        </SettingRow>
-        <SettingRow
-          anchor="text-size"
-          label={t("Textgröße", "Text size")}
-          description={t(
-            "Wie groß du den Text von Seiten, Einträgen und Kommentaren liest, mit Überschriften und Code. Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Nur für dich: Seiten, die du teilst oder veröffentlichst, sehen andere unverändert. Gilt auf allen Geräten.",
-            "How large you read the text of pages, records and comments, headings and code included. Menus, the sidebar and toolbars stay as they are. Only for you: pages you share or publish look unchanged to others. Applies on all devices.",
-          )}
-        >
-          <SaveState status={textSizeStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Textgröße", "Text size")}>
-            {(
-              [
-                ["small", t("Klein", "Small")],
-                ["normal", t("Normal", "Normal")],
-                ["large", t("Groß", "Large")],
-                ["x-large", t("Sehr groß", "Extra large")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={textSize === value}>
-                <input type="radio" name="text-size" checked={textSize === value} onChange={() => chooseTextSize(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="page-icon"
-          label={t("Seitensymbol", "Page icon")}
-          description={t(
-            "Groß über dem Titel oder klein neben dem Titel in seiner ersten Zeile – weniger Platz über dem Text. Ein Cover bleibt darüber. Titel und Symbol der Seite ändern sich nicht; Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
-            "Large above the title or small next to the title on its first line – less space above the text. A cover stays above it. The page's title and icon do not change; pages you share or publish look the same to others. Applies on all devices.",
-          )}
-        >
-          <SaveState status={pageIconStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Seitensymbol", "Page icon")}>
-            {(
-              [
-                ["above", t("Über dem Titel", "Above the title")],
-                ["inline", t("Neben dem Titel", "Next to the title")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={pageIcon === value}>
-                <input type="radio" name="page-icon" checked={pageIcon === value} onChange={() => choosePageIcon(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="external-link-icon"
-          label={t("Symbol bei externen Links", "Icon on external links")}
-          description={t(
-            "Ein kleiner Pfeil hinter Links ins Web, in Seiten, Einträgen und Kommentaren. Aus: Links bleiben farbig und unterstrichen. Veröffentlichte Seiten zeigen den Pfeil weiter, gedruckt wird er nie. Gilt auf allen Geräten.",
-            "A small arrow after links to the web, in pages, records and comments. Off: links stay coloured and underlined. Published pages keep showing the arrow; it is never printed. Applies on all devices.",
-          )}
-        >
-          <SaveState status={linkIconStatus} />
-          <Switch checked={linkIcon} label={t("Symbol bei externen Links", "Icon on external links")} onChange={chooseLinkIcon} />
-        </SettingRow>
-        <SwitchRow
-          anchor="discovery"
-          label={t("Verwandte Seiten und Rückverweise anzeigen", "Show related pages and backlinks")}
-          description={t(
-            "Unter Seiten und Einträgen: Verwandte Seiten, „Verlinkt von“, „Verknüpft von“ und nicht verlinkte Erwähnungen. Nur auf diesem Gerät.",
-            "Below pages and records: Related pages, Linked from and Unlinked mentions. On this device only.",
-          )}
-          checked={discoveryPanels}
-          onChange={setDiscoveryPanelsShown}
-        />
-        {/* Only in the app (iPhone, iPad, Android) that takes the choice:
-            in Safari the edge is always its back swipe, in browsers on
-            Android the system's (lib/edge-swipe.ts). */}
-        {edgeSwipeChoosable && (
-          <SettingRow
-            anchor="edge-swipe"
-            label={t("Wischen vom linken Rand", "Swipe from the left edge")}
-            description={
-              // With "Zurück" the right edge goes forward again (#647) –
-              // where the app lets the page have it (lib/forward-swipe.ts).
-              forwardSwipe
-                ? t(
-                    "Seitenleiste öffnen: Die Seitenleiste kommt über die Seite, nichts wird verlassen – zurück geht es mit den Pfeilen oben links. Zurück: Das Wischen ganz am Rand geht einen Schritt zurück, die Seitenleiste öffnet ein Wischen etwas weiter innen; vom rechten Rand gewischt geht es dann wieder vorwärts. Nur auf diesem Gerät.",
-                    "Open sidebar: the sidebar comes in over the page and nothing is left – the arrows at the top left go back. Back: a swipe right at the edge goes one step back, a swipe a little further in opens the sidebar, and a swipe from the right edge then goes forward again. On this device only.",
-                  )
-                : t(
-                    "Seitenleiste öffnen: Die Seitenleiste kommt über die Seite, nichts wird verlassen – zurück geht es mit den Pfeilen oben links. Zurück: Das Wischen ganz am Rand geht einen Schritt zurück, die Seitenleiste öffnet ein Wischen etwas weiter innen. Nur auf diesem Gerät.",
-                    "Open sidebar: the sidebar comes in over the page and nothing is left – the arrows at the top left go back. Back: a swipe right at the edge goes one step back, a swipe a little further in opens the sidebar. On this device only.",
-                  )
-            }
-          >
-            <div className="segmented" role="radiogroup" aria-label={t("Wischen vom linken Rand", "Swipe from the left edge")}>
-              {(
-                [
-                  ["drawer", t("Seitenleiste öffnen", "Open sidebar")],
-                  ["back", t("Zurück", "Back")],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={value} data-active={edgeSwipe === value}>
-                  <input type="radio" name="edge-swipe" checked={edgeSwipe === value} onChange={() => setEdgeSwipePref(value)} /> {label}
-                </label>
-              ))}
-            </div>
-          </SettingRow>
-        )}
-      </SettingGroup>
-      <SidebarToolsSettings />
-      <SettingGroup id="start" title={t("Beim Öffnen", "On opening")}>
-        <SettingRow
-          anchor="start-screen"
-          label={t("Beim Öffnen auf dem Handy", "When opening on a phone")}
-          description={t(
-            "Schnellerfassung: Öffnest du Flowplan auf dem Handy (App, installierte Web-App oder Browser), erscheint zuerst das Erfassen – Titel antippen ist nicht nötig, die Tastatur ist da. Nach dem Sichern geht es mit „Noch eins“ weiter oder mit „Zur App“ in den Arbeitsbereich. Links, Mitteilungen und Teilen öffnen weiter ihr Ziel; Tablets und Computer zeigen immer die Startseite. Gilt auf allen Geräten.",
-            "Quick capture: when you open Flowplan on a phone (app, installed web app or browser), capturing comes first – no need to tap the title, the keyboard is up. After saving, “One more” goes on, “To the app” opens the workspace. Links, notifications and sharing still open their target; tablets and computers always show the home page. Applies on all devices.",
-          )}
-        >
-          <SaveState status={startStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Beim Öffnen auf dem Handy", "When opening on a phone")}>
-            {(
-              [
-                ["home", t("Startseite", "Home")],
-                ["capture", t("Schnellerfassung", "Quick capture")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={start === value}>
-                <input type="radio" name="start-screen" checked={start === value} onChange={() => chooseStart(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="page-open"
-          label={t("Seiten öffnen", "Open pages")}
-          description={t(
-            "Wie ein Klick in Übersichten, Datenbankansichten und Suchergebnissen eine Seite oder einen Eintrag öffnet: ganz, in der Mitte als großes Fenster über der Seite, auf der du bist, oder daneben. Bei „Ganz“ öffnen Einträge so, wie ihre Ansicht es festlegt. Die Seitenleiste öffnet Seiten immer ganz; ein Rechtsklick bietet alle drei Wege an. Gilt auf allen Geräten.",
-            "How a click in overviews, database views and search results opens a page or record: full, centred as a large window over the page you are on, or beside it. With “Full”, records open as their view says. The sidebar always opens pages full; a right click offers all three ways. Applies on all devices.",
-          )}
-        >
-          <SaveState status={openingStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen", "Open pages")}>
-            {(
-              [
-                ["full", t("Ganz", "Full")],
-                ["center", t("In der Mitte", "Centred")],
-                ["side", t("Daneben", "Beside")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={opening === value}>
-                <input type="radio" name="page-open" checked={opening === value} onChange={() => chooseOpening(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="page-mode"
-          label={t("Seiten öffnen zum", "Open pages for")}
-          description={t(
-            "Ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – dann setzt ein Klick in den Text keinen Cursor. Der Lesemodus-Knopf oben an der Seite schaltet sie um; diese Wahl merkt sich das Gerät für die Seite. Was ein Bereich festlegt, gilt dort vor deiner Wahl. Seiten, die du gerade angelegt hast, öffnen immer zum Bearbeiten. Gilt auf allen Geräten.",
-            "Whether documents and records open for editing or in reading mode – then a click into the text places no cursor. The reading mode button at the top of the page switches it; the device remembers that choice for the page. What a space sets applies there before your choice. Pages you have just created always open for editing. Applies on all devices.",
-          )}
-        >
-          <SaveState status={modeStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen zum", "Open pages for")}>
-            {(
-              [
-                ["edit", t("Bearbeiten", "Editing")],
-                ["read", t("Lesen", "Reading")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={mode === value}>
-                <input type="radio" name="page-mode" checked={mode === value} onChange={() => chooseMode(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-      </SettingGroup>
-      <SettingGroup id="editor" title={t("Editor", "Editor")}>
-        <SettingRow
-          anchor="text-menu"
-          label={t("Menü bei Textauswahl", "Menu on text selection")}
-          description={t(
-            "Das Menü mit Reaktionen, Formatierung und Kommentieren über markiertem Text. Nur am Computer: beim Markieren mit Maus, Trackpad oder Tastatur, nicht mit dem Finger. Ein Rechtsklick öffnet es immer. Gilt auf allen Geräten.",
-            "The menu with reactions, formatting and comments above selected text. Only on a computer: when selecting with a mouse, trackpad or keyboard, not with a finger. A right click always opens it. Applies on all devices.",
-          )}
-        >
-          <SaveState status={textMenuStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Menü bei Textauswahl", "Menu on text selection")}>
-            {(
-              [
-                ["always", t("Immer", "Always")],
-                ["computer", t("Nur am Computer", "Only on a computer")],
-                ["never", t("Nie", "Never")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={textMenu === value}>
-                <input type="radio" name="text-menu" checked={textMenu === value} onChange={() => chooseTextMenu(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="formatting-toolbar"
-          label={t("Formatierungsleiste", "Formatting toolbar")}
-          description={t(
-            "Die feste Leiste über dem Text von Seiten und Einträgen. Ausgeblendet bietet das Menü über markiertem Text alle Formatierungen, wie im Fokusmodus. Auf dem Handy bleibt die Leiste über der Tastatur. Gilt auf allen Geräten.",
-            "The fixed bar above the text of pages and records. Hidden, the menu above selected text offers all formatting, as in focus mode. On a phone the bar above the keyboard stays. Applies on all devices.",
-          )}
-        >
-          <SaveState status={toolbarStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Formatierungsleiste", "Formatting toolbar")}>
-            {(
-              [
-                ["show", t("Anzeigen", "Show")],
-                ["hide", t("Ausblenden", "Hide")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={toolbar === value}>
-                <input type="radio" name="formatting-toolbar" checked={toolbar === value} onChange={() => chooseToolbar(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <ToolbarLayoutEditor
-          save={(toolbarLayout, base) => mutate({ action: "profile.toolbarLayout", toolbarLayout, base })}
-          reload={async () => (await mutate({ action: "profile.toolbarLayoutState" })) as ToolbarLayoutAnswer}
-        />
-        <SettingRow
-          anchor="full-width-pages"
-          label={t("Seiten in voller Breite anzeigen", "Show pages at full width")}
-          description={t(
-            "Alle Seiten und als Seite geöffneten Einträge nutzen die ganze Breite, als hätte jede „Volle Breite“. Nur deine Ansicht: Die Einstellung der einzelnen Seite bleibt, wie sie ist, und gilt weiter für alle anderen. Gilt auf allen Geräten.",
-            "All pages and records opened as a page use the whole width, as if each had “Full width” on. Only how you see them: each page's own setting stays as it is and still applies for everyone else. Applies on all devices.",
-          )}
-        >
-          <SaveState status={wideStatus} />
-          <Switch checked={allWide} label={t("Seiten in voller Breite anzeigen", "Show pages at full width")} onChange={chooseWide} />
-        </SettingRow>
-        <SettingRow
-          anchor="strike-done-tasks"
-          label={t("Erledigte Aufgaben durchstreichen", "Strike through done tasks")}
-          description={t(
-            "Der Text erledigter Aufgaben wird durchgestrichen – in Dokumenten, Journalen, Einträgen, Meine Aufgaben und den Widgets der Startseite. Aus: Erledigte Aufgaben zeigen nur das Häkchen und blassere Schrift. Das Dokument bleibt, wie es ist; Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
-            "The text of done tasks is struck through – in documents, journals, records, My tasks and the start page's widgets. Off: done tasks show only the tick and fainter text. The document stays as it is; pages you share or publish look the same to others. Applies on all devices.",
-          )}
-        >
-          <SaveState status={strikeStatus} />
-          <Switch checked={strikeDone} label={t("Erledigte Aufgaben durchstreichen", "Strike through done tasks")} onChange={chooseStrike} />
-        </SettingRow>
-        <SettingRow
-          anchor="comment-margin"
-          label={t("Textkommentare", "Text comments")}
-          description={t(
-            "Auf breiten Bildschirmen stehen offene Textkommentare als Karten am Rand neben ihrer Textstelle. Auf schmalen Bildschirmen und Handys stehen sie immer unter dem Dokument. Gilt auf allen Geräten.",
-            "On wide screens open text comments appear as cards in the margin beside their passage. On narrow screens and phones they are always below the document. Applies on all devices.",
-          )}
-        >
-          <SaveState status={marginStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Textkommentare", "Text comments")}>
-            {(
-              [
-                [true, t("Am Rand", "In the margin")],
-                [false, t("Unter dem Dokument", "Below the document")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={String(value)} data-active={margin === value}>
-                <input type="radio" name="comment-margin" checked={margin === value} onChange={() => chooseMargin(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="quote-shortcut"
-          label={t("„>“ erzeugt", "“>” creates")}
-          description={t(
-            "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit „\"“ und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
-            "What “>” and a space at the start of an empty line create. A quote is always “\"” and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
-          )}
-        >
-          <SaveState status={quoteStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("„>“ erzeugt", "“>” creates")}>
-            {(
-              [
-                ["toggle", t("Aufklappbaren Block", "Toggle")],
-                ["quote", t("Zitat", "Quote")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={quoteMarker === value}>
-                <input type="radio" name="quote-shortcut" checked={quoteMarker === value} onChange={() => chooseQuoteMarker(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SwitchRow
-          anchor="block-handles"
-          label={t("Griffe immer anzeigen", "Always show block handles")}
-          description={t(
-            "Den Griff ⠿ neben jedem Block zeigen, nicht nur am Block unter dem Mauszeiger und am Block mit dem Cursor. Nur auf diesem Gerät.",
-            "Show the ⠿ handle next to every block, not only at the block under the pointer and the block with the caret. On this device only.",
-          )}
-          checked={handlesAlways}
-          onChange={setBlockHandlesAlways}
-        />
-        <SwitchRow
-          anchor="line-numbers"
-          label={t("Zeilennummern standardmäßig anzeigen", "Show line numbers by default")}
-          description={t(
-            "Für Codeblöcke ohne eigene Einstellung, beim Bearbeiten und Lesen. Nur auf diesem Gerät.",
-            "For code blocks without a setting of their own, when editing and reading. On this device only.",
-          )}
-          checked={lineNumbers}
-          onChange={setLineNumbersByDefault}
-        />
-        <SettingRow
-          anchor="drawio-theme"
-          label={t("draw.io-Design", "draw.io theme")}
-          description={t(
-            "Hell oder dunkel beim Bearbeiten von draw.io-Diagrammen; Automatisch folgt Flowplan. Nur auf diesem Gerät.",
-            "Light or dark when editing draw.io diagrams; Automatic follows Flowplan. On this device only.",
-          )}
-        >
-          <div className="segmented" role="radiogroup" aria-label={t("draw.io-Design", "draw.io theme")}>
-            {(
-              [
-                ["auto", t("Automatisch", "Automatic")],
-                ["light", t("Hell", "Light")],
-                ["dark", t("Dunkel", "Dark")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={drawio.theme === value}>
-                <input type="radio" name="drawio-theme" checked={drawio.theme === value} onChange={() => setDrawioPref("theme", value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="drawio-ui"
-          label={t("draw.io-Oberfläche", "draw.io interface")}
-          description={t("Wie draw.io beim Bearbeiten aussieht. Nur auf diesem Gerät.", "How draw.io looks while editing. On this device only.")}
-        >
-          <Select
-            className={CONTROL.md}
-            name="drawio-ui"
-            aria-label={t("draw.io-Oberfläche", "draw.io interface")}
-            value={drawio.ui}
-            onChange={(e) => setDrawioPref("ui", DRAWIO_UIS.includes(e.target.value as DrawioUi) ? (e.target.value as DrawioUi) : "kennedy")}
-          >
-            <option value="kennedy">{t("Standard (Kennedy)", "Standard (Kennedy)")}</option>
-            <option value="min">{t("Minimal", "Minimal")}</option>
-            <option value="sketch">{t("Skizze (Sketch)", "Sketch")}</option>
-          </Select>
-        </SettingRow>
-      </SettingGroup>
-      <SettingGroup id="help" title={t("Hilfe", "Help")}>
-        <SettingRow
-          anchor="keyboard-shortcuts"
-          label={t("Alle Tastenkürzel", "All keyboard shortcuts")}
-          description={
-            keyHints.visible
-              ? t(`Die Übersicht öffnet sich überall mit ? oder ${keyHints.keys("Mod+/")}.`, `The overview opens anywhere with ? or ${keyHints.keys("Mod+/")}.`)
-              : t("Für eine angeschlossene Tastatur.", "For an attached keyboard.")
-          }
-        >
-          <button type="button" className="button" onClick={() => window.dispatchEvent(new Event("flowplan:shortcuts"))}>
-            <Keyboard size={16} aria-hidden="true" />
-            {t("Tastenkürzel anzeigen", "Show keyboard shortcuts")}
-          </button>
-        </SettingRow>
-        <SettingRow anchor="introduction" label={t("Einführung ansehen", "Show introduction")} description={t("Die kurze Tour durch Flowplan und die ersten Einstellungen, wie nach dem Anlegen des Kontos.", "The short tour of Flowplan and the first settings, as after creating your account.")}>
-          <button type="button" className="button" onClick={() => window.dispatchEvent(new Event("flowplan:onboarding"))}>
-            {t("Einführung starten", "Start introduction")}
-          </button>
-        </SettingRow>
-        <SettingRow
-          anchor="update-notes"
-          label={t("Neuigkeiten nach Updates", "What’s new after updates")}
-          description={t(
-            "Nach einem Update von Flowplan einmal zeigen, was sich geändert hat. Nur Breaking Changes: nur wenn sich etwas so ändert, dass du dich darauf einstellen musst. Gilt auf allen Geräten.",
-            "After Flowplan was updated, show once what changed. Only breaking changes: only when something changes in a way you need to adapt to. Applies on all devices.",
-          )}
-        >
-          <SaveState status={notesStatus} />
-          <div className="segmented" role="radiogroup" aria-label={t("Neuigkeiten nach Updates", "What’s new after updates")}>
-            {(
-              [
-                ["all", t("Alle anzeigen", "Show all")],
-                ["breaking", t("Nur Breaking Changes", "Only breaking changes")],
-                ["never", t("Nie", "Never")],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} data-active={notesLevel === value}>
-                <input type="radio" name="update-notes" checked={notesLevel === value} onChange={() => chooseNotesLevel(value)} /> {label}
-              </label>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          anchor="whats-new"
-          label={t("Was ist neu", "What’s new")}
-          description={t("Die Versionshinweise der letzten Versionen, unabhängig von der Einstellung darüber.", "The release notes of the latest versions, whatever the setting above.")}
-        >
-          <button type="button" className="button" onClick={openWhatsNew}>
-            <Gift size={16} aria-hidden="true" />
-            {t("Was ist neu anzeigen", "Show what’s new")}
-          </button>
-        </SettingRow>
-      </SettingGroup>
-    </>
+    <SettingsTabs
+      def={SECTION_TABS.appearance}
+      label={t("Bereiche von Darstellung & Sprache", "Parts of appearance & language")}
+      names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), editing: t("Editor", "Editor") }}
+    >
+      {(tab) =>
+        tab === "navigation" ? (
+          <>
+            <SidebarToolsSettings />
+            <SettingGroup id="start" title={t("Beim Öffnen", "On opening")}>
+              <SettingRow
+                anchor="start-screen"
+                label={t("Beim Öffnen auf dem Handy", "When opening on a phone")}
+                description={t(
+                  "Schnellerfassung: Öffnest du Flowplan auf dem Handy (App, installierte Web-App oder Browser), erscheint zuerst das Erfassen – Titel antippen ist nicht nötig, die Tastatur ist da. Nach dem Sichern geht es mit „Noch eins“ weiter oder mit „Zur App“ in den Arbeitsbereich. Links, Mitteilungen und Teilen öffnen weiter ihr Ziel; Tablets und Computer zeigen immer die Startseite. Gilt auf allen Geräten.",
+                  "Quick capture: when you open Flowplan on a phone (app, installed web app or browser), capturing comes first – no need to tap the title, the keyboard is up. After saving, “One more” goes on, “To the app” opens the workspace. Links, notifications and sharing still open their target; tablets and computers always show the home page. Applies on all devices.",
+                )}
+              >
+                <SaveState status={startStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Beim Öffnen auf dem Handy", "When opening on a phone")}>
+                  {(
+                    [
+                      ["home", t("Startseite", "Home")],
+                      ["capture", t("Schnellerfassung", "Quick capture")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={start === value}>
+                      <input type="radio" name="start-screen" checked={start === value} onChange={() => chooseStart(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="page-open"
+                label={t("Seiten öffnen", "Open pages")}
+                description={t(
+                  "Wie ein Klick in Übersichten, Datenbankansichten und Suchergebnissen eine Seite oder einen Eintrag öffnet: ganz, in der Mitte als großes Fenster über der Seite, auf der du bist, oder daneben. Bei „Ganz“ öffnen Einträge so, wie ihre Ansicht es festlegt. Die Seitenleiste öffnet Seiten immer ganz; ein Rechtsklick bietet alle drei Wege an. Gilt auf allen Geräten.",
+                  "How a click in overviews, database views and search results opens a page or record: full, centred as a large window over the page you are on, or beside it. With “Full”, records open as their view says. The sidebar always opens pages full; a right click offers all three ways. Applies on all devices.",
+                )}
+              >
+                <SaveState status={openingStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen", "Open pages")}>
+                  {(
+                    [
+                      ["full", t("Ganz", "Full")],
+                      ["center", t("In der Mitte", "Centred")],
+                      ["side", t("Daneben", "Beside")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={opening === value}>
+                      <input type="radio" name="page-open" checked={opening === value} onChange={() => chooseOpening(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="page-mode"
+                label={t("Seiten öffnen zum", "Open pages for")}
+                description={t(
+                  "Ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – dann setzt ein Klick in den Text keinen Cursor. Der Lesemodus-Knopf oben an der Seite schaltet sie um; diese Wahl merkt sich das Gerät für die Seite. Was ein Bereich festlegt, gilt dort vor deiner Wahl. Seiten, die du gerade angelegt hast, öffnen immer zum Bearbeiten. Gilt auf allen Geräten.",
+                  "Whether documents and records open for editing or in reading mode – then a click into the text places no cursor. The reading mode button at the top of the page switches it; the device remembers that choice for the page. What a space sets applies there before your choice. Pages you have just created always open for editing. Applies on all devices.",
+                )}
+              >
+                <SaveState status={modeStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen zum", "Open pages for")}>
+                  {(
+                    [
+                      ["edit", t("Bearbeiten", "Editing")],
+                      ["read", t("Lesen", "Reading")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={mode === value}>
+                      <input type="radio" name="page-mode" checked={mode === value} onChange={() => chooseMode(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+            </SettingGroup>
+          </>
+        ) : tab === "editing" ? (
+          <>
+            <SettingGroup id="editor" title={t("Editor", "Editor")}>
+              <SettingRow
+                anchor="text-menu"
+                label={t("Menü bei Textauswahl", "Menu on text selection")}
+                description={t(
+                  "Das Menü mit Reaktionen, Formatierung und Kommentieren über markiertem Text. Nur am Computer: beim Markieren mit Maus, Trackpad oder Tastatur, nicht mit dem Finger. Ein Rechtsklick öffnet es immer. Gilt auf allen Geräten.",
+                  "The menu with reactions, formatting and comments above selected text. Only on a computer: when selecting with a mouse, trackpad or keyboard, not with a finger. A right click always opens it. Applies on all devices.",
+                )}
+              >
+                <SaveState status={textMenuStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Menü bei Textauswahl", "Menu on text selection")}>
+                  {(
+                    [
+                      ["always", t("Immer", "Always")],
+                      ["computer", t("Nur am Computer", "Only on a computer")],
+                      ["never", t("Nie", "Never")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={textMenu === value}>
+                      <input type="radio" name="text-menu" checked={textMenu === value} onChange={() => chooseTextMenu(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="formatting-toolbar"
+                label={t("Formatierungsleiste", "Formatting toolbar")}
+                description={t(
+                  "Die feste Leiste über dem Text von Seiten und Einträgen. Ausgeblendet bietet das Menü über markiertem Text alle Formatierungen, wie im Fokusmodus. Auf dem Handy bleibt die Leiste über der Tastatur. Gilt auf allen Geräten.",
+                  "The fixed bar above the text of pages and records. Hidden, the menu above selected text offers all formatting, as in focus mode. On a phone the bar above the keyboard stays. Applies on all devices.",
+                )}
+              >
+                <SaveState status={toolbarStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Formatierungsleiste", "Formatting toolbar")}>
+                  {(
+                    [
+                      ["show", t("Anzeigen", "Show")],
+                      ["hide", t("Ausblenden", "Hide")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={toolbar === value}>
+                      <input type="radio" name="formatting-toolbar" checked={toolbar === value} onChange={() => chooseToolbar(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <ToolbarLayoutEditor
+                save={(toolbarLayout, base) => mutate({ action: "profile.toolbarLayout", toolbarLayout, base })}
+                reload={async () => (await mutate({ action: "profile.toolbarLayoutState" })) as ToolbarLayoutAnswer}
+              />
+              <SettingRow
+                anchor="full-width-pages"
+                label={t("Seiten in voller Breite anzeigen", "Show pages at full width")}
+                description={t(
+                  "Alle Seiten und als Seite geöffneten Einträge nutzen die ganze Breite, als hätte jede „Volle Breite“. Nur deine Ansicht: Die Einstellung der einzelnen Seite bleibt, wie sie ist, und gilt weiter für alle anderen. Gilt auf allen Geräten.",
+                  "All pages and records opened as a page use the whole width, as if each had “Full width” on. Only how you see them: each page's own setting stays as it is and still applies for everyone else. Applies on all devices.",
+                )}
+              >
+                <SaveState status={wideStatus} />
+                <Switch checked={allWide} label={t("Seiten in voller Breite anzeigen", "Show pages at full width")} onChange={chooseWide} />
+              </SettingRow>
+              <SettingRow
+                anchor="strike-done-tasks"
+                label={t("Erledigte Aufgaben durchstreichen", "Strike through done tasks")}
+                description={t(
+                  "Der Text erledigter Aufgaben wird durchgestrichen – in Dokumenten, Journalen, Einträgen, Meine Aufgaben und den Widgets der Startseite. Aus: Erledigte Aufgaben zeigen nur das Häkchen und blassere Schrift. Das Dokument bleibt, wie es ist; Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
+                  "The text of done tasks is struck through – in documents, journals, records, My tasks and the start page's widgets. Off: done tasks show only the tick and fainter text. The document stays as it is; pages you share or publish look the same to others. Applies on all devices.",
+                )}
+              >
+                <SaveState status={strikeStatus} />
+                <Switch checked={strikeDone} label={t("Erledigte Aufgaben durchstreichen", "Strike through done tasks")} onChange={chooseStrike} />
+              </SettingRow>
+              <SettingRow
+                anchor="comment-margin"
+                label={t("Textkommentare", "Text comments")}
+                description={t(
+                  "Auf breiten Bildschirmen stehen offene Textkommentare als Karten am Rand neben ihrer Textstelle. Auf schmalen Bildschirmen und Handys stehen sie immer unter dem Dokument. Gilt auf allen Geräten.",
+                  "On wide screens open text comments appear as cards in the margin beside their passage. On narrow screens and phones they are always below the document. Applies on all devices.",
+                )}
+              >
+                <SaveState status={marginStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Textkommentare", "Text comments")}>
+                  {(
+                    [
+                      [true, t("Am Rand", "In the margin")],
+                      [false, t("Unter dem Dokument", "Below the document")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={String(value)} data-active={margin === value}>
+                      <input type="radio" name="comment-margin" checked={margin === value} onChange={() => chooseMargin(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="quote-shortcut"
+                label={t("„>“ erzeugt", "“>” creates")}
+                description={t(
+                  "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit „\"“ und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
+                  "What “>” and a space at the start of an empty line create. A quote is always “\"” and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
+                )}
+              >
+                <SaveState status={quoteStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("„>“ erzeugt", "“>” creates")}>
+                  {(
+                    [
+                      ["toggle", t("Aufklappbaren Block", "Toggle")],
+                      ["quote", t("Zitat", "Quote")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={quoteMarker === value}>
+                      <input type="radio" name="quote-shortcut" checked={quoteMarker === value} onChange={() => chooseQuoteMarker(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SwitchRow
+                anchor="block-handles"
+                label={t("Griffe immer anzeigen", "Always show block handles")}
+                description={t(
+                  "Den Griff ⠿ neben jedem Block zeigen, nicht nur am Block unter dem Mauszeiger und am Block mit dem Cursor. Nur auf diesem Gerät.",
+                  "Show the ⠿ handle next to every block, not only at the block under the pointer and the block with the caret. On this device only.",
+                )}
+                checked={handlesAlways}
+                onChange={setBlockHandlesAlways}
+              />
+              <SwitchRow
+                anchor="line-numbers"
+                label={t("Zeilennummern standardmäßig anzeigen", "Show line numbers by default")}
+                description={t(
+                  "Für Codeblöcke ohne eigene Einstellung, beim Bearbeiten und Lesen. Nur auf diesem Gerät.",
+                  "For code blocks without a setting of their own, when editing and reading. On this device only.",
+                )}
+                checked={lineNumbers}
+                onChange={setLineNumbersByDefault}
+              />
+              <SettingRow
+                anchor="drawio-theme"
+                label={t("draw.io-Design", "draw.io theme")}
+                description={t(
+                  "Hell oder dunkel beim Bearbeiten von draw.io-Diagrammen; Automatisch folgt Flowplan. Nur auf diesem Gerät.",
+                  "Light or dark when editing draw.io diagrams; Automatic follows Flowplan. On this device only.",
+                )}
+              >
+                <div className="segmented" role="radiogroup" aria-label={t("draw.io-Design", "draw.io theme")}>
+                  {(
+                    [
+                      ["auto", t("Automatisch", "Automatic")],
+                      ["light", t("Hell", "Light")],
+                      ["dark", t("Dunkel", "Dark")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={drawio.theme === value}>
+                      <input type="radio" name="drawio-theme" checked={drawio.theme === value} onChange={() => setDrawioPref("theme", value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="drawio-ui"
+                label={t("draw.io-Oberfläche", "draw.io interface")}
+                description={t("Wie draw.io beim Bearbeiten aussieht. Nur auf diesem Gerät.", "How draw.io looks while editing. On this device only.")}
+              >
+                <Select
+                  className={CONTROL.md}
+                  name="drawio-ui"
+                  aria-label={t("draw.io-Oberfläche", "draw.io interface")}
+                  value={drawio.ui}
+                  onChange={(e) => setDrawioPref("ui", DRAWIO_UIS.includes(e.target.value as DrawioUi) ? (e.target.value as DrawioUi) : "kennedy")}
+                >
+                  <option value="kennedy">{t("Standard (Kennedy)", "Standard (Kennedy)")}</option>
+                  <option value="min">{t("Minimal", "Minimal")}</option>
+                  <option value="sketch">{t("Skizze (Sketch)", "Sketch")}</option>
+                </Select>
+              </SettingRow>
+            </SettingGroup>
+            <SettingGroup id="help" title={t("Hilfe", "Help")}>
+              <SettingRow
+                anchor="keyboard-shortcuts"
+                label={t("Alle Tastenkürzel", "All keyboard shortcuts")}
+                description={
+                  keyHints.visible
+                    ? t(`Die Übersicht öffnet sich überall mit ? oder ${keyHints.keys("Mod+/")}.`, `The overview opens anywhere with ? or ${keyHints.keys("Mod+/")}.`)
+                    : t("Für eine angeschlossene Tastatur.", "For an attached keyboard.")
+                }
+              >
+                <button type="button" className="button" onClick={() => window.dispatchEvent(new Event("flowplan:shortcuts"))}>
+                  <Keyboard size={16} aria-hidden="true" />
+                  {t("Tastenkürzel anzeigen", "Show keyboard shortcuts")}
+                </button>
+              </SettingRow>
+              <SettingRow anchor="introduction" label={t("Einführung ansehen", "Show introduction")} description={t("Die kurze Tour durch Flowplan und die ersten Einstellungen, wie nach dem Anlegen des Kontos.", "The short tour of Flowplan and the first settings, as after creating your account.")}>
+                <button type="button" className="button" onClick={() => window.dispatchEvent(new Event("flowplan:onboarding"))}>
+                  {t("Einführung starten", "Start introduction")}
+                </button>
+              </SettingRow>
+              <SettingRow
+                anchor="update-notes"
+                label={t("Neuigkeiten nach Updates", "What’s new after updates")}
+                description={t(
+                  "Nach einem Update von Flowplan einmal zeigen, was sich geändert hat. Nur Breaking Changes: nur wenn sich etwas so ändert, dass du dich darauf einstellen musst. Gilt auf allen Geräten.",
+                  "After Flowplan was updated, show once what changed. Only breaking changes: only when something changes in a way you need to adapt to. Applies on all devices.",
+                )}
+              >
+                <SaveState status={notesStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Neuigkeiten nach Updates", "What’s new after updates")}>
+                  {(
+                    [
+                      ["all", t("Alle anzeigen", "Show all")],
+                      ["breaking", t("Nur Breaking Changes", "Only breaking changes")],
+                      ["never", t("Nie", "Never")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={notesLevel === value}>
+                      <input type="radio" name="update-notes" checked={notesLevel === value} onChange={() => chooseNotesLevel(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="whats-new"
+                label={t("Was ist neu", "What’s new")}
+                description={t("Die Versionshinweise der letzten Versionen, unabhängig von der Einstellung darüber.", "The release notes of the latest versions, whatever the setting above.")}
+              >
+                <button type="button" className="button" onClick={openWhatsNew}>
+                  <Gift size={16} aria-hidden="true" />
+                  {t("Was ist neu anzeigen", "Show what’s new")}
+                </button>
+              </SettingRow>
+            </SettingGroup>
+          </>
+        ) : (
+          <>
+            <AppearancePreview />
+            <SettingGroup id="language" title={t("Sprache und Erscheinungsbild", "Language and appearance")}>
+              <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
+                <SaveState status={status} />
+                <Select
+                  className={`language-select ${CONTROL.md}`}
+                  name="profile-language"
+                  aria-label={t("Sprache", "Language")}
+                  value={boot.language ?? ""}
+                  onChange={(e) => {
+                    const value = isLocale(e.target.value) ? e.target.value : null;
+                    void run(async () => {
+                      await mutate({ action: "profile.language", language: value });
+                      if (value) setLocale(value);
+                      else clearLocale();
+                    });
+                  }}
+                >
+                  <option value="">{`🌐 ${inApp ? t("Automatisch (folgt dem Gerät)", "Automatic (follows the device)") : t("Automatisch (folgt dem Browser)", "Automatic (follows the browser)")}`}</option>
+                  {LOCALES.map((l) => (
+                    <option key={l} value={l} lang={l}>{`${LANGUAGES[l].flag} ${LANGUAGES[l].name}`}</option>
+                  ))}
+                </Select>
+              </SettingRow>
+              <SettingRow
+                anchor="clock"
+                label={t("Uhrzeit", "Time format")}
+                description={t(
+                  "Automatisch folgt in der App für iPhone, iPad und Android der 24-Stunden-Einstellung des Geräts, sonst der Sprache. Datumseigenschaften in Datenbanken behalten ihr eigenes Format. Gilt auf allen Geräten.",
+                  "Automatic follows the device's 24-hour setting in the iPhone, iPad and Android app, otherwise the language. Date properties in databases keep their own format. Applies on all devices.",
+                )}
+              >
+                <SaveState status={clockStatus} />
+                <small className="muted clock-example" aria-live="polite">{clockExample}</small>
+                <div className="segmented" role="radiogroup" aria-label={t("Uhrzeit", "Time format")}>
+                  {(
+                    [
+                      ["auto", t("Automatisch", "Automatic")],
+                      ["24", t("24 Stunden", "24 hours")],
+                      ["12", t("12 Stunden", "12 hours")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={clock === value}>
+                      <input type="radio" name="clock" checked={clock === value} onChange={() => chooseClock(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="color-theme"
+                label={t("Erscheinungsbild", "Appearance")}
+                description={t("Automatisch folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "Automatic follows the device's light or dark mode. On this device only.")}
+              >
+                <div className="segmented" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
+                  <label data-active={theme === "system"}>
+                    <input type="radio" name="profile-theme" checked={theme === "system"} onChange={() => setTheme("system")} />
+                    <CircleHalf size={15} aria-hidden /> {t("Automatisch", "Automatic")}
+                  </label>
+                  <label data-active={theme === "light"}>
+                    <input type="radio" name="profile-theme" checked={theme === "light"} onChange={() => setTheme("light")} />
+                    <Sun size={15} aria-hidden /> {t("Hell", "Light")}
+                  </label>
+                  <label data-active={theme === "dark"}>
+                    <input type="radio" name="profile-theme" checked={theme === "dark"} onChange={() => setTheme("dark")} />
+                    <Moon size={15} aria-hidden /> {t("Dunkel", "Dark")}
+                  </label>
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="whiteboard-canvas"
+                label={t("Whiteboard-Fläche", "Whiteboard canvas")}
+                description={t(
+                  "Im Dunkelmodus ist die Fläche der Whiteboards dunkel: Schwarze Striche und Texte erscheinen hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
+                  "In dark mode the whiteboard canvas is dark: black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
+                )}
+              >
+                <SaveState status={canvasStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Whiteboard-Fläche", "Whiteboard canvas")}>
+                  {(
+                    [
+                      ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
+                      ["light", t("Immer hell", "Always light")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={canvas === value}>
+                      <input type="radio" name="whiteboard-canvas" checked={canvas === value} onChange={() => chooseCanvas(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="motion"
+                label={t("Animationen", "Animations")}
+                description={t(
+                  "Normal: Menüs und Dialoge blenden kurz ein, Seitenleisten gleiten herein. Reduziert: nur kurzes Einblenden, nichts gleitet oder wächst. Aus: nichts bewegt sich. Ist auf dem Gerät „Bewegung reduzieren“ an, bleiben Animationen immer aus. Gilt auf allen Geräten.",
+                  "Normal: menus and dialogs fade in briefly, side panels slide in. Reduced: only a short fade, nothing slides or grows. Off: nothing moves. With “Reduce motion” on in the device's settings, animations always stay off. Applies on all devices.",
+                )}
+              >
+                <SaveState status={motionStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Animationen", "Animations")}>
+                  {(
+                    [
+                      ["normal", t("Normal", "Normal")],
+                      ["reduced", t("Reduziert", "Reduced")],
+                      ["off", t("Aus", "Off")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={motion === value}>
+                      <input type="radio" name="motion" checked={motion === value} onChange={() => chooseMotion(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <LookChoiceRows boot={boot} status={lookStatus} save={(b) => runLook(async () => await mutate(b))} />
+              <SettingRow
+                anchor="font"
+                label={t("Schriftart", "Font")}
+                description={t(
+                  "Die Schrift von Menüs, Texten und Seiten, auch in Einträgen und Kommentaren. Große Überschriften, Code und Seiten in Serif oder Mono behalten ihre Schrift. Standard: die Schrift des Arbeitsbereichs oder Flowplans eigene. Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
+                  "The typeface of menus, text and pages, also in records and comments. Large headings, code and pages set in serif or mono keep theirs. Default: the workspace's typeface or Flowplan's own. Pages you share or publish look the same to others. Applies on all devices.",
+                )}
+              >
+                <SaveState status={fontStatus} />
+                <PersonalFontSelect boot={boot} onChange={(font) => void runFont(async () => await mutate({ action: "profile.font", font }))} />
+              </SettingRow>
+              <SettingRow
+                anchor="text-size"
+                label={t("Textgröße", "Text size")}
+                description={t(
+                  "Wie groß du den Text von Seiten, Einträgen und Kommentaren liest, mit Überschriften und Code. Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Nur für dich: Seiten, die du teilst oder veröffentlichst, sehen andere unverändert. Gilt auf allen Geräten.",
+                  "How large you read the text of pages, records and comments, headings and code included. Menus, the sidebar and toolbars stay as they are. Only for you: pages you share or publish look unchanged to others. Applies on all devices.",
+                )}
+              >
+                <SaveState status={textSizeStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Textgröße", "Text size")}>
+                  {(
+                    [
+                      ["small", t("Klein", "Small")],
+                      ["normal", t("Normal", "Normal")],
+                      ["large", t("Groß", "Large")],
+                      ["x-large", t("Sehr groß", "Extra large")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={textSize === value}>
+                      <input type="radio" name="text-size" checked={textSize === value} onChange={() => chooseTextSize(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="page-icon"
+                label={t("Seitensymbol", "Page icon")}
+                description={t(
+                  "Groß über dem Titel oder klein neben dem Titel in seiner ersten Zeile – weniger Platz über dem Text. Ein Cover bleibt darüber. Titel und Symbol der Seite ändern sich nicht; Seiten, die du teilst oder veröffentlichst, sehen andere ebenso. Gilt auf allen Geräten.",
+                  "Large above the title or small next to the title on its first line – less space above the text. A cover stays above it. The page's title and icon do not change; pages you share or publish look the same to others. Applies on all devices.",
+                )}
+              >
+                <SaveState status={pageIconStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Seitensymbol", "Page icon")}>
+                  {(
+                    [
+                      ["above", t("Über dem Titel", "Above the title")],
+                      ["inline", t("Neben dem Titel", "Next to the title")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={pageIcon === value}>
+                      <input type="radio" name="page-icon" checked={pageIcon === value} onChange={() => choosePageIcon(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="external-link-icon"
+                label={t("Symbol bei externen Links", "Icon on external links")}
+                description={t(
+                  "Ein kleiner Pfeil hinter Links ins Web, in Seiten, Einträgen und Kommentaren. Aus: Links bleiben farbig und unterstrichen. Veröffentlichte Seiten zeigen den Pfeil weiter, gedruckt wird er nie. Gilt auf allen Geräten.",
+                  "A small arrow after links to the web, in pages, records and comments. Off: links stay coloured and underlined. Published pages keep showing the arrow; it is never printed. Applies on all devices.",
+                )}
+              >
+                <SaveState status={linkIconStatus} />
+                <Switch checked={linkIcon} label={t("Symbol bei externen Links", "Icon on external links")} onChange={chooseLinkIcon} />
+              </SettingRow>
+              <SwitchRow
+                anchor="discovery"
+                label={t("Verwandte Seiten und Rückverweise anzeigen", "Show related pages and backlinks")}
+                description={t(
+                  "Unter Seiten und Einträgen: Verwandte Seiten, „Verlinkt von“, „Verknüpft von“ und nicht verlinkte Erwähnungen. Nur auf diesem Gerät.",
+                  "Below pages and records: Related pages, Linked from and Unlinked mentions. On this device only.",
+                )}
+                checked={discoveryPanels}
+                onChange={setDiscoveryPanelsShown}
+              />
+              {/* Only in the app (iPhone, iPad, Android) that takes the choice:
+                  in Safari the edge is always its back swipe, in browsers on
+                  Android the system's (lib/edge-swipe.ts). */}
+              {edgeSwipeChoosable && (
+                <SettingRow
+                  anchor="edge-swipe"
+                  label={t("Wischen vom linken Rand", "Swipe from the left edge")}
+                  description={
+                    // With "Zurück" the right edge goes forward again (#647) –
+                    // where the app lets the page have it (lib/forward-swipe.ts).
+                    forwardSwipe
+                      ? t(
+                          "Seitenleiste öffnen: Die Seitenleiste kommt über die Seite, nichts wird verlassen – zurück geht es mit den Pfeilen oben links. Zurück: Das Wischen ganz am Rand geht einen Schritt zurück, die Seitenleiste öffnet ein Wischen etwas weiter innen; vom rechten Rand gewischt geht es dann wieder vorwärts. Nur auf diesem Gerät.",
+                          "Open sidebar: the sidebar comes in over the page and nothing is left – the arrows at the top left go back. Back: a swipe right at the edge goes one step back, a swipe a little further in opens the sidebar, and a swipe from the right edge then goes forward again. On this device only.",
+                        )
+                      : t(
+                          "Seitenleiste öffnen: Die Seitenleiste kommt über die Seite, nichts wird verlassen – zurück geht es mit den Pfeilen oben links. Zurück: Das Wischen ganz am Rand geht einen Schritt zurück, die Seitenleiste öffnet ein Wischen etwas weiter innen. Nur auf diesem Gerät.",
+                          "Open sidebar: the sidebar comes in over the page and nothing is left – the arrows at the top left go back. Back: a swipe right at the edge goes one step back, a swipe a little further in opens the sidebar. On this device only.",
+                        )
+                  }
+                >
+                  <div className="segmented" role="radiogroup" aria-label={t("Wischen vom linken Rand", "Swipe from the left edge")}>
+                    {(
+                      [
+                        ["drawer", t("Seitenleiste öffnen", "Open sidebar")],
+                        ["back", t("Zurück", "Back")],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value} data-active={edgeSwipe === value}>
+                        <input type="radio" name="edge-swipe" checked={edgeSwipe === value} onChange={() => setEdgeSwipePref(value)} /> {label}
+                      </label>
+                    ))}
+                  </div>
+                </SettingRow>
+              )}
+            </SettingGroup>
+          </>
+        )
+      }
+    </SettingsTabs>
   );
 }
 

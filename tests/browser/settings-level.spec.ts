@@ -45,7 +45,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await levels.getByRole("radio", { name: "Experte" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "expert", own: true });
   await expect(page.getByRole("link", { name: /^API & KI-Assistenten/ })).toBeVisible();
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/toolbar-layout");
   await expect(page.locator("#toolbar-layout")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("#toolbar-layout").getByRole("img", { name: "Stufe: Experte" })).toBeVisible();
 
@@ -70,7 +70,8 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   // "Trotzdem zeigen": shown this once, the level stays.
   await page.getByRole("button", { name: "Trotzdem zeigen" }).first().click();
   await expect(page.locator("#toolbar-layout")).toBeVisible();
-  await expect(page.locator("#motion")).toBeVisible();
+  // Revealed up to Expert: the normal ones of the same tab (Editor) as well.
+  await expect(page.locator("#line-numbers")).toBeVisible();
   expect((await levelOf(page)).level).toBe("beginner");
   // "Stufe wechseln": one click to Expert.
   await page.getByRole("button", { name: "Stufe wechseln: Experte" }).click();

@@ -1,8 +1,9 @@
 "use client";
-// The building blocks as cards (#836, lib/feature-blocks.ts): one card per
-// block, grouped (Schreiben, Ordnen, Planen & Team, Lernen, Teilen &
-// Erweitern), each with its picture, one sentence and a switch. The same
-// component serves every level of lib/feature-levels.ts:
+// The building blocks as a compact list (#836, lib/feature-blocks.ts): one
+// row per block, grouped (Schreiben, Ordnen, Planen & Team, Lernen, Teilen &
+// Erweitern), each with its icon, name, one sentence and a switch; a click
+// on the row (or its arrow button) opens the block's picture below it. The
+// same component serves every level of lib/feature-levels.ts:
 //
 //   person     Settings → Funktionen (components/settings/user/features.tsx)
 //   workspace  Settings → Arbeitsbereich → Funktionen (owners switch)
@@ -14,10 +15,10 @@
 // documents, databases and tasks are always on. Switching off asks first
 // when something of it exists ("Du hast 3 Stapel – trotzdem ausblenden?")
 // or when other blocks go along; switching on brings what the block needs.
-// The picture is the demo's still; its loop plays while the card is hovered
-// or focused, or after a tap (#837, lib/feature-media.ts); a block without
-// pictures shows its icon. No inline styles (strict CSP):
-// app/feature-cards.css.
+// The picture is the demo's still, drawn (and loaded) only once the row is
+// opened; its loop plays while the row is hovered or focused, or after a
+// tap (#837, lib/feature-media.ts); a block without pictures has nothing to
+// open. No inline styles (strict CSP): app/feature-cards.css.
 import { useEffect, useId, useRef, useState } from "react";
 import {
   BookOpen,
@@ -34,6 +35,7 @@ import {
   FlowArrow,
   Globe,
   Kanban,
+  CaretDown,
   Lock,
   Microphone,
   Notebook,
@@ -296,6 +298,10 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
   );
 }
 
+// One block as a row: icon, name, sentence, notes and why it is locked on
+// the left, the switch and – with a picture – the arrow that opens it on
+// the right. The whole row opens the picture too (a click on the switch
+// does not).
 function FeatureCard({
   level,
   block,
@@ -315,12 +321,14 @@ function FeatureCard({
 }) {
   const t = useT();
   const descId = useId();
+  const previewId = useId();
   const state = cardState(level, resolved, block.id);
   // On here: off at no level the caller resolved – this one's own list
   // (with what needs a switched-off block) and the ones above it.
   const on = state.on;
+  // Why the switch is locked; "Immer an" stands in the switch's place.
   const reason = state.fixed
-    ? t("Immer an", "Always on")
+    ? null
     : state.lockedBy === "instance"
       ? t("Von der Administration ausgeschaltet", "Switched off by the administration")
       : state.lockedBy === "workspace"
@@ -329,26 +337,57 @@ function FeatureCard({
           : t("In diesem Arbeitsbereich ausgeschaltet", "Switched off in this workspace")
         : null;
   const label = blockText(t, block.label);
-  // The loop plays while a mouse is over the card or something in it has
-  // the focus (the switch), or after a tap on the picture until the next.
+  const Icon = FEATURE_ICONS[block.icon] ?? Sparkle;
+  // Only a block with pictures opens.
+  const canOpen = !!featureMedia(block.id)?.still;
+  const [open, setOpen] = useState(false);
+  // The loop plays while a mouse is over the row or something in it has
+  // the focus, or after a tap on the picture until the next.
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tapped, setTapped] = useState(false);
+  const preview = open ? t(`Vorschau von „${label}“ ausblenden`, `Hide the preview of “${label}”`) : t(`Vorschau von „${label}“ zeigen`, `Show the preview of “${label}”`);
   return (
     <li
-      className={`feature-card${on ? "" : " off"}${state.lockedBy ? " locked" : ""}${state.fixed ? " fixed" : ""}`}
+      className={`feature-card${on ? "" : " off"}${state.lockedBy ? " locked" : ""}${state.fixed ? " fixed" : ""}${open ? " open" : ""}`}
       data-block={block.id}
       onPointerEnter={(e) => e.pointerType !== "touch" && setHovered(true)}
       onPointerLeave={(e) => e.pointerType !== "touch" && setHovered(false)}
-      // Focus on the card's controls (the switch) – not a tap on the picture.
+      // Focus on the row's controls – not a tap on the picture.
       onFocus={(e) => !(e.target as Element).closest(".feature-card-media") && setFocused(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
     >
-      <FeatureMediaSlot id={block.id} active={hovered || focused || tapped} onTap={() => setTapped((v) => !v)} />
-      <div className="feature-card-body">
-        <div className="feature-card-head">
+      <div
+        className={`feature-card-row${canOpen ? " openable" : ""}`}
+        onClick={canOpen ? (e) => !(e.target as Element).closest("button, a, input, label") && setOpen((v) => !v) : undefined}
+      >
+        <span className="feature-card-icon" aria-hidden>
+          <Icon size={20} weight="duotone" />
+        </span>
+        <div className="feature-card-body">
           <strong>{label}</strong>
-          {state.fixed ? null : (
+          <p id={descId}>{blockText(t, block.description)}</p>
+          {!!notes?.length && (
+            <ul className="feature-card-notes">
+              {notes.map((note, i) => (
+                <li key={i} data-ai={note.ai || undefined}>
+                  {note.ai && <span className="feature-card-ai">{t("Vorschlag der KI", "Suggested by AI")}</span>}
+                  {note.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          {reason && (
+            <p className="feature-card-reason">
+              {state.lockedBy && <Lock size={13} aria-hidden />}
+              {reason}
+            </p>
+          )}
+        </div>
+        <div className="feature-card-controls">
+          {state.fixed ? (
+            <span className="feature-card-fixed">{t("Immer an", "Always on")}</span>
+          ) : (
             <Switch
               checked={on}
               label={label}
@@ -357,25 +396,26 @@ function FeatureCard({
               onChange={(next) => onToggle(block.id as FeatureModule, next)}
             />
           )}
+          {canOpen && (
+            <button
+              type="button"
+              className="feature-card-more"
+              aria-expanded={open}
+              aria-controls={open ? previewId : undefined}
+              aria-label={preview}
+              title={preview}
+              onClick={() => setOpen((v) => !v)}
+            >
+              <CaretDown size={16} aria-hidden />
+            </button>
+          )}
         </div>
-        <p id={descId}>{blockText(t, block.description)}</p>
-        {!!notes?.length && (
-          <ul className="feature-card-notes">
-            {notes.map((note, i) => (
-              <li key={i} data-ai={note.ai || undefined}>
-                {note.ai && <span className="feature-card-ai">{t("Vorschlag der KI", "Suggested by AI")}</span>}
-                {note.text}
-              </li>
-            ))}
-          </ul>
-        )}
-        {reason && (
-          <p className="feature-card-reason">
-            {state.lockedBy && <Lock size={13} aria-hidden />}
-            {reason}
-          </p>
-        )}
       </div>
+      {open && (
+        <div className="feature-card-preview" id={previewId}>
+          <FeatureMediaSlot id={block.id} active={hovered || focused || tapped} onTap={() => setTapped((v) => !v)} />
+        </div>
+      )}
     </li>
   );
 }

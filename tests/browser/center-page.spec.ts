@@ -147,7 +147,7 @@ test("“In der Mitte” as the default: a click in a database view opens the re
 
   await command({ action: "profile.pageOpen", pageOpen: "full" });
   // The settings row.
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/page-open");
   // Exact: "Seiten öffnen zum" (#938, edit or read) is a row of its own.
   const group = page.getByRole("radiogroup", { name: "Seiten öffnen", exact: true });
   await expect(group).toBeVisible({ timeout: 60_000 });

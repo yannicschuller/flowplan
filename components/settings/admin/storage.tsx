@@ -3,7 +3,10 @@
 // backups – what is stored where (local, S3), the S3 mirror and Litestream,
 // the scheduled backup with its settings and a run right now, its SFTP
 // target (#128), the download
-// of the whole instance, and the restore at the end.
+// of the whole instance, and the restore at the end. Three tabs
+// (lib/settings-tabs.ts): Sicherung (backups, SFTP, the download),
+// Belegung (the picture, the breakdown, the counts) and Umzug &
+// Wiederherstellen (moving the instance, restoring a backup).
 import { formatDateTime } from "@/lib/clock";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
@@ -20,6 +23,8 @@ import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup } from "./sftp-backup";
 import { InstanceStorageChart } from "../previews";
+import { SECTION_TABS } from "@/lib/settings-tabs";
+import { SettingsTabs } from "../settings-tabs";
 
 export default function StorageSection() {
   const t = useT();
@@ -89,19 +94,41 @@ export default function StorageSection() {
           ) : undefined
         }
       />
-      {/* The instance's storage as a picture (#532), live. */}
-      <InstanceStorageChart
-        databaseBytes={data.metrics.databaseBytes}
-        uploadBytes={data.metrics.uploadBytes}
-        accounts={(data.userUsage || []).map((u) => ({ name: data.users.find((x) => x.id === u.id)?.name || "–", bytes: u.bytes }))}
-      />
-      <Backups data={data} storage={storage} onChange={load} />
-      <SftpBackup onError={onError} />
-      <StorageUsage storage={storage} />
-      <InstanceBackup />
-      {storage.data && <StorageCounts data={storage.data} />}
-      <InstanceMove onChange={load} onError={onError} />
-      <Restore pending={data.restorePending} onChange={load} onError={onError} />
+      <SettingsTabs
+        def={SECTION_TABS.storage}
+        label={t("Bereiche von Speicher & Sicherung", "Parts of storage & backup")}
+        names={{
+          backups: t("Sicherung", "Backup"),
+          space: t("Belegung", "Usage"),
+          "move-restore": t("Umzug & Wiederherstellen", "Move & restore"),
+        }}
+      >
+        {(tab) =>
+          tab === "space" ? (
+            <>
+              {/* The instance's storage as a picture (#532), live. */}
+              <InstanceStorageChart
+                databaseBytes={data.metrics.databaseBytes}
+                uploadBytes={data.metrics.uploadBytes}
+                accounts={(data.userUsage || []).map((u) => ({ name: data.users.find((x) => x.id === u.id)?.name || "–", bytes: u.bytes }))}
+              />
+              <StorageUsage storage={storage} />
+              {storage.data && <StorageCounts data={storage.data} />}
+            </>
+          ) : tab === "move-restore" ? (
+            <>
+              <InstanceMove onChange={load} onError={onError} />
+              <Restore pending={data.restorePending} onChange={load} onError={onError} />
+            </>
+          ) : (
+            <>
+              <Backups data={data} storage={storage} onChange={load} />
+              <SftpBackup onError={onError} />
+              <InstanceBackup />
+            </>
+          )
+        }
+      </SettingsTabs>
     </>
   );
 }

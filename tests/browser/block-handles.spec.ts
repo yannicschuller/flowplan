@@ -74,7 +74,7 @@ test("block handles show at the hovered block and with keyboard focus – or alw
   await page.screenshot({ path: "test-results/block-handles-desktop.png" });
 
   // "Always show block handles": every block, empty paragraphs too.
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/block-handles");
   const always = page.getByRole("switch", { name: "Griffe immer anzeigen", exact: true });
   await expect(always).toHaveAttribute("aria-checked", "false");
   await always.click();

@@ -131,7 +131,7 @@ test("a new notification plays the sound once in the open app; with „Aus“ no
     expect((await counts(listener)).plays).toBe(1);
 
     // „Aus“ in the settings: no sound for the next mention.
-    await listener.goto(`${origin}/#settings/notifications`);
+    await listener.goto(`${origin}/#settings/notifications/notification-sound`);
     const card = listener.locator("#notification-sound");
     await expect(card).toContainText("Ton bei neuen Benachrichtigungen");
     await expect(card.getByRole("radio", { name: "Sanft" })).toBeChecked();

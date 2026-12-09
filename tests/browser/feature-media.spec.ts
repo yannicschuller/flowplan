@@ -7,10 +7,14 @@ import { MEDIA_PENDING, featureMedia } from "../../lib/feature-media";
 
 // #837: the pictures on the cards of Settings → Funktionen
 // (components/feature-cards.tsx, FeatureMediaSlot; files from
-// `npm run feature-media` in public/features/).
+// `npm run feature-media` in public/features/). The cards are a compact
+// list: a row shows its picture only once opened (the arrow or a click on
+// the row) – nothing of it loads before.
 //
 // Test plan
-//   1. Stills: every card with pictures shows its still – German light
+//   0. Closed rows: no picture, no request for one; opening a row draws
+//      its still, the arrow says so (aria-expanded), closing removes it.
+//   1. Stills: every opened card with pictures shows its still – German light
 //      for a German account, loaded from this server (CSP img-src 'self',
 //      no violation), alt text = the block's sentence; no video element and
 //      no request for a loop before anyone asks for one. A block whose
@@ -77,7 +81,14 @@ async function openCards(browser: Browser, { language = "de", ...options }: Brow
   await page.goto(`${origin}/#settings/features`);
   const cards = page.locator("#modules");
   await expect(cards.locator(".feature-card")).toHaveCount(BLOCKS, { timeout: LOAD });
+  await openRows(cards);
   return { page, cards, loops, csp, violations, close: () => context.close() };
+}
+// Opens every row with a picture – by a click event alone, so no hover or
+// focus starts a loop.
+async function openRows(cards: Locator) {
+  await cards.locator(".feature-card-more").evaluateAll((buttons) => buttons.forEach((b) => (b as HTMLButtonElement).click()));
+  await expect(cards.locator('.feature-card-more[aria-expanded="true"]')).toHaveCount(STILLS);
 }
 const card = (cards: Locator, id: string) => cards.locator(`.feature-card[data-block="${id}"]`);
 // The video's state as the page sees it.
@@ -102,6 +113,47 @@ test.describe("feature media on the cards", () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "One run; the touch test makes its own context."));
   test.setTimeout(120_000);
 
+  test("closed rows draw no picture; opening one draws and loads its still", async ({ browser }) => {
+    const context = await browser.newContext({
+      locale: "de-DE",
+      extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" },
+      storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+      viewport: { width: 1280, height: 900 },
+    });
+    await context.addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
+    const page = await context.newPage();
+    const stills: string[] = [];
+    page.on("request", (r) => r.url().includes("/features/") && stills.push(new URL(r.url()).pathname));
+    try {
+      await page.goto(`${origin}/#settings/features`);
+      const cards = page.locator("#modules");
+      await expect(cards.locator(".feature-card")).toHaveCount(BLOCKS, { timeout: LOAD });
+      await expect(cards.locator("img, video")).toHaveCount(0);
+      // Without pictures (still pending) a row has nothing to open.
+      for (const id of MEDIA_PENDING) await expect(card(cards, id).locator(".feature-card-more")).toHaveCount(0);
+      await expect(cards.locator(".feature-card-more")).toHaveCount(STILLS);
+      const flashcards = card(cards, "flashcards");
+      const more = flashcards.getByRole("button", { name: "Vorschau von „Lernkarten“ zeigen" });
+      await expect(more).toHaveAttribute("aria-expanded", "false");
+      expect(stills).toEqual([]);
+      // A click on the row's text opens it, as the arrow does.
+      await flashcards.locator(".feature-card-body strong").click();
+      await expect(flashcards.getByRole("button", { name: "Vorschau von „Lernkarten“ ausblenden" })).toHaveAttribute("aria-expanded", "true");
+      const img = flashcards.locator(".feature-card-preview img");
+      await expect(img).toHaveAttribute("src", "/features/de/flashcards.webp");
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(1280);
+      // The switch does not open or close the row.
+      await flashcards.getByRole("switch").click();
+      await expect(img).toHaveCount(1);
+      await flashcards.getByRole("switch").click();
+      await flashcards.getByRole("button", { name: "Vorschau von „Lernkarten“ ausblenden" }).click();
+      await expect(flashcards.locator("img")).toHaveCount(0);
+      await expect(cards.locator(".feature-card-preview")).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("stills on every card, same origin, alt text from the sentence, no loop loaded", async ({ browser }) => {
     const o = await openCards(browser);
     try {
@@ -109,9 +161,10 @@ test.describe("feature media on the cards", () => {
       expect(o.csp).toContain("media-src 'self'");
       const imgs = o.cards.locator(".feature-card-media img");
       await expect(imgs).toHaveCount(STILLS);
-      // Pictures still pending: the icon, no picture, no loop.
+      // Pictures still pending: only the row's icon, nothing to open, no picture, no loop.
       for (const id of MEDIA_PENDING) {
-        await expect(card(o.cards, id).locator(".feature-card-media.icon")).toHaveCount(1);
+        await expect(card(o.cards, id).locator(".feature-card-icon")).toHaveCount(1);
+        await expect(card(o.cards, id).locator(".feature-card-more")).toHaveCount(0);
         await expect(card(o.cards, id).locator(".feature-card-media img")).toHaveCount(0);
       }
       const facts = await imgs.evaluateAll((list) =>
@@ -222,12 +275,14 @@ test.describe("feature media on the cards", () => {
           expect(r.ok(), await r.text()).toBe(true);
           await o.page.reload();
           await expect(o.cards.locator(".feature-card")).toHaveCount(BLOCKS, { timeout: LOAD });
+          await openRows(o.cards);
           await expect(o.page.locator("html")).toHaveAttribute("data-motion", /off|reduce/);
         }
         if (variant === "save-data") {
           await o.page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "4g" }, configurable: true }));
           await o.page.reload();
           await expect(o.cards.locator(".feature-card")).toHaveCount(BLOCKS, { timeout: LOAD });
+          await openRows(o.cards);
         }
         const flashcards = card(o.cards, "flashcards");
         await flashcards.scrollIntoViewIfNeeded();

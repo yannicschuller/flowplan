@@ -35,7 +35,7 @@ test("customizing the formatting toolbar: hide, reorder, group, reset", async ({
   test.setTimeout(120_000);
   const { command, host } = await setup(page);
   try {
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/toolbar-layout`);
     await page.getByRole("button", { name: "Anpassen …" }).click();
     const list = page.getByRole("list", { name: "Schaltflächen der Formatierungsleiste" });
     await expect(list).toBeVisible({ timeout: 30_000 });
@@ -111,7 +111,7 @@ test("customizing the formatting toolbar: hide, reorder, group, reset", async ({
     await expect(group).toHaveAttribute("aria-label", "Listen: Nummerierte Liste");
 
     // Reset: the default again, "Durchgestrichen" back.
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/toolbar-layout`);
     await page.getByRole("button", { name: "Zurücksetzen" }).click();
     await expect.poll(async () => (await layoutOf(page)).hidden).toEqual(["bulletList", "orderedList", "taskList", "cloze"]);
     await expect.poll(async () => (await layoutOf(page)).order[0]).toBe("undo");
@@ -129,7 +129,7 @@ test("customizing the toolbar: preview, dividers, blocks as buttons, customized 
   test.setTimeout(150_000);
   const { command, host } = await setup(page);
   try {
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/toolbar-layout`);
     const setting = page.locator("#toolbar-layout");
     const status = setting.locator(".toolbar-layout-status");
     await expect(status).toHaveText("Standard", { timeout: 30_000 });
@@ -203,7 +203,7 @@ test("customizing the toolbar: preview, dividers, blocks as buttons, customized 
     await expect(content.locator("[data-callout]")).not.toHaveCount(0);
 
     // Reset: nothing customized any more, Reset disabled again.
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/toolbar-layout`);
     await setting.getByRole("button", { name: "Zurücksetzen" }).click();
     await expect(status).toHaveText("Standard");
     await expect(setting.getByRole("button", { name: "Zurücksetzen" })).toBeDisabled();
@@ -234,7 +234,7 @@ test("admins set a default toolbar for everyone without their own", async ({ pag
   const admin = await adminContext.newPage();
   const { command, host } = await setup(page);
   try {
-    await admin.goto(`${origin}/#settings/instance/general`);
+    await admin.goto(`${origin}/#settings/instance/general/toolbar-layout-default`);
     const setting = admin.locator("#toolbar-layout-default");
     await expect(setting.locator(".toolbar-layout-status")).toHaveText("Standard", { timeout: 30_000 });
     await setting.getByRole("button", { name: "Anpassen …" }).click();
@@ -244,7 +244,7 @@ test("admins set a default toolbar for everyone without their own", async ({ pag
 
     // The person without their own layout gets it.
     await expect.poll(async () => (await layoutOf(page)).hidden, { timeout: 20_000 }).toEqual(["strike", "cloze", "bulletList", "orderedList", "taskList"]);
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/toolbar-layout`);
     const mine = page.locator("#toolbar-layout");
     await expect(mine.locator(".toolbar-layout-status")).toHaveText("Standard der Instanz", { timeout: 30_000 });
     await expect(mine.getByRole("button", { name: "Zurücksetzen" })).toBeDisabled();
