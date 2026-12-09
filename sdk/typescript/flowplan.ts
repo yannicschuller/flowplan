@@ -767,6 +767,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  tintColumns?: boolean;
   phoneFields?: string[];
   timerField?: string;
   eventText?: {
@@ -4205,6 +4206,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    tintColumns?: boolean;
     phoneFields?: string[];
     timerField?: string;
     eventText?: {

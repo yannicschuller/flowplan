@@ -198,3 +198,18 @@ export function choiceChipClass(
   const color = f && isTagField(f) ? (tagColor?.(value) ?? "gray") : optionColor(f, value);
   return color ? `tag tag-choice tag-colored opt-${color}` : `tag tag-choice tag-${legacyOptionColor(value)}`;
 }
+
+// The colour a board column of an option is tinted with (#1014): the
+// colour its chip shows – its own, its tag's, or the earlier look of the
+// fixed words (grey otherwise). Only columns of select and multi-select
+// properties; other columns (people, checkboxes …) and "no value" stay
+// neutral (undefined).
+export function columnTint(
+  f: Pick<Field, "type" | "tagOptions" | "optionColors"> | undefined,
+  value: string | null,
+  tagColor?: (name: string) => OptionColor,
+): OptionColor | undefined {
+  if (!f || value === null || (f.type !== "select" && f.type !== "multiselect")) return undefined;
+  if (isTagField(f)) return tagColor?.(value) ?? "gray";
+  return optionColor(f, value) ?? legacyOptionColor(value);
+}

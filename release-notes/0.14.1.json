@@ -62,6 +62,15 @@
       "en": "CSV and Excel import into a database: large files with up to 100,000 records split themselves into steps of 5,000. The dialog shows the progress and can be cancelled; if a step fails, it says what was imported. CSV files in a ZIP import may be that large too.",
       "fr": "Import CSV et Excel dans une base de données : les gros fichiers jusqu’à 100 000 enregistrements se découpent d’eux-mêmes en étapes de 5 000. Le dialogue affiche la progression et peut être annulé ; si une étape échoue, il indique ce qui a été importé. De même pour les CSV d’un import ZIP.",
       "zh": "CSV 和 Excel 导入数据库：最多 100,000 条记录的大文件会自动拆分为每步 5,000 条。对话框显示进度，可随时取消；若某一步失败，会说明已导入的内容。ZIP 导入中的 CSV 文件也可以这么大。"
+    },
+    {
+      "de": "Board: ruhigere Karten – Titel zuerst, darunter auf festen Zeilen Projekt (grau statt Akzentfarbe), Personen, Datum; leere Eigenschaften fallen weg. Griff und Öffnen-Symbol erscheinen beim Darüberfahren. Spalten sind hell in ihrer Statusfarbe getönt („Spalten einfärben“). Aktive Chips sind neutral.",
+      "en": "Board: calmer cards – title first, then fixed lines for project (grey instead of the accent colour), people and date; empty properties are left out. Handle and open icon appear on hover. Columns are lightly tinted in their status colour (“Tint columns”). Active chips are neutral.",
+      "fr": "Tableau : cartes plus calmes – le titre d’abord, puis des lignes fixes pour le projet (gris au lieu de la couleur d’accent), les personnes et la date ; les propriétés vides disparaissent. Poignée et icône d’ouverture au survol. Colonnes teintées de leur statut (« Teinter les colonnes »).",
+      "zh": "看板：卡片更清爽——标题在前，下方按固定行显示项目（灰色而非强调色）、人员和日期；空属性不再显示。拖动手柄和打开图标在悬停时出现。各列以状态颜色浅色着色（“为列着色”）。已启用的标签改为中性样式。",
+      "issues": [
+        1014
+      ]
     }
   ],
   "fixes": [

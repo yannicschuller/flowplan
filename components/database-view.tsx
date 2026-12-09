@@ -50,7 +50,7 @@ import { tagByName, useTagOptions } from "./tag-options-context";
 import { TagSymbol } from "./tag-symbol";
 import { isTagField } from "@/lib/page-properties";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
-import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
+import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
 import { foldOption } from "@/lib/option-search";
 import { SprintContext } from "./sprint-context";
 import { RecordLayoutEditor } from "./record-layout-editor";
@@ -109,7 +109,7 @@ import {
   validDateValue,
 } from "@/lib/date-values";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
-import { cardFields } from "@/lib/card-fields";
+import { cardFields, cardRows } from "@/lib/card-fields";
 import { GalleryCover } from "./gallery-cover";
 import { fileImageProps } from "./file-image-viewer";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/lib/side-panel";
@@ -1740,6 +1740,15 @@ function DatabaseViewBody({
   const dateField =
     fields.find((f) => f.id === view.dateField) ||
     fields.find((f) => f.type === "date");
+  // Board columns (and swimlane cells) lightly tinted with their option's
+  // colour (#1014, "Spalten einfärben", on unless the view turns it off);
+  // "no value" and columns without colours stay neutral.
+  const tintColumns = view.type === "board" && view.tintColumns !== false;
+  function columnClass(g: { value: unknown; missing?: boolean; label: string }) {
+    if (!tintColumns || g.missing) return "";
+    const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
+    return color ? ` column-tinted opt-${color}` : "";
+  }
   const allGroups = databaseGroups(shown, groupField, related, members);
   const groups = configuredGroups(allGroups, view);
   const grouped = !!groupField && ["table", "list"].includes(view.type);
@@ -3178,7 +3187,8 @@ function DatabaseViewBody({
                   rowId: rid,
                 })}
                 // The record's own icon in front of its title (#190).
-                className={target.icon ? "relation-with-icon" : undefined}
+                // On cards one without an icon gets a small dot (#1014).
+                className={target.icon || place === "button" ? "relation-with-icon" : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
                   // A plain click stays in this view (#192): a record of
@@ -3191,7 +3201,11 @@ function DatabaseViewBody({
                   else relatedRecord.open({ pageId: f.relationPage!, rowId: rid }, e.currentTarget);
                 }}
               >
-                {target.icon && <PageIcon name={target.icon} size={15} className="relation-icon" />}
+                {target.icon ? (
+                  <PageIcon name={target.icon} size={place === "button" ? 13 : 15} className="relation-icon" />
+                ) : (
+                  place === "button" && <span className="relation-dot" aria-hidden="true" />
+                )}
                 {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
               </a>
             ) : (
@@ -3509,19 +3523,32 @@ function DatabaseViewBody({
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </strong>
-          <div className="card-properties">
-            {/* Every visible property with a value; the card's date sits
-                in the footer, not twice (#130). */}
-            {cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id])
-              .map((f) => (
-                <span key={f.id}>{display(r, f, "button")}</span>
-              ))}
-          </div>
-          <span className="card-bottom">
-            {dateField && display(r, dateField)}
-            <span className="card-open">
-              <ArrowSquareOut size={14} />
-            </span>
+          {/* Every visible property with a value (#130) – and the view's
+              date, shown even when hidden – in fixed lines (#1014):
+              related records, people, dates, the rest. */}
+          {(() => {
+            const rows = cardRows([
+              ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
+              ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
+            ]);
+            return (
+              rows.length > 0 && (
+                <div className="card-properties">
+                  {rows.map((row) => (
+                    <div key={row.kind} className={`card-row card-row-${row.kind}`}>
+                      {row.fields.map((f) => (
+                        <span key={f.id}>{display(r, f, "button")}</span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )
+            );
+          })()}
+          {/* Room for the time tracking button (#963). */}
+          {timerField && <span className="card-bottom" aria-hidden="true" />}
+          <span className="card-open" aria-hidden="true">
+            <ArrowSquareOut size={14} />
           </span>
         </button>
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
@@ -5493,7 +5520,7 @@ function DatabaseViewBody({
         </ScrollFade>
       )}
       {lanes && (
-        <div className="board board-swimlanes">
+        <div className={`board board-swimlanes${tintColumns ? " board-tinted" : ""}`}>
           <div className="board-lane-head">
             {groups.map((g) => (
               <header
@@ -5568,7 +5595,7 @@ function DatabaseViewBody({
                           key={g.key}
                           role="group"
                           aria-label={`${g.label} · ${lane.label}`}
-                          className={`board-cell${collapsed(g.key) ? " collapsed" : ""}${ungroupedEmpty(g)}`}
+                          className={`board-cell${collapsed(g.key) ? " collapsed" : ""}${ungroupedEmpty(g)}${columnClass(g)}`}
                           {...rowZone(target)}
                         >
                           {collapsed(g.key) ? (
@@ -5628,10 +5655,10 @@ function DatabaseViewBody({
         </p>
       )}
       {view.type === "board" && !lanes && (
-        <ScrollFade className={`board${keyLift ? " board-lifting" : ""}`}>
+        <ScrollFade className={`board${keyLift ? " board-lifting" : ""}${tintColumns && groupField ? " board-tinted" : ""}`}>
           {groups.map((g) => (
             <section
-              className={`board-column${collapsed(g.key) ? " collapsed" : ""}${groupDrop === g.key ? " group-drop" : ""}${ungroupedEmpty(g)}`}
+              className={`board-column${collapsed(g.key) ? " collapsed" : ""}${groupDrop === g.key ? " group-drop" : ""}${ungroupedEmpty(g)}${columnClass(g)}`}
               key={g.key}
               data-group-key={g.key}
               aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}
@@ -6401,8 +6428,17 @@ function DatabaseViewBody({
                     </SettingsBlock>
                   </SettingsGroup>
                 )}
-                {(view.type === "table" || (TIMER_VIEWS.includes(view.type) && timeFields.length > 0)) && (
+                {(view.type === "table" || (view.type === "board" && !!groupField) || (TIMER_VIEWS.includes(view.type) && timeFields.length > 0)) && (
                   <SettingsGroup title={t("Darstellung", "Display")}>
+                    {view.type === "board" && groupField && (
+                      // #1014: on unless turned off.
+                      <SettingsToggle
+                        label={t("Spalten einfärben", "Tint columns")}
+                        disabled={!viewEditable}
+                        checked={view.tintColumns !== false}
+                        onChange={(checked) => updateView({ tintColumns: checked ? undefined : false })}
+                      />
+                    )}
                     {view.type === "table" && (
                       <SettingsToggle
                         label={t("Zellen umbrechen", "Wrap cells")}

@@ -196,6 +196,9 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Board: "Spalten einfärben" (#1014) – each column (and swimlane cell)
+    // lightly tinted with its option's colour; unset is on, false off.
+    tintColumns: z.boolean().optional(),
     // Table on phones (#992, lib/database-phone.ts): the properties of its
     // cards ("Auf dem Handy zeigen"); unset: chosen automatically.
     phoneFields: z.array(z.string().min(1).max(500)).max(4).optional(),

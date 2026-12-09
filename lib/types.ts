@@ -342,6 +342,9 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Board: columns tinted with their option's colour (#1014); unset is on,
+  // false turns it off ("Spalten einfärben").
+  tintColumns?: boolean;
   // Table on phones (#992, lib/database-phone.ts): the properties its cards
   // show ("Auf dem Handy zeigen", at most four); unset: chosen automatically.
   phoneFields?: string[];

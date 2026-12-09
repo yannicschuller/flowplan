@@ -17,3 +17,22 @@ export function cardFields(
     .filter((f) => !skipped.has(f.id) && !isEmptyValue(cells[f.id], f.type))
     .slice(0, limit);
 }
+
+// The lines of a board or gallery card below its title (#1014): the same
+// kinds in the same order on every card, each kind on a line of its own –
+// related records (the project), then people, then dates, then everything
+// else – so the eye finds each at the same place. Kinds without a value
+// take no line.
+export type CardRowKind = "relation" | "people" | "date" | "other";
+const PEOPLE: readonly Field["type"][] = ["person", "created_by", "updated_by"];
+const DATES: readonly Field["type"][] = ["date", "created_at", "updated_at"];
+export function cardRowKind(type: Field["type"]): CardRowKind {
+  if (type === "relation") return "relation";
+  if (PEOPLE.includes(type)) return "people";
+  if (DATES.includes(type)) return "date";
+  return "other";
+}
+const ORDER: readonly CardRowKind[] = ["relation", "people", "date", "other"];
+export function cardRows(fields: readonly Field[]): { kind: CardRowKind; fields: Field[] }[] {
+  return ORDER.map((kind) => ({ kind, fields: fields.filter((f) => cardRowKind(f.type) === kind) })).filter((row) => row.fields.length > 0);
+}

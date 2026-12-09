@@ -19290,10 +19290,10 @@ pre,
 }
 
 /* ---------- Board: columns, cards and dragging (board-card-drag.ts) ---------- */
-/* No filled columns (design review): a group is its header and the cards
-   below it; the gap between groups gives the structure. The column the
-   dragged card would land in is tinted, the tint reaching a little past the
-   cards without moving them. */
+/* Columns are tinted with their option's colour unless the view turns it
+   off (#1014, below); untinted, a group is its header and the cards below
+   it. The column the dragged card would land in is tinted blue, the tint
+   reaching a little past the cards without moving them. */
 .board-column:not(.collapsed) {
   border-radius: 10px;
   transition:
@@ -19398,6 +19398,153 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
   margin: 0;
   background: var(--bg);
   transform-origin: 30% 50%;
+}
+/* ---------- Calmer cards and tinted columns (#1014) ----------
+   Tinted columns: each column (and swimlane cell) of an option takes a
+   light tint of its option's colour (app/option-colors.css --opt-bg), so it
+   is clear at a glance which column a card belongs to ("Spalten
+   einfärben", on unless the view turns it off). Cards keep their own
+   background, so their text keeps its contrast; the column's own texts
+   (count, "+ Neu") use the secondary grey, ≥ 4.5:1 on every tint. "No
+   value" and columns without colours stay neutral, with the same room. */
+.board-tinted {
+  gap: 12px;
+}
+.board-tinted > .board-column:not(.collapsed),
+.board-tinted .board-cell:not(.collapsed) {
+  box-sizing: content-box;
+  padding: 8px 8px 6px;
+  border-radius: 10px;
+}
+.board-tinted > .board-column.collapsed,
+.board-tinted .board-cell.collapsed {
+  box-sizing: content-box;
+  padding: 8px 0;
+  border-radius: 10px;
+}
+.board-swimlanes.board-tinted .board-lane-head,
+.board-swimlanes.board-tinted .board-lane-cells {
+  gap: 12px;
+}
+.board-swimlanes.board-tinted .board-lane-column {
+  box-sizing: content-box;
+  padding: 0 8px;
+}
+.board-tinted > .board-column > header {
+  padding: 0 2px 10px;
+}
+.column-tinted {
+  --column-tint: color-mix(in srgb, var(--opt-bg) 50%, transparent);
+  background: var(--column-tint);
+}
+[data-theme="dark"] .column-tinted {
+  --column-tint: color-mix(in srgb, var(--opt-bg) 35%, transparent);
+}
+.column-tinted > header .muted,
+.column-tinted > .new-record,
+.column-tinted > .more-rows,
+.board-cell.column-tinted > .new-record,
+.board-cell.column-tinted > .muted {
+  color: var(--secondary);
+}
+/* The column a dragged card would land in: still the blue tint. */
+.board-tinted > .board-column[data-drop-target] {
+  background: var(--drop-tint);
+  box-shadow: none;
+}
+
+/* Cards: the title is the strongest line; below it fixed lines in the same
+   order on every card (lib/card-fields.ts cardRows) – related records,
+   people, dates, the rest – in a quieter grey. Empty properties take no
+   line. Scoped to the cards (.record-card): My tasks shares
+   .card-properties. */
+.record-card {
+  position: relative;
+}
+.record-card > strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.record-card .card-properties {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 5px;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.record-card .card-properties:empty {
+  display: none;
+}
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+/* The last line keeps clear of the "open" mark below it. */
+.record-card .card-properties > .card-row:last-child {
+  padding-right: 16px;
+}
+.card-row > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.card-row-date .date-cell {
+  color: var(--muted);
+}
+/* Related records: grey text with the record's icon or a small dot, not
+   accent links; still links (focusable, Ctrl/⌘-click). */
+.record-card .relation-links a {
+  color: var(--secondary);
+  font-weight: 500;
+}
+.record-card .relation-links a:hover {
+  color: var(--text);
+}
+.relation-dot {
+  display: none;
+}
+.record-card .relation-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 1px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+/* The "open" mark at the bottom right, over the card (no room of its own). */
+.record-card .card-open {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 5px;
+  background: inherit;
+  color: var(--muted);
+}
+/* Drag handle and "open" mark only on hover or keyboard focus with a
+   mouse; on touch screens and phones they stay. They fade in where they
+   always are, so nothing moves. */
+@media (hover: hover) and (min-width: 601px) {
+  .record-card-wrap > .row-order-handle,
+  .record-card-wrap .card-open {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .record-card-wrap:hover > .row-order-handle,
+  .record-card-wrap:focus-within > .row-order-handle,
+  .record-card-wrap > .row-order-handle[aria-pressed="true"],
+  .record-card-wrap:hover .card-open,
+  .record-card-wrap:focus-within .card-open {
+    opacity: 1;
+  }
 }
 /* ---------- Dragging with the pointer (components/pointer-drag.ts, #100) ----------
    The closed hand over everything while something is dragged: the browser's
@@ -34932,6 +35079,18 @@ td.ai-filled {
 }
 .toolbar-chip.active .toolbar-chip-caret {
   color: inherit;
+}
+/* A database's active chips ("Nach Status", "1 ausgeblendet", filters,
+   sorting, a search) without the accent (#1014): a firmer border and the
+   text colour. The accent stays for "Neu" and the active view tab. */
+.database-toolbar .toolbar-chip.active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+.database-toolbar .toolbar-chip.active:hover,
+.database-toolbar .toolbar-chip.active.open {
+  background: var(--hover);
 }
 .toolbar-chip-icon {
   width: 28px;

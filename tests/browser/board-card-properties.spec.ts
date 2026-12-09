@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // Issue #130: board and gallery cards show every visible property with a
-// value; empty properties and the footer date take no slot.
+// value; empty properties take no slot, the view's date is shown once.
 test("board and gallery cards show every filled property", async ({ page }, info) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
@@ -45,11 +45,13 @@ test("board and gallery cards show every filled property", async ({ page }, info
   // Before #130 only the 2nd–4th properties had a chance (status, the
   // footer date and the empty note), so Team, Bereich, Budget and Ort were
   // missing.
-  await expect(card.locator(".card-properties > span")).toHaveText(["Offen", "Nord", "Vertrieb", "0", "Berlin"], { timeout: 30_000 });
-  await expect(card.locator(".card-bottom")).toContainText("2026");
+  // Since #1014 in fixed lines: the date first, then the rest.
+  await expect(card.locator(".card-row-other > span")).toHaveText(["Offen", "Nord", "Vertrieb", "0", "Berlin"], { timeout: 30_000 });
+  await expect(card.locator(".card-row-date")).toContainText("2026");
+  await expect(card.locator(".card-row")).toHaveCount(2);
   await page.getByRole("group", { name: "Ansichten" }).getByRole("button", { name: "Galerie" }).click();
   const tile = page.locator(".gallery .record-card", { hasText: "Karte" });
-  await expect(tile.locator(".card-properties > span")).toHaveText(["Nord", "Vertrieb", "0", "Berlin"]);
+  await expect(tile.locator(".card-row-other > span")).toHaveText(["Nord", "Vertrieb", "0", "Berlin"]);
   expect(errors).toEqual([]);
 });
 

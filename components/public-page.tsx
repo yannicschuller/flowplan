@@ -1,7 +1,7 @@
 import { PublicOutline } from "./document-outline";
 import { moduleOff, pageModule } from "@/lib/instance-modules";
 import { coloredChoices } from "./option-chips";
-import { choiceChipClass } from "@/lib/option-colors";
+import { choiceChipClass, columnTint } from "@/lib/option-colors";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
@@ -53,7 +53,7 @@ import {
   publicFieldsOf,
 } from "@/lib/shared-content";
 import { fileIdOf, fileUrls } from "@/lib/file-cells";
-import { cardFields } from "@/lib/card-fields";
+import { cardFields, cardRows } from "@/lib/card-fields";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
 import { isEncryptedPage } from "@/lib/e2ee-server";
@@ -545,12 +545,13 @@ async function renderPublishedPage({
                   {cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}
                 </strong>
                 <span className="card-properties">
-                  {cardFields(visible || [], r.cells, [d.fields[0]?.id])
-                    .map((f) => (
-                      <span key={f.id}>
-                        {publicValue(f, r.cells[f.id], d.fields, { links: false })}
-                      </span>
-                    ))}
+                  {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
+                    <span key={row.kind} className={`card-row card-row-${row.kind}`}>
+                      {row.fields.map((f) => (
+                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false })}</span>
+                      ))}
+                    </span>
+                  ))}
                 </span>
               </a>
             );
@@ -700,11 +701,16 @@ async function PublicBoard({
     field && visible.some((f) => f.id === field.id)
       ? configuredGroups(databaseGroups(records, field, {}), view)
       : [{ key: "all", label: t("Alle Einträge", "All records"), value: null, rows: records }];
+  const tint = (g: { value: unknown; label: string }) => {
+    const color = view.tintColumns !== false && field?.optionColors ? columnTint(field, g.value === null ? null : g.label) : undefined;
+    return color ? ` column-tinted opt-${color}` : "";
+  };
   return (
-    <div className="board public-board">
+    <div className={`board public-board${view.tintColumns !== false && field?.optionColors ? " board-tinted" : ""}`}>
       {groups.map((g) => (
         <section
-          className="board-column"
+          // Tinted with the option's colour (#1014) unless the view says not.
+          className={`board-column${tint(g)}`}
           key={g.key}
           aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}
         >
@@ -717,13 +723,15 @@ async function PublicBoard({
               <strong>
                 {cellText(r.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled")}
               </strong>
+              {/* In fixed lines, as in the app (#1014). */}
               <span className="card-properties">
-                {cardFields(visible, r.cells, [fields[0]?.id, field?.id])
-                  .map((f) => (
-                    <span key={f.id}>
-                      {publicValue(f, r.cells[f.id], fields, { links: false })}
-                    </span>
-                  ))}
+                {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
+                  <span key={row.kind} className={`card-row card-row-${row.kind}`}>
+                    {row.fields.map((f) => (
+                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false })}</span>
+                    ))}
+                  </span>
+                ))}
               </span>
             </a>
           ))}
