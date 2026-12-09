@@ -3,6 +3,15 @@
    was found, the target, the options, the progress and the result. Colours
    from the theme's tokens only: light and dark alike. */
 
+/* Labels here are rows of their own, not the form label's column of
+   globals.css (flex column, margin below). */
+.import-wizard label {
+  margin: 0;
+}
+.import-wizard :is(.import-wizard-drop, .import-wizard-search, .import-wizard-choice label, .import-wizard-pdf-as label) {
+  flex-direction: row;
+}
+
 /* ---- Drop zone */
 .import-wizard-drop {
   position: relative;
