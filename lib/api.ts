@@ -180,9 +180,7 @@ import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./reco
 import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
 import {
   assertRowAccess,
-  canManageRow,
   hiddenRowIds,
-  rowGrants,
   setRowAccess,
   visibleRows,
 } from "./row-access";
@@ -236,8 +234,7 @@ import {
 } from "./page-covers";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { inboxNotifications, notificationBulk, unreadNotifications } from "./notification-inbox";
-import { documentPreview } from "./document-preview";
-import { recordPreviews } from "./record-previews";
+import { appRows, presentRows } from "./row-delta";
 import {
   moveRow,
   maintainRowOrders,
@@ -741,7 +738,12 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
 }
 // `renew`: an opening (not a refresh) – it keeps the space of a protected
 // page unlocked for another 15 minutes (#950).
-export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } = {}) {
+// `rows` (databases): the app's records – "slim" (lib/row-delta.ts), with
+// `rowsSince` only what changed since that cursor; "window": above the
+// threshold none at all, the view loads them in windows (lib/row-window.ts).
+// Without it, every visible record in the API's shape.
+export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string };
+export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
   // encrypted pages.
@@ -771,7 +773,7 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   // so the bar opens in the right state without a jump.
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
-async function pageContent(user: Identity, pid: string, options: { presence?: boolean } = {}) {
+async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
   const role = await pageRole(user, p);
   // Behind a journal PIN: only what the lock screen needs.
@@ -829,10 +831,15 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     const data = await database(pid);
     // This database's own rows are already in rows (the client adds them);
     // of related databases only what the view needs (#383).
-    const relations = await relatedForView(user, p);
-    const records = await rows(pid);
-    // Kept previews of the records' texts (lib/record-previews.ts).
-    const { previews } = await recordPreviews(pid, records);
+    const { ownRows, ...relations } = await relatedForView(user, p);
+    // Each record carries the viewer's role; hidden ones are left out.
+    // `content` stays: saving a record document keeps the text there as
+    // well, and API callers (and the browser specs) read it. The app's
+    // records are slim, a delta or a window (lib/row-delta.ts).
+    // (Typed as the API's answer: the app's answer only goes out as JSON.)
+    const records = options.rows
+      ? ((await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden: hidden as Set<string> }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
+      : { rows: await presentRows(user, p, await rows(pid)) };
     return {
       page: p,
       images: await pageImages(pid),
@@ -849,17 +856,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       // Visible properties this person may not change.
       readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
       relationPairs: await relationPairs(pid),
-      // Each record carries the viewer's role; hidden ones are left out.
-      // `content` stays: saving a record document keeps the text there as
-      // well, and API callers (and the browser specs) read it.
-      rows: await mapAsync(await visibleRows(user, p, records), async (r) =>
-        // (`r` is a copy of its own already.)
-        Object.assign(r, {
-          preview: previews.get(r.id) ?? documentPreview(""),
-          ...(r.access !== "inherit" && await canManageRow(user, p, r)
-            ? { grants: await rowGrants(r.id) }
-            : {}),
-        })),
+      ...records,
       rowTemplates: await rowTemplates(pid),
       // Groups for record permissions.
       groups:

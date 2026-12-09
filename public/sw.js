@@ -164,13 +164,27 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       } catch {}
       return response;
     }
-    if (response.ok && response.type === "basic" && !(await signedOut(request, response))) await store(cacheName, key, response);
+    const rows = appRows(key);
+    if (response.ok && response.type === "basic" && !(await signedOut(request, response)) && (!rows || response.headers.get("X-Flowplan-Rows") === "all"))
+      await store(cacheName, rows ? rows.store : key, response);
     return response;
   } catch (error) {
-    const cached = anyCache ? await caches.match(key) : await (await caches.open(cacheName)).match(key);
-    if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
+    const rows = appRows(key);
+    for (const lookup of rows ? rows.fallbacks : [key]) {
+      const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
+      if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
+    }
     throw error;
   }
+}
+// The app's records of a database (lib/row-delta.ts, `?rows=…`): an
+// answer with every record (X-Flowplan-Rows: all) is kept as `?rows=slim`;
+// deltas and windows are not kept. Offline, the page's kept answer serves
+// – the full one of the offline copy first.
+function appRows(key) {
+  const [path, search = ""] = key.split("?");
+  if (!PAGE_EXACT.test(path) || !new URLSearchParams(search).has("rows")) return null;
+  return { store: `${path}?rows=slim`, fallbacks: [path, `${path}?rows=slim`] };
 }
 // draw.io's files (#454): those of one version never change – from the
 // cache first; its page and settings from the network first. Only

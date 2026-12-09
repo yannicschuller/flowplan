@@ -410,6 +410,7 @@ import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
+import { pageRequest, withPageRows } from "./page-rows";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
 // Calls (#952): the header's button and the call screen's place; the call
@@ -1371,10 +1372,12 @@ export default function WorkspaceApp({
       if (only.page === false || !currentId.current || screenRef.current !== "page" || dataRef.current?.page.id !== currentId.current) return;
       if (dataRef.current.draft?.local || dataRef.current.offlineNew) return;
       const pid = currentId.current;
-      const p = await apiIfChanged<PageData>(`/api/pages/${pid}`);
+      // A database's records: only what changed since the last answer
+      // (components/page-rows.ts).
+      const p = await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
       if (pid === currentId.current && version === navigationVersion.current && !navigationPending.current && count >= dataShown.current) {
         dataShown.current = count;
-        setData(p);
+        setData((before) => withPageRows(p, before));
       }
       return;
     }
@@ -1438,8 +1441,8 @@ export default function WorkspaceApp({
       // as a visit; later reloads of the same page do not.
       const first = dataRef.current?.page.id !== pid;
       const p = first
-        ? await api<PageData>(`/api/pages/${pid}`, undefined, { "X-Flowplan-Visit": "1" })
-        : await apiIfChanged<PageData>(`/api/pages/${pid}`);
+        ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
+        : await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
       if (
         pid === currentId.current &&
         version === navigationVersion.current &&
@@ -1447,7 +1450,7 @@ export default function WorkspaceApp({
         count >= dataShown.current
       ) {
         dataShown.current = count;
-        setData(p);
+        setData((before) => withPageRows(p, first ? null : before));
       }
     }
   }, []);
@@ -2221,9 +2224,14 @@ export default function WorkspaceApp({
       // Asked again: what the last answer said no longer counts.
       setMissingPage((missing) => (missing?.id === id ? null : missing));
       try {
-        const p = await api<PageData>(`/api/pages/${id}`, undefined, {
-          "X-Flowplan-Visit": "1",
-        });
+        // A kept copy shown meanwhile gets only what changed since it.
+        const kept = keptShown ? dataRef.current : null;
+        const p = withPageRows(
+          await api<PageData>(pageRequest(id, kept), undefined, {
+            "X-Flowplan-Visit": "1",
+          }),
+          kept,
+        );
         view.flush();
         if (
           version !== navigationVersion.current ||

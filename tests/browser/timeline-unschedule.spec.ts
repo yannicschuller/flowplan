@@ -135,7 +135,7 @@ test("the date dialog unschedules too (phones); readers cannot", async ({ page }
   if (info.project.name === "mobile") return;
 
   // A reader: no target while pressing a bar, no menu entry.
-  await page.route(`**/api/pages/${f.page.id}`, async (route) => {
+  await page.route((url: URL) => url.pathname === `/api/pages/${f.page.id}`, async (route) => {
     // Without the page's ETag: the app asks with If-None-Match for a page it
     // has kept (components/ui.tsx), and a 304 has no body to change.
     const headers = { ...route.request().headers() };

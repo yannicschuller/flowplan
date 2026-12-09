@@ -872,8 +872,19 @@ export type PageData = {
   html?: string;
   generation?: string;
   database?: Database;
-  /** Databases: the records you may see */
+  /** Databases: the records you may see. With `rows=slim` or `rows=window` slim (see the parameter `rows`); left out when `rowsDelta` is sent. */
   rows?: Row[];
+  /** Only with `rows`: the state of the records in this answer; pass it as `rowsSince` to get only what changed since. */
+  rowsCursor?: string;
+  /** Only with `rowsSince`, instead of `rows`: the records changed or added since the cursor (slim), and the IDs of those removed – deleted, moved away or no longer visible to you. */
+  rowsDelta?: {
+    changed: Record<string, unknown>[];
+    removed: string[];
+  };
+  /** Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see. */
+  rowsPaged?: {
+    total: number;
+  };
   /** Rows of related databases by page ID */
   related?: Record<string, Row[]>;
   files?: FileInfo[];
@@ -6465,8 +6476,8 @@ export class FlowplanClient {
   }
 
   /** A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId}) */
-  async getPage(pageId: string, options?: RequestOptions): Promise<PageData> {
-    return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, {}, options);
+  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string }, options?: RequestOptions): Promise<PageData> {
+    return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, { query }, options);
   }
 
   /** Where files dropped on a database go — The database's Files properties you may change (`fileFields`: `id`, `name`) and whether you may add one (`canAddFileField`: the right to change its properties, fewer than 80 properties). Used before POST /api/upload with `purpose=record` and by `page.toRecord` for a file page. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/file-fields) */

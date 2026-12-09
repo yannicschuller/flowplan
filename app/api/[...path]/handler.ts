@@ -4,7 +4,7 @@ import { e2eBuild } from "@/lib/e2e-build";
 import { e2eFailure, failForE2e } from "@/lib/e2e-failure";
 import { CSV_FORMULA } from "@/lib/cell-text";
 import { jsonTextWithTag, jsonWithTag } from "@/lib/etag";
-import { openDatabase } from "@/lib/page-open";
+import { openDatabase, rowsKind, type RowsKind } from "@/lib/page-open";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
@@ -96,7 +96,7 @@ import {
   hash,
   inviteToken,
 } from "@/lib/auth";
-import { bootstrap, pageData, command, rows, database } from "@/lib/api";
+import { bootstrap, pageData, command, rows, database, type PageRowsOptions } from "@/lib/api";
 import { idempotencyHook, withIdempotency } from "@/lib/idempotency";
 import {
   requirePage,
@@ -1059,10 +1059,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // (X-Flowplan-Prefetch, components/prefetch.ts) do not count as presence.
       const presence = req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
         visit = req.headers.get("x-flowplan-visit") === "1";
+      // The app's records of a database (lib/row-delta.ts): slim, only
+      // what changed since a cursor, or in windows above the threshold.
+      const rowsOptions = pageRowsOptions(url);
       // The refresh of an open page (no visit): 304 right away while
       // nothing its last answer was read from changed (lib/kept-answers.ts);
       // the person stays present on the page as with a full answer.
-      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}` : null;
+      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}\n${JSON.stringify(rowsOptions)}` : null;
       if (key) {
         const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
         if (unchanged) {
@@ -1072,11 +1075,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       }
       // Opening a database: built in a worker thread when one is free (lib/page-open.ts).
       if (visit && path.length === 2) {
-        const opened = await openDatabase(user, path[1], presence);
-        if (opened) return jsonTextWithTag(req, opened.body as Uint8Array<ArrayBuffer>, {}, opened.etag);
+        const opened = await openDatabase(user, path[1], presence, rowsOptions);
+        if (opened) return jsonTextWithTag(req, opened.body as Uint8Array<ArrayBuffer>, { headers: rowsHeader(opened.rows) }, opened.etag);
       }
-      const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence }), visit));
-      const response = jsonWithTag(req, tracked.value);
+      const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence, ...rowsOptions }), visit));
+      const response = jsonWithTag(req, tracked.value, { headers: rowsHeader(rowsKind(tracked.value)) });
       return key ? keepAnswer(key, tracked, response) : response;
     }
     if (path[0] === "settings") {
@@ -2690,4 +2693,18 @@ function streamGuard(sessionToken: string, check: () => unknown) {
       return false;
     }
   };
+}
+// `?rows=slim|window` and `rowsSince=<cursor>` of GET /api/pages/{id}
+// (lib/row-delta.ts); anything else is the API's full answer.
+function pageRowsOptions(url: URL): PageRowsOptions {
+  const rows = url.searchParams.get("rows");
+  if (rows !== "slim" && rows !== "window") return {};
+  const since = url.searchParams.get("rowsSince");
+  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}) };
+}
+// What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
+// a delta or none ("window") – the service worker keeps only "all" for
+// offline use (public/sw.js).
+function rowsHeader(kind: RowsKind | null): Record<string, string> {
+  return kind ? { "X-Flowplan-Rows": kind } : {};
 }

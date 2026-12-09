@@ -2929,7 +2929,9 @@ test("grouped tables and lists collapse independently, select visible rows and m
   ).toBe(false);
   // Read-only UI may collapse locally without submitting a schema mutation.
   const persisted = (await read()).database.views[0].groupSettings;
-  await page.route(`**/api/pages/${p.id}`, async (route) => {
+  // The page itself, also with the app's ?rows=… (components/page-rows.ts).
+  const pageAnswer = (url: URL) => url.pathname === `/api/pages/${p.id}`;
+  await page.route(pageAnswer, async (route) => {
     const response = await route.fetch();
     const data = await response.json();
     await route.fulfill({ response, json: { ...data, role: "viewer" } });
@@ -2954,7 +2956,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await expect(open.locator(".title-cell")).toHaveCount(0);
   expect((await read()).database.views[0].groupSettings).toEqual(persisted);
   expect(mutations).toEqual([]);
-  await page.unroute(`**/api/pages/${p.id}`);
+  await page.unroute(pageAnswer);
   await command({ action: "page.delete", pageId: p.id });
 });
 
