@@ -83,6 +83,12 @@
       "en": "Large databases: filtering, sorting and grouping many records is about three times faster (70,000 records: about 0.15 instead of 0.5 seconds), and opening a database reads its records in order straight from an index.",
       "fr": "Grandes bases de données : filtrer, trier et grouper de nombreux enregistrements est environ trois fois plus rapide (70 000 enregistrements : environ 0,15 au lieu de 0,5 seconde), et à l’ouverture les enregistrements sont lus dans l’ordre directement depuis un index.",
       "zh": "大型数据库：对大量记录进行筛选、排序和分组的速度提升约三倍（70,000 条记录：约 0.15 秒，而非 0.5 秒）；打开数据库时，记录直接按顺序从索引读取。"
+    },
+    {
+      "de": "Große Datenbanken: Ab 10.000 Einträgen laden Tabellen und Listen nur die Einträge, zu denen du scrollst – Anzahl, Spaltenberechnungen, „Alle auswählen“ und CSV-Export gelten weiter für alle. Ändert jemand etwas, holen offene Tabs nur die geänderten Einträge statt aller.",
+      "en": "Large databases: from 10,000 records, tables and lists load only the records you scroll to – the count, column calculations, “Select all” and the CSV export still cover all of them. When someone changes something, open tabs fetch just the changed records instead of all.",
+      "fr": "Grandes bases de données : à partir de 10 000 enregistrements, tableaux et listes ne chargent que ceux vers lesquels vous défilez – le nombre, les calculs de colonne, « Tout sélectionner » et l’export CSV portent toujours sur tous. Les onglets ouverts ne récupèrent ensuite que les modifications.",
+      "zh": "大型数据库：超过 10,000 条记录时，表格和列表只加载你滚动到的记录——计数、列计算、“全选”和 CSV 导出仍涵盖全部记录。有人修改后，已打开的标签页只获取改动的记录，而不是全部。"
     }
   ],
   "fixes": [
