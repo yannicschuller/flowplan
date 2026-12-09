@@ -20,7 +20,27 @@ export function offlineKind(
   if (request.offlineHeader === "1") return null;
   if (request.navigate) return url.pathname === "/" ? "data" : null;
   const path = url.pathname;
+  // Windows of a large database and its CSV export (lib/row-window.ts):
+  // never kept – each window and query would be an entry of its own.
+  if (/^\/api\/pages\/[^/]+\/rows$/.test(path)) return null;
   if (path.startsWith("/_next/static/") || path.startsWith("/icons/") || path === "/fonts.css" || path.startsWith("/fonts/")) return "static";
   if (path === "/api/bootstrap" || path.startsWith("/api/pages/") || path.startsWith("/api/files/")) return "data";
   return null;
+}
+
+// The app asks for pages with `?rows=…` (lib/row-delta.ts, components/
+// page-rows.ts). Where such an answer is kept and looked up (mirrored by
+// appRows in public/sw.js): a page that is no database answers as without
+// it (no X-Flowplan-Rows) and is kept under its plain address; a database's
+// answer with every record ("all") as `?rows=slim`; deltas and windows not
+// at all. Offline, the plain address (the offline copy's full answer)
+// comes first. null: not such a request – kept and looked up by its key.
+const PAGE_EXACT = /^\/api\/pages\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function appRowsKeys(key: string): { keep: (rowsHeader: string | null) => string | null; lookups: string[] } | null {
+  const [path, search = ""] = key.split("?");
+  if (!PAGE_EXACT.test(path) || !new URLSearchParams(search).has("rows")) return null;
+  return {
+    keep: (rowsHeader) => (!rowsHeader ? path : rowsHeader === "all" ? `${path}?rows=slim` : null),
+    lookups: [path, `${path}?rows=slim`],
+  };
 }

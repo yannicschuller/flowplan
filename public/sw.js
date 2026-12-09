@@ -168,26 +168,31 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       return response;
     }
     const rows = appRows(key);
-    if (response.ok && response.type === "basic" && !(await signedOut(request, response)) && (!rows || response.headers.get("X-Flowplan-Rows") === "all"))
-      await store(cacheName, rows ? rows.store : key, response);
+    const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
+    if (response.ok && response.type === "basic" && keptAs && !(await signedOut(request, response))) await store(cacheName, keptAs, response);
     return response;
   } catch (error) {
     const rows = appRows(key);
-    for (const lookup of rows ? rows.fallbacks : [key]) {
+    for (const lookup of rows ? rows.lookups : [key]) {
       const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
       if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
     }
     throw error;
   }
 }
-// The app's records of a database (lib/row-delta.ts, `?rows=…`): an
-// answer with every record (X-Flowplan-Rows: all) is kept as `?rows=slim`;
-// deltas and windows are not kept. Offline, the page's kept answer serves
-// – the full one of the offline copy first.
+// The app asks for pages with `?rows=…` (lib/row-delta.ts): a page that is
+// no database answers as without it (no X-Flowplan-Rows) and is kept under
+// its plain address; a database's answer with every record (X-Flowplan-Rows:
+// all) is kept as `?rows=slim`; deltas and windows are not kept. Offline,
+// the page's kept answer serves – the full one of the offline copy first.
+// Mirrors appRowsKeys in lib/offline-kind.ts (tests/offline-app.test.ts).
 function appRows(key) {
   const [path, search = ""] = key.split("?");
   if (!PAGE_EXACT.test(path) || !new URLSearchParams(search).has("rows")) return null;
-  return { store: `${path}?rows=slim`, fallbacks: [path, `${path}?rows=slim`] };
+  return {
+    keep: (rowsHeader) => (!rowsHeader ? path : rowsHeader === "all" ? `${path}?rows=slim` : null),
+    lookups: [path, `${path}?rows=slim`],
+  };
 }
 // draw.io's files (#454): those of one version never change – from the
 // cache first; its page and settings from the network first. Only

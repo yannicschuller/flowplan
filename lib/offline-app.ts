@@ -10,7 +10,7 @@
 //   shown from it.
 // The app's own files of a stored page load through the app's bridge
 // (src/offline/loader.ts in flowplan-app), before any of this runs.
-import { offlineKind } from "./offline-kind";
+import { appRowsKeys, offlineKind } from "./offline-kind";
 import {
   DATA_CACHE,
   OFFLINE_CHANGED,
@@ -65,19 +65,29 @@ export function appOfflineFetch(
     if (!kind || !(await on())) return original(input, init);
     const url = new URL(request.url);
     const key = url.pathname + url.search;
+    // A page asked for with the app's records (lib/offline-kind.ts appRowsKeys).
+    const rows = appRowsKeys(key);
+    const stored = async () => {
+      for (const lookupKey of rows ? rows.lookups : [key]) {
+        const hit = await lookup(kind, lookupKey).catch(() => undefined);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
     if (bridge.unreachable) {
-      const stored = await lookup(kind, key).catch(() => undefined);
-      if (stored) return stored;
+      const hit = await stored();
+      if (hit) return hit;
     }
     try {
       const response = await original(input, init);
-      if (kind === "data" && response.ok && response.status === 200) void keep(key, response.clone());
+      const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
+      if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
       return response;
     } catch (error) {
       // Only a failed network, not a cancelled request.
       if (!(error instanceof TypeError)) throw error;
-      const stored = await lookup(kind, key).catch(() => undefined);
-      if (stored) return stored;
+      const hit = await stored();
+      if (hit) return hit;
       throw error;
     }
   };
