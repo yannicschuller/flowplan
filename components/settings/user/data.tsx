@@ -1,8 +1,7 @@
 "use client";
 // Settings → Arbeitsbereich → Import & Export, in four groups:
-// Import (a target space for all imports; files, Notion (Markdown or HTML)/AppFlowy ZIPs,
-// Jira/Trello, AFFiNE/Confluence/Evernote/Google Docs/Obsidian with a
-// preview),
+// Import (the import assistant, components/import-wizard.tsx, for every
+// source; the Slack export with its own flow; a marketplace template),
 // Export (the workspace as ZIP or JSON, a space as Markdown, PDF or EPUB),
 // Sicherungen (restoring a Flowplan archive; the instance's backups live in
 // the administration) and Papierkorb & Aufbewahrung.
@@ -10,17 +9,20 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../../i18n";
-import { api, download, downloadBlob, needsConnection } from "../../ui";
-import { showToast } from "../../toast";
-import { Select } from "../../select";
+import { api, download, downloadBlob } from "../../ui";
 import { SpaceExportDialog } from "../../space-export";
-import { ImportSources } from "../../import-sources";
-import { importErrorText, importLimitLine, importLimitOf, importTooLargeText, importZipFile, type ImportProgress } from "../../import-client";
-import { useImportState } from "../../import-state";
-import { CONTROL, SettingGroup, SettingRow } from "../../settings-ui";
+import dynamic from "next/dynamic";
+import { settingsHash } from "@/lib/settings-sections";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
+import { importLimitLine, importLimitOf } from "../../import-client";
+import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
 import { SlackImportRow } from "./slack-import";
+import { ImportWizard } from "../../import-wizard";
+
+const StudyAnkiImport = dynamic(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport })), { ssr: false });
 
 // `link`: a page to open next to the text (the import report).
 type Result = { tone: "ok" | "error"; text: string; link?: { href: string; label: string } } | null;
@@ -67,19 +69,18 @@ function Stack({ children }: { children: ReactNode }) {
 
 export default function DataSection() {
   const t = useT();
-  const { boot, mutate, onError, onRefresh } = useUserSettings();
+  const { boot, mutate, onRefresh, owner } = useUserSettings();
   const canWrite = boot.workspace.role !== "viewer";
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [spaceExport, setSpaceExport] = useState(false);
-  const [trackerBusy, setTrackerBusy] = useState(false);
-  // The ZIP import's progress and outcome outlive the section (#855,
-  // components/import-state.ts): it runs on while another one is open.
-  const [zipProgress, setZipProgress] = useImportState<ImportProgress | null>(`zip:${boot.workspace.id}:progress`, null);
-  const [zipResult, setZipResult] = useImportState<Result>(`zip:${boot.workspace.id}:result`, null);
-  const zipBusy = !!zipProgress;
   const importLimit = importLimitOf(boot.myLimits);
-  const [importSpace, setImportSpace] = useState("");
+  const chatOn = moduleShownIn(useHiddenModules(), "chat");
+  // The import assistant and the Anki import it hands over to.
+  const [wizard, setWizard] = useState(false);
+  const [anki, setAnki] = useState<{ file: File | null; spaceId: string } | null>(null);
+  // Imports go to plain spaces (not end-to-end encrypted).
+  const importSpaces = boot.spaces.filter((s) => !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
   const [results, setResults] = useState<Record<string, Result>>({});
   // Link rules, faces or a theme of a restored archive that did not pass
   // the settings' checks (lib/archive.ts omittedSettings).
@@ -89,7 +90,6 @@ export default function DataSection() {
     return ` ${n === 1 ? t("Eine ungültige Einstellung des Arbeitsbereichs (Link-Regel, Schrift oder Aussehen) wurde nicht übernommen.", "One invalid workspace setting (link rule, font or appearance) was not taken over.") : t(`${n} ungültige Einstellungen des Arbeitsbereichs (Link-Regeln, Schriften oder Aussehen) wurden nicht übernommen.`, `${n} invalid workspace settings (link rules, fonts or appearance) were not taken over.`)}`;
   };
   const report = (key: string, result: Result) => setResults((all) => ({ ...all, [key]: result }));
-  const target = importSpace || boot.spaces[0]?.id || "";
   const fail = (key: string) => (e: unknown) => report(key, { tone: "error", text: (e as Error).message });
   return (
     <>
@@ -98,149 +98,19 @@ export default function DataSection() {
         title={t("Import", "Import||section")}
         description={canWrite ? t("Inhalte aus Dateien und anderen Werkzeugen übernehmen.", "Bring in content from files and other tools.") : t("Importieren dürfen nur Mitglieder mit Bearbeitungsrechten.", "Only members who may edit can import.")}
       >
-        <SettingRow label={t("Zielbereich", "Target space")} id="import-space" description={t("Wohin importierte Seiten und Datenbanken kommen.", "Where imported pages and databases go.")}>
-          <Select id="import-space" className={CONTROL.md} aria-label={t("Zielbereich für den Import", "Target space for the import")} value={target} onChange={(e) => setImportSpace(e.target.value)}>
-            {boot.spaces.map((space) => (
-              <option key={space.id} value={space.id}>
-                {space.name}
-              </option>
-            ))}
-          </Select>
-        </SettingRow>
         <SettingRow
-          label={t("Notion, AppFlowy oder Markdown-Export (ZIP)", "Notion, AppFlowy or Markdown export (ZIP)")}
+          anchor="import-tools"
+          label={t("Importieren", "Import")}
           description={`${t(
-            "Markdown wird zu Seiten, CSV zu Datenbanken, Excalidraw- und draw.io-Zeichnungen zu Whiteboards, Ordner zu Unterseiten. Bilder und Dateien, auf die Markdown verweist, werden hochgeladen; Datensatzseiten aus Notion werden den Einträgen zugeordnet. Notions HTML-Export (Exportieren → HTML) behält auch Toggles, Callouts und Farben sowie die Eigenschaftstypen; Verknüpfungen zwischen Datenbanken des Exports bleiben erhalten, Formeln und Rollups kommen als Werte. Was nicht übernommen werden kann, listet ein Importbericht. So groß wie die größte Datei beim Hochladen (100 bis 1024 MB), 10.000 Seiten (vom Betreiber einstellbar) und 5.000 Einträge je Tabelle.",
-            "Markdown becomes pages, CSV databases, Excalidraw and draw.io drawings whiteboards, folders sub-pages. Images and files referenced in Markdown are uploaded; Notion record pages are matched to their records. Notion's HTML export (Export → HTML) also keeps toggles, callouts and colours as well as the property types; relations between databases of the export are kept, formulas and rollups come as values. What cannot be carried over is listed in an import report. As large as the largest upload (100 to 1024 MB), 10,000 pages (adjustable by the operator) and 5,000 records per table.",
+            "Notion, Obsidian, AFFiNE, Confluence, Evernote, Google Docs, Word, GoodNotes, PDF, Markdown, CSV und Excel, Jira und Trello, Anki, BookStack und mehr: Ein Assistent führt dich durch Quelle, Datei oder Verbindung, Vorschau, Ziel und Optionen. Zieh eine Datei hinein – Flowplan erkennt, woher sie kommt.",
+            "Notion, Obsidian, AFFiNE, Confluence, Evernote, Google Docs, Word, GoodNotes, PDF, Markdown, CSV and Excel, Jira and Trello, Anki, BookStack and more: an assistant takes you through source, file or connection, preview, target and options. Drop a file into it – Flowplan recognises where it comes from.",
           )} ${importLimitLine(t, importLimit)}`.trim()}
         >
-          <Stack>
-            <FileButton
-              label={t("ZIP auswählen", "Choose ZIP")}
-              busyLabel={t("Import läuft …", "Importing …")}
-              busy={zipBusy}
-              disabled={!canWrite}
-              accept=".zip,application/zip"
-              inputLabel={t("Export-ZIP importieren", "Import export ZIP")}
-              onFiles={async ([file], input) => {
-                input.value = "";
-                if (needsConnection()) return;
-                // Too large: said at once, not after uploading it all (#855).
-                const tooLarge = importTooLargeText(t, file, importLimit);
-                if (tooLarge) return setZipResult({ tone: "error", text: tooLarge });
-                setZipResult(null);
-                setZipProgress({ phase: "upload", share: 0 });
-                try {
-                  const result = await importZipFile({ workspaceId: boot.workspace.id, spaceId: target, file }, setZipProgress);
-                  setZipResult({
-                    tone: "ok",
-                    text: t(`${result.pages} Seiten, ${result.rows} Einträge und ${result.files} Dateien importiert.`, `${result.pages} pages, ${result.rows} records and ${result.files} files imported.`),
-                    // What was not carried over: the import report (lib/importers/report.ts).
-                    ...(result.report
-                      ? { link: { href: `#page=${result.report.pageId}`, label: t(`${result.report.total} Hinweise im Importbericht`, `${result.report.total} notes in the import report`) } }
-                      : {}),
-                  });
-                  await onRefresh();
-                } catch (e) {
-                  setZipResult({ tone: "error", text: importErrorText(t, e, importLimit) });
-                } finally {
-                  setZipProgress(null);
-                }
-              }}
-            />
-            {zipProgress && (
-              <div className="import-sources-progress" role="status">
-                <progress max={1} value={zipProgress.share ?? undefined} />
-                <span>
-                  {zipProgress.phase === "upload"
-                    ? t(`Hochladen … ${Math.round((zipProgress.share || 0) * 100)} %`, `Uploading … ${Math.round((zipProgress.share || 0) * 100)} %`)
-                    : t("Wird verarbeitet …", "Processing …")}
-                </span>
-              </div>
-            )}
-            <Outcome result={zipResult} />
-          </Stack>
+          <button type="button" className="button primary" disabled={!canWrite} onClick={() => setWizard(true)}>
+            <UploadSimple aria-hidden /> {t("Importieren …", "Import …")}
+          </button>
         </SettingRow>
         <SlackImportRow />
-        <ImportSources workspaceId={boot.workspace.id} spaces={boot.spaces} spaceId={target} canWrite={canWrite} onRefresh={onRefresh} onError={onError} importLimit={importLimit} />
-        <SettingRow
-          label={t("Jira oder Trello", "Jira or Trello")}
-          description={t(
-            "Jira: Vorgänge als CSV exportieren (alle Felder). Trello: Board-Menü → Drucken, exportieren und teilen → Als JSON exportieren. Daraus wird eine neue Datenbank mit Status, Priorität, Zuständigen, Labels, Story Points und Unteraufgaben; Beschreibungen werden zum Inhalt, Kommentare zu Kommentaren, Anhänge zu Links.",
-            "Jira: export issues as CSV (all fields). Trello: board menu → Print, export and share → Export as JSON. This becomes a new database with status, priority, assignees, labels, story points and subtasks; descriptions become the content, comments comments, attachments links.",
-          )}
-        >
-          <Stack>
-            <FileButton
-              label={t("CSV oder JSON auswählen", "Choose CSV or JSON")}
-              busyLabel={t("Import läuft …", "Importing …")}
-              busy={trackerBusy}
-              disabled={!canWrite}
-              accept=".csv,.json,text/csv,application/json"
-              inputLabel={t("Jira- oder Trello-Export importieren", "Import Jira or Trello export")}
-              onFiles={async ([file], input) => {
-                input.value = "";
-                if (needsConnection()) return;
-                setTrackerBusy(true);
-                report("tracker", null);
-                try {
-                  const body = new FormData();
-                  body.set("workspaceId", boot.workspace.id);
-                  body.set("spaceId", target);
-                  body.set("file", file);
-                  const response = await fetch("/api/import/tracker", { method: "POST", body });
-                  const result = await response.json();
-                  if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
-                  await onRefresh();
-                  // The new database opens: the note goes with it.
-                  showToast({ text: t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`) });
-                  location.hash = `#page=${result.pageId}`;
-                } catch (e) {
-                  fail("tracker")(e);
-                } finally {
-                  setTrackerBusy(false);
-                }
-              }}
-            />
-            <Outcome result={results.tracker} />
-          </Stack>
-        </SettingRow>
-        <SettingRow label={t("Markdown-, Text- oder HTML-Dateien", "Markdown, text or HTML files")} description={t("Jede Datei wird eine neue Seite im Zielbereich, höchstens 2 MB je Datei.", "Every file becomes a new page in the target space, at most 2 MB per file.")}>
-          <Stack>
-            <FileButton
-              label={t("Dateien auswählen", "Choose files")}
-              disabled={!canWrite}
-              accept=".md,.txt,.html"
-              multiple
-              onFiles={async (files, input) => {
-                input.value = "";
-                let done = 0;
-                const errors: string[] = [];
-                for (const file of files) {
-                  if (file.size > 2_000_000) {
-                    errors.push(t(`${file.name}: Datei zu groß (max. 2 MB)`, `${file.name}: file too large (max. 2 MB)`));
-                    continue;
-                  }
-                  try {
-                    await mutate({
-                      action: "page.import",
-                      workspaceId: boot.workspace.id,
-                      spaceId: target,
-                      title: file.name.replace(/\.[^.]+$/, ""),
-                      content: await file.text(),
-                      format: file.name.endsWith(".html") ? "html" : file.name.endsWith(".md") ? "markdown" : "text",
-                    });
-                    done++;
-                  } catch (err) {
-                    errors.push(`${file.name}: ${(err as Error).message}`);
-                  }
-                }
-                report("files", errors.length ? { tone: "error", text: [done ? t(`${done} Seiten angelegt.`, `${done} pages created.`) : "", ...errors].filter(Boolean).join(" ") } : { tone: "ok", text: done === 1 ? t("1 Seite angelegt.", "1 page created.") : t(`${done} Seiten angelegt.`, `${done} pages created.`) });
-              }}
-            />
-            <Outcome result={results.files} />
-          </Stack>
-        </SettingRow>
         {boot.instance?.marketplace && !boot.workspace.guest && (
           <SettingRow
             anchor="marketplace-file"
@@ -256,6 +126,41 @@ export default function DataSection() {
           </SettingRow>
         )}
       </SettingGroup>
+
+      {wizard && (
+        <ImportWizard
+          workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
+          spaces={importSpaces}
+          pages={boot.pages}
+          canWrite={canWrite}
+          importLimit={importLimit}
+          slack={owner && chatOn}
+          mutate={mutate}
+          onRefresh={onRefresh}
+          onClose={() => setWizard(false)}
+          onAnki={(file, spaceId) => {
+            setWizard(false);
+            setAnki({ file, spaceId });
+          }}
+          onSlack={() => {
+            setWizard(false);
+            location.hash = settingsHash({ area: "settings", section: "data", anchor: "slack" });
+          }}
+        />
+      )}
+      {anki && (
+        <StudyAnkiImport
+          open
+          initialFile={anki.file}
+          spaceId={anki.spaceId}
+          workspaceId={boot.workspace.id}
+          spaces={importSpaces}
+          onClose={() => {
+            setAnki(null);
+            void onRefresh();
+          }}
+        />
+      )}
 
       <SettingGroup id="export" title={t("Export", "Export||section")} description={t("Eine Kopie von allem, was du lesen darfst – zum Archivieren oder für einen Umzug.", "A copy of everything you may read – to archive or to move.")}>
         <SettingRow

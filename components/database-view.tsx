@@ -19,6 +19,7 @@ import { isEmptyValue } from "@/lib/empty-value";
 import { RecordPropertyValue } from "./record-property-value";
 import { LinkCellDisplay, LinkValue } from "./link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/lib/database-csv";
+import { takeDatabaseImport } from "./pending-database-import";
 import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
 import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboard";
 import { suggestedPrefix } from "@/lib/ticket-ids";
@@ -1005,6 +1006,39 @@ function DatabaseViewBody({
     lastMovedId = useRef<string | null>(null);
   const [orderStatus, setOrderStatus] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
+  // A CSV for the import (the Import button, or a file the import
+  // assistant handed over with a new database, components/pending-
+  // database-import.ts): read here, mapped and imported in batches.
+  async function readCsvImport(f: File) {
+    // Up to IMPORT_MAX_ROWS records (lib/import-batches.ts): they go
+    // to the server in batches.
+    const mb = Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024);
+    if (f.size > IMPORT_MAX_FILE_BYTES) {
+      onError(t(`Die CSV-Datei ist zu groß (höchstens ${mb} MB).`, `The CSV file is too large (at most ${mb} MB).`));
+      return;
+    }
+    const result = parseCsvFile(await f.text());
+    if (result.unreadable) {
+      onError(t("CSV konnte nicht gelesen werden.", "The CSV could not be read."));
+      return;
+    }
+    if (result.rows.length > IMPORT_MAX_ROWS) {
+      const [rows, max] = [result.rows.length.toLocaleString(LOCALE_TAG), IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG)];
+      onError(
+        t(
+          `Die CSV-Datei hat ${rows} Datensätze; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
+          `The CSV file has ${rows} records; one import takes at most ${max}. Split the file.`,
+        ),
+      );
+      return;
+    }
+    setImporting(result);
+  }
+  useEffect(() => {
+    const handed = takeDatabaseImport(page.id);
+    if (handed) void readCsvImport(handed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.id]);
   // The database as it is now, for "Undo" after it changed (#242).
   const databaseRef = useRef(data.database);
   databaseRef.current = data.database;
@@ -6162,29 +6196,7 @@ function DatabaseViewBody({
             return;
           }
           e.target.value = "";
-          // Up to IMPORT_MAX_ROWS records (lib/import-batches.ts): they go
-          // to the server in batches.
-          const mb = Math.round(IMPORT_MAX_FILE_BYTES / 1024 / 1024);
-          if (f.size > IMPORT_MAX_FILE_BYTES) {
-            onError(t(`Die CSV-Datei ist zu groß (höchstens ${mb} MB).`, `The CSV file is too large (at most ${mb} MB).`));
-            return;
-          }
-          const result = parseCsvFile(await f.text());
-          if (result.unreadable) {
-            onError(t("CSV konnte nicht gelesen werden.", "The CSV could not be read."));
-            return;
-          }
-          if (result.rows.length > IMPORT_MAX_ROWS) {
-            const [rows, max] = [result.rows.length.toLocaleString(LOCALE_TAG), IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG)];
-            onError(
-              t(
-                `Die CSV-Datei hat ${rows} Datensätze; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
-                `The CSV file has ${rows} records; one import takes at most ${max}. Split the file.`,
-              ),
-            );
-            return;
-          }
-          setImporting(result);
+          await readCsvImport(f);
         }}
       />
       {sheetFile && (

@@ -68,6 +68,7 @@ export function StudyAnkiImport({
   spaces,
   spaceId,
   onOpenPage,
+  initialFile,
 }: {
   open: boolean;
   onClose: () => void;
@@ -76,6 +77,9 @@ export function StudyAnkiImport({
   // A fixed target space (the import settings choose it themselves).
   spaceId?: string;
   onOpenPage?: (pageId: string) => void;
+  // A package chosen already (the import assistant, components/import-
+  // wizard.tsx): checked right away.
+  initialFile?: File | null;
 }) {
   const t = useT();
   const ids = useId();
@@ -103,6 +107,7 @@ export function StudyAnkiImport({
     setError("");
     setDone(null);
     setSpace(spaceId || spaces[0]?.id || "");
+    if (initialFile) void check(initialFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const close = () => {

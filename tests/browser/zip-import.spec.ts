@@ -13,7 +13,7 @@ function writeZip(entries: Map<string, Buffer>) {
   });
 }
 
-test("settings import a Notion-style Markdown/CSV ZIP into a chosen area", async ({
+test("the import assistant imports a Notion-style Markdown/CSV ZIP", async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -35,14 +35,18 @@ test("settings import a Notion-style Markdown/CSV ZIP into a chosen area", async
     ]),
   );
   await page.goto("/#settings/data");
-  await page.getByLabel("Export-ZIP importieren").setInputFiles({
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard.getByLabel("Datei für den Import").setInputFiles({
     name: "notion.zip",
     mimeType: "application/zip",
     buffer: archive,
   });
-  await expect(
-    page.getByRole("status").filter({ hasText: "importiert" }),
-  ).toContainText("2 Seiten, 2 Einträge");
+  // Recognised as Notion's export: straight to "Was & wohin".
+  await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText("Ein Export aus Notion");
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  await expect(wizard).toContainText("2 Seiten, 2 Einträge", { timeout: 30_000 });
+  await wizard.getByRole("button", { name: "Fertig" }).click();
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const pages = boot.pages.filter((p: { title: string }) =>
     p.title.includes(tag),

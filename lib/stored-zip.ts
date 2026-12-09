@@ -1,5 +1,5 @@
 // A ZIP without compression, written in the browser: several PDFs chosen at
-// once for the GoodNotes import (components/import-sources.tsx) go to the
+// once for the GoodNotes import (components/import-wizard.tsx) go to the
 // server as one archive, which lib/archive.ts readZip reads with its usual
 // limits. Names are UTF-8 (flag bit 11); a name chosen twice gets " (2)".
 // A folder dropped as a package (a Pages document, lib/package-zip.ts,

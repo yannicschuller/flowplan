@@ -93,12 +93,16 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   await expect(page.locator(".toast-error")).toHaveCount(0);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^${origin.replace(/[.]/g, "\\.")}/\\?invite=.+`));
 
-  // A Trello import: the new database opens and the confirmation goes with it.
+  // A Trello import (the import assistant): its result, then the new database opens.
   const name = `Trello ${info.project.name} ${Date.now()}`;
   const board = { name, lists: [{ id: "l1", name: "Ideen" }], cards: [{ id: "c1", name: "Erste Karte", idList: "l1", labels: [] }] };
   await page.goto("/#settings/data");
-  await page.getByLabel("Jira- oder Trello-Export importieren").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
-  await expect(confirmation(/1 Einträge und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  await expect(wizard.getByText(/1 Einträge und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
+  await wizard.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.locator(".toast-error")).toHaveCount(0);
   await expect(page.getByText("Erste Karte").first()).toBeVisible();
   expect(errors).toEqual([]);

@@ -83,14 +83,16 @@ test("the Microsoft Word import turns a Pages file into a page", async ({ page }
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const title = `Sitzung ${info.project.name} ${Date.now()}`;
   await page.goto("/#settings/data");
-  await page
+  await page.getByRole("button", { name: "Importieren …" }).click();
+  const wizard = page.getByRole("dialog", { name: "Importieren" });
+  await wizard
     .getByLabel("Datei für den Import")
     .setInputFiles({ name: `${title}.pages`, mimeType: "application/octet-stream", buffer: await pagesFile(LETTER, { pictures: { "skizze.png": PNG } }) });
-  const preview = page.getByRole("region", { name: "Vorschau des Imports" });
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  await preview.scrollIntoViewIfNeeded();
+  const preview = wizard.getByRole("region", { name: "Vorschau des Imports" });
+  await expect(preview).toContainText("Microsoft Word", { timeout: 30_000 });
   await page.screenshot({ path: `test-results/799-pages-import-${info.project.name}.png` });
-  await preview.getByRole("button", { name: "Importieren", exact: true }).click();
+  await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
+  await wizard.getByRole("button", { name: "Öffnen" }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/#page=/, { timeout: 30_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const imported = boot.pages.find((p: { title: string }) => p.title === title) as { id: string };

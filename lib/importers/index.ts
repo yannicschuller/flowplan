@@ -125,7 +125,9 @@ export async function parseImport(name: string, input: Buffer | { path: string }
       // recognised again in memory.
       const source =
         chosen && chosen !== "auto" ? chosen : detectSource(name, head, new Map([...disk].map(([n, d]) => [n, Buffer.isBuffer(d) ? d : Buffer.alloc(0)])));
-      if (source === "obsidian") return parseObsidian(disk, importTitle(name));
+      // The options as for a vault in memory (an upload on disk is the
+      // usual case: the import assistant sends the raw body).
+      if (source === "obsidian") return parseObsidian(disk, importTitle(name), { dailyNotes: affine.dailyNotes, templates: affine.templates, embeds: affine.embeds });
       if (source === "confluence") return parseConfluence(disk);
     }
     if (statSync(input.path).size > MEMORY_IMPORT_LIMIT)

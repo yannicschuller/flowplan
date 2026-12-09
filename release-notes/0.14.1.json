@@ -32,6 +32,12 @@
       "en": "Plan a meeting and Connect a calendar now go step by step: a title or an iCal link is still enough – or choose the time or a poll, invitees, agenda and reminder; for a calendar the account, a connection test, the calendar and the view, with a preview.",
       "fr": "Planifier une réunion et Connecter un calendrier se font désormais étape par étape : un titre ou un lien iCal suffit toujours – ou choisissez horaire ou sondage, invités, ordre du jour et rappel ; pour un calendrier compte, test de connexion, calendrier et vue, avec aperçu.",
       "zh": "安排会议和连接日历现在可逐步完成：只填标题或 iCal 链接依然可以——也可以选择时间或投票、受邀者、议程和提醒；连接日历时选择帐户、测试连接、日历和视图，并附带预览。"
+    },
+    {
+      "de": "Importieren als Assistent: Datei hineinziehen – Flowplan erkennt Notion, Obsidian, Markdown, CSV, Excel, PDF, Word, Jira, Trello und mehr und zeigt gleich, was kommt. Oder Schritt für Schritt: Quelle, Datei oder Verbindung (Notion, BookStack), Vorschau mit Hinweisen, Ziel, Optionen und Fortschritt.",
+      "en": "Import as an assistant: drop a file – Flowplan recognises Notion, Obsidian, Markdown, CSV, Excel, PDF, Word, Jira, Trello and more and shows right away what comes in. Or step by step: source, file or connection (Notion, BookStack), preview with notes, target, options and progress.",
+      "fr": "L’import devient un assistant : déposez un fichier – Flowplan reconnaît Notion, Obsidian, Markdown, CSV, Excel, PDF, Word, Jira, Trello et plus, et montre aussitôt ce qui arrive. Ou pas à pas : source, fichier ou connexion (Notion, BookStack), aperçu avec remarques, cible, options et progression.",
+      "zh": "导入变成向导：拖入文件——Flowplan 会识别 Notion、Obsidian、Markdown、CSV、Excel、PDF、Word、Jira、Trello 等，并立即显示将导入的内容。也可以逐步进行：来源、文件或连接（Notion、BookStack）、带提示的预览、目标、选项和进度。"
     }
   ],
   "improvements": [
