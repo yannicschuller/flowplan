@@ -20,6 +20,12 @@
       "en": "Create workspace: a name is still enough – or set it up step by step. The purpose (team, project, knowledge base, personal, empty) fills in features, spaces and look; plus invitations, icon and colour, with a preview of the sidebar.",
       "fr": "Créer un espace de travail : un nom suffit toujours – ou configurez-le étape par étape. L’objectif (équipe, projet, base de connaissances, personnel, vide) préremplit fonctions, espaces et apparence ; plus invitations, icône et couleur, avec un aperçu de la barre latérale.",
       "zh": "创建工作区：只填名称依然可以——也可以逐步设置。选择用途（团队、项目、知识库、个人、空白）会预先填好功能、空间和外观；还可设置邀请、图标和颜色，并预览侧边栏。"
+    },
+    {
+      "de": "Meeting planen und Kalender verbinden gehen jetzt Schritt für Schritt: ein Titel oder ein iCal-Link genügt weiterhin – oder du wählst Zeit bzw. Abstimmung, Eingeladene, Agenda und Erinnerung, beim Kalender Konto, Verbindungstest, Kalender und Ansicht, mit Vorschau.",
+      "en": "Plan a meeting and Connect a calendar now go step by step: a title or an iCal link is still enough – or choose the time or a poll, invitees, agenda and reminder; for a calendar the account, a connection test, the calendar and the view, with a preview.",
+      "fr": "Planifier une réunion et Connecter un calendrier se font désormais étape par étape : un titre ou un lien iCal suffit toujours – ou choisissez horaire ou sondage, invités, ordre du jour et rappel ; pour un calendrier compte, test de connexion, calendrier et vue, avec aperçu.",
+      "zh": "安排会议和连接日历现在可逐步完成：只填标题或 iCal 链接依然可以——也可以选择时间或投票、受邀者、议程和提醒；连接日历时选择帐户、测试连接、日历和视图，并附带预览。"
     }
   ],
   "improvements": [

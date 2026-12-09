@@ -1,0 +1,198 @@
+import { test, expect, type Browser, type Locator } from "@playwright/test";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { CalDavMock } from "../caldav-server-mock";
+
+// "Kalender verbinden" as steps (components/calendar-wizard.tsx):
+//   - the quick path: an iCal link pasted on the first step and "Verbinden"
+//     – tested first; a link the server may not load is refused in words
+//     and nothing is saved (the test server reaches no public calendar, so
+//     a working link is checked by tests/scheduling-wizards.test.ts);
+//   - the whole way with CalDAV against the local mock: access with a
+//     wrong and a right app password (the password field stays a password
+//     field and never reaches an address), the calendar, the database
+//     view, the summary – the record lands in the CalDAV calendar;
+//   - a CalDAV account connected in the wizard and then cancelled is
+//     disconnected again.
+// Demo accounts connect no calendars: a real account with a session.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function account(browser: Browser, phone: boolean) {
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `calwiz:${uid}`, "Kalender Assistent", `${uid}@example.test`, Date.now());
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 600_000);
+  db.close();
+  const context = await browser.newContext({
+    locale: "de-DE",
+    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+  const api = context.request;
+  const command = async (data: Record<string, unknown>) => {
+    const response = await api.post(`${origin}/api/command`, { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const boot = await (await api.get(`${origin}/api/bootstrap`)).json();
+  return { context, api, command, boot };
+}
+const currentStep = (dialog: Locator) => dialog.getByRole("navigation", { name: "Schritte" }).locator('li[aria-current="step"]');
+
+test("the quick path: an iCal link on the first step, refused in words when the server may not load it", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const phone = info.project.name === "mobile";
+  const { context, api, command, boot } = await account(browser, phone);
+  try {
+    const journal = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Tagebuch", kind: "journal" });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    await expect(wizard.getByRole("radio", { name: /iCal-Link abonnieren/ })).toBeChecked();
+    // The iCal field takes the focus; "Verbinden" waits for a link.
+    await expect(wizard.getByLabel("iCal-Link", { exact: true })).toBeFocused();
+    await expect(wizard.getByRole("button", { name: "Verbinden", exact: true })).toBeDisabled();
+    if (phone) {
+      await expect.poll(async () => Math.round((await wizard.boundingBox())!.width)).toBe(390);
+      expect(await wizard.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await wizard.getByLabel("iCal-Link", { exact: true }).fill("http://127.0.0.1:9/kalender.ics");
+    // Not https: said in words before anything is asked.
+    await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await expect(wizard.getByRole("alert")).toContainText("https://");
+    // A webcal link of an address the server may not load: the server's reason, nothing saved.
+    await wizard.getByLabel("iCal-Link", { exact: true }).fill("webcal://127.0.0.1/kalender.ics");
+    await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await expect(wizard.getByRole("alert")).toContainText(/Interne Adressen|HTTPS|geladen/);
+    await expect(wizard).toBeVisible();
+    const settings = await (await api.get(`${origin}/api/pages/${journal.id}`)).json();
+    expect(settings.journal.settings.icsUrl).toBe("");
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("the whole way with CalDAV: access, calendar, view, summary – and the record is in the calendar", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  test.setTimeout(120_000);
+  const username = `anna${randomBytes(3).toString("hex")}`,
+    password = randomBytes(18).toString("base64url");
+  const mock = new CalDavMock(username, password);
+  await mock.start();
+  const { context, command, boot } = await account(browser, false);
+  try {
+    // A database with a calendar view.
+    const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Termine Assistent", kind: "database" });
+    const first = await (await context.request.get(`${origin}/api/pages/${created.id}`)).json();
+    await command({
+      action: "database.update",
+      pageId: created.id,
+      version: first.database.version,
+      fields: [
+        { id: "title", name: "Name", type: "text" },
+        { id: "when", name: "Wann", type: "date" },
+      ],
+      views: [{ id: "cal", name: "Kalender", type: "calendar", dateField: "when", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], sorts: [] }],
+    });
+    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await command({ action: "row.create", pageId: created.id, cells: { title: "Planung", when: day } });
+
+    const page = await context.newPage();
+    const urls: string[] = [];
+    page.on("request", (r) => urls.push(r.url()));
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    // 1 Art: CalDAV.
+    await wizard.locator('label[data-kind="caldav"]').click();
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    // 2 Zugang: a wrong password first – in words, and "Weiter" waits.
+    await expect(currentStep(wizard)).toContainText("Zugang");
+    await expect(wizard.locator("#step-dialog-title")).toBeFocused();
+    await wizard.getByLabel("Server-Adresse").fill(mock.origin);
+    await wizard.getByLabel("Benutzername").fill(username);
+    await expect(wizard.getByLabel("App-Passwort")).toHaveAttribute("type", "password");
+    await wizard.getByLabel("App-Passwort").fill("falsch");
+    await wizard.getByRole("button", { name: "Verbinden und prüfen" }).click();
+    await expect(wizard.getByRole("alert")).toContainText(/Benutzername oder App-Passwort abgelehnt/);
+    await expect(wizard.getByRole("button", { name: "Weiter", exact: true })).toBeDisabled();
+    await wizard.getByLabel("App-Passwort").fill(password);
+    await wizard.getByRole("button", { name: "Verbinden und prüfen" }).click();
+    const account = `${username}@${new URL(mock.origin).host}`;
+    await expect(wizard.getByRole("status").filter({ hasText: `${account} verbunden (1 Kalender)` })).toBeVisible();
+    // Accepted: the password is no longer held in the field.
+    await expect(wizard.getByLabel("App-Passwort")).toHaveValue("");
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    // 3 Synchronisieren: the account's calendar, both ways.
+    await expect(currentStep(wizard)).toContainText("Synchronisieren");
+    await expect(wizard.getByLabel("Kalender", { exact: true })).toContainText("Arbeit");
+    await expect(wizard).toContainText("In beide Richtungen");
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    // 4 Wo: the database, its calendar view picked.
+    await expect(currentStep(wizard)).toContainText("Wo");
+    await wizard.getByLabel("Datenbank", { exact: true }).selectOption(created.id);
+    await expect(wizard.getByLabel("Ansicht", { exact: true })).toHaveValue("cal");
+    await expect(wizard.getByRole("complementary", { name: "Deine Auswahl" })).toContainText("Termine Assistent");
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    // 5 Übersicht, then "Verbinden".
+    await expect(currentStep(wizard)).toContainText("Übersicht");
+    await expect(wizard.locator(".mw-summary.full")).toContainText(`CalDAV · ${account}`);
+    await expect(wizard.locator(".mw-summary.full")).toContainText("Arbeit");
+    await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await expect(wizard).toContainText("Verbunden und synchronisiert.");
+    await wizard.getByRole("button", { name: "Fertig" }).click();
+    await expect(wizard).toBeHidden();
+    // The record is an event in the CalDAV calendar; the settings list the account.
+    const events = [...mock.calendars.get("work")!.events.values()];
+    expect(events).toHaveLength(1);
+    expect(events[0].ics).toContain("SUMMARY:Planung");
+    await expect(page.getByText(`CalDAV · ${account}`)).toBeVisible();
+    // The password never went into an address.
+    expect(urls.filter((u) => u.includes(password))).toEqual([]);
+  } finally {
+    await context.close();
+    await mock.stop();
+  }
+});
+
+test("an account connected in the wizard and then cancelled is disconnected again", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  const username = `ben${randomBytes(3).toString("hex")}`,
+    password = randomBytes(18).toString("base64url");
+  const mock = new CalDavMock(username, password);
+  await mock.start();
+  const { context, api } = await account(browser, false);
+  try {
+    const page = await context.newPage();
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    await wizard.locator('label[data-kind="caldav"]').click();
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    await wizard.getByLabel("Server-Adresse").fill(mock.origin);
+    await wizard.getByLabel("Benutzername").fill(username);
+    await wizard.getByLabel("App-Passwort").fill(password);
+    await wizard.getByRole("button", { name: "Verbinden und prüfen" }).click();
+    await expect(wizard.getByRole("status").filter({ hasText: "verbunden (1 Kalender)" })).toBeVisible();
+    const status = async () => (await (await api.get(`${origin}/api/calendar-sync/status`)).json()).connections.length;
+    expect(await status()).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog").or(page.getByRole("dialog").filter({ hasText: "wieder getrennt" })).last()).toContainText("wieder getrennt");
+    await page.getByRole("button", { name: "Trennen", exact: true }).click();
+    await expect(wizard).toBeHidden();
+    await expect.poll(status).toBe(0);
+  } finally {
+    await context.close();
+    await mock.stop();
+  }
+});

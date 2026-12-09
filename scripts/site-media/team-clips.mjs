@@ -226,6 +226,11 @@ async function meetingScene(page, lang, dark) {
     await clickOn(page, dialog.getByRole("textbox", { name: exact("Titel", "Title") }), 450);
     await typeText(page, PLANNED[lang], 900);
     await sleep(300);
+    // The steps (components/scheduling/meeting-wizard.tsx): on to "Wer".
+    await clickOn(page, dialog.getByRole("button", { name: exact("Weiter einrichten", "Continue setting up") }), 450);
+    await sleep(400);
+    await clickOn(page, dialog.getByRole("button", { name: exact("Weiter", "Next") }), 450);
+    await sleep(400);
     const invited = dialog.getByRole("combobox", { name: exact("Eingeladen", "Invited") }).or(dialog.getByRole("textbox", { name: exact("Eingeladen", "Invited") })).first();
     if (await invited.count()) {
       await clickOn(page, invited, 450);
@@ -234,7 +239,7 @@ async function meetingScene(page, lang, dark) {
       await page.keyboard.press("Enter");
       await sleep(500);
     }
-    await clickOn(page, dialog.getByRole("button", { name: exact("Einladen", "Invite") }), 600);
+    await clickOn(page, dialog.getByRole("button", { name: exact("Jetzt planen", "Plan now") }), 600);
     await sleep(1600);
     // Into the running meeting: its page, then the device check.
     await clickOn(page, main(page).getByText(RUNNING[lang], { exact: true }).first(), 600);

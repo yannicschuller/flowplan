@@ -10,6 +10,7 @@ import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
 import { Select } from "./select";
+import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 
 type ExternalCalendar = { id: string; name: string; primary: boolean };
 
@@ -59,6 +60,10 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
   );
   useEffect(() => {
     void load();
+    // Back from "Kalender verbinden" (components/calendar-wizard.tsx).
+    const again = () => void load();
+    window.addEventListener(CALENDAR_CHANGED_EVENT, again);
+    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, again);
   }, [load]);
   useEffect(() => {
     if (!connectionId) return;
@@ -187,13 +192,13 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
         <>
           <p className="muted">
             {t(
-              "Verbinde zuerst dein Google-, Microsoft- oder CalDAV-Konto (Nextcloud, iCloud, Fastmail …) unter Einstellungen → Kalender & Issues.",
-              "First connect your Google, Microsoft or CalDAV account (Nextcloud, iCloud, Fastmail …) under Settings → Calendars & issues.",
+              "Verbinde zuerst dein Google-, Microsoft- oder CalDAV-Konto (Nextcloud, iCloud, Fastmail …) – Schritt für Schritt, gleich mit dieser Ansicht.",
+              "First connect your Google, Microsoft or CalDAV account (Nextcloud, iCloud, Fastmail …) – step by step, right away with this view.",
             )}
           </p>
-          <a className="button" href="/#settings/connections">
-            {t("Zu den Einstellungen", "Go to settings")}
-          </a>
+          <button type="button" className="button primary" aria-haspopup="dialog" onClick={() => connectCalendar({ pageId, ...(viewId ? { viewId } : {}) })}>
+            {t("Kalender verbinden", "Connect a calendar")}
+          </button>
         </>
       ) : (
         <>

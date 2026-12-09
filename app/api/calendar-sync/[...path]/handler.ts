@@ -1,8 +1,10 @@
 // Google Calendar, Microsoft 365 and CalDAV sync (lib/calendar-sync.ts),
 // browser only: connecting an account (OAuth redirect and callback; CalDAV
 // with server address, username and app password), the person's
-// connections and mappings, the calendars of a connection, and "Jetzt
-// synchronisieren". Changing mappings goes through /api/command.
+// connections and mappings, the calendars of a connection, "Jetzt
+// synchronisieren" and the test of a journal's iCal link
+// (lib/journal-extras.ts testIcsCalendar). Changing mappings goes through
+// /api/command.
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -23,6 +25,7 @@ import {
   startCalendarConnection,
   syncOwnMapping,
 } from "@/lib/calendar-sync";
+import { testIcsCalendar } from "@/lib/journal-extras";
 
 export const dynamic = "force-dynamic";
 const FLOW_COOKIE = "flowplan_calendar_oauth";
@@ -100,6 +103,8 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     if (path.length === 1 && path[0] === "run") return NextResponse.json(await syncOwnMapping(user, await req.json()));
     // The password goes no further than the sealed connection (never into logs or answers).
     if (path.length === 1 && path[0] === "caldav") return NextResponse.json(await connectCalDav(user, await req.json()));
+    // "Verbindung testen" of an iCal link ("Kalender verbinden"): loads it once, stores nothing.
+    if (path.length === 1 && path[0] === "ics-test") return NextResponse.json(await testIcsCalendar(user, await req.json()));
     throw new HttpError(404, "Nicht gefunden.");
   } catch (error) {
     return failure(error);

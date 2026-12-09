@@ -1670,6 +1670,8 @@ const exact: Record<string, string> = {
   "Zu viele Uploads in kurzer Zeit. Bitte in ein paar Minuten erneut versuchen.": "Too many uploads in a short time. Please try again in a few minutes.",
   "Das Dokument ist für die Bearbeitung über einen Link zu groß geworden.": "The document has grown too large for editing through a link.",
   "Die Adresse liefert keinen Kalender.": "The address does not return a calendar.",
+  // "Verbindung testen" of an iCal link in "Kalender verbinden" (lib/journal-extras.ts testIcsCalendar).
+  "Gib die Adresse des Kalenders ein.": "Enter the calendar's address.",
   "Unbekannter Kalender.": "Unknown calendar.",
   "Unbekannter Push-Dienst.": "Unknown push service.",
   "Unbekannte Push-Aktion.": "Unknown push action.",
