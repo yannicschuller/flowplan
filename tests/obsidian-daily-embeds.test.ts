@@ -3,7 +3,7 @@
 // vaults are built here at runtime.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
@@ -275,4 +275,13 @@ test("import: daily notes into the journal, templates saved, embeds live – and
   assert.equal((await all("SELECT id FROM pages WHERE workspace_id=? AND journal_date IS NOT NULL AND deleted_at IS NULL", wid2)).length, 0);
   assert.equal((await all("SELECT id FROM pages WHERE workspace_id=? AND title IN ('Tag','28.11.2026') AND deleted_at IS NULL", wid2)).length, 2);
   assert.equal((await all("SELECT id FROM templates WHERE workspace_id=? AND name='Tag'", wid2)).length, 0);
+  // The same from an upload on disk (the raw request body): the options count too.
+  const wid3 = await createWorkspace(owner.id, "Obsidian 3");
+  const space3 = (await bootstrap(owner, wid3)).spaces[0].id;
+  const onDisk = join(mkdtempSync(join(tmpdir(), "obsidian-disk-")), "Tresor.zip");
+  writeFileSync(onDisk, zip);
+  await importFromSource(owner, wid3, space3, { name: "Tresor.zip", path: onDisk }, { dailyNotes: false, templates: false });
+  assert.equal((await all("SELECT id FROM pages WHERE workspace_id=? AND journal_date IS NOT NULL AND deleted_at IS NULL", wid3)).length, 0);
+  assert.equal((await all("SELECT id FROM pages WHERE workspace_id=? AND title IN ('Tag','28.11.2026') AND deleted_at IS NULL", wid3)).length, 2);
+  assert.equal((await all("SELECT id FROM templates WHERE workspace_id=? AND name='Tag'", wid3)).length, 0);
 });
