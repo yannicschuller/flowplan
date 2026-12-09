@@ -275,11 +275,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
-        title: { de: "Verwandte Seiten und Rückverweise anzeigen", en: "Show related pages and backlinks" },
-        keywords: { de: "verlinkt von verknüpft erwähnungen backlinks", en: "linked from mentions backlinks related" },
+        title: { de: "Verwandte Seiten und Rückverweise", en: "Related pages and backlinks" },
+        keywords: { de: "verlinkt von verknüpft erwähnungen backlinks unter seiten einträgen ausblenden standard", en: "linked from mentions backlinks related below pages records hide default" },
         anchor: "discovery",
         level: "normal",
       },
+      { title: { de: "Verwandte Seiten anzeigen", en: "Show related pages" }, keywords: { de: "ähnliche seiten vorschläge", en: "similar pages suggestions" }, anchor: "discovery-related", level: "normal" },
+      { title: { de: "„Verlinkt von“ anzeigen", en: "Show “Linked from”" }, keywords: { de: "rückverweise backlinks verknüpft von", en: "backlinks linked from" }, anchor: "discovery-backlinks", level: "normal" },
+      { title: { de: "Nicht verlinkte Erwähnungen anzeigen", en: "Show unlinked mentions" }, keywords: { de: "erwähnungen verlinken", en: "mentions link" }, anchor: "discovery-mentions", level: "normal" },
       { title: { de: "Griffe immer anzeigen", en: "Always show block handles" }, keywords: { de: "blockgriff griff ziehen editor blöcke", en: "block handle drag editor blocks grip" }, anchor: "block-handles", level: "normal" },
       { title: { de: "Zeilennummern standardmäßig anzeigen", en: "Show line numbers by default" }, keywords: { de: "code codeblock editor", en: "code block editor" }, anchor: "line-numbers", level: "normal" },
       { title: { de: "draw.io-Design", en: "draw.io theme" }, keywords: { de: "drawio diagramm hell dunkel", en: "drawio diagram light dark" }, anchor: "drawio-theme", level: "normal" },
@@ -456,6 +459,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
           en: "library shelves books handbook knowledge base wiki hide sidebar my tasks journal study graph",
         },
         anchor: "library-mode",
+      },
+      {
+        title: { de: "Verwandte Seiten und Rückverweise für Mitglieder", en: "Related pages and backlinks for members" },
+        keywords: {
+          de: "verwandte seiten verlinkt von verknüpft von nicht verlinkte erwähnungen rückverweise backlinks standard mitglieder ausblenden",
+          en: "related pages linked from unlinked mentions backlinks default members hide",
+        },
+        anchor: "workspace-discovery",
       },
       {
         title: { de: "Inhaltspflege", en: "Content upkeep" },

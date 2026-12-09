@@ -1,6 +1,7 @@
 "use client";
 // Settings → Arbeitsbereich → Allgemein: name and icon, the workspace as a
-// library (#564), the content upkeep (#806, owners), inbound e-mail
+// library (#564), the default for the panels below pages and records
+// (#1015), the content upkeep (#806, owners), inbound e-mail
 // (owners), and – in the danger zone at the end – leaving and deleting.
 import { useState } from "react";
 import { useT } from "../../i18n";
@@ -10,6 +11,7 @@ import { InboundMailSettings } from "../../inbound-mail-settings";
 import { WorkspaceLifecycle } from "../../workspace-lifecycle";
 import { useUserSettings } from "../user-context";
 import { WorkspaceLibrarySettings } from "./workspace-library";
+import { WorkspaceDiscoverySettings } from "./workspace-discovery";
 
 export default function WorkspaceSection() {
   const t = useT();
@@ -67,6 +69,8 @@ export default function WorkspaceSection() {
       </SettingGroup>
       {/* The workspace as a library (#564): members see what applies. */}
       {!boot.workspace.guest && <WorkspaceLibrarySettings />}
+      {/* The panels below pages and records for every member (#1015). */}
+      {!boot.workspace.guest && <WorkspaceDiscoverySettings />}
       {/* The content manager of the whole workspace (#806): opens over the settings. */}
       {owner && (
         <SettingGroup

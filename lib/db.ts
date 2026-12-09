@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 192;
+export const SCHEMA_VERSION = 193;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1894,6 +1894,10 @@ function migrate(d: DatabaseSync) {
   // (lib/comms-stats.ts): metrics_comms_day, metrics_calls_open and an
   // index of chat messages by time.
   migrateCommsStats(d);
+  // Schema 193 – the panels below pages and records per account and as a
+  // workspace's default (#1015, lib/discovery-panels.ts):
+  // users.discovery_panels and workspaces.discovery_panels.
+  migrateDiscoveryPanels(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3474,6 +3478,18 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
     d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
+}
+// Schema 193 – the panels below pages and records (#1015,
+// lib/discovery-panels.ts): users.discovery_panels, the person's own choice
+// ({ related, backlinks, mentions } as JSON; NULL: none – the workspace's
+// default applies), and workspaces.discovery_panels, that default set by the
+// workspace's owners (NULL: all on). An older version would show panels a
+// person switched off, hence the number.
+export function migrateDiscoveryPanels(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_panels"))
+    d.exec("ALTER TABLE users ADD COLUMN discovery_panels TEXT");
+  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "discovery_panels"))
+    d.exec("ALTER TABLE workspaces ADD COLUMN discovery_panels TEXT");
 }
 // Schema 192 – statistics of chat and calls (Administration → Überwachung →
 // Chat & Anrufe, lib/comms-stats.ts). Counts only – no person, call,

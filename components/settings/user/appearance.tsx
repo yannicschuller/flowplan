@@ -4,8 +4,9 @@
 // light or dark (this device), the workspace's look, Flowplan's own (#196) or
 // the person's own accent and background (#796; profile, all devices), the page icon above or next to the title (#214,
 // profile, all devices), the arrow after links to the web (#217, profile,
-// all devices), the related pages and backlinks below pages
-// and records (this device), what "> " creates in the editor (#230,
+// all devices), the related pages, backlinks and unlinked mentions below
+// pages and records (#1015, profile, all devices, else the workspace's
+// default), what "> " creates in the editor (#230,
 // profile, all devices), the formatting toolbar's buttons, order and
 // groups (#292, profile, all devices), the editor's block handles and code blocks
 // and draw.io's theme
@@ -29,7 +30,7 @@ import { SettingsTabs } from "../settings-tabs";
 import { CONTROL, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState } from "../../settings-ui";
 import { setLineNumbersByDefault, useLineNumbersByDefault } from "@/lib/code-block-prefs";
 import { setBlockHandlesAlways, useBlockHandlesAlways } from "@/lib/block-handle-prefs";
-import { setDiscoveryPanelsShown, useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
+import { saveOwnDiscoveryPanels, setOwnDiscoveryPanel, useDiscoveryPanelsState } from "@/lib/discovery-panels-prefs";
 import { setEdgeSwipePref, useEdgeSwipeChoosable, useEdgeSwipePref, useForwardSwipeHere } from "@/lib/edge-swipe-pref";
 import { useUserSettings } from "../user-context";
 import { setDrawioPref, useDrawioPrefs } from "@/lib/drawio-prefs";
@@ -86,7 +87,10 @@ export default function AppearanceSection() {
   const [fontStatus, runFont] = useSaveState();
   const lineNumbers = useLineNumbersByDefault();
   const handlesAlways = useBlockHandlesAlways();
-  const discoveryPanels = useDiscoveryPanelsShown();
+  // The panels below pages and records (#1015): per account, else the
+  // workspace's default.
+  const discovery = useDiscoveryPanelsState();
+  const [discoveryStatus, runDiscovery] = useSaveState();
   const edgeSwipe = useEdgeSwipePref();
   const edgeSwipeChoosable = useEdgeSwipeChoosable();
   const forwardSwipe = useForwardSwipeHere();
@@ -818,15 +822,48 @@ export default function AppearanceSection() {
                 <SaveState status={linkIconStatus} />
                 <Switch checked={linkIcon} label={t("Symbol bei externen Links", "Icon on external links")} onChange={chooseLinkIcon} />
               </SettingRow>
-              <SwitchRow
+              <SettingRow
                 anchor="discovery"
-                label={t("Verwandte Seiten und Rückverweise anzeigen", "Show related pages and backlinks")}
-                description={t(
-                  "Unter Seiten und Einträgen: Verwandte Seiten, „Verlinkt von“, „Verknüpft von“ und nicht verlinkte Erwähnungen. Nur auf diesem Gerät.",
-                  "Below pages and records: Related pages, Linked from and Unlinked mentions. On this device only.",
+                label={t("Verwandte Seiten und Rückverweise", "Related pages and backlinks")}
+                description={
+                  discovery.own
+                    ? t(
+                        "Unter Seiten und Einträgen. Ausgeschaltet wird ein Bereich weder angezeigt noch geladen. Du hast selbst gewählt; „Standard“ übernimmt wieder den Standard des Arbeitsbereichs. Gilt auf allen Geräten.",
+                        "Below pages and records. Turned off, a panel is neither shown nor loaded. You chose yourself; “Default” goes back to the workspace’s default. Applies on all devices.",
+                      )
+                    : t(
+                        "Unter Seiten und Einträgen. Ausgeschaltet wird ein Bereich weder angezeigt noch geladen. Es gilt der Standard des Arbeitsbereichs; sobald du umschaltest, gilt deine eigene Auswahl. Gilt auf allen Geräten.",
+                        "Below pages and records. Turned off, a panel is neither shown nor loaded. The workspace’s default applies; once you switch, your own choice applies. Applies on all devices.",
+                      )
+                }
+              >
+                <SaveState status={discoveryStatus} />
+                {discovery.own && (
+                  <button type="button" className="button compact" onClick={() => void runDiscovery(() => saveOwnDiscoveryPanels(mutate, null))}>
+                    {t("Standard", "Default")}
+                  </button>
                 )}
-                checked={discoveryPanels}
-                onChange={setDiscoveryPanelsShown}
+              </SettingRow>
+              <SwitchRow
+                anchor="discovery-related"
+                label={t("Verwandte Seiten", "Related pages")}
+                description={t("Seiten mit ähnlichem Inhalt, gemeinsamen Verweisen oder Tags.", "Pages with similar content, shared links or tags.")}
+                checked={discovery.shown.related}
+                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "related", on))}
+              />
+              <SwitchRow
+                anchor="discovery-backlinks"
+                label={t("Verlinkt von", "Linked from")}
+                description={t("Seiten, die hierher verlinken, und bei Einträgen „Verknüpft von“.", "Pages that link here and, for records, the records and pages that link to them.")}
+                checked={discovery.shown.backlinks}
+                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "backlinks", on))}
+              />
+              <SwitchRow
+                anchor="discovery-mentions"
+                label={t("Nicht verlinkte Erwähnungen", "Unlinked mentions")}
+                description={t("Seiten, die den Titel nennen, ohne zu verlinken – mit „Verlinken“.", "Pages that mention the title without linking to it – with “Link”.")}
+                checked={discovery.shown.mentions}
+                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "mentions", on))}
               />
               {/* Only in the app (iPhone, iPad, Android) that takes the choice:
                   in Safari the edge is always its back swipe, in browsers on

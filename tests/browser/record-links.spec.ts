@@ -51,9 +51,10 @@ test("records are linked from the text, copied as link and list their backlinks"
   expect(errors).toEqual([]);
 });
 
-// Issue #191: "Show related pages and backlinks" (Settings › Appearance) off
-// hides Linked from, Related pages and Unlinked mentions below pages and
-// records, after a reload too; on brings them back.
+// Issues #191, #1015: the three switches under "Verwandte Seiten und
+// Rückverweise" (Settings › Appearance) off hide Linked from, Related pages
+// and Unlinked mentions below pages and records – not loaded either – for
+// the account, so another device follows; "Standard" brings them back.
 test("related pages and backlinks can be hidden below pages and records", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const errors: string[] = [];
@@ -95,10 +96,14 @@ test("related pages and backlinks can be hidden below pages and records", async 
 
   // Off: gone below the page and the record, also after a reload.
   await page.goto("/#settings/appearance");
-  const shown = page.getByRole("switch", { name: "Verwandte Seiten und Rückverweise anzeigen", exact: true });
-  await expect(shown).toHaveAttribute("aria-checked", "true");
-  await shown.click();
-  await expect(shown).toHaveAttribute("aria-checked", "false");
+  const switches = ["Verwandte Seiten", "Verlinkt von", "Nicht verlinkte Erwähnungen"].map((name) => page.getByRole("switch", { name, exact: true }));
+  for (const shown of switches) {
+    await expect(shown).toHaveAttribute("aria-checked", "true");
+    await shown.click();
+    await expect(shown).toHaveAttribute("aria-checked", "false");
+  }
+  // Saved for the account: every device gets it with the bootstrap.
+  await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).discoveryPanels?.shown).toEqual({ related: false, backlinks: false, mentions: false });
   // Not loaded either.
   const loads: string[] = [];
   page.on("request", (r) => {
@@ -123,8 +128,8 @@ test("related pages and backlinks can be hidden below pages and records", async 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await page.goto("/#settings/appearance");
-  await shown.click();
-  await expect(shown).toHaveAttribute("aria-checked", "true");
+  await page.locator("#discovery").getByRole("button", { name: "Standard", exact: true }).click();
+  for (const shown of switches) await expect(shown).toHaveAttribute("aria-checked", "true");
   await page.goto(`/#page=${notes}&row=${record}`);
   await expect(recordLinks().getByRole("link", { name: `Quelle ${tag}` })).toBeVisible({ timeout: 20_000 });
   expect(errors).toEqual([]);

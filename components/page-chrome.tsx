@@ -22,7 +22,7 @@ import { RelatedPages } from "./related-pages";
 import { PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
 import { loadView } from "./view-fallback";
-import { useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
+import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
 import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
@@ -221,7 +221,7 @@ export function PageMetaBar(props: {
 export type Backlink = { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string };
 
 // Below the page: related pages, unlinked mentions and the pages linking
-// here – unless the person hid these panels.
+// here – each unless it is turned off (#1015).
 export function PageDiscovery({
   page,
   closed,
@@ -245,13 +245,15 @@ export function PageDiscovery({
   onError: (error: unknown) => void;
 }) {
   const t = useT();
-  const shown = useDiscoveryPanelsShown();
-  if (!shown) return null;
+  // Each panel on its own (#1015, lib/discovery-panels.ts): turned off it
+  // is neither shown nor loaded.
+  const shown = useDiscoveryPanels();
+  if (!shown.related && !shown.backlinks && !shown.mentions) return null;
   return (
     <div className="backlinks">
-      {!closed && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} />}
-      {!closed && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
-      {!!backlinks?.length && (
+      {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} />}
+      {!closed && shown.mentions && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
+      {shown.backlinks && !!backlinks?.length && (
         <>
           <h3>{t("Verlinkt von", "Linked from")}</h3>
           {backlinks.map((p) => (

@@ -11,6 +11,7 @@ import { shiftArea } from "./server-metrics";
 import { setUserTextMenu, userTextMenu } from "./user-text-menu";
 import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
+import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
@@ -531,6 +532,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     pageIcon: await userPageIcon(user.id),
     // "Symbol bei externen Links" (#217, lib/external-link-icon-pref.ts).
     externalLinkIcon: await userExternalLinkIcon(user.id),
+    // The panels below pages and records (#1015, lib/discovery-panels.ts):
+    // what applies, the person's own choice and the workspace's default.
+    discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
     // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
@@ -1385,6 +1389,11 @@ async function runCommand(
       case "profile.externalLinkIcon":
         result = await setUserExternalLinkIcon(user, b.externalLinkIcon);
         break;
+      // The panels below pages and records, null for the workspace's
+      // default (#1015, lib/discovery-panels.ts).
+      case "profile.discoveryPanels":
+        result = await setUserDiscoveryPanels(user, b.discoveryPanels);
+        break;
       // What "> " typed at the start of a line creates (#230,
       // lib/quote-shortcut-pref.ts).
       case "profile.quoteShortcut":
@@ -1474,6 +1483,13 @@ async function runCommand(
       case "workspace.modules":
         result = await setWorkspaceModules(user, b);
         // Every member's tabs take the new list with the bootstrap (#945).
+        afterCommit.push(() => treeChanged(wid()));
+        break;
+      // The panels below pages and records for members without a choice
+      // of their own (#1015, lib/discovery-panels-server.ts), owners only.
+      case "workspace.discoveryPanels":
+        result = await setWorkspaceDiscoveryPanels(user, wid(), b.discoveryPanels);
+        // Every member's tabs take it with the bootstrap.
         afterCommit.push(() => treeChanged(wid()));
         break;
       // What exists of each block, for "Du hast 3 Stapel – trotzdem

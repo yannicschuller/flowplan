@@ -424,6 +424,8 @@ export type Bootstrap = {
   pageIcon?: import("./page-icon-pref").PageIconPref;
   // "Symbol bei externen Links" (#217, lib/external-link-icon-pref.ts).
   externalLinkIcon?: boolean;
+  // The panels below pages and records (#1015, lib/discovery-panels.ts).
+  discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).

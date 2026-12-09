@@ -12,6 +12,15 @@
   ],
   "improvements": [
     {
+      "de": "Verwandte Seiten, „Verlinkt von“ und nicht verlinkte Erwähnungen haben je einen eigenen Schalter und gelten fürs Konto auf allen Geräten – im Browser, im iframe und in der App. Eigentümer legen unter Arbeitsbereich → Allgemein den Standard für alle Mitglieder fest.",
+      "en": "Related pages, “Linked from” and unlinked mentions each have their own switch and apply to your account on every device – browser, iframe and app. Owners set the default for every member under Workspace → General.",
+      "fr": "Pages associées, « Lié depuis » et mentions non liées ont chacune leur interrupteur et valent pour le compte sur tous les appareils – navigateur, iframe et application. Les propriétaires fixent la valeur par défaut des membres sous Espace de travail → Général.",
+      "zh": "相关页面、“链接自”和未关联的提及各有独立开关，并按账户在所有设备上生效——浏览器、iframe 和应用。所有者可在“工作区 → 常规”中为所有成员设置默认值。",
+      "issues": [
+        1015
+      ]
+    },
+    {
       "de": "Favoriten zeigen gesperrte und geschützte Seiten mit ihrem Schloss, wie der Seitenbaum.",
       "en": "Favourites show locked and protected pages with their lock, like the page tree.",
       "fr": "Les favoris affichent les pages verrouillées et protégées avec leur cadenas, comme l’arborescence des pages.",

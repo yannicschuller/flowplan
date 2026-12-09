@@ -378,6 +378,7 @@ import { setAutoLinkRules } from "@/lib/auto-link-active";
 import { setTextMenuPrefLocal } from "@/lib/text-menu-pref-client";
 import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
+import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
@@ -877,6 +878,11 @@ export default function WorkspaceApp({
   // puts a class on <html> that hides the arrow everywhere in the app;
   // gone again when the app is left (published pages keep the arrow).
   useEffect(() => setExternalLinkIconLocal(boot.externalLinkIcon), [boot.externalLinkIcon]);
+  // The panels below pages and records (#1015, lib/discovery-panels.ts):
+  // from the first bootstrap before anything renders – a panel turned off
+  // is never loaded – later ones in the effect.
+  primeDiscoveryPanels(boot.discoveryPanels);
+  useEffect(() => setDiscoveryPanelsFromServer(boot.discoveryPanels), [boot.discoveryPanels]);
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts): the editor's "> " rule.
   useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
   // "Formatierungsleiste" (#235): the editors read it.
@@ -1760,6 +1766,9 @@ export default function WorkspaceApp({
     },
     [refresh, offlineQueue],
   );
+  // This device's "off" for the panels below pages from before 0.14.1
+  // becomes the account's choice once (#1015, lib/discovery-panels-prefs.ts).
+  useEffect(() => void takeOverDeviceChoice(mutate, boot.discoveryPanels), [mutate, boot.discoveryPanels]);
   // "Erste Schritte" (lib/getting-started.ts): the browser reports what the
   // server cannot see – the quick search opened, the app in use (installed
   // web app, desktop or phone app). Once each.

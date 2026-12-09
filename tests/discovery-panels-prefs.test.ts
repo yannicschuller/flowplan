@@ -1,5 +1,7 @@
-// "Show related pages and backlinks" (Settings → Appearance, #191): on by
-// default, off is kept for this person on this device, other tabs follow.
+// The panels below pages and records in the browser (#191, #1015,
+// lib/discovery-panels-prefs.ts): what applies comes with the bootstrap –
+// the person's choice, else the workspace's default, else on – and this
+// device's "off" from before 0.14.1 becomes the account's choice once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -9,49 +11,103 @@ const fakeStorage = {
   setItem: (key: string, value: string) => void store.set(key, String(value)),
   removeItem: (key: string) => void store.delete(key),
 };
-const fakeWindow = new EventTarget();
-Object.assign(globalThis, { localStorage: fakeStorage, window: fakeWindow });
-const { discoveryPanelsShown, setDiscoveryPanelsShown, onDiscoveryPanelsShown } = await import("../lib/discovery-panels-prefs");
-const KEY = "flowplan.discovery-panels-hidden";
+Object.assign(globalThis, { localStorage: fakeStorage });
+const prefs = await import("../lib/discovery-panels-prefs");
+const { ALL_PANELS_ON, ALL_PANELS_OFF, LEGACY_HIDDEN_KEY } = await import("../lib/discovery-panels");
 
-test("on by default", () => {
-  assert.equal(discoveryPanelsShown(), true);
-  assert.equal(store.size, 0);
+const on = { ...ALL_PANELS_ON },
+  off = { ...ALL_PANELS_OFF };
+type Body = Record<string, unknown>;
+const recorder = (fail = false) => {
+  const calls: Body[] = [];
+  const mutate = async (b: Body) => {
+    calls.push(b);
+    if (fail) throw new Error("offline");
+    return {};
+  };
+  return { calls, mutate };
+};
+
+test("the device's old off holds from the first bootstrap and is taken over once for all three panels", async () => {
+  assert.equal(LEGACY_HIDDEN_KEY, "flowplan.discovery-panels-hidden");
+  store.set(LEGACY_HIDDEN_KEY, "true");
+  const boot = { shown: on, own: null, workspace: on };
+  prefs.primeDiscoveryPanels(boot);
+  assert.deepEqual(prefs.discoveryPanels(), off, "nothing loads before the save");
+
+  // Without a connection the key stays for the next start.
+  const failing = recorder(true);
+  await prefs.takeOverDeviceChoice(failing.mutate, boot);
+  assert.equal(failing.calls.length, 1);
+  assert.equal(store.get(LEGACY_HIDDEN_KEY), "true");
+  assert.deepEqual(prefs.discoveryPanels(), off);
+
+  const { calls, mutate } = recorder();
+  await prefs.takeOverDeviceChoice(mutate, boot);
+  assert.deepEqual(calls, [{ action: "profile.discoveryPanels", discoveryPanels: off }]);
+  assert.equal(store.has(LEGACY_HIDDEN_KEY), false, "removed after the save");
+  await prefs.takeOverDeviceChoice(mutate, boot);
+  assert.equal(calls.length, 1, "only once");
 });
 
-test("turned off it stays off; on again forgets the choice", () => {
-  let calls = 0;
-  const stop = onDiscoveryPanelsShown(() => calls++);
-  setDiscoveryPanelsShown(false);
-  assert.equal(discoveryPanelsShown(), false);
-  assert.equal(store.get(KEY), "true");
-  assert.equal(calls, 1);
-  setDiscoveryPanelsShown(true);
-  assert.equal(discoveryPanelsShown(), true);
-  assert.equal(store.has(KEY), false);
-  assert.equal(calls, 2);
-  stop();
-  setDiscoveryPanelsShown(false);
-  assert.equal(calls, 2);
-  setDiscoveryPanelsShown(true);
+test("a choice the account already has is kept; the old key just goes", async () => {
+  store.set(LEGACY_HIDDEN_KEY, "true");
+  const { calls, mutate } = recorder();
+  const boot = { shown: on, own: on, workspace: on };
+  await prefs.takeOverDeviceChoice(mutate, boot);
+  assert.equal(calls.length, 0);
+  assert.equal(store.has(LEGACY_HIDDEN_KEY), false);
+  prefs.setDiscoveryPanelsFromServer(boot);
+  assert.deepEqual(prefs.discoveryPanels(), on);
 });
 
-test("another tab's change is followed (storage event)", () => {
-  let calls = 0;
-  const stop = onDiscoveryPanelsShown(() => calls++);
-  assert.equal(discoveryPanelsShown(), true);
-  // Another tab turns the panels off.
-  store.set(KEY, "true");
-  fakeWindow.dispatchEvent(Object.assign(new Event("storage"), { key: KEY }));
-  assert.equal(calls, 1);
-  assert.equal(discoveryPanelsShown(), false);
-  // Other keys are ignored.
-  fakeWindow.dispatchEvent(Object.assign(new Event("storage"), { key: "flowplan.other" }));
-  assert.equal(calls, 1);
-  // And on again.
-  store.delete(KEY);
-  fakeWindow.dispatchEvent(Object.assign(new Event("storage"), { key: KEY }));
-  assert.equal(calls, 2);
-  assert.equal(discoveryPanelsShown(), true);
-  stop();
+test("later bootstraps: the own choice per panel, else the workspace's default", async () => {
+  const before = prefs.discoveryPanelsState();
+  prefs.setDiscoveryPanelsFromServer({ own: null, workspace: { related: false, backlinks: true, mentions: false } });
+  assert.notEqual(prefs.discoveryPanelsState(), before);
+  assert.deepEqual(prefs.discoveryPanels(), { related: false, backlinks: true, mentions: false });
+  prefs.setDiscoveryPanelsFromServer({ own: { related: true, backlinks: false, mentions: false }, workspace: { related: false, backlinks: true, mentions: false } });
+  assert.deepEqual(prefs.discoveryPanels(), { related: true, backlinks: false, mentions: false });
+  // The same again changes nothing (the same object for React).
+  const same = prefs.discoveryPanelsState();
+  prefs.setDiscoveryPanelsFromServer({ own: { related: true, backlinks: false, mentions: false }, workspace: { related: false, backlinks: true, mentions: false } });
+  assert.equal(prefs.discoveryPanelsState(), same);
+  // A bootstrap without the field means all on.
+  prefs.setDiscoveryPanelsFromServer({});
+  assert.deepEqual(prefs.discoveryPanels(), on);
+});
+
+test("switching one panel keeps the others as they apply; Default goes back to the workspace's; a failure takes it back", async () => {
+  prefs.setDiscoveryPanelsFromServer({ own: null, workspace: { related: true, backlinks: false, mentions: true } });
+  const { calls, mutate } = recorder();
+  await prefs.setOwnDiscoveryPanel(mutate, "mentions", false);
+  assert.deepEqual(calls.at(-1), { action: "profile.discoveryPanels", discoveryPanels: { related: true, backlinks: false, mentions: false } });
+  assert.deepEqual(prefs.discoveryPanelsState().own, { related: true, backlinks: false, mentions: false });
+
+  await prefs.saveOwnDiscoveryPanels(mutate, null);
+  assert.deepEqual(calls.at(-1), { action: "profile.discoveryPanels", discoveryPanels: null });
+  assert.equal(prefs.discoveryPanelsState().own, null);
+  assert.deepEqual(prefs.discoveryPanels(), { related: true, backlinks: false, mentions: true });
+
+  const failing = recorder(true);
+  await assert.rejects(() => prefs.setOwnDiscoveryPanel(failing.mutate, "related", false));
+  assert.deepEqual(prefs.discoveryPanels(), { related: true, backlinks: false, mentions: true });
+  assert.equal(prefs.discoveryPanelsState().own, null);
+});
+
+test("the workspace's default changes for those without a choice; a save on its way wins over a bootstrap", async () => {
+  prefs.setDiscoveryPanelsFromServer({ own: null, workspace: on });
+  let release!: () => void;
+  const mutate = (b: Body) =>
+    new Promise<unknown>((resolve) => {
+      release = () => resolve(b);
+    });
+  const saving = prefs.saveWorkspaceDiscoveryPanels(mutate, "w1", { related: false, backlinks: true, mentions: true });
+  assert.deepEqual(prefs.discoveryPanels(), { related: false, backlinks: true, mentions: true });
+  prefs.setDiscoveryPanelsFromServer({ own: null, workspace: on });
+  assert.deepEqual(prefs.discoveryPanels(), { related: false, backlinks: true, mentions: true }, "the stale bootstrap is ignored");
+  release();
+  await saving;
+  prefs.setDiscoveryPanelsFromServer({ own: null, workspace: { related: false, backlinks: true, mentions: true } });
+  assert.deepEqual(prefs.discoveryPanelsState().workspace, { related: false, backlinks: true, mentions: true });
 });

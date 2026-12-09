@@ -172,7 +172,7 @@ import { moduleOffHere, useHiddenModules } from "@/lib/feature-modules-client";
 import type { AiSummaryTarget } from "./ai-summary";
 import { UnlinkedMentions } from "./unlinked-mentions";
 import { DuplicateHint, RelatedPages } from "./related-pages";
-import { useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
+import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { MarkdownRecordsImport } from "./markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "./record-export";
 import { DatabaseImportMenu } from "./database-import-menu";
@@ -626,8 +626,9 @@ function DatabaseViewBody({
   const [titleSuggest, setTitleSuggest] = useState<string | null>(null);
   const [titleApplied, setTitleApplied] = useState(0);
   const aiBlockedHint = useAiBlockedHint();
-  // Record backlinks, unlinked mentions and related pages (#191).
-  const discoveryPanels = useDiscoveryPanelsShown();
+  // Record backlinks, unlinked mentions and related pages (#191), each
+  // turned off on its own (#1015).
+  const discoveryPanels = useDiscoveryPanels();
   // View types of switched-off features are not offered (#378); views that
   // exist keep showing.
   const hiddenModules = useHiddenModules();
@@ -8210,12 +8211,15 @@ function DatabaseViewBody({
                   )}
                 </RecordPropertiesFold>
                 {/* Loaded from the server: once it has the record (#608). */}
-                {discoveryPanels && !selectedCreating && (<>
+                {!selectedCreating && (<>
+                {discoveryPanels.backlinks && (
                 <RelationBacklinks
                   key={`backlinks-${selected.id}-${selected.version}`}
                   pageId={page.id}
                   rowId={selected.id}
                 />
+                )}
+                {discoveryPanels.mentions && (
                 <UnlinkedMentions
                   key={`unlinked-${selected.id}`}
                   pageId={page.id}
@@ -8227,7 +8231,8 @@ function DatabaseViewBody({
                   onLinked={onRefresh}
                   onError={onError}
                 />
-                <RelatedPages key={`related-${selected.id}`} pageId={page.id} rowId={selected.id} fold={{ choice: data.recordRelatedCollapsed }} />
+                )}
+                {discoveryPanels.related && <RelatedPages key={`related-${selected.id}`} pageId={page.id} rowId={selected.id} fold={{ choice: data.recordRelatedCollapsed }} />}
                 </>)}
               </div>
               <div className="row-main">
