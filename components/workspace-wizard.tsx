@@ -492,7 +492,9 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
           <label className="checkbox-label">
             <input type="checkbox" checked={!!draft.inviteLink} onChange={(e) => change({ inviteLink: e.target.checked ? { role } : null })} />
             <span>
-              <LinkSimple size={14} aria-hidden /> {t("Einladungslink erstellen", "Create invite link")}
+              <span className="wizard-link-title">
+                <LinkSimple size={14} aria-hidden /> {t("Einladungslink erstellen", "Create invite link")}
+              </span>
               <small>{t("Ein Link für mehrere Personen, 7 Tage gültig. Du bekommst ihn nach dem Erstellen zum Kopieren.", "One link for several people, valid for 7 days. You get it to copy after creating.")}</small>
             </span>
           </label>

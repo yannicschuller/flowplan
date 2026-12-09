@@ -140,10 +140,16 @@
   color: var(--muted);
 }
 .wizard-link {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+  width: 100%;
+}
+.wizard-link-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .wizard-switch-row {
   display: grid;
@@ -153,7 +159,7 @@
   width: 100%;
 }
 .wizard-switch-row > span,
-.wizard-link span {
+.wizard-link label > span {
   display: grid;
   gap: 2px;
 }
