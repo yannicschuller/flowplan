@@ -182,6 +182,12 @@
       "issues": [
         1019
       ]
+    },
+    {
+      "de": "Auswahllisten (etwa die Sprache im Willkommensdialog) reichen nicht mehr über den Fensterrand hinaus: Eine lange Liste ist so hoch wie der Platz bis zum Rand und scrollt.",
+      "en": "Dropdown lists (such as the language in the welcome dialog) no longer run past the edge of the window: a long list is as tall as the room to the edge and scrolls.",
+      "fr": "Les listes déroulantes (comme la langue dans la fenêtre de bienvenue) ne dépassent plus le bord de la fenêtre : une longue liste prend la place disponible et défile.",
+      "zh": "下拉列表（例如欢迎对话框中的语言）不再超出窗口边缘：较长的列表只占用到边缘的空间，并可滚动。"
     }
   ]
 }

@@ -378,6 +378,7 @@ export function Select({
               top: place.top,
               left: place.left,
               minWidth: place.width,
+              ["--select-room" as string]: `${Math.max(120, place.room)}px`,
             }}
             aria-hidden="true"
             onPointerDown={(e) => e.preventDefault()}
