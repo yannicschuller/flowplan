@@ -158,6 +158,15 @@
       "issues": [
         984
       ]
+    },
+    {
+      "de": "Handy-Widgets: „Mein Tag“, „Heute“, „Journal und Gewohnheiten“ und andere Widgets mit ausgewählten Kalendern oder Datenbanken zeigen wieder ihre Inhalte statt „Gerade nicht erreichbar“.",
+      "en": "Phone widgets: “My day”, “Today”, “Journal and habits” and other widgets with chosen calendars or databases show their content again instead of “Can’t be reached right now”.",
+      "fr": "Widgets du téléphone : « Ma journée », « Aujourd’hui », « Journal et habitudes » et les autres widgets avec des calendriers ou bases de données choisis affichent à nouveau leur contenu au lieu de « Injoignable pour le moment ».",
+      "zh": "手机小组件：“我的一天”“今天”“日记与习惯”等选择了日历或数据库的小组件重新显示内容，不再提示“暂时无法访问”。",
+      "issues": [
+        1018
+      ]
     }
   ]
 }
