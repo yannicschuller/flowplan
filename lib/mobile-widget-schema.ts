@@ -120,8 +120,12 @@ export const dataRequestSchema = z.object({
   today: day.optional(),
   zone: z.string().max(100).optional(),
   lang: z.string().max(10).optional(),
+  // `id` is echoed back so the app finds each answer. The apps send each
+  // widget's settings key ("<kind>:<settings as JSON>"): with chosen pages
+  // and views it is far longer than 100 characters (#1018). The body's own
+  // limit (32 KB) bounds it.
   widgets: z
-    .array(z.object({ id: z.string().max(100).optional(), kind: z.enum(widgetKinds), config: z.record(z.string(), z.unknown()).default({}) }))
+    .array(z.object({ id: z.string().max(4096).optional(), kind: z.enum(widgetKinds), config: z.record(z.string(), z.unknown()).default({}) }))
     .min(1)
     .max(MAX_WIDGETS),
 });
