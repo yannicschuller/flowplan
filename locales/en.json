@@ -17203,6 +17203,8 @@
   "To your room's frame": "To your room's frame",
   "today": "today",
   "Today": "Today",
+  "Today ({0})": "Today ({0})",
+  "Today (journal)": "Today (journal)",
   "Today (T)": "Today (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Today and the last seven days, plus “All days …”. The default.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.",

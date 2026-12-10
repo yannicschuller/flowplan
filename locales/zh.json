@@ -17203,6 +17203,8 @@
   "To your room's frame": "前往你所在分组的框架",
   "today": "今天",
   "Today": "今天",
+  "Today ({0})": "今天（{0}）",
+  "Today (journal)": "今天（日记）",
   "Today (T)": "今天 (T)",
   "Today and the last seven days, plus “All days …”. The default.": "今天和过去七天，加上“所有天数……”。默认。",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "今天首先显示带有模板和遗留任务的草稿。它仅在首次按键、勾选任务、输入数值或保存文件时保存。",

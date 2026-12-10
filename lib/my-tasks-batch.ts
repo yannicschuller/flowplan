@@ -48,7 +48,8 @@ export const tasksBatchInput = z.object({
     z.object({ kind: z.literal("due"), due: day.nullable().optional() }),
     z.object({ kind: z.literal("done"), today: day.optional() }),
     z.object({ kind: z.literal("delete") }),
-    z.object({ kind: z.literal("move"), targetId: uuid }),
+    // A journal as `targetId`: its today's day (#1037) – `today`/`zone` say which.
+    z.object({ kind: z.literal("move"), targetId: uuid, today: day.optional(), zone: z.string().max(100).optional() }),
   ]),
 });
 type Item = z.infer<typeof item>;
@@ -150,7 +151,7 @@ async function taskStep(task: Extract<Item, { kind: "task" }>, op: Op, run: Run)
     const { removed } = (await run({ action: "task.delete", ...where })) as { removed: Record<string, unknown> };
     return [{ kind: "task.restore", pageId: task.pageId, rowId: task.rowId || null, removed }];
   }
-  const moved = (await run({ action: "task.move", source: { kind: "task", ...where }, targetId: op.targetId })) as { undo: { from: Record<string, unknown>; to: Record<string, unknown> } };
+  const moved = (await run({ action: "task.move", source: { kind: "task", ...where }, targetId: op.targetId, today: op.today, zone: op.zone })) as { undo: { from: Record<string, unknown>; to: Record<string, unknown> } };
   return [{ kind: "task.move.undo", ...moved.undo }];
 }
 
@@ -179,7 +180,7 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     await run({ action: "row.delete", pageId: page.id, rowId: row.id });
     return [{ kind: "row.restore", rowId: row.id }];
   }
-  const moved = (await run({ action: "task.move", source: { kind: "record", pageId: page.id, rowId: row.id }, targetId: op.targetId })) as {
+  const moved = (await run({ action: "task.move", source: { kind: "record", pageId: page.id, rowId: row.id }, targetId: op.targetId, today: op.today, zone: op.zone })) as {
     undo: { from: Record<string, unknown>; to: Record<string, unknown> };
   };
   return [{ kind: "task.move.undo", ...moved.undo }];

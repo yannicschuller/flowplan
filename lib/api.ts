@@ -2528,7 +2528,13 @@ async function runCommand(
         result = await undoTasksBatch(user, b);
         break;
       case "task.moveTargets":
-        result = { targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null) };
+        result = {
+          targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null, {
+            // "Heute (Journal)" (#1037): which day is today for the person.
+            today: typeof b.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.today) ? b.today : undefined,
+            zone: typeof b.zone === "string" && b.zone.length <= 100 ? b.zone : undefined,
+          }),
+        };
         break;
       // "Aufgabe hinzufügen" in My tasks (#208, lib/personal-tasks.ts).
       case "task.add":

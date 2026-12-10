@@ -16,6 +16,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  CalendarCheck,
   Check,
   FileText,
   FolderSimple,
@@ -62,7 +63,7 @@ type Queue = {
 type AiProposal = { state: "loading" } | { state: "failed" } | { state: "done"; target: string | null; title: string; content: string };
 type Undo = { label: string; commands: Command[] };
 
-const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows } as const;
+const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck } as const;
 const newRuleId = () => Math.random().toString(36).slice(2, 10);
 // Typing in a field is never a shortcut.
 const typing = (target: EventTarget | null) =>

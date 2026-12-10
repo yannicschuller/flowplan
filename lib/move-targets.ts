@@ -6,11 +6,13 @@
 import { foldOption } from "./option-search";
 import { rootSpaces } from "./subspace-tree";
 
-export type MoveTargetKind = "space" | "page" | "database" | "record";
+// "journal": today's day of a journal (#1037, My tasks' "Heute (Journal)").
+export type MoveTargetKind = "space" | "page" | "database" | "record" | "journal";
 
 export type MoveTarget = {
   // What is chosen: "space:<id>" (its top level), "page:<id>" (a page or a
-  // database) or "record:<database>:<row>" – the values of the bulk move.
+  // database) or "record:<database>:<row>" – the values of the bulk move –
+  // or, in My tasks, "journal:<id>" (today's day of that journal, #1037).
   value: string;
   label: string;
   // Where it lies, outermost first: the spaces, then the pages above it.
@@ -250,10 +252,10 @@ export function recentTargets(values: readonly string[], options: readonly MoveT
 }
 
 // A value of the picker, split.
-export function parseTargetValue(value: string): { kind: "space" | "page"; id: string } | { kind: "record"; id: string; rowId: string } | null {
+export function parseTargetValue(value: string): { kind: "space" | "page" | "journal"; id: string } | { kind: "record"; id: string; rowId: string } | null {
   const [kind, id, rowId] = value.split(":");
   if (!id) return null;
-  if (kind === "space" || kind === "page") return { kind, id };
+  if (kind === "space" || kind === "page" || kind === "journal") return { kind, id };
   if (kind === "record" && rowId) return { kind, id, rowId };
   return null;
 }

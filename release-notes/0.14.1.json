@@ -290,6 +290,15 @@
       "issues": [
         1022
       ]
+    },
+    {
+      "de": "„In Seite verschieben …“ in Meine Aufgaben bietet oben „Heute (Journal)“: Die Aufgabe kommt in den heutigen Journal-Tag, der bei Bedarf angelegt wird. Die Liste zeigt nur noch, was du sehen darfst – keine privaten Bereiche anderer –, und gleichnamige Bereiche tragen den Namen ihres Besitzers.",
+      "en": "“Move to page …” in My tasks offers “Today (journal)” at the top: the task goes into today's journal day, created if needed. The list shows only what you can see – no one else's private spaces – and someone else's space sharing a name carries its owner's name.",
+      "fr": "« Déplacer vers une page … » dans Mes tâches propose en haut « Aujourd’hui (journal) » : la tâche va dans le jour du journal, créé si besoin. La liste n’affiche que ce que vous pouvez voir – plus les espaces privés des autres – et un espace homonyme porte le nom de son propriétaire.",
+      "zh": "“我的任务”中的“移到页面…”在顶部提供“今天（日记）”：任务会放入今天的日记，必要时自动创建这一天。列表只显示你能看到的内容——不再显示他人的私人空间——同名的他人空间会附上其所有者的名字。",
+      "issues": [
+        1037
+      ]
     }
   ]
 }

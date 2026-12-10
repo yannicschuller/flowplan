@@ -17203,6 +17203,8 @@
   "To your room's frame": "Para a moldura da sua sala",
   "today": "hoje",
   "Today": "Hoje",
+  "Today ({0})": "Hoje ({0})",
+  "Today (journal)": "Hoje (diário)",
   "Today (T)": "Hoje (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Hoje e os últimos sete dias, além de “Todos os dias …”. A predefinição.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Hoje mostra primeiro um rascunho com o modelo e as tarefas transitadas. Só é guardado com a primeira tecla, tarefa marcada, valor ou ficheiro.",

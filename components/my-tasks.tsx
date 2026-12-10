@@ -169,7 +169,7 @@ import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
 import { menuSections, recordStatusChoices, titleEditable } from "@/lib/my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
-import { MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
+import { journalDay, MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
 import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
 import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
@@ -1521,7 +1521,7 @@ export function MyTasks({
     entry.kind === "task"
       ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
       : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
-  type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string };
+  type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
   const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
     if (!list.length || batchBusy) return;
     setBatchBusy(true);
@@ -2741,9 +2741,9 @@ export function MyTasks({
           workspaceId={workspaceId}
           onClose={() => setBatchMove(false)}
           onDone={() => setBatchMove(false)}
-          onChoose={async (targetId, label) => {
+          onChoose={async (targetId, label, journal) => {
             const name = label || t("Ohne Titel", "Untitled");
-            await runBatch({ kind: "move", targetId }, picked().map((entry) => ({ entry })), name);
+            await runBatch({ kind: "move", targetId, ...(journal ? journalDay() : {}) }, picked().map((entry) => ({ entry })), name);
           }}
         />
       )}
