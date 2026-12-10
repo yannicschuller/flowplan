@@ -36,7 +36,7 @@ import { isEncryptedPage } from "./e2ee-server";
 import { journalLocked } from "./journal-extras";
 import { instantOf, validZone } from "./date-values";
 import { quickReminder } from "./task-reminder-parse";
-import { findMember, parseCapture, type CaptureMember } from "./capture-parse";
+import { allDayRange, findMember, parseCapture, type CaptureMember } from "./capture-parse";
 import { repeatInText } from "./task-repeat-parse";
 import { firstTaskDue, formatTaskRepeat } from "./task-repeat";
 import { syncDocTasks } from "./doc-tasks";
@@ -297,6 +297,9 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   }
   // A recurring task without a date starts on the rule's first day.
   if (due && rule && cells[due.id] === undefined) cells[due.id] = firstTaskDue(rule, input.today);
+  // A day without a time in one end of a range: the other end the same day,
+  // an all-day item in the calendar and its sync (#1038).
+  Object.assign(cells, allDayRange(properties, cells));
   const found = taskFields(fields, await databaseSettings(db.id), db.id);
   const status = found.status;
   if (status?.type === "select" && found.openValue && cells[status.id] === undefined && status.defaultValue === undefined && properties.some((p) => p.id === status.id)) {

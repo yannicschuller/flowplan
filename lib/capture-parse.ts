@@ -605,6 +605,36 @@ export function endProperty(properties: CaptureProperty[], start: CapturePropert
   })();
   return end && !end.noTime ? end : undefined;
 }
+// A day without a time in one end of a range (#1038): the other end gets the
+// same day, so the record is an all-day item of that day in the calendar
+// and timeline views and in the calendar sync – the way a captured time
+// range fills both (#834). The pair: the end a view gives the date property
+// (`end`), the start of a due date that is a range's end (`start`, #866),
+// else for the due date the end named so (endProperty()). A value already
+// set (the text's end, "+ Eigenschaft", a suggestion) stays; databases with
+// a single date property are left as they are.
+export function allDayRange(properties: CaptureProperty[], cells: Record<string, unknown>) {
+  const out = { ...cells };
+  const due = dueProperty(properties);
+  for (const p of properties) {
+    const value = cells[p.id];
+    if (p.type !== "date" || typeof value !== "string" || !DAY.test(value)) continue;
+    const dates = properties.filter((f) => f.type === "date" && f.id !== p.id);
+    const named = () => {
+      const list = dates.filter((f) => END_NAME.test(norm(f.name)));
+      return list.length === 1 ? list[0] : undefined;
+    };
+    const other = p.end
+      ? dates.find((f) => f.id === p.end)
+      : p.start
+        ? dates.find((f) => f.id === p.start)
+        : due?.id === p.id && !END_NAME.test(norm(p.name))
+          ? named()
+          : undefined;
+    if (other && out[other.id] === undefined) out[other.id] = value;
+  }
+  return out;
+}
 function personProperty(properties: CaptureProperty[]) {
   const people = properties.filter((f) => f.type === "person");
   return people.find((f) => /zuständig|zustaendig|verantwortlich|assignee|assigned|owner|responsable|assigné|assigne/i.test(f.name)) || people[0];

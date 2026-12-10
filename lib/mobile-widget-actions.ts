@@ -27,6 +27,7 @@ import { transcribe, transcriptionEnabled } from "./transcribe";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { visibleFields } from "./field-access";
+import { allDayRange } from "./capture-parse";
 import {
   finishFocus,
   focusRow,
@@ -118,7 +119,10 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
       const due = input.due ? (await dueField(user, page)) : undefined;
       if (input.due && due) {
         const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", created.rowId))!.version;
-        await command(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells: { [due.id]: input.due } }, true);
+        // The other end of a range the same day: an all-day item (#1038).
+        const { captureProperties } = await import("./desktop-capture");
+        const cells = allDayRange(await captureProperties(user, page), { [due.id]: input.due });
+        await command(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells }, true);
       }
       return { pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId) };
     }, writer);
