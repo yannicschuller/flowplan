@@ -6,6 +6,7 @@ import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
 import { formatDuration, parseMinutes, timeEntryDay } from "@/lib/durations";
 import { TIMER_CHANGED, timerChanged } from "./row-timer";
+import { localZone } from "./home/format";
 import type { Field, Row } from "@/lib/types";
 
 type Data = {
@@ -117,7 +118,7 @@ export function RecordTime({
             e.preventDefault();
             const value = parseMinutes(manual.minutes);
             if (!value || value < 1 || value > 24 * 60) return onError(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
-            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note }).then(() =>
+            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone() }).then(() =>
               setManual({ ...manual, minutes: "", note: "" }),
             );
           }}

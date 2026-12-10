@@ -1000,31 +1000,53 @@ export async function runningTimer(user: Identity) {
   // Still running, but no longer readable: the clock without a title.
   return { start: entry.start, pageId: entry.page_id, rowId: entry.row_id, fieldId: entry.field_id, title: view?.title || "", database: view?.database || "", url: view?.url || "/" };
 }
-async function timeData(ctx: Context) {
-  await finishFocus(ctx.user, ctx.now);
-  const monday = Temporal.PlainDate.from(ctx.today).subtract({ days: Temporal.PlainDate.from(ctx.today).dayOfWeek - 1 });
-  const days = Array.from({ length: 7 }, (_, i) => monday.add({ days: i }).toString());
-  const from = monday.toZonedDateTime({ timeZone: ctx.zone }).epochMilliseconds;
+// The week (Monday to Sunday) around `today` in the person's time zone.
+export function weekWindow(today: string, zone: string) {
+  const day = Temporal.PlainDate.from(today);
+  const monday = day.subtract({ days: day.dayOfWeek - 1 });
+  return {
+    days: Array.from({ length: 7 }, (_, i) => monday.add({ days: i }).toString()),
+    from: monday.toZonedDateTime({ timeZone: zone }).epochMilliseconds,
+    until: monday.add({ days: 7 }).toZonedDateTime({ timeZone: zone }).epochMilliseconds,
+  };
+}
+// Seconds tracked per day of the week in the person's time zone (#1044). A
+// finished entry counts in full, as in the time reports and on the record –
+// also time added by hand that ends later today (lib/time-tracking.ts puts
+// it on its day), which used to count only up to now ("20 h + 3 h =
+// 22,6 h"). Only a running timer counts up to now. An entry over midnight
+// counts for both days.
+export function weekSeconds(entries: { start: number; end: number | null }[], today: string, zone: string, now: number) {
+  const { days, from, until } = weekWindow(today, zone);
   const seconds = new Map(days.map((d) => [d, 0]));
-  for (const e of await all<{ start: number; end: number | null }>(`SELECT start,"end" FROM time_entries WHERE user_id=? AND ("end" IS NULL OR "end">=?) AND start<?`, ctx.user.id, from, ctx.now + 1)) {
-    // Split at midnight, so a late session counts for both days.
+  for (const e of entries) {
     let at = Math.max(e.start, from);
-    const end = Math.min(e.end ?? ctx.now, ctx.now);
+    const end = Math.min(e.end ?? Math.max(now, e.start), until);
     while (at < end) {
-      const d = zonedDay(at, ctx.zone);
+      const d = zonedDay(at, zone);
       if (!seconds.has(d)) break;
-      const next = Temporal.PlainDate.from(d).add({ days: 1 }).toZonedDateTime({ timeZone: ctx.zone }).epochMilliseconds;
-      const until = Math.min(end, next);
-      seconds.set(d, seconds.get(d)! + (until - at) / 1000);
-      at = until;
+      const next = Temporal.PlainDate.from(d).add({ days: 1 }).toZonedDateTime({ timeZone: zone }).epochMilliseconds;
+      const stop = Math.min(end, next);
+      seconds.set(d, seconds.get(d)! + (stop - at) / 1000);
+      at = stop;
     }
   }
+  return { days, seconds };
+}
+async function timeData(ctx: Context) {
+  await finishFocus(ctx.user, ctx.now);
+  const { from, until } = weekWindow(ctx.today, ctx.zone);
+  const entries = await all<{ start: number; end: number | null }>(`SELECT start,"end" FROM time_entries WHERE user_id=? AND ("end" IS NULL OR "end">?) AND start<?`, ctx.user.id, from, until);
+  const { days, seconds } = weekSeconds(entries, ctx.today, ctx.zone, ctx.now);
   const hours = (s: number) => Math.round((s / 3600) * 100) / 100;
   const week = [...seconds.values()].reduce((a, b) => a + b, 0);
   return {
     title: ct("Zeit diese Woche", "Time this week"),
     today: hours(seconds.get(ctx.today) || 0),
     week: hours(week),
+    // Exact seconds, shown as "23h" / "22h 36m" like time everywhere else.
+    todaySeconds: Math.round(seconds.get(ctx.today) || 0),
+    weekSeconds: Math.round(week),
     days: days.map((d) => ({ day: d, hours: hours(seconds.get(d) || 0) })),
     timer: await runningTimer(ctx.user),
     recent: await recentTimers(ctx.user, 3),

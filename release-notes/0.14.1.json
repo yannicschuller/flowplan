@@ -362,6 +362,15 @@
       "issues": [
         1042
       ]
+    },
+    {
+      "de": "Startseite: „Zeit erfasst“ in „Diese Woche“ zählt nachgetragene Zeit wieder voll – vorher nur bis jetzt, sodass 20 h plus 3 h als 22,6 h erschienen. Nachgetragene Zeit landet in deiner Zeitzone auf dem gewählten Tag, und die Stunden stehen wie überall bei der Zeiterfassung als „23h“ oder „22h 36m“.",
+      "en": "Home page: “Time tracked” in “This week” counts time added by hand in full again – before, only up to now, so 20 h plus 3 h showed as 22.6 h. Time added by hand lands on the chosen day in your time zone, and the hours read “23h” or “22h 36m” as everywhere else in time tracking.",
+      "fr": "Page d’accueil : « Temps saisi » dans « Cette semaine » compte en entier le temps ajouté à la main – avant, seulement jusqu’à maintenant : 20 h plus 3 h donnaient 22,6 h. Il tombe sur le jour choisi dans votre fuseau horaire et s’affiche « 23h » ou « 22h 36m », comme ailleurs.",
+      "zh": "主页：“这周”中的“记录的时间”会再次完整计入手动补记的时间——此前只计到当前时刻，因此 20 小时加 3 小时显示为 22.6 小时。手动补记的时间按你的时区记在所选日期，时长也像时间跟踪的其他位置一样显示为“23h”或“22h 36m”。",
+      "issues": [
+        1044
+      ]
     }
   ]
 }

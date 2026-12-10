@@ -260,7 +260,7 @@ const focus: Builder<"focus"> = async (ctx, scope) => {
   // "Worauf buchen?" (#966): what is scheduled now, next today, tracked
   // recently – records of this workspace the person may track on.
   const suggestions = await timeSuggestions(scope.user, scope.workspaceId, { today: ctx.today, zone: ctx.zone, now: ctx.now, running: timer });
-  return { ...state, timer, today: time.today, week: time.week, recent: time.recent, suggestions };
+  return { ...state, timer, today: time.today, week: time.week, todaySeconds: time.todaySeconds, weekSeconds: time.weekSeconds, recent: time.recent, suggestions };
 };
 
 const habits: Builder<"habits"> = async (ctx, scope, config) => {
@@ -384,7 +384,8 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
   // and the records of task databases given to the person.
   const lists = await myTaskLists(user, workspaceId, "any", ctx.today);
   const open = [...lists.tasks, ...lists.records];
-  const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number };
+  // The same sum as the focus widget and the mobile widget (#1044).
+  const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number; weekSeconds?: number };
   return {
     from: monday.toString(),
     pagesEdited: new Set(edits.map((e) => e.page_id)).size,
@@ -393,6 +394,7 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
     openTasks: open.length,
     overdueTasks: open.filter((t) => t.due && t.due < ctx.today).length,
     hours: time.week ?? 0,
+    seconds: time.weekSeconds ?? 0,
   };
 };
 
