@@ -1,4 +1,4 @@
-import { beforeEach, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,13 +6,9 @@ import { join } from "node:path";
 import { sqliteOnly } from "./helpers/backend";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-rows-383-"));
 const { db, sqliteAll, sqliteOne, sqliteRun } = await import("../lib/db");
-const { dbContext } = await import("../lib/db-driver/context");
-// The opening steps run in the background in asynchronous transactions; the
-// synchronous writes below would be refused while one holds the database.
-const idle = async () => {
-  while (dbContext.sqliteActive) await dbContext.sqliteDone;
-};
-beforeEach(idle);
+// The opening steps run in asynchronous transactions; the synchronous writes
+// below would be refused while one holds the database, so they go first.
+await (await import("../lib/db-driver")).startOpening();
 
 // The SQLite helpers hand out plain objects (Object's prototype), one per
 // row and call, without copying them (#383).
