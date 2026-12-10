@@ -335,6 +335,15 @@
       "issues": [
         1039
       ]
+    },
+    {
+      "de": "„Heute fällig“ sieht nicht mehr wie eine Erinnerung aus: Kalender-Symbol, der Hinweis, dass es für jede dir zugewiesene Aufgabe am Fälligkeitstag kommt, der Titel des Eintrags und ein Weg zum Ausschalten. Die Einstellung heißt „Fällige Aufgaben und Datums-Erinnerungen“.",
+      "en": "“Due today” no longer looks like a reminder: a calendar icon, a note that it comes for every task assigned to you on its due date, the record's title and a way to turn it off. The setting is now called “Due tasks and date reminders”.",
+      "fr": "« À faire aujourd’hui » ne ressemble plus à un rappel : icône de calendrier, mention qu’elle arrive pour chaque tâche qui vous est assignée le jour de l’échéance, titre de l’entrée et moyen de la désactiver. Le réglage s’appelle « Tâches à échéance et rappels de date ».",
+      "zh": "“今天到期”不再看起来像提醒：改用日历图标，说明它会在到期日为每项分配给你的任务发送，显示条目标题，并可直接关闭。该设置现在名为“到期任务和日期提醒”。",
+      "issues": [
+        1040
+      ]
     }
   ]
 }

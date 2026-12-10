@@ -497,7 +497,7 @@ const excerpt = (text: string, max = 280) => {
 // The message for one notification: its text, or only a hint when the
 // person wants that or the page is end-to-end encrypted.
 export async function notificationMessage(
-  notification: { id?: string; body: string | null; kind: string | null; page_id: string | null; row_id?: string | null; thread_id?: string | null; link?: string | null },
+  notification: { id?: string; body: string | null; kind: string | null; subtype?: string | null; page_id: string | null; row_id?: string | null; thread_id?: string | null; link?: string | null },
   locale: Locale,
   options: { preview: boolean; encrypted: boolean },
 ): Promise<MessengerMessage> {
@@ -508,7 +508,8 @@ export async function notificationMessage(
   const urgent = kind === "security" || kind === "incident";
   if (!options.preview || options.encrypted || !notification.body)
     return { title: await instanceName(), text: say("Neue Benachrichtigung in Flowplan", "New notification in Flowplan"), url, open, urgent };
-  const label = kindTitles[kind] ? say(...kindTitles[kind]) : "";
+  // A task due today shares the kind of date reminders but is none (#1040).
+  const label = notification.subtype === "task_due" ? say("Heute fällig", "Due today") : kindTitles[kind] ? say(...kindTitles[kind]) : "";
   return { title: label ? `${await instanceName()} · ${label}` : (await instanceName()), text: excerpt(localizedMessage(notification.body, locale)), url, open, urgent };
 }
 
@@ -579,6 +580,7 @@ type Job = TargetRow & {
   d_url: string | null;
   n_body: string | null;
   n_kind: string | null;
+  n_subtype: string | null;
   n_page_id: string | null;
   n_row_id: string | null;
   n_thread_id: string | null;
@@ -628,7 +630,7 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
     if (job.n_page_id && (!page || page.deleted_at || !(await pageRole({ id: job.user_id } as Identity, page)))) return await drop();
     if (job.n_row_id && !(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", job.n_row_id, job.n_page_id))) return await drop();
     message = await notificationMessage(
-      { body: job.n_body, kind: job.n_kind, page_id: job.n_page_id, row_id: job.n_row_id, thread_id: job.n_thread_id, link: job.n_link },
+      { body: job.n_body, kind: job.n_kind, subtype: job.n_subtype, page_id: job.n_page_id, row_id: job.n_row_id, thread_id: job.n_thread_id, link: job.n_link },
       locale,
       // Behind a journal PIN not entered: only the hint, like encrypted pages.
       { preview, encrypted: !!page && (await isEncryptedPage(page) || await (await lockedNotification())({ page_id: job.n_page_id, kind: job.n_kind }, job.user_id)) },
@@ -678,7 +680,7 @@ export async function flushMessengerQueue(now = Date.now()) {
   await run("DELETE FROM messenger_deliveries WHERE created_at<?", now - 7 * DAY);
   const jobs = await all<Job>(
     `SELECT t.*,d.id delivery_id,d.attempts,d.notification_id,d.title d_title,d.body d_body,d.url d_url,
-       n.body n_body,n.kind n_kind,n.page_id n_page_id,n.row_id n_row_id,n.thread_id n_thread_id,n.link n_link,n.read_at n_read_at,
+       n.body n_body,n.kind n_kind,n.subtype n_subtype,n.page_id n_page_id,n.row_id n_row_id,n.thread_id n_thread_id,n.link n_link,n.read_at n_read_at,
        CASE WHEN n.id IS NULL THEN 0 ELSE 1 END n_exists,u.disabled disabled_user
      FROM messenger_deliveries d JOIN messenger_targets t ON t.id=d.target_id JOIN users u ON u.id=t.user_id
      LEFT JOIN notifications n ON n.id=d.notification_id

@@ -30,7 +30,11 @@ const kindHints: Record<NotificationKind, [string, string]> = {
     "Someone asks you to give another person read access to a page you may share – and whether your own request was approved.",
   ],
   comment: ["Kommentare und Antworten in deinen Unterhaltungen.", "Comments and replies in your conversations."],
-  reminder: ["Fällige Aufgaben und Datums-Erinnerungen.", "Due tasks and date reminders."],
+  // #1040: "Heute fällig" comes without a reminder being set – say so.
+  reminder: [
+    "„Heute fällig“: am Morgen des Fälligkeitstags jede offene Aufgabe in einem Dokument, die dir zugewiesen ist – auch ohne eingestellte Erinnerung. Dazu die Erinnerungen, die du an Datumseigenschaften gesetzt hast.",
+    "“Due today”: on the morning of the due date, every open task in a document assigned to you – also without a reminder set. Plus the reminders you set on date properties.",
+  ],
   page_reminder: ["Was du dir mit „Erinnern …“ an einer Seite oder einem Eintrag vorgemerkt hast – zur gewählten Uhrzeit.", "What you set with “Remind me …” on a page or record – at the time you chose."],
   guest: ["Kommentare und Einträge über Freigabelinks und Formulare.", "Comments and records through share links and forms."],
   change: ["Jemand bearbeitet eine Seite, der du folgst – auch eigene Seiten, denen du beim Anlegen folgst.", "Someone edits a page you follow – also your own pages, which you follow when creating them."],

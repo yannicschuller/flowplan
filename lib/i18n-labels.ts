@@ -99,7 +99,7 @@ const labels: Record<string, string> = {
   // notifications
   Erwähnungen: "Mentions",
   "Kommentare und Antworten": "Comments and replies",
-  "Datums-Erinnerungen": "Date reminders",
+  "Fällige Aufgaben und Datums-Erinnerungen": "Due tasks and date reminders",
   "Seiten-Erinnerungen": "Page reminders",
   "Automationen in Datenbanken": "Database automations",
   "Nachrichten von Workflows": "Messages from workflows",
