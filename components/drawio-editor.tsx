@@ -24,7 +24,7 @@ import {
   parseDrawioMessage,
   svgFromDataUrl,
 } from "@/lib/drawio";
-import { openDiagramViewer } from "@/lib/diagram-tools";
+import { requestExpand } from "@/lib/expand-items";
 import { drawioKeptOffline, warmDrawio } from "@/lib/drawio-offline";
 import { PAGE_LOCALE, tr } from "@/lib/locale-tag";
 
@@ -87,7 +87,13 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           tools.className = "diagram-tools";
           tools.setAttribute("role", "toolbar");
           tools.setAttribute("aria-label", drawioLabel());
-          if (svg) tools.append(toolButton(tr("Diagramm vergrößern", "Enlarge diagram"), "⤢", () => openDiagramViewer(drawioImageUrl(svg))));
+          // Enlarged in the viewer of images and diagrams (#1046), alone.
+          if (svg) {
+            const expand = toolButton(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () =>
+              requestExpand({ from: expand, items: [{ kind: "diagram", url: drawioImageUrl(svg), title: drawioLabel() }] }),
+            );
+            tools.append(expand);
+          }
           if (editable) {
             const button = toolButton(tr("In draw.io bearbeiten", "Edit in draw.io"), tr("Bearbeiten", "Edit"), edit);
             if (!drawioEditor()) {

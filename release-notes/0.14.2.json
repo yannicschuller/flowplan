@@ -1,0 +1,11 @@
+{
+  "features": [
+    {
+      "de": "Bilder und Mermaid-Diagramme in Dokumenten vergrößern: ⤢ oben rechts (oder Doppelklick auf ein Bild beim Lesen) öffnet sie fensterfüllend – mit Zoom, Verschieben, „Einpassen“ und 100 %, Bild für Bild mit ← →. Auch auf geteilten und veröffentlichten Seiten.",
+      "en": "Expand images and Mermaid diagrams in documents: ⤢ in the top right corner (or a double click on an image while reading) opens them filling the window – with zoom, pan, “Fit to screen” and 100 %, one after another with ← →. On shared and published pages too.",
+      "fr": "Agrandir images et diagrammes Mermaid des documents : ⤢ en haut à droite (ou double-clic sur une image en lecture) les ouvre en plein écran – zoom, déplacement, « Ajuster à l’écran » et 100 %, l’un après l’autre avec ← →. Aussi sur les pages partagées et publiées.",
+      "zh": "放大文档中的图片和 Mermaid 图表：点击右上角的 ⤢（阅读时也可双击图片）即可铺满窗口查看——支持缩放、拖动、“适合屏幕”和 100%，用 ← → 逐个切换。共享和发布的页面同样适用。",
+      "issues": [1046]
+    }
+  ]
+}

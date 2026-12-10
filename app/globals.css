@@ -2276,47 +2276,7 @@ span.task-status-icon[data-status="done"]::after {
     height: 36px;
   }
 }
-/* Its full-screen view. */
-.image-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-viewer);
-  display: grid;
-  place-items: center;
-  padding: calc(24px + var(--safe-top, 0px)) calc(24px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(24px + var(--safe-left, 0px));
-  background: rgba(15, 14, 20, 0.88);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
-}
-.image-viewer img {
-  max-width: 100%;
-  /* Within the padding, safe areas included (#731). */
-  max-height: calc(100dvh - 48px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
-  object-fit: contain;
-  border-radius: 4px;
-  box-shadow: 0 20px 60px -20px #000;
-}
-.image-viewer-close {
-  position: fixed;
-  top: calc(14px + var(--safe-top, 0px));
-  right: calc(14px + var(--safe-right, 0px));
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-}
-.image-viewer-close:hover {
-  background: rgba(255, 255, 255, 0.26);
-}
-/* Printing prints the page, as with the other viewers – not a dark
-   overlay on every sheet (#731). */
-@media print {
-  .image-viewer {
-    display: none;
-  }
-}
+/* Its viewer (expand, #1046): app/expand-viewer.css. */
 /* An image's alignment (#240): centred or right; in read-only views too. */
 .document-editor [data-resize-container]:has(img[data-align="center"]) {
   justify-content: center;
@@ -12673,6 +12633,10 @@ tr.order-drop-after > td {
 .mermaid-block:focus-within .diagram-tools {
   opacity: 1;
 }
+/* Only on a drawn diagram (#1046): not while it renders or after an error. */
+.mermaid-block:not([data-diagram-state="ready"]) > .diagram-tools {
+  display: none;
+}
 @media (pointer: coarse) {
   .diagram-tools {
     opacity: 1;
@@ -12696,50 +12660,6 @@ tr.order-drop-after > td {
 .diagram-tool:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.diagram-viewer {
-  width: min(96vw, 1200px);
-  height: min(90vh, 900px);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  background: var(--bg);
-  color: var(--text);
-}
-.diagram-viewer[open] {
-  display: flex;
-  flex-direction: column;
-}
-.diagram-viewer::backdrop {
-  background: #0006;
-}
-.diagram-viewer-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-}
-.diagram-viewer-bar output {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-}
-.diagram-viewer-bar .diagram-tool:last-child {
-  margin-left: auto;
-}
-.diagram-viewer-stage {
-  flex: 1;
-  overflow: auto;
-  padding: 16px;
-  background: #fff;
-}
-.diagram-viewer-stage img {
-  display: block;
-  max-width: none;
-  height: auto;
-  margin: 0 auto;
 }
 .mermaid-block[role="button"] {
   cursor: pointer;
@@ -12765,8 +12685,7 @@ tr.order-drop-after > td {
    page's dark card instead of a white box; drawn again on a switch.
    Printed, the page is light (see @media print): the dark drawing is
    turned back into light colours there. */
-[data-theme="dark"] :is(.mermaid-block, .mermaid-preview, .code-block-preview[data-preview-kind="mermaid"]),
-.diagram-viewer[data-diagram-theme="dark"] .diagram-viewer-stage {
+[data-theme="dark"] :is(.mermaid-block, .mermaid-preview, .code-block-preview[data-preview-kind="mermaid"]) {
   background: var(--surface);
   color: var(--text);
 }

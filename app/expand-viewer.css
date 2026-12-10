@@ -1,0 +1,189 @@
+/* The viewer of images and diagrams (#1046, components/expand-viewer.tsx):
+   the viewport with a small margin, the page dimmed behind it, in the
+   page's light or dark colours. The picture's size and place come from
+   script as --expand-w/-h/-x/-y (strict CSP: no style attribute). */
+.expand-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  display: flex;
+  padding: calc(16px + var(--safe-top, 0px)) calc(16px + var(--safe-right, 0px)) calc(16px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px));
+  background: rgba(15, 14, 20, 0.62);
+  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+}
+.expand-viewer-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.expand-viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.expand-viewer-title {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.expand-viewer-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.expand-viewer-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.expand-viewer-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.expand-viewer-button:disabled {
+  opacity: 0.4;
+}
+.expand-viewer-button[aria-pressed="true"] {
+  color: var(--blue);
+}
+.expand-viewer-count,
+.expand-viewer-zoom {
+  min-width: 52px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.expand-viewer-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.expand-viewer-stage:active {
+  cursor: grabbing;
+}
+.expand-viewer-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--expand-w, auto);
+  max-width: none;
+  height: var(--expand-h, auto);
+  max-height: none;
+  transform: translate(var(--expand-x, 0px), var(--expand-y, 0px));
+  transform-origin: 0 0;
+  visibility: hidden;
+  border-radius: 0;
+}
+.expand-viewer-content[data-placed] {
+  visibility: visible;
+}
+/* A neutral backdrop for images: transparent PNGs stay readable in light
+   and dark. */
+.expand-viewer-content[data-kind="image"] {
+  background-color: #fff;
+  background-image: conic-gradient(#e9e9ec 25%, transparent 0 50%, #e9e9ec 0 75%, transparent 0);
+  background-size: 16px 16px;
+  box-shadow: 0 8px 30px -12px #0007;
+}
+@media (max-width: 640px) {
+  .expand-viewer {
+    padding: calc(6px + var(--safe-top, 0px)) calc(6px + var(--safe-right, 0px)) calc(6px + var(--safe-bottom, 0px)) calc(6px + var(--safe-left, 0px));
+  }
+  .expand-viewer-title {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expand-viewer {
+    animation: none;
+  }
+}
+/* Printing prints the page, not the overlay on every sheet (#731). */
+@media print {
+  .expand-viewer,
+  .expand-button {
+    display: none !important;
+  }
+}
+
+/* The Expand button of an image in a read-only document (lib/expand-items.ts):
+   its top right corner, on hover or focus, always on touch screens. */
+.expand-frame {
+  position: relative;
+}
+span.expand-frame {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+span.expand-frame[data-align="center"],
+span.expand-frame[data-align="right"] {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+span.expand-frame[data-align="right"] {
+  margin-inline-end: 0;
+}
+.expand-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+  box-shadow: var(--shadow);
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.expand-button[hidden] {
+  display: none;
+}
+.expand-frame:hover > .expand-button,
+.expand-button:focus-visible {
+  opacity: 1;
+}
+.expand-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (hover: none) {
+  .expand-button {
+    opacity: 1;
+  }
+}

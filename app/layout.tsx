@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./expand-viewer.css";
 import "./mobile-ux.css";
 import "./whiteboard-diagrams.css";
 import "./whiteboard-board.css";
@@ -74,6 +75,7 @@ import { LocaleProvider } from "@/components/i18n";
 import { catalogScript } from "@/lib/i18n-catalogs-server";
 import { PdfViewerHost } from "@/components/pdf-viewer";
 import { FileImageHost } from "@/components/file-image-viewer";
+import { ExpandHost } from "@/components/expand-host";
 import { ModelViewerHost } from "@/components/model-viewer";
 import { HtmlViewerHost } from "@/components/html-viewer";
 import { SheetViewerHost } from "@/components/sheet-viewer";
@@ -190,6 +192,8 @@ export default async function RootLayout({
           <PdfViewerHost />
           {/* Images of a Files property (#928). */}
           <FileImageHost />
+          {/* Images and diagrams of documents, enlarged (#1046). */}
+          <ExpandHost />
           <ModelViewerHost />
           <HtmlViewerHost />
           <SheetViewerHost />
