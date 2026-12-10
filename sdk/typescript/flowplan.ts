@@ -3756,7 +3756,7 @@ export type CommandTaskRestoreResult = {
   ok: true;
 };
 
-/** Move a task to another document or database. My tasks' “Move to page …” (#969). `source` is a task in a document (`kind: "task"`, found and checked like `task.update`) or a record (`kind: "record"`); `targetId` a document or a task database (one with a status or done checkbox) of the same workspace. Document → document: the task item with its state, due date, person, repeat rule, notes and subtasks leaves its document and joins the task list at the end of the target. Document → database: a new record – the line without the person's mention as title, the due date in the due date property, the person in the first person property, a closed task done; notes and subtasks become the record's document – and the task leaves its document. Record → document: a task item with the record's title, due date, person and done state at the end of the document, and the record goes to the trash. Needs edit rights on both sides; locked pages, journals behind a PIN not entered and encrypted spaces are refused. The answer's `undo` goes to `task.move.undo` unchanged. */
+/** Move a task to another document or database. My tasks' “Move to page …” (#969). `source` is a task in a document (`kind: "task"`, found and checked like `task.update`) or a record (`kind: "record"`); `targetId` a document or a task database (one with a status or done checkbox) of the same workspace. Document → document: the task item with its state, due date, person, repeat rule, notes and subtasks leaves its document and joins the task list at the end of the target. Document → database: a new record – the line without the person's mention as title, the due date in the due date property, the person in the first person property, a closed task done; notes and subtasks become the record's document – and the task leaves its document. Record → document: a task item with the record's title, due date, person and done state at the end of the document, and the record goes to the trash. Needs edit rights on both sides; locked pages, journals behind a PIN not entered and encrypted spaces are refused. A journal as `targetId` (#1037) means its today's day – `today` (YYYY-MM-DD) and `zone` (IANA time zone) say which day that is for you; the day is made the way opening the journal makes it when it does not exist yet. Refused while the journal is switched off for the instance or workspace. The answer's `undo` goes to `task.move.undo` unchanged. */
 export type CommandTaskMove = {
   action: "task.move";
   source: {
@@ -3771,6 +3771,8 @@ export type CommandTaskMove = {
     rowId: string;
   };
   targetId: string;
+  today?: string;
+  zone?: string;
 };
 
 export type CommandTaskMoveResult = {
@@ -3823,6 +3825,8 @@ export type CommandTasksBatch = {
   } | {
     kind: "move";
     targetId: string;
+    today?: string;
+    zone?: string;
   };
 };
 
@@ -3842,11 +3846,13 @@ export type CommandTasksBatchUndoResult = {
   ok: true;
 };
 
-/** Where a task can be moved. The destinations of `task.move` in a workspace as a tree – spaces, pages and databases in sidebar order, without encrypted spaces. Entries with `disabled` are shown for orientation only: only documents and task databases you may write to, unlocked, can be chosen. `exclude` (a page id) marks that page as not choosable. */
+/** Where a task can be moved. The destinations of `task.move` in a workspace as a tree – spaces, pages and databases in sidebar order, without encrypted spaces. Entries with `disabled` are shown for orientation only: only documents and task databases you may write to, unlocked, can be chosen. `exclude` (a page id) marks that page as not choosable. First come the journals you may write in (#1037), `kind: "journal"` with the value `journal:<id>` – “Today (journal)”: moving there goes to the journal's today's day (pass its id as `targetId`); left out while the journal is switched off. `today`/`zone` say which day is today (for `exclude`). */
 export type CommandTaskMoveTargets = {
   action: "task.moveTargets";
   workspaceId: string;
   exclude?: string;
+  today?: string;
+  zone?: string;
 };
 
 export type CommandTaskMoveTargetsResult = {
@@ -3855,7 +3861,7 @@ export type CommandTaskMoveTargetsResult = {
     label: string;
     path: string[];
     level: number;
-    kind: "space" | "page" | "database" | "record";
+    kind: "space" | "page" | "database" | "record" | "journal";
     disabled?: boolean;
   })[];
 };
@@ -4934,6 +4940,12 @@ export type CommandHomeSave = {
         pageId?: string;
         viewId?: string;
         filter?: "due" | "today" | "overdue" | "open";
+        mine?: {
+          source: "all" | "documents" | "databases";
+          person: "mine" | "all" | "own";
+          range: "any" | "overdue" | "today" | "week" | "dated" | "undated";
+          done: boolean;
+        };
         max?: number;
       };
     } | {

@@ -6,6 +6,8 @@
 // be chosen (task.moveTargets marks the rest). Opened from the row's menu
 // and from a click or right click on the row's source label – and for a
 // whole selection from the bar of selected tasks (#971, `onChoose`).
+// #1037: "Heute (Journal)" first – today's day of a journal, made if need
+// be; offered by the server, left out here when the person hides the journal.
 import "@/app/media-reuse.css";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";
@@ -13,6 +15,11 @@ import { api, Modal } from "./ui";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 import { parseTargetValue, rememberMoveTarget, type MoveTarget } from "@/lib/move-targets";
 import { serverMessage } from "@/lib/server-message";
+import { moduleShown } from "@/lib/feature-modules-client";
+import { localToday } from "@/lib/task-due";
+
+// Which day is today for a journal destination (#1037).
+export const journalDay = () => ({ today: localToday(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
 export type TaskMoveSource =
   | { kind: "task"; pageId: string; rowId: string | null; index: number; text: string }
@@ -44,7 +51,8 @@ export function MyTaskMoveDialog({
   // "Öffnen": the page or record it is in now (not for a selection).
   onOpenSource?: () => void;
   // A selection (#971): the chosen destination's id, moved by the caller.
-  onChoose?: (targetId: string, label: string) => Promise<void>;
+  // A journal (`journal`) means its today's day: the caller sends journalDay() along.
+  onChoose?: (targetId: string, label: string, journal: boolean) => Promise<void>;
 }) {
   const t = useT();
   const [targets, setTargets] = useState<MoveTarget[] | null>(null);
@@ -53,11 +61,18 @@ export function MyTaskMoveDialog({
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    api<{ targets: MoveTarget[] }>("/api/command", { action: "task.moveTargets", workspaceId, exclude: source?.kind === "task" && !source.rowId ? source.pageId : undefined })
+    api<{ targets: MoveTarget[] }>("/api/command", {
+      action: "task.moveTargets",
+      workspaceId,
+      exclude: source?.kind === "task" && !source.rowId ? source.pageId : undefined,
+      ...journalDay(),
+    })
       .then((r) => {
         if (!live) return;
+        // The journal hidden by the person: no "Heute (Journal)".
+        const list = moduleShown("journal") ? r.targets : r.targets.filter((o) => o.kind !== "journal");
         // A record goes to a document only (database to database: "Verschieben" of the record).
-        setTargets(source?.kind === "record" ? r.targets.map((o) => (o.kind === "database" ? { ...o, disabled: true } : o)) : r.targets);
+        setTargets(source?.kind === "record" ? list.map((o) => (o.kind === "database" ? { ...o, disabled: true } : o)) : list);
       })
       .catch((e) => live && setError(serverMessage((e as Error).message)));
     return () => {
@@ -68,16 +83,17 @@ export function MyTaskMoveDialog({
   const chosen = options.find((o) => o.value === value && !o.disabled);
   async function submit(choice = value) {
     const target = parseTargetValue(choice);
-    if (!target || target.kind !== "page" || busy) return;
+    if (!target || (target.kind !== "page" && target.kind !== "journal") || busy) return;
+    const journal = target.kind === "journal";
     setBusy(true);
     setError("");
     try {
       if (onChoose || !source) {
-        await onChoose?.(target.id, options.find((o) => o.value === choice)?.label || "");
+        await onChoose?.(target.id, options.find((o) => o.value === choice)?.label || "", journal);
         rememberMoveTarget(workspaceId, choice);
         return;
       }
-      const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id });
+      const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id, ...(journal ? journalDay() : {}) });
       rememberMoveTarget(workspaceId, choice);
       onDone(result);
     } catch (e) {

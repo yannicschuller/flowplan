@@ -17204,6 +17204,8 @@
   "To your room's frame": "Do ramy twojego pokoju",
   "today": "dzisiaj",
   "Today": "Dzisiaj",
+  "Today ({0})": "Dzisiaj ({0})",
+  "Today (journal)": "Dzisiaj (dziennik)",
   "Today (T)": "Dzisiaj (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Dzisiaj i ostatnie siedem dni plus „Wszystkie dni…”. Wartość domyślna.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Dziś pierwszy raz pokazuje wersję roboczą z szablonem i przeniesionymi zadaniami. Jest zapisywany tylko po pierwszym naciśnięciu klawisza, zaznaczeniu zadania, wartości lub pliku.",

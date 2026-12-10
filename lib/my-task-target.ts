@@ -34,6 +34,7 @@ import { databaseSettings } from "./database-settings";
 import { doneRule } from "./database-settings-schema";
 import { hiddenFieldsFor, unwritableFieldIds } from "./field-access";
 import { filterAsync } from "./each-async";
+import { moduleOffIn } from "./workspace-modules";
 import type { Field, Identity, Page } from "./types";
 
 // Why a chosen database is not used (the task goes to the own page).
@@ -87,6 +88,8 @@ export async function journalTargetProblem(user: Identity, page: Page | undefine
 // The journals to choose from in My tasks (#803), with their space.
 export async function taskTargetJournals(user: Identity, workspaceId: string) {
   await requireMember(user, workspaceId);
+  // Only while the journal is on for the instance and the workspace (#1037).
+  if (await moduleOffIn("journal", workspaceId)) return [];
   const journals = await all<Page & { space_name: string }>(
     `SELECT p.*,s.name space_name FROM pages p JOIN spaces s ON s.id=p.space_id
      WHERE p.workspace_id=? AND p.kind='journal' AND p.deleted_at IS NULL AND s.deleted_at IS NULL AND COALESCE(p.synced,0)=0

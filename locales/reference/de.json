@@ -17204,6 +17204,8 @@
   "To your room's frame": "Zum Rahmen deines Raums",
   "today": "heute",
   "Today": "Heute",
+  "Today ({0})": "Heute ({0})",
+  "Today (journal)": "Heute (Journal)",
   "Today (T)": "Heute (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Heute und die letzten sieben Tage, dazu „Alle Tage …“. Voreinstellung.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Heute zeigt zuerst einen Entwurf mit Vorlage und übernommenen Aufgaben. Gespeichert wird er erst mit dem ersten Tastendruck, einer abgehakten Aufgabe, einem Wert oder einer Datei.",

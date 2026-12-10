@@ -17204,6 +17204,8 @@
   "To your room's frame": "Vers le cadre de votre salle",
   "today": "aujourd’hui",
   "Today": "Aujourd’hui",
+  "Today ({0})": "Aujourd’hui ({0})",
+  "Today (journal)": "Aujourd’hui (journal)",
   "Today (T)": "Aujourd’hui (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Aujourd’hui et les sept derniers jours, plus « Tous les jours … ». Par défaut.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Aujourd’hui affiche d’abord un brouillon avec le modèle et les tâches reportées. Il n’est enregistré qu’à la première frappe, tâche cochée, valeur ou fichier.",

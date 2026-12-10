@@ -17204,6 +17204,8 @@
   "To your room's frame": "К рамке вашей комнаты",
   "today": "сегодня",
   "Today": "Сегодня",
+  "Today ({0})": "Сегодня ({0})",
+  "Today (journal)": "Сегодня (дневник)",
   "Today (T)": "Сегодня (T)",
   "Today and the last seven days, plus “All days …”. The default.": "Сегодня и последние семь дней, а также «Все дни…». По умолчанию.",
   "Today first shows a draft with the template and carried-over tasks. It is saved only with the first keystroke, ticked task, value or file.": "Сегодняшний день сначала показывается как черновик с шаблоном и перенесёнными задачами. Он сохраняется только при первом нажатии клавиши, отмеченной задаче, значении или файле.",
