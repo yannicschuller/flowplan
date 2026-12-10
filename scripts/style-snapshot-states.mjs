@@ -1674,6 +1674,14 @@ const settingsSection = async (page, ctx, hash, ready) => {
   await visible(page.locator(ready));
   await settle(page);
 };
+// The start page's search results: a list of section tiles (the tiles of
+// modules/settings/ui/shell.tsx).
+const settingsSearch = async (page, ctx, query, tile = ".settings-tile") => {
+  await settingsStart(page, ctx);
+  await page.locator(".sv-start").getByRole("searchbox", { name: ja("Search settings") }).fill(query);
+  await visible(page.locator(`.settings-results ${tile}`));
+  await settle(page);
+};
 const whatsNew = async (page, ctx) => {
   await go(page, ctx, "#settings/about");
   await page.getByRole("button", { name: ja("Show what’s new"), exact: true }).click();
@@ -3998,6 +4006,44 @@ export const STATES = [
   },
   { name: "phone-settings-usage", phone: true, open: (p, c) => go(p, c, "#settings/usage") },
   { name: "admin-storage-dark", dark: true, open: (p, c) => settingsSection(p, c, "#settings/instance/storage/space", "#contents dl") },
+  // Settings, part 3 (modules/settings/ui/shell.tsx): the search's tiles dark,
+  // on a phone (one list), a tile hovered and reached by keyboard, the
+  // usage tile with its bars and a tile above the person's level; a
+  // section's page dark on a phone, and the users' section (its own grid,
+  // app/admin-users.css) with the refresh button, on a phone too.
+  { name: "settings-search-dark", dark: true, open: (p, c) => settingsSearch(p, c, "API") },
+  { name: "phone-settings-search", phone: true, open: (p, c) => settingsSearch(p, c, "API") },
+  { name: "phone-settings-search-dark", phone: true, dark: true, open: (p, c) => settingsSearch(p, c, "API") },
+  {
+    name: "settings-search-tile-hover",
+    open: async (p, c) => {
+      await settingsSearch(p, c, "API");
+      await p.locator(".settings-results .settings-tile").first().hover();
+    },
+  },
+  {
+    name: "settings-search-tile-focus",
+    open: async (p, c) => {
+      await settingsSearch(p, c, "API");
+      await p.keyboard.press("Tab");
+      await visible(p.locator(".settings-results .settings-tile:focus-visible"));
+    },
+  },
+  {
+    name: "phone-settings-search-tile-focus",
+    phone: true,
+    open: async (p, c) => {
+      await settingsSearch(p, c, "API");
+      await p.keyboard.press("Tab");
+      await visible(p.locator(".settings-results .settings-tile:focus-visible"));
+    },
+  },
+  { name: "settings-search-usage", open: (p, c) => settingsSearch(p, c, ja("Storage & AI"), ".settings-tile[data-section=usage]") },
+  { name: "phone-settings-search-usage", phone: true, open: (p, c) => settingsSearch(p, c, ja("Storage & AI"), ".settings-tile[data-section=usage]") },
+  { name: "settings-search-level", open: (p, c) => settingsSearch(p, c, "e2ee", ".settings-tile .level-dot") },
+  { name: "phone-settings-account-dark", phone: true, dark: true, open: (p, c) => go(p, c, "#settings/account") },
+  { name: "admin-users", open: (p, c) => settingsSection(p, c, "#settings/instance/users", ".admin-users-head") },
+  { name: "phone-admin-users", phone: true, open: (p, c) => settingsSection(p, c, "#settings/instance/users", ".admin-users-head") },
   {
     name: "phone-drawer-dark",
     phone: true,
