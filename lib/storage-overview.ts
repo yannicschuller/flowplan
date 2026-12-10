@@ -47,17 +47,31 @@ const GROUPS: { key: string; label: string; match: (table: string) => boolean }[
     match: (t) => t === "audit" || t.startsWith("notification") || t.startsWith("push_"),
   },
 ];
+// How many of the catch-all group's tables the usage card names.
+export const OTHER_TABLES = 8;
 // Snapshots are stored inside the version tables but are listed separately.
 async function databaseBreakdown() {
   // dbstat missing (SQLite): the file size stays, without breakdown.
   const tables = await tableSizes();
   const groups = GROUPS.map((g) => ({ key: g.key, label: g.label, bytes: 0 }));
-  const other = { key: "other", label: "Konten, Rechte und Verwaltung", bytes: 0 };
+  const other: { key: string; label: string; bytes: number; tables?: { table: string; bytes: number }[] } = {
+    key: "other",
+    label: "Konten, Rechte und Verwaltung",
+    bytes: 0,
+  };
+  const otherTables: { table: string; bytes: number }[] = [];
   for (const row of tables) {
     const index = GROUPS.findIndex((g) => g.match(String(row.table)));
     if (index >= 0) groups[index].bytes += Number(row.bytes);
-    else other.bytes += Number(row.bytes);
+    else {
+      other.bytes += Number(row.bytes);
+      otherTables.push({ table: String(row.table), bytes: Number(row.bytes) });
+    }
   }
+  // The catch-all group names its largest tables, so growth there can be
+  // traced to the table (monitoring samples, sessions, sync state …).
+  const largest = otherTables.filter((r) => r.bytes > 0).sort((a, b) => b.bytes - a.bytes).slice(0, OTHER_TABLES);
+  if (largest.length) other.tables = largest;
   return [...groups, other].filter((g) => g.bytes > 0).sort((a, b) => b.bytes - a.bytes);
 }
 

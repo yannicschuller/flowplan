@@ -72,7 +72,13 @@ function partLabel(t: Awaited<ReturnType<typeof useT>>, label: string): string {
 }
 
 // A stacked bar with its legend: shares of a total.
-function Breakdown({ parts, label }: { parts: { key: string; label: string; bytes: number; files?: number }[]; label: string }) {
+function Breakdown({
+  parts,
+  label,
+}: {
+  parts: { key: string; label: string; bytes: number; files?: number; tables?: { table: string; bytes: number }[] }[];
+  label: string;
+}) {
   const t = useT();
   const total = parts.reduce((sum, p) => sum + p.bytes, 0);
   const shown = parts.filter((p) => p.bytes > 0).map((p) => ({ ...p, label: partLabel(t, p.label) }));
@@ -106,6 +112,21 @@ function Breakdown({ parts, label }: { parts: { key: string; label: string; byte
           <li className="storage-empty">{t("Noch nichts gespeichert", "Nothing stored yet")}</li>
         )}
       </ul>
+      {shown
+        .filter((p) => p.tables?.length)
+        .map((p) => (
+          <details key={`${p.key}-tables`} className="storage-tables">
+            <summary>{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
+            <ul>
+              {p.tables!.map((row) => (
+                <li key={row.table}>
+                  <code>{row.table}</code>
+                  <strong>{bytes(row.bytes)}</strong>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
     </div>
   );
 }

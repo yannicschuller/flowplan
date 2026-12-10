@@ -22337,6 +22337,26 @@ button.task-assignee {
   display: block;
   color: var(--muted);
 }
+/* The catch-all group's largest tables */
+.storage-tables {
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+.storage-tables summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.storage-tables ul {
+  margin-top: 6px;
+  padding-left: 18px;
+}
+.storage-breakdown .storage-tables li {
+  grid-template-columns: 1fr auto;
+}
+.storage-tables code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 
 /* Collaborators outside the visible part of the board */
 .wb-cursor-edge {
