@@ -130,6 +130,39 @@
       "zh": "大型数据库：超过 10,000 条记录时，表格和列表只加载你滚动到的记录——计数、列计算、“全选”和 CSV 导出仍涵盖全部记录。有人修改后，已打开的标签页只获取改动的记录，而不是全部。"
     },
     {
+      "de": "Datenbanken auf dem Handy: Die Ansichts-Chips einer Tabelle haben jetzt ihr Menü – tippe auf den aktiven Chip (⋯) oder halte einen Chip gedrückt, um umzubenennen, zu duplizieren, zu verschieben, als Standard festzulegen oder zu löschen. Tabs anderer Ansichten öffnen es per langem Drücken.",
+      "en": "Databases on phones: a table's view chips now have the view's menu – tap the active chip (⋯) or hold any chip to rename, duplicate, move, set as default or delete the view. The tabs of other views open it with a long press too.",
+      "fr": "Bases de données sur téléphone : les puces de vue d’un tableau ont désormais le menu de la vue – touchez la puce active (⋯) ou maintenez une puce pour renommer, dupliquer, déplacer, définir par défaut ou supprimer la vue. Les onglets des autres vues l’ouvrent aussi par appui long.",
+      "zh": "手机上的数据库：表格的视图标签现在有视图菜单——轻点当前标签（⋯）或长按任意标签，即可重命名、复制、移动、设为默认或删除视图。其他视图的标签页也可通过长按打开该菜单。"
+    },
+    {
+      "de": "Meine Aufgaben: In „Aufgabe hinzufügen …“ öffnet Tab wie beim Schnell erfassen die Zielsuche – tippen filtert, ↑ ↓ wählt, Enter oder Tab übernimmt, Esc zurück; Alt + ↑/↓ wechselt das Ziel direkt. Auch in der Übersicht der Tastenkürzel.",
+      "en": "My tasks: in “Add a task …”, Tab opens the destination search as in quick capture – typing filters, ↑ ↓ choose, Enter or Tab take it, Esc goes back; Alt + ↑/↓ switches the destination directly. Listed in the keyboard shortcut overview too.",
+      "fr": "Mes tâches : dans « Ajouter une tâche … », Tab ouvre la recherche de destination comme la capture rapide – la saisie filtre, ↑ ↓ choisit, Entrée ou Tab valide, Échap revient ; Alt + ↑/↓ change directement de destination. Aussi dans l’aperçu des raccourcis.",
+      "zh": "我的任务：在“添加任务 …”中按 Tab 会像快速捕获一样打开目标搜索——输入即筛选，↑ ↓ 选择，Enter 或 Tab 确认，Esc 返回；Alt + ↑/↓ 直接切换目标。键盘快捷键概览中也已列出。",
+      "issues": [
+        1023
+      ]
+    },
+    {
+      "de": "Erinnerungen erledigter Aufgaben kommen nicht mehr: Hakst du eine Aufgabe vorher ab – im Dokument, in Meine Aufgaben oder als Eintrag mit Status oder Häkchen –, wird ihre Erinnerung durchgestrichen und pausiert; wieder offen, gilt sie wieder. Wiederkehrende geben sie an die nächste weiter.",
+      "en": "Reminders of done tasks no longer arrive: tick a task off early – in a document, in My tasks or as a record with a status or checkbox – and its reminder is struck through and paused; open again, it applies again. Recurring tasks pass it on to the next one.",
+      "fr": "Les rappels des tâches terminées n’arrivent plus : cochez une tâche en avance – dans un document, dans Mes tâches ou un enregistrement avec statut ou case – et son rappel est barré et mis en pause ; rouverte, il revient. Les tâches récurrentes le passent à la suivante.",
+      "zh": "已完成任务的提醒不再发送：提前勾选任务（文档中、我的任务中，或带状态或复选框的记录）后，其提醒会显示为划线并暂停；重新打开后恢复生效。重复任务会把提醒转给下一次。",
+      "issues": [
+        1025
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Unter „Aufgabe hinzufügen …“ zeigt ein Chip jetzt auch das erkannte Datum, etwa „📅 Morgen, Fr. 11. Dez.“ – vor Wiederholung und Erinnerung. Bei „jeden Montag“ ohne Datum zeigt er den ersten Tag.",
+      "en": "My tasks: below “Add a task …”, a chip now also shows the date it recognised, e.g. “📅 Tomorrow, Fri, Dec 11” – before the repeat and reminder chips. For “every Monday” without a date it shows the first day.",
+      "fr": "Mes tâches : sous « Ajouter une tâche … », une puce affiche désormais aussi la date reconnue, p. ex. « 📅 Demain, ven. 11 déc. » – avant la répétition et le rappel. Pour « chaque lundi » sans date, elle montre le premier jour.",
+      "zh": "我的任务：在“添加任务 …”下方，现在也会用标签显示识别到的日期，例如“📅 明天，12月11日周五”——排在重复和提醒之前。对于没有日期的“每周一”，显示第一天。",
+      "issues": [
+        1024
+      ]
+    },
+    {
       "de": "Meine Aufgaben: Nach dem Abhaken zeigt die Meldung „Rückgängig“, und ⌘Z bzw. Strg+Z holt die zuletzt abgehakte Aufgabe oder den Eintrag zurück – mehrmals gedrückt auch die davor, mit dem Status von vorher. Beim Tippen in Feldern bleibt die Tastenkombination beim Text.",
       "en": "My tasks: after ticking something off, the message offers “Undo”, and ⌘Z or Ctrl+Z brings back the task or record ticked off last – pressed again, the ones before, with the status they had. While you type in a field the shortcut stays with the text.",
       "fr": "Mes tâches : après avoir coché une tâche, le message propose « Annuler », et ⌘Z ou Ctrl+Z rétablit la dernière tâche ou entrée cochée – en appuyant encore, les précédentes, avec leur statut d’avant. Pendant la saisie dans un champ, le raccourci reste au texte.",
@@ -238,6 +271,15 @@
       "zh": "无媒体服务器的通话：如果连接在 15 秒后仍未建立，画面会显示警告，而不再一直显示“正在连接 …”，通话中也会说明在不同网络中（例如使用移动数据的手机）可能缺少 TURN 服务器。",
       "issues": [
         1020
+      ]
+    },
+    {
+      "de": "Timeline: Auswahlfelder öffnen nur noch eine Liste, nicht zusätzlich die des Browsers. Der Zeitraum-Dialog fügt ein fehlendes Enddatum hinzu, die Einstellungen eine Meilenstein-Eigenschaft. Eigenschaften lassen sich unter „Spalten“ der Ansichtseinstellungen bearbeiten und löschen.",
+      "en": "Timeline: selects open one list again, not the browser's as well. The period dialog adds a missing end date, the settings a milestone property. Properties can be edited and deleted under “Columns” in the view settings.",
+      "fr": "Chronologie : les listes déroulantes n’ouvrent plus qu’une liste, sans celle du navigateur. La boîte Période ajoute une date de fin manquante, les réglages une propriété Jalon. Les propriétés se modifient et se suppriment sous « Colonnes » dans les réglages de la vue.",
+      "zh": "时间线：下拉框只打开一个列表，不再同时出现浏览器自带的列表。“编辑时间段”对话框可添加缺少的结束日期，设置中可添加里程碑属性。在视图设置的“列”中可编辑和删除属性。",
+      "issues": [
+        1021
       ]
     }
   ]

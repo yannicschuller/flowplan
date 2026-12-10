@@ -39,7 +39,9 @@ import {
   planShifts,
   rangePatch,
   redundantLinks,
+  endFieldChoices,
   timelineSettings,
+  timelineSetup,
   type ArrowOverlap,
   type ArrowRouting,
   type ArrowVisibility,
@@ -157,6 +159,9 @@ export default function DatabaseTimeline({
       version: number;
       start: string;
       end: string;
+      // The end date was set up in the dialog (#1021): saved against the
+      // properties as they are now.
+      setUp?: boolean;
     } | null>(null);
   const [measured, setMeasured] = useState<{ links: MeasuredLink[]; obstacles: ArrowObstacle[] }>({ links: [], obstacles: [] });
   const [, setMeasureTick] = useState(0);
@@ -570,6 +575,23 @@ export default function DatabaseTimeline({
       await onView(patch);
     } catch (e) {
       setError(serverMessage((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+  // A missing property added from the timeline (#1021): a checkbox for the
+  // milestones or a date property for the end of a period. True when saved.
+  async function setUp(kind: "milestone" | "end") {
+    if (!viewEditable || !onSchema) return false;
+    setBusy(true);
+    setError("");
+    try {
+      const name = kind === "milestone" ? t("Meilenstein", "Milestone") : t("Ende", "End");
+      const next = timelineSetup(fields, view, kind, name, crypto.randomUUID());
+      return !!(await onSchema(next.fields, next.patch));
+    } catch (e) {
+      setError(serverMessage((e as Error).message));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1242,7 +1264,9 @@ export default function DatabaseTimeline({
   // While a bar is moved, the title column is where it loses its period
   // (#970): highlighted, with the hint in its heading.
   const unscheduleTarget = drag?.operation === "move" && !!drag.moved && clearable(drag.row);
-  const selectFields = fields.filter((f) => f.type === "select" || f.type === "multiselect");
+  const selectFields = fields.filter((f) => f.type === "select" || f.type === "multiselect"),
+    checkboxFields = fields.filter((f) => f.type === "checkbox"),
+    endChoices = endFieldChoices(fields, view);
   const groupable = fields.filter((f) => !!timelineGroupField(fields, f.id) && f.id !== start?.id && f.id !== end?.id);
   return (
     <section
@@ -1390,23 +1414,39 @@ export default function DatabaseTimeline({
                 aria-label={t("Timeline: Meilensteine", "Timeline: milestones")}
                 value={milestoneField?.id || ""}
                 disabled={busy || !viewEditable}
-                title={
+                title={[
                   config.milestoneOnlyField
                     ? t("Nur die gewählte Eigenschaft macht Einträge zu Meilensteinen (◆).", "Only the chosen property turns records into milestones (◆).")
-                    : t("Eintägige Einträge sind immer Meilensteine (◆).", "Records of one day are always milestones (◆).")
-                }
+                    : t("Eintägige Einträge sind immer Meilensteine (◆).", "Records of one day are always milestones (◆)."),
+                  checkboxFields.length ? "" : t("Eine Kontrollkästchen-Eigenschaft macht abgehakte Einträge zu Meilensteinen.", "A checkbox property turns ticked records into milestones."),
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 onChange={(event) => void configure({ milestoneField: event.target.value || undefined })}
               >
                 <option value="">{config.milestoneOnlyField ? t("Keine", "None||milestones") : t("Nur eintägige Einträge", "Only one-day records")}</option>
-                {fields
-                  .filter((f) => f.type === "checkbox")
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
+                {checkboxFields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
               </Select>
             </label>
+            {/* No checkbox to choose (#1021): one is added here, like the
+                dependencies below. */}
+            {!checkboxFields.length && viewEditable && onSchema && (
+              <button
+                className="button compact"
+                disabled={busy}
+                title={t(
+                  "Legt eine Kontrollkästchen-Eigenschaft „Meilenstein“ an; abgehakte Einträge erscheinen als Raute (◆).",
+                  "Adds a checkbox property “Milestone”; ticked records show as a diamond (◆).",
+                )}
+                onClick={() => void setUp("milestone")}
+              >
+                {t("Meilensteine einrichten", "Set up milestones")}
+              </button>
+            )}
             {/* "Nur das Meilensteinfeld macht Meilensteine" before 0.13.0: the
                 same setting, named after what it shows (#823). */}
             <label
@@ -1826,8 +1866,8 @@ export default function DatabaseTimeline({
               event.preventDefault();
               void apply(
                 draft.row,
-                draft.version,
-                { operation: "set", start: draft.start, end: draft.end },
+                draft.setUp ? version : draft.version,
+                { operation: "set", start: draft.start, end: end ? draft.end : "" },
                 true,
               );
             }}
@@ -1864,9 +1904,53 @@ export default function DatabaseTimeline({
                 />
               </label>
             )}
-            <p className="muted">
-              {t("Ohne Enddatum wird der Eintrag an einem Tag angezeigt. Vorhandene Uhrzeiten bleiben erhalten.", "Without an end date the record is shown on one day. Existing times are kept.")}
-            </p>
+            {end ? (
+              <p className="muted">
+                {t("Ohne Enddatum wird der Eintrag an einem Tag angezeigt. Vorhandene Uhrzeiten bleiben erhalten.", "Without an end date the record is shown on one day. Existing times are kept.")}
+              </p>
+            ) : (
+              // No end date property in this view (#1021): the record can only
+              // be on one day until one is chosen or added – here.
+              <div className="timeline-end-setup">
+                <p className="muted">
+                  {t(
+                    "Diese Ansicht hat kein Enddatum: Einträge stehen an einem Tag. Für einen Zeitraum braucht sie eine zweite Datumseigenschaft als Ende.",
+                    "This view has no end date: records are on one day. For a period it needs a second date property as the end.",
+                  )}
+                </p>
+                {viewEditable && endChoices.length > 0 && (
+                  <label>
+                    {t("Ende aus", "End from")}
+                    <Select
+                      aria-label={t("Enddatum der Ansicht", "The view's end date")}
+                      value=""
+                      disabled={busy}
+                      onChange={(event) => {
+                        const id = event.target.value;
+                        if (id) void configureView({ endDateField: id, ...(view.dateField || !start ? {} : { dateField: start.id }) }).then(() => setDraft((d) => d && { ...d, setUp: true }));
+                      }}
+                    >
+                      <option value="">{t("Eigenschaft wählen …", "Choose a property …")}</option>
+                      {endChoices.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
+                {viewEditable && onSchema && (
+                  <button
+                    type="button"
+                    className="button compact"
+                    disabled={busy}
+                    onClick={() => void setUp("end").then((ok) => ok && setDraft((d) => d && { ...d, setUp: true }))}
+                  >
+                    {t("Enddatum hinzufügen", "Add an end date")}
+                  </button>
+                )}
+              </div>
+            )}
             {error && (
               <p role="alert" className="lifecycle-error">
                 {error}

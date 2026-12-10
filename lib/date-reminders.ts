@@ -19,6 +19,7 @@ import {
   type DateReminder,
 } from "./date-reminder-options";
 import { rememberTaskTarget } from "./notification-targets";
+import { doneRule, isDone, settingsSchema, type DatabaseSettings } from "./database-settings-schema";
 import type { Field, Identity, Page } from "./types";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
@@ -152,6 +153,15 @@ export async function listDateReminders(
   }));
 }
 
+// A database's stored settings; unreadable ones count as none.
+function storedSettings(raw: string | null | undefined): DatabaseSettings {
+  try {
+    return settingsSchema.parse(JSON.parse(raw || "{}"));
+  } catch {
+    return {};
+  }
+}
+
 type Due = {
   user_id: string;
   page_id: string;
@@ -201,6 +211,7 @@ export async function processDateReminders(
     if (at > 0) reminders.push(...reminders.splice(0, at));
   }
   const fields = new Map<string, Field[]>();
+  const done = new Map<string, ReturnType<typeof doneRule>>();
   // Per person and page: the properties hidden from them (read rules).
   const hiddenFor = new Map<string, Set<string>>();
   for (const [index, reminder] of reminders.entries()) {
@@ -209,11 +220,13 @@ export async function processDateReminders(
       break;
     }
     if (!fields.has(reminder.page_id)) {
-      const stored = await one<{ fields: string }>(
-        "SELECT fields FROM databases WHERE page_id=?",
+      const stored = await one<{ fields: string; settings: string | null }>(
+        "SELECT fields,settings FROM databases WHERE page_id=?",
         reminder.page_id,
       );
-      fields.set(reminder.page_id, stored ? JSON.parse(stored.fields) : []);
+      const list: Field[] = stored ? JSON.parse(stored.fields) : [];
+      fields.set(reminder.page_id, list);
+      done.set(reminder.page_id, doneRule(list, storedSettings(stored?.settings)));
     }
     const field = fields
       .get(reminder.page_id)!
@@ -270,6 +283,10 @@ export async function processDateReminders(
       candidates = [value, ...occurrences(oldest, recent, 20000), ...candidates.slice(1)];
     const occurrence = candidates.filter(isDue).at(-1);
     if (!occurrence || occurrence === reminder.fired_value) continue;
+    // A done record (#1025: its status or checkbox, by the database's done
+    // rule) is not reminded of. Nothing is marked: once it is open again,
+    // the occurrence still due goes out.
+    if (isDone(done.get(reminder.page_id) ?? null, JSON.parse(reminder.cells) as Record<string, unknown>)) continue;
     const page = await one<Page>(
       "SELECT * FROM pages WHERE id=? AND deleted_at IS NULL",
       reminder.page_id,

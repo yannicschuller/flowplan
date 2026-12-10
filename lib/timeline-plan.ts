@@ -7,8 +7,10 @@
 // (lib/row-schedule.ts), pure, so the tests call it directly.
 import {
   dayKey,
+  defaultTimeline,
   requiredShift,
   rowRange,
+  scheduleFields,
   schedulePatch,
   type DependencyType,
   type TimelineConfig,
@@ -41,6 +43,31 @@ export function migrateTimeline(config: TimelineConfig): TimelineConfig {
   if (config.moveSuccessors === undefined) return config;
   const { moveSuccessors: _, ...rest } = config;
   return { ...rest, shiftMode: shiftModeOf(config) };
+}
+
+// ---- setting up from the timeline (#1021) ----
+// Date properties that can be a view's end date: every date property but
+// the start.
+export function endFieldChoices(fields: Field[], view: View) {
+  const { start } = scheduleFields(fields, view);
+  return fields.filter((f) => f.type === "date" && f.id !== start?.id);
+}
+// A property the timeline adds where the view lacks one: a checkbox that
+// marks milestones, or a date property for the end of a period (the view's
+// end date). Returns all fields with it and the patch of the view; the
+// name gets a number when another property has it, and a view with an
+// automatic start keeps that start.
+export function timelineSetup(fields: Field[], view: View, kind: "milestone" | "end", name: string, id: string) {
+  const taken = new Set(fields.map((f) => f.name.trim().toLocaleLowerCase()));
+  let unique = name;
+  for (let n = 2; taken.has(unique.toLocaleLowerCase()); n++) unique = `${name} ${n}`;
+  const field: Field = { id, name: unique, type: kind === "milestone" ? "checkbox" : "date" };
+  const start = scheduleFields(fields, view).start;
+  const patch: Partial<View> =
+    kind === "milestone"
+      ? { timeline: { ...migrateTimeline(view.timeline || defaultTimeline), milestoneField: id } }
+      : { endDateField: id, ...(start && !view.dateField ? { dateField: start.id } : {}) };
+  return { fields: [...fields, field], patch, field };
 }
 
 // ---- weekends ----

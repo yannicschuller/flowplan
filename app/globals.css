@@ -4241,6 +4241,19 @@ tr:hover .row-open,
   max-width: none;
   width: 100%;
 }
+/* The period dialog of a view without an end date (#1021): how to get one. */
+.timeline-end-setup {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-block-end: 12px;
+}
+.timeline-end-setup > p {
+  margin: 0;
+}
+.timeline-end-setup > label {
+  justify-self: stretch;
+}
 .timeline-label-fields {
   display: flex;
   flex-wrap: wrap;
@@ -20949,6 +20962,30 @@ button.task-assignee {
   margin: 4px 10px 6px;
   font-size: var(--text-sm);
 }
+/* The destination search (#1023): above the choices; the highlighted
+   choice is outlined like a focused one. */
+.my-tasks-target-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.my-tasks-target-search:focus-within {
+  border-color: var(--blue);
+}
+.my-tasks-add .my-tasks-target-search input {
+  flex: 1;
+  padding: 7px 0;
+  font-size: var(--text-md);
+}
+.chip-options.my-tasks-targets > label[data-highlight] {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 .my-tasks-add:focus-within {
   border-color: var(--blue);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
@@ -21611,6 +21648,17 @@ button.task-assignee {
 .my-task-bell.on {
   color: var(--blue);
 }
+/* The task is done (#1025): its reminder waits – muted. */
+.my-task-bell.on.paused {
+  color: var(--muted);
+}
+.my-reminders li.my-reminder-paused :is(.my-reminder-when, .my-reminder-note, .my-task-page) {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.reminder-choice.paused > .fp-select {
+  opacity: 0.6;
+}
 @media (hover: hover) {
   .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
     opacity: 0;
@@ -21626,7 +21674,8 @@ button.task-assignee {
   font-size: var(--text-sm);
 }
 /* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973), the repeat
-   "jeden Montag" names (#978). */
+   "jeden Montag" names (#978), the due date the text names (#1024). */
+.my-tasks-date-chip,
 .my-tasks-reminder-chip,
 .my-tasks-repeat-chip {
   display: inline-flex;
