@@ -280,6 +280,7 @@
       "zh": "时间线：下拉框只打开一个列表，不再同时出现浏览器自带的列表。“编辑时间段”对话框可添加缺少的结束日期，设置中可添加里程碑属性。在视图设置的“列”中可编辑和删除属性。",
       "issues": [
         1021
+      ]
     },
     {
       "de": "Zeichnen mit dem Stift von E-Ink-Tablets: Meldet das Tablet den Stift als Finger (auch nur beim Aufsetzen), zeichnet er trotzdem und gilt nicht als Handballen; legst du beim Schreiben die Hand ab, läuft der Strich weiter, statt die Seite zu scrollen.",
