@@ -73,6 +73,15 @@
       "issues": [
         1031
       ]
+    },
+    {
+      "de": "CalDAV-Synchronisierung: Unter „Ort und Teilnehmer“ einer Kalender-Ansicht wird eine Text-Eigenschaft zum Ort (in beide Richtungen) und – eingeschaltet – E-Mail-, Personen- oder Relations-Eigenschaften zu Teilnehmern. Mit deinem Kalender-Konto als Organisator kann der Server einladen.",
+      "en": "CalDAV sync: “Location and attendees” in a calendar view’s settings turns a text property into the event’s location (both ways) and – when switched on – e-mail, person or relation properties into attendees. Your calendar account is the organizer, so the server can send invitations.",
+      "fr": "Synchro CalDAV : « Lieu et participants » d’une vue calendrier fait d’une propriété texte le lieu (dans les deux sens) et – une fois activé – de propriétés e-mail, personne ou relation les participants. Votre compte est l’organisateur : le serveur peut envoyer des invitations.",
+      "zh": "CalDAV 同步：日历视图设置中的“地点和参与者”可将文本属性作为日程地点（双向同步），开启后还可将电子邮件、人员或关联属性中的地址作为参与者。你的日历账户是组织者，因此服务器可以发送邀请。",
+      "issues": [
+        1035
+      ]
     }
   ],
   "fixes": []

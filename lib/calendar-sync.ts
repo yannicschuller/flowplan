@@ -45,13 +45,14 @@ import { escaped } from "./document-server";
 import { replaceRowDocument } from "./row-documents";
 import { openSecret, sealSecret } from "./secret-box";
 import { privateAddress, safeSend } from "./safe-fetch";
-import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, excludeIcsOccurrence, icsOccurrences, newIcsEvent, patchIcsEvent, ridStart, type DavRequest } from "./caldav-client";
+import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, excludeIcsOccurrence, icsOccurrences, newIcsEvent, patchIcsEvent, ridStart, type DavRequest, type IcsOrganizer } from "./caldav-client";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ct } from "./content-locale";
 import { instantOf, isTimed, validDateValue, validZone } from "./date-values";
-import { documentText, htmlToText, normalizeText } from "./calendar-event-text";
+import { MAX_ATTENDEES, documentText, eventExtrasActive, eventTextSchema, htmlToText, normalizeText, validEmail } from "./calendar-event-text";
 import { eventDecor, type EventDecor } from "./calendar-event-context";
+import { eventExtras, placeText, type EventExtras } from "./calendar-event-extras";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { flatMapAsync } from "./each-async";
 import { leaderDuty } from "./cluster/leader";
@@ -405,12 +406,29 @@ function failed(answer: Answer, what: string): never {
 
 // What both sides share: all-day events as dates with an inclusive end,
 // timed ones as UTC instants to the minute ("2026-10-06T08:00Z").
-export type EventContent = { title: string; allDay: boolean; start: string; end: string; description: string };
-export type Attendee = { email: string; name: string };
+// `location`, `guests` (CalDAV, #1035): only when the view maps them – they
+// count for the content hash only then, so other events keep their hash.
+// `organizer`, `retired`: how attendees are written (lib/caldav-client.ts
+// IcsContent), not part of the content.
+export type EventContent = {
+  title: string;
+  allDay: boolean;
+  start: string;
+  end: string;
+  description: string;
+  location?: string;
+  guests?: Attendee[];
+  organizer?: IcsOrganizer | null;
+  retired?: string[];
+};
+// `own` (stored with a synced item only): an address Flowplan's record had
+// when both sides last agreed – the only ones the sync ever removes (#1035).
+export type Attendee = { email: string; name: string; own?: boolean };
 // `plain`: the description read as plain text, when it was read as HTML. Our
 // own text can look like HTML ("<b>"), so its echo is matched against both.
 // `etag`: the version of a CalDAV event, for If-Match on the next change.
-export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string };
+// `place`, `organizedBy`: LOCATION and the ORGANIZER's address as read (CalDAV).
+export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string };
 type CalendarInfo = { id: string; name: string; primary: boolean; color?: string };
 
 const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
@@ -426,10 +444,36 @@ const textToHtml = (text: string) =>
     .map((line) => `<p>${escaped(line)}</p>`)
     .join("");
 export function contentHash(c: EventContent) {
-  return createHash("sha256")
-    .update(JSON.stringify([c.title.trim(), c.allDay, c.start, c.end, normalizeText(c.description)]))
-    .digest("hex")
-    .slice(0, 32);
+  const parts: unknown[] = [c.title.trim(), c.allDay, c.start, c.end, normalizeText(c.description)];
+  if (c.location !== undefined) parts.push({ location: c.location });
+  if (c.guests !== undefined) parts.push({ guests: c.guests.map((g) => g.email).sort() });
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
+}
+// What of an event's location and attendees the view maps (#1035): the
+// remote event is read the same way, so both sides hash alike. `self`: the
+// calendar account's addresses, never an attendee on either side.
+export type EventShape = { location: boolean; guests: boolean; self: string[] };
+export const shapeOf = (event: EventContent): EventShape | null =>
+  event.location !== undefined || event.guests !== undefined
+    ? { location: event.location !== undefined, guests: event.guests !== undefined, self: event.organizer?.self || [] }
+    : null;
+// A remote event with the mapped location and attendees as Flowplan
+// compares them: the location as one line, the attendees as valid addresses
+// without the organizer and the account itself (servers list the organizer
+// as an attendee too), each once, at most 100. Answers (PARTSTAT) do not count.
+export function shapeRemote(event: RemoteEvent, shape: EventShape | null): RemoteEvent {
+  if (!shape || event.deleted) return event;
+  const out: RemoteEvent = { ...event };
+  if (shape.location) out.location = placeText(event.place || "");
+  if (shape.guests) {
+    const skip = new Set([...shape.self, event.organizedBy || ""].filter(Boolean));
+    const seen = new Set<string>();
+    out.guests = event.attendees
+      .filter((a) => validEmail(a.email) && !skip.has(a.email) && !seen.has(a.email) && !!seen.add(a.email))
+      .slice(0, MAX_ATTENDEES)
+      .map((a) => ({ email: a.email, name: a.name }));
+  }
+  return out;
 }
 
 // `known`: the linked events of the mapping with their etag (CalDAV compares
@@ -444,7 +488,8 @@ type Adapter = {
   // conflict rule kept the record's side (CalDAV: an event whose etag differs
   // but whose content is one of these was not changed there).
   update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null, synced?: string[]): Promise<RemoteEvent | null>;
-  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string[]): Promise<void>;
+  // `shape`: how the synced versions were hashed (#1035).
+  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string[], shape?: EventShape | null): Promise<void>;
 };
 // The event changed in the calendar while it was being written (CalDAV 412):
 // left as it is; the next run reads the change and applies the conflict rule.
@@ -692,7 +737,10 @@ const microsoft: Adapter = {
 // What a CalDAV connection keeps, sealed as one value in refresh_token: the
 // address the person typed, the calendar home found from it, and the
 // credentials. Requests go only to the home's origin.
-type CalDavSecret = { server: string; home: string; username: string; password: string };
+// `principal`, `addresses`: the account's principal and the mailto:
+// addresses the server knows it by (RFC 6638 calendar-user-address-set,
+// #1035), looked up again a day after an empty answer.
+type CalDavSecret = { server: string; home: string; username: string; password: string; principal?: string; addresses?: string[]; addressesAt?: number };
 const caldavAad = (connectionId: string) => `calendar-sync-caldav:${connectionId}`;
 const CALDAV_REJECTED = "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt. Bitte neu verbinden.";
 // Plain http and addresses in the own network only when the instance allows
@@ -854,10 +902,11 @@ async function unchangedSince(
   current: { ics: string; etag: string },
   synced: string[] | undefined,
   zone: string,
+  shape: EventShape | null = null,
 ) {
   if (etag && current.etag && sameVersion(url, etag, current.etag)) return true;
   const seen = davEvents(url, current.ics, current.etag, zone)?.find((e) => e.id === eventId);
-  if (seen && !seen.deleted && synced?.includes(contentHash(seen))) return true;
+  if (seen && !seen.deleted && synced?.includes(contentHash(shapeRemote(seen, shape)))) return true;
   if (!etag) return false;
   const listed = (await client.multiget(calendar, [url], false)).get(url)?.etag;
   return !!listed && sameVersion(url, etag, listed);
@@ -889,6 +938,8 @@ function davEvents(url: string, ics: string, etag: string, zone: string): Remote
       description: stripFooter(o.description),
       updated: o.updated,
       attendees: o.attendees,
+      place: o.location,
+      organizedBy: o.organizer,
       etag,
     };
   });
@@ -1005,7 +1056,8 @@ const caldav: Adapter = {
       // conflict rule. Only when it is really another version – some servers
       // answer a GET with another etag than their WebDAV properties name, or
       // a new one on every read (#881).
-      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone)))
+      const shape = shapeOf(event);
+      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape)))
         throw new DavChanged();
       if (rid) {
         // The occurrence must still be part of the series.
@@ -1045,8 +1097,8 @@ const caldav: Adapter = {
         if (!again) return null;
         const seen = davEvents(url, again.ics, again.etag, zone)?.find((e) => e.id === eventId);
         if (!seen || seen.deleted) throw error;
-        if (contentHash(seen) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone))) throw error;
+        if (contentHash(shapeRemote(seen, shape)) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, shape))) throw error;
         try {
           saved = await client.put(url, patchIcsEvent(again.ics, { ...event, description: describe(event.description, link) }, rid, zone), {});
         } catch (retry) {
@@ -1062,7 +1114,7 @@ const caldav: Adapter = {
     });
   },
   // A single event is deleted; an occurrence of a series gets an EXDATE.
-  async remove(conn, calendarId, eventId, etag, zone, synced) {
+  async remove(conn, calendarId, eventId, etag, zone, synced, shape) {
     await withDav(conn, async (client, secret) => {
       const calendar = davCalendar(secret, calendarId);
       const url = canonicalUrl(resourceOf(eventId), calendar);
@@ -1084,12 +1136,12 @@ const caldav: Adapter = {
         // still unchanged – it stayed in the calendar for good otherwise.
         const current = await client.get(url);
         if (!current) return;
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone))) throw new DavChanged();
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape))) throw new DavChanged();
         return void (await client.remove(url));
       }
       const current = await client.get(url);
       if (!current) return;
-      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone)))
+      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape)))
         throw new DavChanged();
       let saved: Awaited<ReturnType<CalDavClient["put"]>> = null;
       try {
@@ -1099,7 +1151,7 @@ const caldav: Adapter = {
         if (!(error instanceof DavChanged)) throw error;
         const again = await client.get(url);
         if (!again) return;
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone))) throw error;
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, shape))) throw error;
         saved = await client.put(url, excludeIcsOccurrence(again.ics, rid, zone), {});
         if (saved) wrote(url, again.etag, saved.etag);
         return;
@@ -1136,19 +1188,22 @@ export async function connectCalDav(user: Identity, input: unknown) {
   // Discovery may be redirected (/.well-known/caldav, iCloud's partitions);
   // every target is checked like the address itself.
   const client = new CalDavClient(davSend(credentials, null), checkDavUrl);
-  let home: string, calendars;
+  let home: string, principal: string, calendars;
   try {
-    home = (await client.discover(start)).home;
+    ({ home, principal } = await client.discover(start));
     calendars = (await client.calendars(home)).filter((c) => c.writable);
   } catch (error) {
     throw await davError(error, null);
   }
+  // The account's addresses, for ORGANIZER (#1035): none when the server
+  // names none or refuses to.
+  const addresses = await client.addresses(principal).then(davAddresses, () => []);
   if (!calendars.length) throw new HttpError(400, "Dieses Konto hat keinen Kalender, in den Flowplan schreiben darf.");
   // "anna@cloud.example.org", or "anna@icloud.com (caldav.icloud.com)".
   const account = (b.username.includes("@") ? `${b.username} (${start.host})` : `${b.username}@${start.host}`).slice(0, 300);
   const existing = await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='caldav' AND account=?", user.id, account);
   const cid = existing?.id || id();
-  const sealed = sealSecret(JSON.stringify({ server: start.toString(), home, ...credentials } satisfies CalDavSecret), caldavAad(cid));
+  const sealed = sealSecret(JSON.stringify({ server: start.toString(), home, ...credentials, principal, addresses, addressesAt: Date.now() } satisfies CalDavSecret), caldavAad(cid));
   if (existing) await run("UPDATE calendar_connections SET refresh_token=?,access_token=NULL,access_expires=0,last_error=NULL WHERE id=?", sealed, cid);
   else
     await run(
@@ -1162,6 +1217,35 @@ export async function connectCalDav(user: Identity, input: unknown) {
     );
   await audit(user.id, "calendar.connect", cid, "caldav");
   return { id: cid, account, calendars: calendars.map((c, i) => ({ id: c.url, name: c.name, primary: i === 0 })) };
+}
+
+const davAddresses = (list: string[]) => list.filter(validEmail).slice(0, 20);
+// The addresses a CalDAV account is known by (#1035): stored with the
+// connection; connections from before are asked once (again a day after
+// an empty answer). Never logged.
+async function caldavAddresses(conn: ConnectionRow): Promise<string[]> {
+  const secret = caldavSecret(conn);
+  if (secret.addresses && (secret.addresses.length || Date.now() - (secret.addressesAt || 0) < DAY_MS)) return secret.addresses;
+  let addresses: string[] = [];
+  let principal = secret.principal || "";
+  try {
+    addresses = await withDav(conn, async (client) => {
+      if (!principal) principal = (await client.discover(new URL(secret.home))).principal;
+      return davAddresses(await client.addresses(principal));
+    });
+  } catch {
+    addresses = [];
+  }
+  const next: CalDavSecret = { ...secret, ...(principal ? { principal } : {}), addresses, addressesAt: Date.now() };
+  await run("UPDATE calendar_connections SET refresh_token=? WHERE id=?", sealSecret(JSON.stringify(next), caldavAad(conn.id)), conn.id);
+  return addresses;
+}
+// The ORGANIZER of the account's events: the address that is the username,
+// else the first one the server names.
+function organizerOf(secret: Pick<CalDavSecret, "username">, addresses: string[], name: string): IcsOrganizer | null {
+  if (!addresses.length) return null;
+  const email = addresses.find((a) => a === secret.username.trim().toLowerCase()) || addresses[0];
+  return { email, name: (name || "").replace(/\s+/g, " ").trim().slice(0, 100), self: addresses };
 }
 
 const adapters: Record<CalendarProvider, Adapter> = { google, microsoft, caldav };
@@ -1346,7 +1430,7 @@ export async function syncedAttendees(rowId: string): Promise<Attendee[]> {
   const seen = new Map<string, Attendee>();
   for (const item of await all<{ attendees: string }>("SELECT attendees FROM calendar_sync_items WHERE row_id=?", rowId))
     try {
-      for (const a of JSON.parse(item.attendees) as Attendee[]) if (a.email && !seen.has(a.email)) seen.set(a.email, a);
+      for (const a of JSON.parse(item.attendees) as Attendee[]) if (a.email && !seen.has(a.email)) seen.set(a.email, { email: a.email, name: a.name || "" });
     } catch {}
   return [...seen.values()];
 }
@@ -1366,7 +1450,8 @@ type MappingRow = {
 // `seen` (this run only): the content hash of the event as the pull read
 // it, when the conflict rule kept the record's side – a later write or
 // removal of the event is not refused for that version (#977).
-type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string };
+// `attendees`: as stored (the event's attendees, Flowplan's own flagged, #1035).
+type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string; attendees?: string | null };
 type Context = {
   mapping: MappingRow;
   conn: ConnectionRow;
@@ -1379,6 +1464,10 @@ type Context = {
   canWrite: boolean;
   // The view's properties in title and description (#844); null: none.
   decor: EventDecor | null;
+  // Location and attendees (CalDAV, #1035); null: neither is mapped.
+  extras: EventExtras | null;
+  // The account as ORGANIZER; null: unknown (attendees get no RSVP).
+  organizer: IcsOrganizer | null;
 };
 export type SyncResult = {
   pulled: number;
@@ -1414,6 +1503,15 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
   if (!view || !scheduleFields(fields, view).start) throw new HttpError(404, "Ansicht nicht gefunden.");
   const calendar = calendarSchema.safeParse(view.calendar);
   const zone = calendar.success ? calendar.data.timeZone : "UTC";
+  // Location and attendees only towards CalDAV servers (#1035).
+  const config = eventTextSchema.safeParse(view.eventText);
+  let extras: EventExtras | null = null,
+    organizer: IcsOrganizer | null = null;
+  if (conn.provider === "caldav" && config.success && eventExtrasActive(config.data)) {
+    const self = config.data.attendees?.length ? await caldavAddresses(conn) : [];
+    extras = await eventExtras(user, page, fields, view, self);
+    if (extras?.attendees) organizer = organizerOf(caldavSecret(conn), self, user.name);
+  }
   return {
     mapping,
     conn,
@@ -1425,6 +1523,8 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
     zone,
     canWrite: (role === "owner" || role === "editor") && !page.locked,
     decor: await eventDecor(user, page, fields, view, zone),
+    extras,
+    organizer,
   };
 }
 type LiveRow = Row & { role?: string };
@@ -1479,7 +1579,7 @@ export function syncRange(
     return { unsynced: "invalid-date" };
   }
 }
-export function localContent(row: Row, fields: Field[], view: View, zone: string, decor: EventDecor | null = null): EventContent | null {
+export function localContent(row: Row, fields: Field[], view: View, zone: string, decor: EventDecor | null = null, extras: EventExtras | null = null): EventContent | null {
   const range = syncRange(row, fields, view, zone);
   if (!range || "unsynced" in range) return null;
   const title = cellText(row.cells[fields[0]?.id || ""]).slice(0, 500),
@@ -1490,9 +1590,34 @@ export function localContent(row: Row, fields: Field[], view: View, zone: string
     start: range.start,
     end: range.end,
     description: decor ? decor.syncDescription(row, text) : text,
+    ...(extras?.location ? { location: extras.place(row) } : {}),
+    ...(extras?.attendees ? { guests: extras.guests(row) } : {}),
   };
 }
-const contentOf = (ctx: Context, row: Row) => localContent(row, ctx.fields, ctx.view, ctx.zone, ctx.decor);
+const contentOf = (ctx: Context, row: Row): EventContent | null => {
+  const local = localContent(row, ctx.fields, ctx.view, ctx.zone, ctx.decor, ctx.extras);
+  return local && ctx.extras?.attendees ? { ...local, organizer: ctx.organizer } : local;
+};
+const shapeIn = (ctx: Context): EventShape | null =>
+  ctx.extras ? { location: ctx.extras.location, guests: ctx.extras.attendees, self: ctx.extras.self } : null;
+// The attendees stored with an item: the event's, those of Flowplan's
+// record flagged `own` (also when the event lacks them).
+function storedAttendees(raw: string | null | undefined): Attendee[] {
+  try {
+    const list = JSON.parse(raw || "[]");
+    return Array.isArray(list) ? (list as Attendee[]).filter((a) => a && typeof a.email === "string") : [];
+  } catch {
+    return [];
+  }
+}
+const ownIn = (raw: string | null | undefined) => new Set(storedAttendees(raw).filter((a) => a.own).map((a) => a.email));
+function withOwn(remote: Attendee[], own: Iterable<Attendee | string>): Attendee[] {
+  const mine = new Map([...own].map((a) => (typeof a === "string" ? [a, { email: a, name: "" }] : [a.email, a])));
+  const out: Attendee[] = remote.map((a) => ({ email: a.email, name: a.name, ...(mine.has(a.email) ? { own: true } : {}) }));
+  const listed = new Set(out.map((a) => a.email));
+  for (const a of mine.values()) if (!listed.has(a.email)) out.push({ email: a.email, name: a.name, own: true });
+  return out.slice(0, 400);
+}
 // The record's title from an event's: without the prefix or suffix the view
 // adds (a title changed in the calendar is taken as it is).
 const titleOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title);
@@ -1515,6 +1640,9 @@ function patchOf(ctx: Context, event: EventContent, row?: Row) {
   // A one-day event: the end is the start (Start = Deadline, #881). Only a
   // record that had no end keeps it empty – the same one day.
   if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : onDay(row?.cells[end.id], event.end);
+  // Location and attendees changed there (#1035): into the properties the
+  // person may write.
+  if (ctx.extras) Object.assign(patch, ctx.extras.writeBack(row, { location: event.location, guests: event.guests }));
   return patch;
 }
 // Why a record of the view is not in the calendar, if it has a date at all.
@@ -1565,6 +1693,9 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     result.deleted++;
     return;
   }
+  // Location and attendees as Flowplan compares them (#1035).
+  event = shapeRemote(event, shapeIn(ctx));
+  const tracked = !!ctx.extras?.attendees;
   // Our own plain text that looked like HTML: read it as the text it is.
   if (event.plain !== undefined && item) {
     const [known] = await rowsOf(ctx, [item.row_id]);
@@ -1587,6 +1718,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     // the view; the event's title and dates win.
     const cells = { ...(await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, ctx.view, Object.keys(patch)))), ...patch };
     const rid = id();
+    const attendees = tracked ? withOwn(event.attendees, ctx.extras!.guests({ cells })) : event.attendees;
     await transaction(async () => {
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)",
@@ -1599,25 +1731,34 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
       );
       await rowCreated(ctx.user, ctx.page, rid);
       if (event.description) await replaceRowDocument(rid, textToHtml(event.description), ctx.user.id);
-      await saveItem(ctx, rid, event.id, remoteHash, event.attendees, event.etag);
+      await saveItem(ctx, rid, event.id, remoteHash, attendees, event.etag);
     }, ctx.user);
-    items.set(event.id, { row_id: rid, event_id: event.id, hash: remoteHash, etag: event.etag || null });
+    items.set(event.id, { row_id: rid, event_id: event.id, hash: remoteHash, etag: event.etag || null, attendees: JSON.stringify(attendees) });
     result.created++;
     return;
   }
   // The version seen now (CalDAV): what a push of the record names in If-Match.
+  // Flowplan's own attendees stay flagged until both sides agree again (#1035).
+  const seenAttendees = tracked ? withOwn(event.attendees, ownIn(item.attendees)) : event.attendees;
+  item.attendees = JSON.stringify(seenAttendees);
   if (event.etag) {
-    await run("UPDATE calendar_sync_items SET attendees=?,etag=? WHERE mapping_id=? AND row_id=?", JSON.stringify(event.attendees), event.etag, ctx.mapping.id, item.row_id);
+    await run("UPDATE calendar_sync_items SET attendees=?,etag=? WHERE mapping_id=? AND row_id=?", item.attendees, event.etag, ctx.mapping.id, item.row_id);
     item.etag = event.etag;
-  } else await run("UPDATE calendar_sync_items SET attendees=? WHERE mapping_id=? AND row_id=?", JSON.stringify(event.attendees), ctx.mapping.id, item.row_id);
+  } else await run("UPDATE calendar_sync_items SET attendees=? WHERE mapping_id=? AND row_id=?", item.attendees, ctx.mapping.id, item.row_id);
   // Unchanged in the calendar (also our own change coming back).
   if (remoteHash === item.hash) return;
   const [row] = await rowsOf(ctx, [item.row_id]);
   if (!row) return; // deleted here: the push removes the event
   const local = contentOf(ctx, row);
   const localHash = local ? contentHash(local) : null;
+  // Both sides agree on the attendees: the record's are Flowplan's own now.
+  const agreed = () => {
+    const list = tracked ? withOwn(event.attendees, local?.guests || []) : event.attendees;
+    item.attendees = JSON.stringify(list);
+    return list;
+  };
   if (localHash === remoteHash) {
-    await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
+    await saveItem(ctx, row.id, event.id, remoteHash, agreed(), event.etag || item.etag || undefined);
     item.hash = remoteHash;
     return;
   }
@@ -1631,7 +1772,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
   // the calendar's text standing and flag the next push of the record as a
   // change made there.
   if (local && contentHash({ ...event, description: local.description }) === localHash) {
-    await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
+    await saveItem(ctx, row.id, event.id, remoteHash, agreed(), event.etag || item.etag || undefined);
     item.hash = remoteHash;
     return;
   }
@@ -1662,7 +1803,9 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     await rowChanged(ctx.user, ctx.page, row.id, before, after, ctx.fields);
     // Title and dates only; the document stays as it is (#979). A description
     // that differs leaves the item unlike the record, so the push sends it.
-    await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
+    const attendees = tracked ? withOwn(event.attendees, ctx.extras!.guests({ cells: after })) : event.attendees;
+    item.attendees = JSON.stringify(attendees);
+    await saveItem(ctx, row.id, event.id, remoteHash, attendees, event.etag || item.etag || undefined);
   }, ctx.user);
   item.hash = remoteHash;
   result.updated++;
@@ -1698,7 +1841,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       // The date was removed: the event goes.
       if (item) {
         budget--;
-        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item))))) {
+        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
           refused.add(row.id);
           continue;
         }
@@ -1716,6 +1859,18 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
     }
     budget--;
     const link = `${appUrl()}/#page=${ctx.page.id}&row=${row.id}`;
+    // Attendees Flowplan sent before and the record no longer has: the only
+    // ones removed from the event (#1035).
+    let attendees: Attendee[] | undefined;
+    if (local.guests) {
+      const wanted = new Set(local.guests.map((g) => g.email));
+      local.retired = [...ownIn(item?.attendees)].filter((email) => !wanted.has(email));
+      const retired = new Set(local.retired);
+      attendees = withOwn(
+        storedAttendees(item?.attendees).filter((a) => !a.own && !retired.has(a.email)),
+        local.guests,
+      );
+    }
     let saved: RemoteEvent | null = null;
     if (item)
       try {
@@ -1727,8 +1882,8 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
         continue;
       }
     // Gone in the calendar without us noticing: created again.
-    if (!saved) saved = await ctx.adapter.create(ctx.conn, ctx.mapping.calendar_id, local, ctx.zone, row.id, link);
-    await saveItem(ctx, row.id, saved.id, localHash, undefined, saved.etag);
+    if (!saved) saved = await ctx.adapter.create(ctx.conn, ctx.mapping.calendar_id, { ...local, retired: [] }, ctx.zone, row.id, link);
+    await saveItem(ctx, row.id, saved.id, localHash, attendees, saved.etag);
     result.pushed++;
   }
   // Linked records that are gone (deleted here) or hidden from the person now.
@@ -1739,7 +1894,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
-    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item))))) {
+    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
       refused.add(item.row_id);
       continue;
     }
@@ -1786,7 +1941,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     const ctx = await contextOf(mapping);
     const stored = readToken(mapping.sync_token);
     const items = new Map(
-      (await all<Item>("SELECT row_id,event_id,hash,etag FROM calendar_sync_items WHERE mapping_id=?", mapping.id)).map((i) => [i.event_id, i]),
+      (await all<Item>("SELECT row_id,event_id,hash,etag,attendees FROM calendar_sync_items WHERE mapping_id=?", mapping.id)).map((i) => [i.event_id, i]),
     );
     const known = new Map([...items.values()].map((i) => [i.event_id, i.etag]));
     let changes: { events: RemoteEvent[]; token: string };

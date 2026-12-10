@@ -10140,6 +10140,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .event-text-preview {
   overflow-wrap: anywhere;
 }
+/* Location and attendees of synced CalDAV events (#1035). */
+.event-sync-extras {
+  margin-top: 16px;
+}
+.event-sync-extras h4 {
+  margin: 12px 0 6px;
+  font-size: var(--text-sm);
+}
+.event-guests-warning {
+  margin: 8px 0;
+}
 .form-question {
   border: 0;
   margin: 0 0 24px;

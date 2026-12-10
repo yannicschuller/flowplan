@@ -785,6 +785,8 @@ export type View = {
     style?: "brackets" | "hash" | "suffix";
     description?: string[];
     text?: boolean;
+    location?: string;
+    attendees?: string[];
   };
 };
 
@@ -4318,6 +4320,8 @@ export type CommandDatabaseUpdate = {
       style?: "brackets" | "hash" | "suffix";
       description?: string[];
       text?: boolean;
+      location?: string;
+      attendees?: string[];
     };
   })[];
   optionRenames?: {

@@ -16,6 +16,9 @@ import { cellText } from "./cell-text";
 import { isEmptyValue } from "./empty-value";
 import type { Field } from "./types";
 
+// Properties that may give attendees at most, and attendees per event at most.
+export const ATTENDEE_SOURCES = 5;
+export const MAX_ATTENDEES = 100;
 export const eventTextStyles = ["brackets", "hash", "suffix"] as const;
 export type EventTextStyle = (typeof eventTextStyles)[number];
 const fieldIds = z
@@ -31,6 +34,12 @@ export const eventTextSchema = z.object({
   // The record's text (shortened) in the description of the subscription and
   // of CalDAV; the two-way sync carries it anyway.
   text: z.boolean().optional(),
+  // CalDAV sync only (#1035): a text or URL property as the event's
+  // location (both ways), and properties whose e-mail addresses become the
+  // event's attendees (off unless chosen; the calendar server may send
+  // invitations to them).
+  location: z.string().min(1).max(500).optional(),
+  attendees: fieldIds.max(ATTENDEE_SOURCES).optional(),
 });
 export type EventTextConfig = z.infer<typeof eventTextSchema>;
 
@@ -46,6 +55,38 @@ export const eventTextActive = (config: EventTextConfig | undefined | null): con
 
 // Properties that can go into an event: all but the title itself.
 export const eventTextChoices = (fields: readonly Field[]) => fields.slice(1);
+
+// The location of a synced event: a text or URL property (#1035).
+export const locationChoices = (fields: readonly Field[]) => eventTextChoices(fields).filter((f) => f.type === "text" || f.type === "url");
+// Attendees: e-mail properties, people (members by their address) and
+// relations (the related record's first e-mail property).
+export const attendeeChoices = (fields: readonly Field[]) =>
+  eventTextChoices(fields).filter((f) => f.type === "email" || f.type === "person" || f.type === "relation");
+// Whether a view maps anything onto location or attendees (CalDAV sync).
+export const eventExtrasActive = (config: EventTextConfig | undefined | null): config is EventTextConfig =>
+  !!(config && (config.location || config.attendees?.length));
+
+// A plain e-mail address (RFC 5321-ish: no quotes, comments or IP
+// literals), at most 254 characters. What passes needs no escaping in an
+// iCalendar mailto: value.
+const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+export const validEmail = (value: string) => value.length <= 254 && EMAIL.test(value) && !value.startsWith(".") && !value.includes("..");
+// The entries of an e-mail cell: one or several addresses, separated by
+// commas, semicolons or line breaks.
+export function emailTokens(value: unknown): string[] {
+  if (typeof value !== "string") return [];
+  return value
+    .split(/[,;\r\n]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+// The address of an entry ("a@b", "mailto:a@b", "Name <a@b>"), lower-case;
+// null when it is none.
+export function emailOf(entry: string): string | null {
+  const inner = /<([^<>]*)>\s*$/.exec(entry)?.[1] ?? entry;
+  const bare = inner.trim().replace(/^mailto:/i, "").trim().toLowerCase();
+  return validEmail(bare) ? bare : null;
+}
 
 // The chosen properties that exist and that the reader may see, in order.
 export function eventTextFields(config: EventTextConfig, fields: readonly Field[], readable?: ReadonlySet<string>) {
