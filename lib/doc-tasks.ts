@@ -674,28 +674,30 @@ export async function restoreDocTask(user: Identity, input: unknown) {
 // "Heute fällig" (subtype task_due): every open task in a document that is
 // given to a person and due today is announced to them once, from 8
 // o'clock (server time) – also when nobody set a reminder on it. It is not
-// a reminder (lib/page-reminders.ts, lib/date-reminders.ts) but belongs to
-// the kind "reminder" ("Fällige Aufgaben und Datums-Erinnerungen"), on for
-// every channel by default (lib/notification-kinds.ts notificationDefaults);
-// the inbox says why it came and where to switch it off (#1040). Records of
-// a database get no such notice themselves – only tasks in documents,
-// a record's document included (then with the record's title).
+// a reminder (lib/page-reminders.ts, lib/date-reminders.ts) but a kind of
+// its own, "task_due" ("Fällige Aufgaben"), only in the inbox by default
+// (lib/notification-kinds.ts notificationDefaults); the inbox says why it
+// came and where to switch it off (#1040). Records of a database get no
+// such notice themselves – only tasks in documents, a record's document
+// included (then with the record's title). Once per person, document (a
+// record's own counts by itself: task_reminders.row_id), text and day.
 export async function processDueTasks(today = localToday()) {
   const due = await all<{ id: string; page_id: string; row_id: string; text: string; assignee: string; title: string }>(
     `SELECT t.id,t.page_id,t.row_id,t.text,t.assignee,p.title FROM doc_tasks t JOIN pages p ON p.id=t.page_id
      WHERE t.due=? AND t.checked=0 AND t.assignee IS NOT NULL AND p.deleted_at IS NULL
      AND (t.row_id='' OR EXISTS (SELECT 1 FROM rows r WHERE r.id=t.row_id AND r.page_id=t.page_id))
-     AND NOT EXISTS(SELECT 1 FROM task_reminders r WHERE r.user_id=t.assignee AND r.page_id=t.page_id AND r.text=t.text AND r.due=t.due)
-     AND ${notificationOn("inbox", "t.assignee", "'reminder'")}
+     AND NOT EXISTS(SELECT 1 FROM task_reminders r WHERE r.user_id=t.assignee AND r.page_id=t.page_id AND r.row_id=t.row_id AND r.text=t.text AND r.due=t.due)
+     AND ${notificationOn("inbox", "t.assignee", "'task_due'")}
      LIMIT 500`,
     today,
   );
   let sent = 0;
   for (const task of due) {
     await run(
-      "INSERT INTO task_reminders(user_id,page_id,text,due) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO task_reminders(user_id,page_id,row_id,text,due) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
       task.assignee,
       task.page_id,
+      task.row_id,
       task.text,
       today,
     );
@@ -712,7 +714,7 @@ export async function processDueTasks(today = localToday()) {
       : undefined;
     const notificationId = id();
     await run(
-      `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,'reminder',${NOTIFICATION_FIELD_VALUES})`,
+      `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,'task_due',${NOTIFICATION_FIELD_VALUES})`,
       notificationId,
       task.assignee,
       `Heute fällig: ${task.text.slice(0, 120)} („${task.title || "Ohne Titel"}“)`,

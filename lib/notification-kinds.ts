@@ -6,9 +6,13 @@ export const notificationKinds = {
   // to those who may share a page, and its outcome to who asked.
   share_request: "Zugangsanfragen für andere",
   comment: "Kommentare und Antworten",
-  // Tasks due today ("Heute fällig", lib/doc-tasks.ts processDueTasks) and
-  // the reminders of date properties (lib/date-reminders.ts) – #1040.
-  reminder: "Fällige Aufgaben und Datums-Erinnerungen",
+  // "Heute fällig" (lib/doc-tasks.ts processDueTasks): every open task in
+  // a document given to the person, on its due date – without any reminder
+  // set, hence a kind of its own and only in the inbox by default (#1040).
+  task_due: "Fällige Aufgaben",
+  // Reminders someone set: of date properties (lib/date-reminders.ts), page
+  // reviews (lib/page-review.ts) and meeting blocks (lib/meeting-reminders.ts).
+  reminder: "Erinnerungen",
   // "Erinnern …" of a page or record at a chosen time (#810,
   // lib/page-reminders.ts): the person's own reminders.
   page_reminder: "Seiten-Erinnerungen",
@@ -67,6 +71,8 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   share: { inbox: true, push: true, email: true, messenger: true },
   share_request: { inbox: true, push: true, email: true, messenger: true },
   comment: { inbox: true, push: true, email: true, messenger: true },
+  // Nobody asked for it task by task (#1040): the inbox only.
+  task_due: { inbox: true, push: false, email: false, messenger: false },
   reminder: { inbox: true, push: true, email: true, messenger: true },
   page_reminder: { inbox: true, push: true, email: true, messenger: true },
   guest: { inbox: true, push: true, email: false, messenger: false },
@@ -159,6 +165,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "comment":
     case "guest":
       return "comment";
+    case "task_due":
     case "reminder":
     case "page_reminder":
       return "task";

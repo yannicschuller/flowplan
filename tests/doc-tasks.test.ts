@@ -68,7 +68,7 @@ test("a task with @person is given to that person, with its due date", async () 
 test("due tasks remind their person once", async () => {
   assert.equal(await processDueTasks(today), 1);
   assert.equal(await processDueTasks(today), 0);
-  const reminder = (await one<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND kind='reminder'", ben.id))!;
+  const reminder = (await one<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND kind='task_due'", ben.id))!;
   assert.match(reminder.body, /Heute fällig: Angebot schreiben/);
 });
 

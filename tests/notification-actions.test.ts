@@ -36,6 +36,8 @@ const pushToken = `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0,
 const { deviceToken } = await registerMobileDevice(ben.user, ben.token, { installationId: randomUUID(), platform: "ios", pushToken });
 // What the endpoint works with: the person behind the device token.
 const phone = (await identityFromDeviceToken(`Bearer ${deviceToken}`))!;
+// "Heute fällig" comes only to the inbox by default (#1040): Ben wants it as push.
+await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger) VALUES(?,'task_due',1,1,0,0)", ben.user.id);
 const today = (() => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -93,7 +95,7 @@ test("a due task's push carries its notification and the task buttons – only w
 });
 
 test("“Tomorrow” and “Done” act on the task the reminder is about", async () => {
-  const reminders = await all<{ id: string; body: string }>("SELECT id,body FROM notifications WHERE user_id=? AND kind='reminder' ORDER BY body", ben.user.id);
+  const reminders = await all<{ id: string; body: string }>("SELECT id,body FROM notifications WHERE user_id=? AND kind='task_due' ORDER BY body", ben.user.id);
   const offer = reminders.find((r) => r.body.includes("Angebot"))!;
   const invoice = reminders.find((r) => r.body.includes("Rechnung"))!;
   // The task moved meanwhile: it is found again by its text.

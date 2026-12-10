@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 196;
+export const SCHEMA_VERSION = 197;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1911,6 +1911,11 @@ function migrate(d: DatabaseSync) {
   // Schema 196 – what changed in a database's records since a tab last
   // loaded them (lib/row-delta.ts): row_seq, row_changes and their triggers.
   migrateRowChanges(d);
+  // Schema 197 – "Heute fällig" once per record (#1040, lib/doc-tasks.ts
+  // processDueTasks): task_reminders.row_id in the primary key. The
+  // notification kind "task_due" and the preferences copied from
+  // "reminder" are a data step (lib/data-steps.ts taskDueKind).
+  migrateTaskRemindersRow(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3152,6 +3157,25 @@ function migrateFlashcards(d: DatabaseSync) {
 // PostgreSQL gets the wider CHECK in a data step (lib/data-steps.ts,
 // "card-states-new-105"). An older version would refuse to write such a
 // row back after a rating, hence the new number.
+// Schema 197 (#1040): which "Heute fällig" notices went out, per person,
+// document, record ('' for a page's own document), task text and day. Two
+// records of one database with the same task due the same day were one
+// entry before. The rows from before are of documents (row_id ''); at
+// worst a record's task due on the day of the update is announced again.
+export function migrateTaskRemindersRow(d: DatabaseSync) {
+  if ((d.prepare("PRAGMA table_info(task_reminders)").all() as { name: string }[]).some((c) => c.name === "row_id")) return;
+  d.exec("SAVEPOINT task_reminders_row");
+  try {
+    d.exec(`CREATE TABLE task_reminders_197(user_id TEXT NOT NULL,page_id TEXT NOT NULL,row_id TEXT NOT NULL DEFAULT '',text TEXT NOT NULL,due TEXT NOT NULL,PRIMARY KEY(user_id,page_id,row_id,text,due));
+      INSERT INTO task_reminders_197(user_id,page_id,row_id,text,due) SELECT user_id,page_id,'',text,due FROM task_reminders;
+      DROP TABLE task_reminders;
+      ALTER TABLE task_reminders_197 RENAME TO task_reminders;`);
+  } catch (error) {
+    d.exec("ROLLBACK TO task_reminders_row; RELEASE task_reminders_row");
+    throw error;
+  }
+  d.exec("RELEASE task_reminders_row");
+}
 export function migrateSuspendedNewCards(d: DatabaseSync) {
   const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='card_states'").get() as { sql?: string } | undefined;
   if (!table?.sql || table.sql.includes("state IN (0,1,2,3)")) return;

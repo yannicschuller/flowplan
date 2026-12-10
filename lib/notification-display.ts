@@ -216,11 +216,11 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
 }
 
 // Where a notification that nobody asked for one by one is switched off
-// (#1040): "Heute fällig" leads to the kinds of notifications, whose row
-// "Fällige Aufgaben und Datums-Erinnerungen" carries it.
+// (#1040): "Heute fällig" leads to its own row "Fällige Aufgaben" (kind
+// "task_due") among the kinds of notifications.
 export function notificationSwitchOff(line: Pick<NotificationLine, "subtype">, t: T): { label: string; href: string } | null {
   if (line.subtype === "task_due")
-    return { label: t("Benachrichtigungen für fällige Aufgaben ausschalten", "Turn off notifications for due tasks"), href: "#settings/notifications/kinds" };
+    return { label: t("Benachrichtigungen für fällige Aufgaben ausschalten", "Turn off notifications for due tasks"), href: "#settings/notifications/kind-task_due" };
   return null;
 }
 

@@ -138,7 +138,7 @@ export async function notificationAction(user: Identity, input: unknown, device?
   if (!notification) throw gone();
   let result: { due?: string; decision?: string; already?: boolean } = {};
   if (body.action === "done" || body.action === "tomorrow") {
-    const target = notification.kind === "reminder" ? (await taskTarget(notification.id)) : null;
+    const target = notification.kind === "reminder" || notification.kind === "task_due" ? (await taskTarget(notification.id)) : null;
     if (!target) throw new HttpError(400, ct("Diese Benachrichtigung gehört zu keiner Aufgabe.", "This notification belongs to no task."));
     if (body.action === "done") await complete(user, target);
     else result = { due: await postpone(user, target, body.today) };

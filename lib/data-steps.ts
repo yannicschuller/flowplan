@@ -43,6 +43,7 @@ export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
 export const OPTION_COLORS_STEP = "option-colors-163";
 export const TAG_COLORS_STEP = "tag-colors-166";
 export const CALL_GUEST_LINKS_STEP = "call-guest-links-184";
+export const TASK_DUE_KIND_STEP = "task-due-kind-197";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -69,6 +70,7 @@ export const dataSteps = (): DataStep[] => [
   { name: OPTION_COLORS_STEP, run: storeOptionColors },
   { name: TAG_COLORS_STEP, run: tagColorsFromNames },
   { name: CALL_GUEST_LINKS_STEP, run: guestsWithoutMeeting },
+  { name: TASK_DUE_KIND_STEP, run: taskDueKind },
 ];
 
 // Schema 163 (#868): options of selects and multi-selects get their colour
@@ -425,6 +427,51 @@ async function issueProvidersCheck() {
 async function guestsWithoutMeeting() {
   if (database().backend !== "postgres") return;
   await run("ALTER TABLE sched_guests ALTER COLUMN meeting_id DROP NOT NULL");
+}
+
+// Schema 197 – "Heute fällig" as its own notification kind "task_due"
+// (#1040, lib/notification-kinds.ts), only in the inbox by default; it was
+// a "reminder" before, on for every channel. Nobody's channels change:
+// - whoever set channels for "reminder" (a row in notification_prefs) gets
+//   them for "task_due" too – chat apps never set (NULL) as "reminder"'s
+//   default was then; a "task_due" row already there stays;
+// - whoever never set any gets the new default (no row needed);
+// - the instance's defaults (notification_defaults): a "reminder" default
+//   that differs from the one in code was changed by hand and is carried
+//   over, else "task_due" gets the new default.
+// The notices sent once per record (task_reminders.row_id in the primary
+// key): SQLite copies the table in migrate() (migrateTaskRemindersRow); an
+// existing PostgreSQL table gets the column from the translated schema and
+// the wider key here.
+async function taskDueKind() {
+  const { notificationDefaults } = await import("./notification-kinds");
+  const reminder = notificationDefaults.reminder;
+  const fresh = notificationDefaults.task_due;
+  const stored = await one<{ inbox: number; push: number; email: number; messenger: number }>(
+    "SELECT inbox,push,email,messenger FROM notification_defaults WHERE kind='reminder'",
+  );
+  const changed = !!stored && (["inbox", "push", "email", "messenger"] as const).some((c) => !!stored[c] !== reminder[c]);
+  const on = changed ? { inbox: !!stored.inbox, push: !!stored.push, email: !!stored.email, messenger: !!stored.messenger } : fresh;
+  await run(
+    "INSERT INTO notification_defaults(kind,inbox,push,email,messenger) VALUES('task_due',?,?,?,?) ON CONFLICT(kind) DO UPDATE SET inbox=excluded.inbox,push=excluded.push,email=excluded.email,messenger=excluded.messenger",
+    on.inbox ? 1 : 0,
+    on.push ? 1 : 0,
+    on.email ? 1 : 0,
+    on.messenger ? 1 : 0,
+  );
+  await run(
+    `INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger)
+     SELECT user_id,'task_due',inbox,push,email,COALESCE(messenger,?) FROM notification_prefs WHERE kind='reminder'
+     ON CONFLICT DO NOTHING`,
+    (stored ? !!stored.messenger : reminder.messenger) ? 1 : 0,
+  );
+  if (database().backend !== "postgres") return;
+  const keys = await all<{ name: string; def: string }>(
+    "SELECT conname AS name,pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid=to_regclass('task_reminders') AND contype='p'",
+  );
+  if (keys.some((k) => k.def.includes("row_id"))) return;
+  for (const k of keys) await run(`ALTER TABLE task_reminders DROP CONSTRAINT "${k.name.replace(/"/g, '""')}"`);
+  await run("ALTER TABLE task_reminders ADD PRIMARY KEY(user_id,page_id,row_id,text,due)");
 }
 
 // Schema 105 – suspended new cards (#341): card_states allows state 0.

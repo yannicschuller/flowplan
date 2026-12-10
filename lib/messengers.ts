@@ -473,6 +473,7 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   share: ["Geteilt", "Shared"],
   share_request: ["Zugangsanfrage", "Access request"],
   comment: ["Kommentar", "Comment"],
+  task_due: ["Heute fällig", "Due today"],
   reminder: ["Erinnerung", "Reminder"],
   page_reminder: ["Erinnerung", "Reminder"],
   guest: ["Gast", "Guest"],
@@ -508,7 +509,8 @@ export async function notificationMessage(
   const urgent = kind === "security" || kind === "incident";
   if (!options.preview || options.encrypted || !notification.body)
     return { title: await instanceName(), text: say("Neue Benachrichtigung in Flowplan", "New notification in Flowplan"), url, open, urgent };
-  // A task due today shares the kind of date reminders but is none (#1040).
+  // A task due today is no reminder (#1040): its own kind "task_due" now,
+  // "reminder" with the subtype before.
   const label = notification.subtype === "task_due" ? say("Heute fällig", "Due today") : kindTitles[kind] ? say(...kindTitles[kind]) : "";
   return { title: label ? `${await instanceName()} · ${label}` : (await instanceName()), text: excerpt(localizedMessage(notification.body, locale)), url, open, urgent };
 }

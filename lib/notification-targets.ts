@@ -91,7 +91,8 @@ export const chatMessageOf = (link: string | null | undefined) => {
 // "Done" would tick off or what "Reply" answers: then only "Mark as read".
 export async function notificationCategory(notification: CategoryInput, withContent: boolean): Promise<NotificationCategory> {
   if (!withContent) return NOTIFICATION_CATEGORIES.read;
-  if (notification.kind === "reminder") {
+  // "Heute fällig" is "task_due" since #1040 ("reminder" before).
+  if (notification.kind === "reminder" || notification.kind === "task_due") {
     const target = await taskTarget(notification.id);
     // A record's date: only where its database knows "done".
     if (target && (target.type === "doc" || await hasDoneState(target.pageId))) return NOTIFICATION_CATEGORIES.task;

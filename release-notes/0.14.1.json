@@ -337,10 +337,10 @@
       ]
     },
     {
-      "de": "„Heute fällig“ sieht nicht mehr wie eine Erinnerung aus: Kalender-Symbol, der Hinweis, dass es für jede dir zugewiesene Aufgabe am Fälligkeitstag kommt, der Titel des Eintrags und ein Weg zum Ausschalten. Die Einstellung heißt „Fällige Aufgaben und Datums-Erinnerungen“.",
-      "en": "“Due today” no longer looks like a reminder: a calendar icon, a note that it comes for every task assigned to you on its due date, the record's title and a way to turn it off. The setting is now called “Due tasks and date reminders”.",
-      "fr": "« À faire aujourd’hui » ne ressemble plus à un rappel : icône de calendrier, mention qu’elle arrive pour chaque tâche qui vous est assignée le jour de l’échéance, titre de l’entrée et moyen de la désactiver. Le réglage s’appelle « Tâches à échéance et rappels de date ».",
-      "zh": "“今天到期”不再看起来像提醒：改用日历图标，说明它会在到期日为每项分配给你的任务发送，显示条目标题，并可直接关闭。该设置现在名为“到期任务和日期提醒”。",
+      "de": "„Heute fällig“ ist keine Erinnerung mehr: eigene Einstellung „Fällige Aufgaben“, standardmäßig nur im Posteingang (angepasste Erinnerungs-Kanäle bleiben), Kalender-Symbol, Hinweis auf den Grund, Titel des Eintrags, ein Weg zum Ausschalten. Gleiche Aufgaben in zwei Einträgen melden sich beide.",
+      "en": "“Due today” is no longer a reminder: its own setting “Due tasks”, inbox only by default (changed reminder channels are kept), a calendar icon, a note on why it comes, the record's title and a way to turn it off. The same task in two records now notifies for both.",
+      "fr": "« À faire aujourd’hui » n’est plus un rappel : réglage à part « Tâches à échéance », par défaut seulement en boîte de réception (canaux de rappel modifiés gardés), icône de calendrier, raison indiquée, titre de l’entrée, moyen de la désactiver. Même tâche dans deux entrées : deux notifications.",
+      "zh": "“今天到期”不再是提醒：它有了单独的设置“到期任务”，默认只进入收件箱（你改过的提醒渠道会保留）；改用日历图标，说明发送原因，显示条目标题，并可直接关闭。两个条目中的相同任务现在都会各自通知。",
       "issues": [
         1040
       ]

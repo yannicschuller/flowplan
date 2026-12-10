@@ -2,9 +2,11 @@
 // reporter got (inbox, group "Tasks": "Due today: Test · Tasks", "Open task")
 // is "Heute fällig" (lib/doc-tasks.ts processDueTasks) – sent for every open
 // document task given to a person on its due date, with no reminder set,
-// because the kind "reminder" is on by default. Records themselves get no
+// because the kind "reminder" was on by default. Records themselves get no
 // such notice. The inbox, the chat apps and the settings now say what it
-// is and where it is switched off.
+// is and where it is switched off; it is a kind of its own, "task_due",
+// only in the inbox by default, and the preferences people had for
+// "reminder" are carried over (lib/data-steps.ts taskDueKind).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -52,9 +54,11 @@ const noReminders = async () => {
 };
 const en = (de: string, english: string) => english;
 
-test("the reason: 'Heute fällig' is on for every channel by default, under the kind of date reminders", () => {
+test("'Heute fällig' is a kind of its own, only in the inbox by default; reminders stay on everywhere", () => {
+  assert.deepEqual(notificationDefaults.task_due, { inbox: true, push: false, email: false, messenger: false });
+  assert.equal(notificationKinds.task_due, "Fällige Aufgaben");
   assert.deepEqual(notificationDefaults.reminder, { inbox: true, push: true, email: true, messenger: true });
-  assert.equal(notificationKinds.reminder, "Fällige Aufgaben und Datums-Erinnerungen");
+  assert.equal(notificationKinds.reminder, "Erinnerungen");
 });
 
 test("a plain document task given to oneself, due today, no reminder set: 'Heute fällig'", async () => {
@@ -68,13 +72,13 @@ test("a plain document task given to oneself, due today, no reminder set: 'Heute
   await allWorkers();
   const [n, ...rest] = await notices();
   assert.equal(rest.length, 0);
-  assert.equal(n.kind, "reminder");
+  assert.equal(n.kind, "task_due");
   assert.equal(n.subtype, "task_due");
   const line = notificationLine(n as never, en);
   assert.equal(line.title, "Due today: Test @Lime");
   assert.equal(line.place, "Notes");
   assert.match(line.detail || "", /Not a reminder/);
-  assert.deepEqual(notificationSwitchOff(line, en), { label: "Turn off notifications for due tasks", href: "#settings/notifications/kinds" });
+  assert.deepEqual(notificationSwitchOff(line, en), { label: "Turn off notifications for due tasks", href: "#settings/notifications/kind-task_due" });
   // Once a day only.
   await allWorkers();
   assert.equal((await notices()).length, 1);
@@ -115,13 +119,61 @@ test("a record of a task database, assigned and due today, no reminder: no notif
   assert.deepEqual(await notices(), []);
 });
 
-test("switched off ('Fällige Aufgaben und Datums-Erinnerungen' in the inbox): no 'Heute fällig'", async () => {
+test("switched off ('Fällige Aufgaben' in the inbox): no 'Heute fällig'", async () => {
+  await run("DELETE FROM notifications");
+  await run("DELETE FROM task_reminders");
+  await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger) VALUES(?,?,0,0,0,0)", lime.id, "task_due");
+  await allWorkers();
+  assert.deepEqual(await notices(), []);
+  await run("DELETE FROM notification_prefs WHERE user_id=?", lime.id);
+});
+
+test("reminders switched off do not switch off 'Heute fällig' any more – and the other way round", async () => {
   await run("DELETE FROM notifications");
   await run("DELETE FROM task_reminders");
   await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger) VALUES(?,?,0,0,0,0)", lime.id, "reminder");
   await allWorkers();
-  assert.deepEqual(await notices(), []);
+  const list = await notices();
+  assert.ok(list.length > 0);
+  assert.ok(list.every((n) => n.kind === "task_due"));
   await run("DELETE FROM notification_prefs WHERE user_id=?", lime.id);
+});
+
+test("a person on the defaults gets 'Heute fällig' in the inbox only – no push, e-mail or chat app", async () => {
+  const { notificationOn } = await import("../lib/notification-kinds");
+  const on = async (channel: "inbox" | "push" | "email" | "messenger", kind: string) =>
+    !!(await one(`SELECT 1 x WHERE ${notificationOn(channel, `'${lime.id}'`, `'${kind}'`)}`));
+  assert.equal(await on("inbox", "task_due"), true);
+  for (const channel of ["push", "email", "messenger"] as const) assert.equal(await on(channel, "task_due"), false, channel);
+  // Reminders someone set still arrive everywhere.
+  for (const channel of ["inbox", "push", "email", "messenger"] as const) assert.equal(await on(channel, "reminder"), true, channel);
+  // No push is queued for it (the trigger reads the same preference).
+  await run("DELETE FROM notifications");
+  await run("DELETE FROM task_reminders");
+  await run("DELETE FROM push_deliveries");
+  await allWorkers();
+  assert.ok((await notices()).length > 0);
+  assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM push_deliveries"))!.n, 0);
+});
+
+test("two records of one database with the same task due the same day: a notice for each", async () => {
+  await run("DELETE FROM notifications");
+  await run("DELETE FROM task_reminders");
+  await run("DELETE FROM doc_tasks");
+  const db = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projects", kind: "database" })) as { id: string }).id;
+  const { ensureRowDocument } = await import("../lib/row-documents");
+  const rows: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const rowId = ((await command(lime, { action: "row.create", pageId: db, cells: {} })) as { id: string }).id;
+    const stored = await ensureRowDocument((await one("SELECT * FROM rows WHERE id=?", rowId)) as never);
+    await command(lime, { action: "row.document.sync", pageId: db, rowId, generation: stored.generation, update: Buffer.from(htmlState(taskList(`Review ${mention(lime)}`))).toString("base64") });
+    rows.push(rowId);
+  }
+  assert.equal(await processDueTasks(today), 2);
+  assert.deepEqual((await notices()).map((n) => n.row_id).sort(), [...rows].sort());
+  // Once a day each.
+  assert.equal(await processDueTasks(today), 0);
+  assert.equal((await notices()).length, 2);
 });
 
 test("a '!' inside a word or without a date sets no reminder", () => {
