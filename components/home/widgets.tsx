@@ -54,7 +54,7 @@ import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
 import { widgetIcon, widgetName } from "./meta";
-import { clockTime, dayHeading, greeting, hours, longDate, relativeTime } from "./format";
+import { clockTime, dayHeading, greeting, longDate, relativeTime, trackedTime } from "./format";
 
 // ---- What the widgets get from the start page ----
 
@@ -1242,7 +1242,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
         )}
         <TrackTime suggestions={suggestions} busy={busy} picking={picking} setPicking={setPicking} onTrack={(target) => void track(target)} />
         <p className="home-foot">
-          {t("Heute", "Today")} {hours(data.today ?? 0)} · {t("Diese Woche", "This week")} {hours(data.week ?? 0)}
+          {t("Heute", "Today")} {trackedTime(data.todaySeconds, data.today)} · {t("Diese Woche", "This week")} {trackedTime(data.weekSeconds, data.week)}
         </p>
       </div>
     </>
@@ -1529,7 +1529,7 @@ function StatsWidget({ widget, data }: { widget: HomeWidget; data: Record<string
     { value: data.pagesEditedByMe, label: t("davon von dir", "by you") },
     { value: data.recordsDone, label: t("Einträge erledigt", "Records completed") },
     { value: data.openTasks, label: data.overdueTasks ? t(`offene Aufgaben (${data.overdueTasks} überfällig)`, `open tasks (${data.overdueTasks} overdue)`) : t("offene Aufgaben", "open tasks") },
-    { value: hours(data.hours ?? 0), label: t("Zeit erfasst", "Time tracked") },
+    { value: trackedTime(data.seconds, data.hours), label: t("Zeit erfasst", "Time tracked") },
   ];
   return (
     <>

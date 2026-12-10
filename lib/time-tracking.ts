@@ -3,6 +3,8 @@
 // stops the first) or add time by hand; the property holds the total in
 // seconds, the entries keep who worked when (weekly report).
 import { z } from "zod";
+import { Temporal } from "@js-temporal/polyfill";
+import { validZone } from "./date-values";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
@@ -25,6 +27,23 @@ async function timeField(pageId: string, fieldId: string) {
 }
 // The local calendar day (weeks start on Monday in the server's time zone).
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// Where time added by hand goes (#1044): on the chosen day in the person's
+// time zone (the server's when none is given), from 9:00 – earlier when it
+// would run past midnight, so the whole duration stays on that day (and in
+// that week).
+export function manualEntryStart(date: string, minutes: number, zone?: string) {
+  let day: Temporal.PlainDate;
+  try {
+    day = Temporal.PlainDate.from(date);
+  } catch {
+    return null;
+  }
+  const tz = zone && validZone(zone) ? zone : Temporal.Now.timeZoneId();
+  const midnight = day.toZonedDateTime({ timeZone: tz }).epochMilliseconds;
+  const nextMidnight = day.add({ days: 1 }).toZonedDateTime({ timeZone: tz }).epochMilliseconds;
+  const nine = day.toZonedDateTime({ timeZone: tz, plainTime: "09:00" }).epochMilliseconds;
+  return Math.max(midnight, Math.min(nine, nextMidnight - minutes * 60_000));
+}
 const seconds = (e: Pick<Entry, "start" | "end">, now = Date.now()) => Math.max(0, Math.round(((e.end ?? now) - e.start) / 1000));
 
 // The property's value: all finished entries of the record.
@@ -83,13 +102,15 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
         minutes: z.number().int().min(1).max(24 * 60),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         note: z.string().trim().max(300).default(""),
+        // The person's time zone (IANA); without it the server's.
+        zone: z.string().max(100).optional(),
       })
       .parse(input);
     await requireRow(user, page.id, b.rowId, true);
     await timeField(page.id, b.fieldId);
     await assertTimeWritable(user, page, b.fieldId);
-    const start = new Date(`${b.date}T09:00:00`).getTime();
-    if (!Number.isFinite(start)) throw new HttpError(400, "Ungültiges Datum.");
+    const start = manualEntryStart(b.date, b.minutes, b.zone);
+    if (start === null) throw new HttpError(400, "Ungültiges Datum.");
     await run(
       `INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end",note) VALUES(?,?,?,?,?,?,?,?)`,
       id(),
