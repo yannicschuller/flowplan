@@ -16346,12 +16346,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 :is(.settings-page, .admin-page) {
   max-width: 1180px;
 }
-.settings-body {
-  min-width: 0;
-  display: grid;
-  gap: 16px;
-  animation: fade-in 0.2s ease backwards;
-}
 .settings-body > .settings-section,
 .settings-body > section,
 .settings-body > div > .settings-section {
@@ -16452,20 +16446,13 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
    docs/settings-architecture.md. Landing page of grouped tiles with a
    search; one page per section with breadcrumb, title and one line of
    description. Phones: the tiles are a list, the detail page has a sticky
-   bar with "back"; every target is at least 44 px high. */
+   bar with "back"; every target is at least 44 px high. The tiles and the
+   section's page are Tailwind (modules/settings/ui/shell.tsx); kept here:
+   the start page's head and search, the sections' cards (.settings-body …),
+   the tile's meter and the refresh button. */
 .settings-shell {
   max-width: 1120px;
   scroll-margin-top: 80px;
-}
-.settings-head-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--blue-light);
-  color: var(--blue);
 }
 .settings-home-head {
   display: flex;
@@ -16473,14 +16460,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 16px;
   margin-bottom: 18px;
 }
-.settings-home-head h1,
-.settings-detail-head h1 {
+.settings-home-head h1 {
   margin: 0 0 2px;
   font-size: 26px;
   line-height: 1.2;
 }
-.settings-home-head p,
-.settings-detail-head p {
+.settings-home-head p {
   margin: 0;
   color: var(--secondary);
   font-size: 14px;
@@ -16512,107 +16497,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: 15px;
   outline: none;
   box-shadow: none;
-}
-.settings-tile-group h2 {
-  margin: 26px 2px 10px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.settings-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.settings-tiles.list {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 720px;
-}
-.settings-tiles > li {
-  display: flex;
-  min-width: 0;
-}
-.settings-tile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "icon text value caret" "icon meta meta meta";
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 8px;
-  width: 100%;
-  min-height: 76px;
-  padding: 14px 14px 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--bg);
-  color: var(--text);
-  text-decoration: none;
-  box-shadow: 0 1px 2px #1724390a;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
-}
-.settings-tile:hover {
-  border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
-  box-shadow: var(--shadow);
-}
-.settings-tile:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
-.settings-tile.alert {
-  border-color: color-mix(in srgb, #c43a3a 45%, var(--border));
-}
-.settings-tile-icon {
-  grid-area: icon;
-  align-self: start;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--blue-light);
-  color: var(--blue);
-}
-.settings-tile.alert .settings-tile-icon {
-  background: #fbecec;
-  color: #a64f52;
-}
-.settings-tile-text {
-  grid-area: text;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.settings-tile-text strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.settings-tile-text small {
-  color: var(--secondary);
-  font-size: var(--text-sm-plus);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.settings-tile-meta {
-  grid-area: meta;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.settings-tile-value {
-  grid-area: value;
-  font-size: 20px;
-  font-weight: 620;
-  letter-spacing: -0.02em;
-}
-.settings-tile-caret {
-  grid-area: caret;
-  color: var(--muted);
 }
 .settings-results-count {
   margin: 14px 2px 10px;
@@ -16664,8 +16548,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: #3a2c14;
   color: #f2c27a;
 }
-[data-theme="dark"] .status-badge.error,
-[data-theme="dark"] .settings-tile.alert .settings-tile-icon {
+[data-theme="dark"] .status-badge.error {
   background: rgba(235, 110, 110, 0.18);
   color: var(--danger);
 }
@@ -16673,54 +16556,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: var(--accent-soft, rgba(110, 140, 240, 0.2));
   color: var(--accent, #b4c6f5);
 }
-/* Detail page */
-.settings-detail-bar {
-  display: none;
-}
-.settings-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-.settings-breadcrumb a {
-  color: var(--secondary);
-}
-/* The section's siblings are in the settings' sidebar (#532). */
-.settings-detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 36px;
-  align-items: start;
-}
-.settings-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-}
-.settings-detail-head h1:focus {
-  outline: none;
-}
-.settings-detail-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
 /* Administration's "Aktualisieren": an icon button in the header. */
 .settings-refresh {
   width: 34px;
   height: 32px;
   padding: 0;
   justify-content: center;
-}
-/* Alone, it sits in the title's row – centred on the title's first line,
-   not on the whole block with the description (design review). */
-.settings-detail-actions:has(> .settings-refresh:only-child) {
-  align-self: flex-start;
 }
 .settings-loading {
   color: var(--muted);
@@ -16842,15 +16683,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .responsive-table :is(th, td).end {
   text-align: right;
 }
-/* Panels inside a detail page must never widen the page: the grid track
-   and its children may shrink below their content (tables scroll inside). */
-.settings-detail-main {
-  min-width: 0;
-}
-.settings-shell .settings-body {
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
+/* Panels inside a detail page must never widen the page: the grid track's
+   children may shrink below their content (tables scroll inside). */
 .settings-shell .settings-body > * {
   min-width: 0;
   max-width: 100%;
@@ -16859,109 +16693,15 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   max-width: none;
   overflow-x: auto;
 }
-@container main (max-width: 875px) {
-  .settings-detail-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @container main (max-width: 767.98px) {
   .settings-shell {
     padding: 16px 16px 72px;
   }
-  .settings-home-head h1,
-  .settings-detail-head h1 {
+  .settings-home-head h1 {
     font-size: 22px;
-  }
-  .settings-head-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
   }
   .settings-search {
     max-width: none;
-  }
-  /* The tiles become one inset list. */
-  .settings-tiles {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--bg);
-    overflow: hidden;
-  }
-  .settings-tiles > li + li {
-    border-top: 1px solid var(--border);
-  }
-  .settings-tile {
-    min-height: 60px;
-    padding: 12px 12px 12px 14px;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .settings-tile:hover {
-    box-shadow: none;
-  }
-  .settings-tile:focus-visible {
-    outline-offset: -2px;
-  }
-  .settings-tile.alert {
-    border: 0;
-  }
-  .settings-tile-icon {
-    width: 32px;
-    height: 32px;
-  }
-  .settings-tile-value {
-    font-size: 15px;
-  }
-  .settings-tile-group h2 {
-    margin-top: 20px;
-  }
-  /* Detail page: a sticky bar with "back" instead of the breadcrumb. */
-  .settings-breadcrumb {
-    display: none;
-  }
-  .settings-detail-bar {
-    display: flex;
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    margin: -16px -16px 12px;
-    padding: 4px 8px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg);
-  }
-  .settings-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 10px;
-    border: 0;
-    background: none;
-    color: var(--blue);
-    font-size: 15px;
-    font-weight: 500;
-  }
-  .settings-detail-head {
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .settings-detail-head > div:not(.settings-detail-actions) {
-    flex: 1;
-    min-width: 0;
-  }
-  .settings-detail-actions {
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-  /* Only the refresh button: it stays in the title's row, at its end. */
-  .settings-detail-actions:has(> .settings-refresh:only-child) {
-    flex-basis: auto;
-    margin-left: auto;
-    align-self: flex-start;
   }
   .control-sm,
   .control-md,
@@ -17602,50 +17342,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: rgba(235, 110, 110, 0.18);
   color: var(--danger);
 }
-/* A tile with a figure and a trend or meter (modules/admin/admin-summary.ts). */
-.settings-tile.rich {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "icon text caret" "foot foot foot";
-  align-content: space-between;
-  min-height: 134px;
-}
-.settings-tile.rich .settings-tile-caret {
-  align-self: start;
-}
-.settings-tile-foot {
-  grid-area: foot;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  min-width: 0;
-}
-.settings-tile-figure {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  min-width: 0;
-}
-.settings-tile-figure strong {
-  font-size: 22px;
-  font-weight: 620;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.settings-tile-figure small {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--secondary);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.settings-tile-visual {
-  flex: 1;
-  min-width: 80px;
-  max-width: 240px;
-}
+/* A tile's meter (modules/settings/ui/shell.tsx; the tile is Tailwind). */
 .settings-tile-meter {
   display: block;
   height: 8px;
@@ -18019,35 +17716,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 @container main (max-width: 767.98px) {
   .kpi strong {
     font-size: 21px;
-  }
-  /* Rich tiles in the list: the trend or meter small next to the title,
-     a problem's badge on a second line. */
-  .settings-tile.rich {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "icon text visual caret" "icon meta meta meta";
-    align-content: center;
-    min-height: 60px;
-  }
-  .settings-tile.rich .settings-tile-caret {
-    align-self: center;
-  }
-  .settings-tile-foot {
-    display: contents;
-  }
-  .settings-tile-figure {
-    grid-area: meta;
-  }
-  .settings-tile-figure > :not(.status-badge),
-  .settings-tile-figure:not(:has(.status-badge)) {
-    display: none;
-  }
-  .settings-tile-visual {
-    grid-area: visual;
-    width: 64px;
-    min-width: 0;
-  }
-  .settings-tile-visual .sparkline {
-    height: 26px !important;
   }
   .settings-tile-meter {
     margin: 0;
@@ -38785,9 +38453,6 @@ a.favorite-nav.selected {
 }
 .settings-detail-head > div:has(> h1 + .level-dot) > p {
   grid-column: 1 / -1;
-}
-.settings-tile-text strong .level-dot {
-  margin-left: 8px;
 }
 /* A card whose settings the level all leaves out disappears. */
 .setting-group:has(> .setting-rows > [data-level-hidden]):not(:has(> .setting-rows > :not([data-level-hidden]))) {

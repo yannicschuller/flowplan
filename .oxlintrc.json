@@ -353,11 +353,20 @@
 //   [filter:grayscale(1)] (grayscale writes grayscale(100%)), before:content-[''] (the "Live" dot),
 //   [border:0], [background:none] / [background:var(--bg)] (the channel buttons over the button reset)
 // Its no-unknown-classes list: the shared classes of the settings shell (settings-home*,
-// settings-head-icon, settings-search, settings-results*, settings-tiles, list), of live-panels.tsx
+// settings-search, settings-results*), of live-panels.tsx
 // (live-strip-*) and of globals.css (button, muted, small), and the hooks of specs, tests and kept
 // rules (sv-start, -instance, -you, -usage, -ring, -setup, -own, -account,
 // -tiles, -tile, -icon, -caret, sv-side-text, sv-preview-window, sv-ring*, sv-stack*, sv-legend,
 // sv-hbar) and the ring's state classes of the kept rules (tone-*, high, full, unlimited).
+// and in modules/settings/ui/shell.tsx (U4+, settings part 3: the tiles, a section's page) also:
+//   grid-cols-[auto_minmax(0,1fr)…], grid-cols-[minmax(0,1fr)] (the old grids), [grid-template-areas:*],
+//   [grid-area:*], [align-self:start], [align-items:start], [align-content:start], [justify-items:start]
+//   (CSS's start; the utilities write flex-start), font-[620], tracking-[-0.02em], leading-[1.1]/[1.2]/[1.4],
+//   [transition:*], *:[border:0], *:[outline:none] (the old shorthands)
+// Its no-unknown-classes list: the hooks of specs, tests, app/mobile-ux.css's lists and the kept
+// rules (settings-tile, -text, -value, -bar, -meter, settings-detail, -bar, -layout, -main, -head,
+// -actions, settings-back, settings-breadcrumb, settings-body, settings-loading) and the bars' and
+// meter's state classes of the kept rules (high, full).
 // and in modules/whiteboards/ui/facilitation.tsx (unit U4+, whiteboards part 1: private mode,
 // planning poker, timer music) also:
 //   *-[calc(*], [&>span]:*, [&_svg]:*  the old shorthands and descendant rules, as above;
@@ -1302,8 +1311,7 @@
           "error",
           {
             "allow": [
-              "settings-home", "settings-home-head", "settings-head-icon", "settings-search", "settings-results", "settings-results-count",
-              "settings-tiles", "list", "button", "live-strip-head", "live-strip-icon", "live-strip-items", "muted", "small",
+              "settings-home", "settings-home-head", "settings-search", "settings-results", "settings-results-count", "button", "live-strip-head", "live-strip-icon", "live-strip-items", "muted", "small",
               "sv-start", "sv-start-instance", "sv-start-you", "sv-start-usage", "sv-start-ring",
               "sv-start-setup", "sv-start-own", "sv-start-account", "sv-start-tiles", "sv-start-tile", "sv-start-icon", "sv-start-caret",
               "sv-side-text", "sv-preview-window", "sv-ring", "sv-ring-track", "sv-ring-value", "sv-ring-text", "sv-stack", "sv-stack-a",
@@ -1319,7 +1327,45 @@
               "*-[*rem]", "*-[*rem*]", "*-[*em]", "*-[*%]", "*:*-[*rem]", "*:*-[*rem*]", "*-[calc(*", "font-[650]", "leading-[1.2]",
               "grid-cols-[minmax(0,1fr)_auto]", "*:grid-cols-[minmax(0,1fr)]", "grid-cols-[repeat(*", "[justify-self:start]", "*:[justify-self:start]",
               "[align-content:start]", "[transition:*", "*:[background:*", "[background:none]", "[border:0]", "*:[filter:grayscale(1)]",
-              "before:content-['']"
+              "before:content-['']", "grid-cols-[minmax(0,1fr)]"
+            ]
+          }
+        ],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout"],
+            "contracts": [
+              { "pattern": "^Button$", "allow": ["layout", "mt-*", "w-full"] },
+              { "pattern": "^Modal$", "allow": ["layout"] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["modules/settings/ui/shell.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "settings-tile", "settings-tile-text", "settings-tile-value", "settings-tile-bar", "settings-tile-meter", "high", "full",
+              "settings-detail", "settings-detail-bar", "settings-detail-layout", "settings-detail-main", "settings-detail-head",
+              "settings-detail-actions", "settings-back", "settings-breadcrumb", "settings-body", "settings-loading"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": [
+          "error",
+          {
+            "allow": [
+              "*-[*rem]", "*-[*rem*]", "*-[*em]", "*-[*%]", "*:*-[*rem]", "*:*-[*rem*]", "grid-cols-[auto_minmax(0,1fr)*", "*:grid-cols-[auto_minmax(0,1fr)*",
+              "grid-cols-[minmax(0,1fr)]", "[grid-template-areas:*", "*:[grid-template-areas:*", "[grid-area:*", "*:[grid-area:*",
+              "[align-self:start]", "[align-items:start]", "[align-content:start]", "[justify-items:start]", "font-[620]", "tracking-[-0.02em]",
+              "leading-[1.1]", "leading-[1.2]", "leading-[1.4]", "[transition:*", "*:[border:0]", "*:[outline:none]"
             ]
           }
         ],

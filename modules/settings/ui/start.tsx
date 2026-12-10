@@ -61,7 +61,7 @@ import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { instanceState, InstanceLive, type StripItem } from "./admin/live-panels";
 import { num, uptime } from "./admin/monitoring-format";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
-import { markOpenedFromHome, Tile, type TileSummary } from "./shell";
+import { HEAD_ICON, markOpenedFromHome, Tile, type TileSummary } from "./shell";
 import type { SectionDef } from "./registry";
 import { useAdmin } from "./admin-context";
 import { cn } from "@/modules/ui/cn";
@@ -115,7 +115,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
     return (
       <div className={START}>
         <header className={HEAD}>
-          <span className="settings-head-icon" aria-hidden>
+          <span className={HEAD_ICON} aria-hidden>
             <ShieldCheck size={26} />
           </span>
           <div>
@@ -145,7 +145,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   return (
     <div className={START}>
       <header className={HEAD}>
-        <span className="settings-head-icon" aria-hidden>
+        <span className={HEAD_ICON} aria-hidden>
           <GearSix size={26} />
         </span>
         <div>
@@ -174,9 +174,10 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           <p className="settings-results-count" role="status">
             {results.length ? t(`${results.length} Treffer`, `${results.length} results`) : t("Nichts gefunden. Versuche ein anderes Wort.", "Nothing found. Try another word.")}
           </p>
-          <ul className="settings-tiles list">
+          {/* The tiles as one column; on phones one inset list. */}
+          <ul className="display-grid grid-cols-[minmax(0,1fr)] gap-3 m-0 p-0 list-none max-w-180 main-narrow:gap-0 main-narrow:border main-narrow:border-border main-narrow:rounded-[0.875rem] main-narrow:bg-background main-narrow:overflow-hidden main-narrow:[&>li+li]:border-t main-narrow:[&>li+li]:border-t-border">
             {results.map((r, i) => (
-              <li key={`${r.section.area}-${r.section.id}-${i}`}>
+              <li key={`${r.section.area}-${r.section.id}-${i}`} className="flex min-w-0">
                 <Tile section={r.section} summary={resultSummary(r)} title={r.entry ? tx(r.entry.title) : tx(r.section.title)} anchor={r.anchor} level={r.section.area === "settings" ? above(r.level) : undefined} />
               </li>
             ))}

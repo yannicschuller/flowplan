@@ -1402,6 +1402,23 @@
   font-size: var(--text-md);
   font-weight: 500;
 }
+/* Settings, part 3 (shell.tsx): a search result's tile hovered; a tile whose
+ * section reports a problem – its border, and its icon's red (light: fixed
+ * colours, dark: the danger colour on a red veil), as the old CSS mixes and
+ * writes them. A section's content fades in (fill-mode backwards). */
+@theme inline reference {
+  --color-tile-edge-strong: color-mix(in srgb, var(--blue) 40%, var(--border));
+  --color-tile-alert-edge: color-mix(in srgb, #c43a3a 45%, var(--border));
+  --color-tile-alert-soft: #fbecec;
+  --color-tile-alert-text: #a64f52;
+  --color-tile-alert-veil: rgba(235, 110, 110, 0.18);
+}
+@utility animate-fade-in-backwards {
+  animation-name: fade-in;
+  animation-duration: 0.2s;
+  animation-timing-function: ease;
+  animation-fill-mode: backwards;
+}
 
 /* Whiteboards, part 1 (unit U4+, modules/whiteboards/ui/facilitation.tsx:
  * private mode, planning poker, timer music). wb-dock: the board's docked
@@ -1536,11 +1553,12 @@
 /* My tasks (unit U4+). */
 @source "../../tasks/ui";
 /* Settings (unit U4+): the screen's grid and its sidebar (part 1), the start
- * page and the previews (part 2). */
+ * page and the previews (part 2), the tiles and a section's page (part 3). */
 @source "../../settings/ui/settings.tsx";
 @source "../../settings/ui/nav.tsx";
 @source "../../settings/ui/start.tsx";
 @source "../../settings/ui/previews.tsx";
+@source "../../settings/ui/shell.tsx";
 /* Whiteboards (unit U4+): facilitation (part 1), the diagram panels (part 2),
  * the rack panels (part 3; rack-panels.tsx's details panel still uses the old CSS). */
 @source "../../whiteboards/ui/facilitation.tsx";
