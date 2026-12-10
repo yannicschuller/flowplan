@@ -8,6 +8,7 @@
 // the commands. Pages of end-to-end encrypted spaces have neither: the
 // server would read them.
 
+import { tagIdsWithinName } from "./tag-paths";
 export const PAGE_TAG_COLORS = ["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"] as const;
 export type PageTagColor = (typeof PAGE_TAG_COLORS)[number];
 
@@ -193,8 +194,9 @@ export const isEmptyValue = (value: unknown) =>
 // by name or "me". `name:*` means set, `name:-` empty. Tokens that name no
 // tag or property stay search words.
 
-// `tagIds`: every tag of that name the search knows (one per space, #136):
-// a #name token is a name and finds them all; `tagId` is the first.
+// `tagIds`: every tag of that name the search knows (one per space, #136)
+// and those below it (#1045): a #name token is a name and finds them all;
+// `tagId` is the first.
 export type TagFilter = { tagId: string; tagIds?: string[]; exclude: boolean };
 export const tagFilterIds = (f: TagFilter) => (f.tagIds?.length ? f.tagIds : [f.tagId]);
 // `also`: the same token for properties of that name in other spaces (#136).
@@ -218,8 +220,10 @@ export function parseSearchTokens(
     if (quotedTag !== undefined || plainTag !== undefined) {
       // A trailing comma or full stop belongs to the sentence, not the tag.
       const name = quotedTag ?? String(plainTag).replace(/[.,;:!?)]+$/, "");
-      const tagIds = tagByName.get(foldName(name));
-      if (!tagIds) return match;
+      // A tag counts as each of its ancestors (#1045): #Health also finds
+      // "Health/Skin/Eczema", even without a tag "Health" itself.
+      const tagIds = [...new Set([...(tagByName.get(foldName(name)) ?? []), ...tagIdsWithinName(taxonomy.tags, foldName(name))])];
+      if (!tagIds.length) return match;
       tags.push({ tagId: tagIds[0], ...(tagIds.length > 1 ? { tagIds } : {}), exclude: minus === "-" });
       tokens.push(match.trim());
       return lead1 || " ";

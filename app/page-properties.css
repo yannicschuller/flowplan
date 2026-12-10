@@ -693,6 +693,27 @@ button.page-tag:focus-visible,
 .tag-view-cloud .current .tag-view-chip {
   box-shadow: 0 0 0 2px var(--tag-fg);
 }
+/* Tags named as paths (#1045): a tag with tags below it takes a row of its
+   own, they follow indented – leaves wrap, branches again take a row. */
+.tag-view-tree .tag-view-branch {
+  flex-basis: 100%;
+}
+.tag-view-subtree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+.tag-view-path {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
 .tag-view-count {
   opacity: 0.75;
   font-variant-numeric: tabular-nums;

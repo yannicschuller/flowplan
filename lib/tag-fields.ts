@@ -31,6 +31,7 @@ import { canCreateTags, contextTags, listTags, resolveTag, scopeOf, workspaceTag
 import { cleanTagName, foldName, isTagField, MAX_OPTIONS } from "./page-properties";
 import type { Field, FilterGroup, FilterNode, Identity, Page, View } from "./types";
 import { flatMapAsync, mapAsync } from "./each-async";
+import { tagPath } from "./tag-paths";
 
 export { isTagField };
 export const TAG_FIELD_LIMIT = 100;
@@ -120,7 +121,10 @@ export async function tagValues(
   const out: string[] = [];
   let created = false;
   for (const raw of list) {
-    const name = cleanTagName(String(raw));
+    const cleaned = cleanTagName(String(raw));
+    if (!cleaned) continue;
+    // A path (#1045) is stored without spaces around "/".
+    const name = tags.has(foldName(cleaned)) ? cleaned : tagPath(cleaned);
     if (!name) continue;
     const folded = foldName(name);
     let tag = tags.get(folded);

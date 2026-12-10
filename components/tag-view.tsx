@@ -8,6 +8,10 @@
 //
 // Who manages a tag changes its colour and icon here too (#948, "Farbe und
 // Symbol", components/tag-look-dialog.tsx, loaded when it opens).
+//
+// Tags named as paths ("Health/Skin/Eczema", #1045, lib/tag-paths.ts) show
+// as a tree: each below its parent, by its last segment, the counts with
+// the tags below; a tag's list holds the pages and records of those too.
 import { useEffect, useMemo, useState } from "react";
 import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
@@ -19,6 +23,7 @@ import { ScopeBadge } from "./meta-scope";
 import { TagSymbol } from "./tag-symbol";
 import { loadView } from "./view-fallback";
 import { foldName, type PageTag } from "@/lib/page-properties";
+import { tagCredits, tagIdsWithin, tagTree, type TagTreeNode } from "@/lib/tag-paths";
 import type { Bootstrap, Page } from "@/lib/types";
 
 const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
@@ -26,7 +31,7 @@ const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")),
 const tagOfHash = () => /^#tags\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 
 type TaggedRecord = { page_id: string; row_id: string; title: string; icon: string; database: string; space_id: string; updated_at: string; tags: string[] };
-type Listing = { tags: { id: string; records?: number }[]; records?: TaggedRecord[] };
+type Listing = { tags: { id: string; records?: number; recordsWithin?: number }[]; records?: TaggedRecord[] };
 
 export function TagView({
   boot,
@@ -72,14 +77,21 @@ export function TagView({
       live = false;
     };
   }, [selected, boot.workspace.id, taxonomy, sameName]);
-  const recordCounts = useMemo(() => new Map((listing?.tags ?? []).map((x) => [x.id, x.records ?? 0])), [listing]);
+  const tags = useMemo(() => taxonomy?.tags ?? [], [taxonomy]);
+  // With the tags below each (#1045): a page or record counts once.
+  const recordCounts = useMemo(() => new Map((listing?.tags ?? []).map((x) => [x.id, x.recordsWithin ?? x.records ?? 0])), [listing]);
   const counts = useMemo(() => {
     const live = new Set(pages.map((p) => p.id));
+    const credited = tagCredits(tags);
     const map = new Map<string, number>();
-    for (const [pageId, ids] of Object.entries(links)) if (live.has(pageId)) for (const id of ids) map.set(id, (map.get(id) || 0) + 1);
+    for (const [pageId, ids] of Object.entries(links))
+      if (live.has(pageId)) for (const id of new Set(ids.flatMap((x) => credited.get(x) ?? [x]))) map.set(id, (map.get(id) || 0) + 1);
     return map;
-  }, [links, pages]);
-  const tags = taxonomy?.tags ?? [];
+  }, [links, pages, tags]);
+  const tree = useMemo(() => tagTree(tags), [tags]);
+  const branches = tags.some((x) => x.name.includes("/"));
+  // The ids a tag stands for: itself and the tags below it.
+  const within = useMemo(() => new Map(tags.map((x) => [x.id, new Set(tagIdsWithin(tags, x))])), [tags]);
   const tag = tags.find((x) => x.id === selected);
   const namesakes = tag ? tags.filter((x) => x.id !== tag.id && foldName(x.name) === foldName(tag.name)) : [];
   const tagIds = useMemo(
@@ -90,18 +102,20 @@ export function TagView({
   const tagged = useMemo(() => {
     if (!tag) return [];
     const words = foldName(filter);
+    const carries = (ids: string[] | undefined, tagId: string) => !!ids?.some((x) => within.get(tagId)?.has(x) ?? x === tagId);
     return pages
-      .filter((p) => tagIds.some((id) => links[p.id]?.includes(id)) && also.every((id) => links[p.id]?.includes(id)))
+      .filter((p) => tagIds.some((id) => carries(links[p.id], id)) && also.every((id) => carries(links[p.id], id)))
       .filter((p) => !words || foldName(p.title).includes(words))
       .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
-  }, [tag, tagIds, also, filter, pages, links]);
+  }, [tag, tagIds, also, filter, pages, links, within]);
   const records = useMemo(() => {
     if (!tag || !listing?.records) return [];
     const words = foldName(filter);
+    const carries = (ids: string[], tagId: string) => ids.some((x) => within.get(tagId)?.has(x) ?? x === tagId);
     return listing.records
-      .filter((r) => also.every((id) => r.tags.includes(id)))
+      .filter((r) => also.every((id) => carries(r.tags, id)))
       .filter((r) => !words || foldName(`${r.title} ${r.database}`).includes(words));
-  }, [tag, listing, also, filter]);
+  }, [tag, listing, also, filter, within]);
   // Further tags that occur on these pages and records narrow the list.
   const related = useMemo(() => {
     if (!tag) return [];
@@ -110,6 +124,45 @@ export function TagView({
   }, [tag, tagged, records, tags, links, also]);
   const open = (id: string | null) => {
     location.hash = id ? `tags/${id}` : "tags";
+  };
+  // A tag of the tree: its chip (a missing ancestor only as a label), the
+  // tags below it after it, indented. A chip below another shows its last
+  // segment, the full path in its title.
+  const node = (n: TagTreeNode<PageTag>) => {
+    const x = n.tag;
+    return (
+      <span role="listitem" key={n.key} className={[x && x.id === selected ? "current" : "", n.children.length ? "tag-view-branch" : ""].filter(Boolean).join(" ") || undefined}>
+        {x ? (
+          <button
+            type="button"
+            className={`page-tag page-tag-${x.color} tag-view-chip`}
+            aria-current={x.id === selected ? "page" : undefined}
+            onClick={() => open(x.id === selected ? null : x.id)}
+            title={
+              [n.depth ? `#${x.name}` : "", x.spaceId ? t(`Nur im Bereich „${spaceName(x.spaceId)}“`, `Only in the space “${spaceName(x.spaceId)}”`) : ""]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
+          >
+            <span className="page-tag-name">
+              <TagSymbol icon={x.icon} />
+              {n.label}
+            </span>
+            {x.spaceId && <span className="tag-view-space">{spaceName(x.spaceId)}</span>}
+            <span className="tag-view-count">{(counts.get(x.id) || 0) + (recordCounts.get(x.id) || 0)}</span>
+          </button>
+        ) : (
+          <span className="tag-view-path" title={`#${n.name}`}>
+            {n.label}
+          </span>
+        )}
+        {n.children.length > 0 && (
+          <span className="tag-view-subtree" role="list" aria-label={t(`Unter #${n.name}`, `Below #${n.name}`)}>
+            {n.children.map(node)}
+          </span>
+        )}
+      </span>
+    );
   };
   // Workspace owners manage every tag, space owners their space's (#136).
   const mayManage = (x: PageTag) => !!taxonomy?.manage || (!!x.spaceId && !!taxonomy?.manageSpaces?.includes(x.spaceId));
@@ -151,25 +204,8 @@ export function TagView({
             : t("Seiten und Einträge nach Tags. In der Suche findet #Tag dasselbe.", "Pages and records by tag. In the search, #tag finds the same.")}
         </p>
       </div>
-      <div className="tag-view-cloud" role="list" aria-label={t("Alle Tags", "All tags")}>
-        {tags.map((x) => (
-          <span role="listitem" key={x.id} className={x.id === selected ? "current" : ""}>
-            <button
-              type="button"
-              className={`page-tag page-tag-${x.color} tag-view-chip`}
-              aria-current={x.id === selected ? "page" : undefined}
-              onClick={() => open(x.id === selected ? null : x.id)}
-              title={x.spaceId ? t(`Nur im Bereich „${spaceName(x.spaceId)}“`, `Only in the space “${spaceName(x.spaceId)}”`) : undefined}
-            >
-              <span className="page-tag-name">
-                <TagSymbol icon={x.icon} />
-                {x.name}
-              </span>
-              {x.spaceId && <span className="tag-view-space">{spaceName(x.spaceId)}</span>}
-              <span className="tag-view-count">{(counts.get(x.id) || 0) + (recordCounts.get(x.id) || 0)}</span>
-            </button>
-          </span>
-        ))}
+      <div className={`tag-view-cloud${branches ? " tag-view-tree" : ""}`} role="list" aria-label={t("Alle Tags", "All tags")}>
+        {tree.map(node)}
         {(taxonomy?.manage || !!taxonomy?.manageSpaces?.length) && (
           <a className="text-button tag-view-manage" href="#settings/tags">
             <GearSix size={14} aria-hidden /> {t("Tags verwalten", "Manage tags")}

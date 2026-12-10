@@ -17,6 +17,7 @@
 // Tables: collections (the queries; deleted_at while in the trash, for
 // "Rückgängig", purged after COLLECTION_TRASH_DAYS) and collection_order (each
 // person's order in the sidebar).
+import { tagIdsWithinName } from "./tag-paths";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { all, audit, id, one, run, sql, lockFor } from "./db";
@@ -577,7 +578,10 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
           result = fold(item.title).includes(fold(n.value.trim()));
           break;
         case "tag": {
-          const tagIds = tagsByName.get(foldName(n.value));
+          // With the tags below it (a path, #1045): #Health also means
+          // "Health/Skin/Eczema", even without a tag "Health" itself.
+          const named = [...new Set([...(tagsByName.get(foldName(n.value)) ?? []), ...tagIdsWithinName(tags, foldName(n.value))])];
+          const tagIds = named.length ? named : undefined;
           if (!tagIds) {
             // An unknown tag is searched as a word, as before.
             result = await textMatchesNow(`#${n.value}`, item.key);

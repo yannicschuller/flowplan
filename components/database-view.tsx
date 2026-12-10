@@ -49,6 +49,7 @@ import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { TagSymbol } from "./tag-symbol";
+import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
@@ -3251,9 +3252,11 @@ function DatabaseViewBody({
               key={String(s) + i}
               className={chipClass(f, String(s))}
               {...optionData(f, String(s))}
+              // A deep tag path shortened ("…/Skin/Eczema", #1045), whole in the title.
+              title={isTagField(f) && tagLabel(String(s)) !== String(s) ? String(s) : undefined}
             >
               {isTagField(f) && <TagSymbol icon={tagByName(tagOptions.tags, String(s)).icon} />}
-              {String(s)}
+              {isTagField(f) ? tagLabel(String(s)) : String(s)}
             </span>
           ))}
         </span>

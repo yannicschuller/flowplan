@@ -30,6 +30,8 @@ import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./databas
 import { calendarDay } from "./relative-dates";
 import { isFormattedText } from "./inline-markdown";
 import { ticketId } from "./ticket-ids";
+import { belowPattern } from "./tag-paths";
+import { isTagField } from "./page-properties";
 import { relatedData } from "./related-data";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor, stripCells } from "./field-access";
@@ -268,22 +270,34 @@ function condition(d: Dialect, f: Filter, field: Field, fields: Field[]): Fragme
       const wanted = (f.values || []).map((x) => x.toLowerCase());
       if (!wanted.length) return f.op === "none_of" ? null : FALSE;
       if (!wanted.every((w) => ASCII.test(w))) return null;
-      // Possibly one of `values` (an item SQL cannot compare counts as one).
-      const maybe = (values: string[]): Fragment => ({
-        sql: `(CASE WHEN ${T}='text' THEN (NOT (${d.ascii(V)}) OR (NOT (${d.blankText(V)}) AND ${d.lower(V)} IN ${list(values)})) WHEN ${T}='array' THEN ${c.anyItem(
-          (type, text) => `(${type}<>'text' OR NOT (${d.ascii(text)}) OR ${d.lower(text)} IN ${list(values)})`,
-        )} WHEN ${T} IN ('missing','null') THEN 1=0 ELSE 1=1 END)`,
-        params: [...values, ...values],
+      // A property with the tags as options (#1045, lib/tag-paths.ts): a
+      // tag counts as each of its ancestors – an item is one of `values`
+      // or lies below one (lower(item) LIKE 'value/%', % and _ escaped).
+      const tags = isTagField(field);
+      const isOneOf = (x: string, values: string[]): Fragment => ({
+        sql: tags
+          ? `(${d.lower(x)} IN ${list(values)}${values.map(() => ` OR ${d.lower(x)} LIKE ? ESCAPE '\\'`).join("")})`
+          : `${d.lower(x)} IN ${list(values)}`,
+        params: tags ? [...values, ...values.map(belowPattern)] : values,
       });
+      // Possibly one of `values` (an item SQL cannot compare counts as one).
+      const maybe = (values: string[]): Fragment => {
+        const whole = isOneOf(V, values);
+        let item: Fragment = FALSE;
+        const sql = `(CASE WHEN ${T}='text' THEN (NOT (${d.ascii(V)}) OR (NOT (${d.blankText(V)}) AND ${whole.sql})) WHEN ${T}='array' THEN ${c.anyItem(
+          (type, text) => `(${type}<>'text' OR NOT (${d.ascii(text)}) OR ${(item = isOneOf(text, values)).sql})`,
+        )} WHEN ${T} IN ('missing','null') THEN 1=0 ELSE 1=1 END)`;
+        return { sql, params: [...whole.params, ...item.params] };
+      };
       if (f.op === "any_of") return maybe(wanted);
       if (f.op === "all_of") return and(wanted.map((w) => maybe([w])));
       // none_of: only records that certainly hold one of them are left out.
-      return {
-        sql: `NOT (CASE WHEN ${T}='text' THEN (${d.ascii(V)} AND NOT (${d.blankText(V)}) AND ${d.lower(V)} IN ${list(wanted)}) WHEN ${T}='array' THEN ${c.anyItem(
-          (type, text) => `(${type}='text' AND ${d.ascii(text)} AND ${d.lower(text)} IN ${list(wanted)})`,
-        )} ELSE 1=0 END)`,
-        params: [...wanted, ...wanted],
-      };
+      const whole = isOneOf(V, wanted);
+      let item: Fragment = FALSE;
+      const sql = `NOT (CASE WHEN ${T}='text' THEN (${d.ascii(V)} AND NOT (${d.blankText(V)}) AND ${whole.sql}) WHEN ${T}='array' THEN ${c.anyItem(
+        (type, text) => `(${type}='text' AND ${d.ascii(text)} AND ${(item = isOneOf(text, wanted)).sql})`,
+      )} ELSE 1=0 END)`;
+      return { sql, params: [...whole.params, ...item.params] };
     }
     default:
       return null;

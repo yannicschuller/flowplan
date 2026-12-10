@@ -2278,7 +2278,9 @@ const patterns: [RegExp, string][] = [
   // Scopes (#136).
   [/^Diesen Tag gibt es schon im Bereich „(.+)“\.$/, "This tag already exists in the space “$1”."],
   [/^Diesen Tag gibt es schon im Bereich „(.+)“\. Zum Zusammenführen „Zusammenführen“ wählen\.$/, "This tag already exists in the space “$1”. To combine them, choose “Merge”."],
-  [/^Eine Eigenschaft mit diesem Namen gibt es schon im Bereich „(.+)“\.$/, "A property with this name already exists in the space “$1”."],
+  // Renaming a tag renames the tags below it (#1045).
+  [/^Einen Tag „(.+)“ gibt es schon – so hieße ein Tag darunter\.$/, "A tag “$1” already exists – a tag below would get this name."],
+  [/^Eine Eigenschaft mit diesem Namen gibt es schon im Bereich „(.+)“\.$/,"A property with this name already exists in the space “$1”."],
   [/^Gleichnamige gibt es schon \((.+)\)\. Wähle „Gleichnamige zusammenführen“ oder benenne sie um\.$/, "Items of the same name exist already ($1). Choose “Merge same-named” or rename them."],
   [/^„(.+)“ wird außerhalb des Zielbereichs verwendet \((.+)\)\. Wähle „Für andere Bereiche kopieren“ oder „Dort entfernen“\.$/, "“$1” is used outside the target space ($2). Choose “Copy for other spaces” or “Remove there”."],
   [/^Die Seiten verwenden Tags oder Eigenschaften, die es am Ziel nicht gibt \((.+)\)\. Wähle für jede: zuordnen, kopieren oder entfernen\.$/, "The pages use tags or properties the destination does not have ($1). Choose for each: map, copy or remove."],
