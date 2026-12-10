@@ -164,6 +164,16 @@
 // "⋯" for its menu. No search, board, selection, dragging, reminders list
 // or other workspaces; ⌘Z / Ctrl+Z brings back a tick-off while the focus
 // is in the widget (or nowhere, after its own tick-off).
+//
+// #1031: "Verschieben nach …" (the row's button, the card's, the submenu
+// of the task's menu – in the widget too) offers the person's postpone
+// options (lib/postpone-options.ts, Settings → Darstellung & Sprache →
+// Editor → "Aufgaben verschieben") with where each moves the task, then
+// "Datum wählen …" and "Kein Datum". A record keeps or gets a time of day
+// by the options' rule (row.update with a date and time); a task in a
+// document changes its day only. On a selected card every selected task
+// moves, each by the same rule (tasks.batch with each item's own `due`).
+// Dragging to a group keeps the group's dates (lib/board-due.ts).
 import { clockOptions } from "@/lib/clock";
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -267,7 +277,7 @@ type TickUndo = { id: number; keys: string[]; steps: unknown[]; toast?: number }
 // How many tick-offs ⌘Z / Ctrl+Z can bring back, the latest first.
 const UNDO_KEEP = 10;
 // What moving an entry needs – a card of the board and a row of the list (#864).
-type Mover = Pick<BoardCard, "key" | "due" | "checked" | "busy" | "movable" | "onMove">;
+type Mover = Pick<BoardCard, "key" | "due" | "dueAt" | "canTime" | "checked" | "busy" | "movable" | "onMove">;
 
 // The filters and what they let through: lib/my-tasks-filter.ts, shared
 // with the sidebar's badge (#976).
@@ -1335,10 +1345,11 @@ export function MyTasks({
       setRecords((r) => r && { ...r, records: r.records.map((x) => (x.rowId === record.rowId ? { ...x, ...value } : x)) });
     const sent = await optimistic({
       key: `task:${key}`,
-      apply: () => put({ due }),
+      // A date with a time of day (#1031): its day groups it, the time orders it.
+      apply: () => put({ due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
       commit: () =>
         api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.dueField!]: due ?? "" } }),
-      rollback: () => put({ due: record.due }),
+      rollback: () => put({ due: record.due, dueAt: record.dueAt }),
       onError: (e) => onError((e as Error).message),
     });
     try {
@@ -1670,6 +1681,9 @@ export function MyTasks({
         checked: task.checked || settlingNow,
         busy: busy === entry.key,
         movable: task.editable !== false,
+        // A task in a document has a day only (#1031).
+        dueAt: null,
+        canTime: false,
         onMove: (due) => void change(task, { due }),
       };
     }
@@ -1681,6 +1695,10 @@ export function MyTasks({
       busy: busy === entry.key,
       // Only with a due date property to write and a version to write it with.
       movable: !!record.dueField && record.version !== undefined && record.editable !== false && record.dueEditable !== false,
+      // #1031: its time of day, and whether its date property takes one
+      // (older servers do not say: then only where it has one).
+      dueAt: record.dueAt ?? null,
+      canTime: record.dueTimes ?? !!record.dueAt,
       onMove: (due) => void moveRecord(record, due),
     };
   };
@@ -1998,7 +2016,23 @@ export function MyTasks({
   const card = (entry: Entry): BoardCard => {
     const base = cardOf(entry);
     if (!selected.has(entry.key) || selected.size < 2) return { ...base, selected: selected.has(entry.key) };
-    return { ...base, selected: true, onMove: (due) => void runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))) };
+    return {
+      ...base,
+      selected: true,
+      onMove: (due) => void runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))),
+      // "Verschieben nach …" (#1031): each selected task with the value the
+      // choice gives it – its own day and time rule.
+      onMoveEach: (valueOf) =>
+        void runBatch(
+          { kind: "due" },
+          picked()
+            .filter((e) => !e.checked)
+            .map((e) => {
+              const m = mover(e);
+              return { entry: e, due: valueOf({ due: m.due, dueAt: m.dueAt ?? null, canTime: !!m.canTime }) };
+            }),
+        ),
+    };
   };
   const cardOf = (entry: Entry): BoardCard => {
     if (entry.kind === "task") {

@@ -2,8 +2,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
 
-// `checked`: one of a choice (a colour), as a radio item.
-export type ContextMenuItem = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean } | "separator";
+// `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
+// text at the right (where a postpone option moves a task, #1031).
+export type ContextMenuItem = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; hint?: string } | "separator";
 
 // A small menu at the pointer (right-click): arrow keys move, Escape,
 // scrolling or a click elsewhere close it.
@@ -61,6 +62,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
           >
             {item.icon}
             <span>{item.label}</span>
+            {item.hint && <span className="dropdown-item-hint">{item.hint}</span>}
           </button>
         ),
       )}

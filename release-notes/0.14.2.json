@@ -37,6 +37,15 @@
       "issues": [
         1049
       ]
+    },
+    {
+      "de": "Meine Aufgaben: „Verschieben nach …“ bietet die Optionen, die du unter Einstellungen → Darstellung & Sprache → Editor wählst – etwa Später heute, Heute Abend, Wochenende, Nächste Woche –, jede mit eigener Uhrzeit und dem Ziel daneben. Dazu „Datum wählen …“ mit Kalender.",
+      "en": "My tasks: “Move to …” offers the options you choose under Settings → Appearance & language → Editor – such as later today, this evening, weekend, next week – each with its own time and its target beside it. Plus “Pick a date …” with a calendar.",
+      "fr": "Mes tâches : « Déplacer vers … » propose les options choisies sous Paramètres → Apparence et langue → Éditeur – plus tard aujourd’hui, ce soir, week-end, semaine prochaine… –, chacune avec son heure et sa cible à côté. Plus « Choisir une date … » avec un calendrier.",
+      "zh": "我的任务：“移动到 …”提供你在“设置 → 外观与语言 → 编辑器”中选择的选项——如今天晚些时候、今晚、周末、下周——每项都有自己的时间并在旁边显示目标。另有带日历的“选择日期 …”。",
+      "issues": [
+        1031
+      ]
     }
   ],
   "fixes": []

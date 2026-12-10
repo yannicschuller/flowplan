@@ -27,6 +27,7 @@ import type { Field, Identity } from "./types";
 const api = () => import("./api");
 const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dateValue = z.string().regex(/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/);
 export const BATCH_MAX = 200;
 
 const item = z.discriminatedUnion("kind", [
@@ -39,7 +40,9 @@ const item = z.discriminatedUnion("kind", [
     // For `due`: this item's own date (dragging keeps each item's rule).
     due: day.nullable().optional(),
   }),
-  z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid, due: day.nullable().optional() }),
+  // A record's own date may have a time of day (#1031, the postpone
+  // options): a wall time or an instant, as its date property takes it.
+  z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid, due: dateValue.nullable().optional() }),
 ]);
 export const tasksBatchInput = z.object({
   items: z.array(item).min(1).max(BATCH_MAX),

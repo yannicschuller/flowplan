@@ -15,7 +15,9 @@
 // iPad what the swipe from the left edge does (#285, this device), pages at full width (#257,
 // profile, all devices),
 // keyboard shortcuts, the introduction and "Neuigkeiten nach Updates" with
-// "Was ist neu" (#223, profile, all devices), "Beim Öffnen auf dem Handy"
+// "Was ist neu" (#223, profile, all devices), "Aufgaben verschieben" – the
+// postpone options of My tasks (#1031, components/settings/user/
+// postpone-settings.tsx, profile, all devices), "Beim Öffnen auf dem Handy"
 // (lib/start-screen.ts, profile, all devices). "Funktionen" (#378) has its
 // own section since 0.13.0 (#836, components/settings/user/feature-modules.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -48,6 +50,7 @@ import { ToolbarLayoutEditor } from "./toolbar-layout-editor";
 import type { ToolbarLayoutAnswer } from "@/lib/toolbar-layout-client";
 import { AppearancePreview } from "../previews";
 import { SidebarToolsSettings } from "./sidebar-tools-settings";
+import { PostponeSettings } from "./postpone-settings";
 import type { MotionPref } from "@/lib/motion-pref";
 import { motionPref, setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
 import type { TextSize } from "@/lib/text-size-pref";
@@ -583,6 +586,7 @@ export default function AppearanceSection() {
                 </Select>
               </SettingRow>
             </SettingGroup>
+            <PostponeSettings />
             <SettingGroup id="help" title={t("Hilfe", "Help")}>
               <SettingRow
                 anchor="keyboard-shortcuts"

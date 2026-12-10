@@ -1,0 +1,27 @@
+/* "Verschieben nach …" in My tasks (#1031, components/move-to-menu.tsx):
+ where each postpone option moves the task, quieter at the right of its
+ item; "Datum wählen …"; and the options in the settings
+ (components/settings/user/postpone-settings.tsx). */
+.dropdown-item-hint {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.postpone-pick-form {
+  display: grid;
+  gap: 12px;
+}
+.postpone-pick-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.postpone-setting-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
