@@ -37,6 +37,15 @@
       "issues": [
         1049
       ]
+    },
+    {
+      "de": "Widget „Meine Aufgaben“ in der App: Unter jeder Aufgabe steht jetzt, wozu sie gehört (z. B. „Projekte › Website-Relaunch“ – der verknüpfte Eintrag oder der Eintrag, in dessen Dokument sie steht), dazu bis zu zwei Tags. Nur, was du lesen darfst; abschaltbar im Widget mit „Tags und Relationen zeigen“.",
+      "en": "“My tasks” widget in the app: each task now shows what it belongs to (e.g. “Projects › Website relaunch” – the linked record or the record whose document holds it) and up to two tags. Only what you may read; switch it off in the widget with “Show tags and relations”.",
+      "fr": "Widget « Mes tâches » de l’app : chaque tâche indique désormais à quoi elle appartient (par ex. « Projets › Refonte du site » – l’entrée liée ou celle dont le document la contient) et jusqu’à deux tags. Uniquement ce que tu peux lire ; désactivable dans le widget avec « Afficher tags et relations ».",
+      "zh": "App 中的“我的任务”小组件：每个任务下方现在会显示它所属的内容（例如“项目 › 网站改版”——关联的条目或包含该任务文档的条目）以及最多两个标签。只显示你有权阅读的内容；可在小组件中通过“显示标签和关联”关闭。",
+      "issues": [
+        1033
+      ]
     }
   ],
   "fixes": []

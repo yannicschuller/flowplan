@@ -52,6 +52,9 @@ export const widgetConfigs = {
     viewId: viewId.optional(),
     filter: z.enum(["today", "overdue", "open"]).default("open"),
     max: z.number().int().min(1).max(MAX_ITEMS).default(5),
+    // "Tags und Relationen zeigen" (#1033): each task with `context` (the
+    // record it belongs to and its database) and `tags`.
+    details: z.boolean().default(true).describe("Each task with `context` ({ title, database }: the record it belongs to – the record of a task in a record's document, a record's first related record) and `tags` (at most 3 tag names), only where the person may read them; left out when empty"),
   }),
   calendar: z.object({
     sources: z.array(source).max(10).default([]),

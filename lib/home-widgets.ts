@@ -123,7 +123,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
     if (!config.pageId) return { unconfigured: true, items: [], total: 0 };
     await scope.need(config.pageId);
     // The phone's filters know "today", "overdue" and "open"; "due" is both.
-    const data = await widgetData(ctx, "tasks", { source: "view", pageId: config.pageId, viewId: config.viewId, filter: config.filter === "due" ? "open" : config.filter, max: 10 }, HOME_WIDGET_BYTES);
+    const data = await widgetData(ctx, "tasks", { source: "view", pageId: config.pageId, viewId: config.viewId, filter: config.filter === "due" ? "open" : config.filter, max: 10, details: false }, HOME_WIDGET_BYTES);
     const items = ((data.items as WidgetTask[] | undefined) || []).filter((t) => keep(t.due));
     return { ...data, items: items.slice(0, config.max), total: config.filter === "due" ? items.length : data.total };
   }
