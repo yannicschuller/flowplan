@@ -36,7 +36,7 @@ import { DatabaseTools } from "./database-tools";
 import { RecordSubtasks } from "./record-subtasks";
 import { BoardWipSettings, WipCount } from "./board-wip";
 import { RecordTime } from "./record-time";
-import { RowTimerButton, useRunningTimer } from "./row-timer";
+import { RowTimerButton, addTimerCopy, useRunningTimer } from "./row-timer";
 import { TIMER_VIEWS, timerButtonShown, viewTimerField } from "@/lib/view-timer";
 import { RecordGit } from "./record-git";
 import { IssueSyncChip } from "./issue-sync-database";
@@ -2553,6 +2553,8 @@ function DatabaseViewBody({
       touch,
       // A card's face, without the wrapper around it.
       preview: item.querySelector<HTMLElement>(":scope > .record-card") || item,
+      // A card's timer button sits beside its face (#1039).
+      decorate: (face) => addTimerCopy(item, face),
       source: item,
       onStart: () => {
         if (busyNow.current.order) return false;
@@ -2740,6 +2742,8 @@ function DatabaseViewBody({
           groupKey,
           x: x0,
           y: y0,
+          // The timer button travels in the lifted copy (#1039).
+          decorate: (face) => addTimerCopy(wrap, face),
           // Once per target change (board-card-drag.ts), with a tick in
           // the app (#777).
           onHint: (hint) => {

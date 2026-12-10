@@ -72,6 +72,11 @@ export type PointerDragOptions = {
   /** Marked with data-drag-source while dragged (faded by CSS). */
   source?: HTMLElement | null;
   /**
+   * Adds to the preview's copy what belongs to the dragged thing but sits
+   * outside the copied element (a card's timer button, #1039).
+   */
+  decorate?: (face: HTMLElement) => void;
+  /**
    * Kept for older callers: every drag now hears of moves (and moves its
    * preview) at most once per animation frame, with the latest point
    * (#637, #777). The drop gets the release point.
@@ -250,7 +255,7 @@ function faceOf(el: HTMLElement) {
   face.style.boxSizing = "border-box";
   return face;
 }
-function makePreview(el: HTMLElement, x: number, y: number) {
+function makePreview(el: HTMLElement, x: number, y: number, decorate?: (face: HTMLElement) => void) {
   const rect = el.getBoundingClientRect();
   const clip = { left: rect.left, right: rect.right };
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -284,6 +289,7 @@ function makePreview(el: HTMLElement, x: number, y: number) {
   face.style.top = "0";
   face.style.width = `${rect.width}px`;
   if (!(el instanceof HTMLTableRowElement)) face.style.height = `${rect.height}px`;
+  decorate?.(face);
   lift.appendChild(face);
   preview.appendChild(lift);
   document.body.appendChild(preview);
@@ -456,7 +462,7 @@ export function startPointerDrag(
     handle?.removeAttribute("data-drag-pressing");
     dragCursor(true);
     window.getSelection()?.removeAllRanges();
-    if (options.preview) preview = makePreview(options.preview, x0, y0);
+    if (options.preview) preview = makePreview(options.preview, x0, y0, options.decorate);
     options.source?.setAttribute("data-drag-source", "");
     preview?.place(point.x, point.y);
     if (touch && mode === "hold") lowered = liftFeedback(handle);

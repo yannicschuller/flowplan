@@ -28053,10 +28053,27 @@ h3 .block-reactions {
   right: 8px;
   bottom: 8px;
 }
-.record-card-wrap.has-row-timer .card-open {
+/* While a card is dragged (#1039): the button travels in the preview's copy
+   of the card (addTimerCopy, components/row-timer.tsx), at the place the
+   original had (--timer-right/--timer-bottom), and the placeholder left
+   behind hides the original until the card lands. */
+.record-card-wrap[data-drag="source"] > .row-timer,
+[data-drag-source] .row-timer {
   visibility: hidden;
 }
-.record-card-wrap.has-row-timer .card-bottom {
+.row-timer-copy {
+  position: absolute;
+  right: var(--timer-right, 8px);
+  bottom: var(--timer-bottom, 8px);
+  box-sizing: border-box;
+  margin: 0;
+}
+.record-card-wrap.has-row-timer .card-open,
+.record-card:has(> .row-timer-copy) .card-open {
+  visibility: hidden;
+}
+.record-card-wrap.has-row-timer .card-bottom,
+.record-card:has(> .row-timer-copy) .card-bottom {
   min-height: 26px;
   padding-right: 90px;
 }

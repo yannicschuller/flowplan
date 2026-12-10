@@ -326,6 +326,15 @@
       "issues": [
         1037
       ]
+    },
+    {
+      "de": "Zeiterfassung auf dem Board: Ziehst du eine Karte mit laufendem Timer, wandert die Zeitanzeige mit der Karte mit, statt an der alten Stelle stehen zu bleiben – auch in Galerien und Boards mit Zeilen.",
+      "en": "Time tracking on boards: dragging a card with a running timer now takes the timer along with the card instead of leaving it behind at the old place – in galleries and boards with swimlanes too.",
+      "fr": "Suivi du temps sur les tableaux : en déplaçant une carte dont le minuteur tourne, l’affichage du temps suit désormais la carte au lieu de rester à l’ancien emplacement – aussi dans les galeries et les tableaux à couloirs.",
+      "zh": "看板上的时间记录：拖动正在计时的卡片时，计时器现在会随卡片一起移动，而不再留在原来的位置——画廊和带泳道的看板也是如此。",
+      "issues": [
+        1039
+      ]
     }
   ]
 }

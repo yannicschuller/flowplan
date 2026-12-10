@@ -53,6 +53,11 @@ export function startBoardCardDrag(options: {
   x: number;
   y: number;
   onHint: (hint: BoardDropHint | null) => void;
+  /**
+   * Adds to the preview's copy of the card what sits beside it in the wrap
+   * (the timer button, #1039).
+   */
+  decorate?: (face: HTMLElement) => void;
 }) {
   const { board, wrap, rowId, onHint } = options;
   const reduced = prefersReducedMotion();
@@ -118,6 +123,7 @@ export function startBoardCardDrag(options: {
   ) as HTMLElement;
   face.removeAttribute("id");
   face.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  options.decorate?.(face);
   preview.appendChild(face);
   document.body.appendChild(preview);
   let pointer = { x: options.x, y: options.y };

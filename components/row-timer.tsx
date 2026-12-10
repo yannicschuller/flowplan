@@ -144,3 +144,31 @@ export function RowTimerButton({
     </button>
   );
 }
+
+// #1039: the drag previews of a card copy only its face (.record-card); the
+// timer button sits beside it in .record-card-wrap (a button cannot sit in
+// the card's button). So the copy of the face gets a copy of the button at
+// the same place (CSS custom properties, app/globals.css), and its clock
+// follows the original's while the preview is shown. The original is hidden
+// in the placeholder left behind, so the button travels with the card.
+export function addTimerCopy(wrap: HTMLElement, face: HTMLElement) {
+  const pill = wrap.querySelector<HTMLElement>(":scope > .row-timer");
+  const card = wrap.querySelector<HTMLElement>(":scope > .record-card");
+  if (!pill || !card) return;
+  const copy = document.createElement("span");
+  copy.className = `${pill.className} row-timer-copy`;
+  copy.setAttribute("aria-hidden", "true");
+  for (const node of pill.childNodes) copy.appendChild(node.cloneNode(true));
+  const from = card.getBoundingClientRect(),
+    at = pill.getBoundingClientRect();
+  copy.style.setProperty("--timer-right", `${from.right - at.right}px`);
+  copy.style.setProperty("--timer-bottom", `${from.bottom - at.bottom}px`);
+  face.appendChild(copy);
+  const clock = copy.querySelector(".row-timer-clock");
+  if (!clock) return;
+  const tick = setInterval(() => {
+    if (!copy.isConnected) return clearInterval(tick);
+    const now = wrap.querySelector(":scope > .row-timer .row-timer-clock");
+    if (now && now.textContent !== clock.textContent) clock.textContent = now.textContent;
+  }, 250);
+}
