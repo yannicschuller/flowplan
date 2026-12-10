@@ -67,6 +67,8 @@ export async function openView(page: Page, name: string) {
   const shown = viewTabs(page).getByRole("button", { name, exact: true });
   const more = viewTabs(page).getByRole("button", { name: /^(Weitere Ansichten|More views)/ });
   await expect(shown.or(more).first()).toBeVisible({ timeout: 30_000 });
+  // Already open: a tap on the current view's chip would open its menu.
+  if ((await shown.isVisible()) && (await shown.getAttribute("aria-current")) === "true") return;
   if (await shown.isVisible()) await shown.click();
   else {
     await more.click();
@@ -77,3 +79,22 @@ export async function openView(page: Page, name: string) {
 // "Ansicht hinzufügen": the "+" after the tabs (a title) or after the
 // phone's view chips (a label).
 export const addViewButton = (page: Page) => viewTabs(page).getByRole("button", { name: /^(Ansicht hinzufügen|Add view)$/ });
+
+// The menu of the view `name` (Umbenennen, Duplizieren, Ansicht löschen …):
+// the tab's right-click menu, or on a phone's table view the sheet that a
+// tap on the current view's chip opens. Its entries are menu items in both.
+export async function openViewMenu(page: Page, name: string) {
+  const view = viewTabs(page).getByRole("button", { name, exact: true });
+  if (await showsPhoneTools(page)) {
+    await openView(page, name);
+    await expect(view).toHaveAttribute("aria-current", "true");
+    await view.click();
+    const sheet = page.getByRole("dialog", { name, exact: true });
+    await expect(sheet).toBeVisible();
+    return sheet;
+  }
+  await view.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Ansicht", exact: true });
+  await expect(menu).toBeVisible();
+  return menu;
+}

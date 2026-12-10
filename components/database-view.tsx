@@ -45,7 +45,7 @@ import { openPageReminder } from "./page-reminder-open";
 import { ApplyTemplateDialog } from "./apply-template";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { appCache, rowKey } from "@/lib/swr-cache";
-import { ContextMenu } from "./context-menu";
+import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { TagSymbol } from "./tag-symbol";
@@ -73,7 +73,7 @@ import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleVi
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, useLongPress, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
 import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
@@ -851,7 +851,9 @@ function DatabaseViewBody({
   // Right-click on records, and copying or moving them elsewhere.
   const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
   // View tabs: right-click menu, renaming in place, reordering by dragging.
-  const [viewMenu, setViewMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  // On phones the menu is a bottom sheet (`sheet`), opened from the view
+  // chips or by a long press on a tab.
+  const [viewMenu, setViewMenu] = useState<{ x: number; y: number; id: string; sheet?: boolean } | null>(null);
   // A table column's header menu (#796).
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   // The menu of an option's chip (right-click): its colour (#242).
@@ -1882,6 +1884,10 @@ function DatabaseViewBody({
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
+  // A view's menu: at the pointer, on phones as a sheet. A finger held on
+  // a tab opens it too (touch screens send no right-click).
+  const openViewMenu = (id: string, at: { x: number; y: number }) => viewEditable && setViewMenu({ ...at, id, sheet: phoneLayout });
+  const pressTab = useLongPress(openViewMenu);
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
   // The title first, then the view's order: the properties of the cards.
   const phoneFields = useMemo(
@@ -4880,6 +4886,7 @@ function DatabaseViewBody({
           return { id: v.id, name: v.name, icon: <Icon size={15} aria-hidden /> };
         })}
         current={view.id}
+        onViewMenu={viewEditable ? (id) => openViewMenu(id, { x: 0, y: 0 }) : undefined}
         onView={(id) => {
           if (id === view.id) return;
           if (prefersReducedMotion()) setViewId(id);
@@ -5030,7 +5037,7 @@ function DatabaseViewBody({
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
-          if (renamingView === v.id)
+          if (renamingView === v.id && !phoneLayout)
             return (
               <span key={v.id} className="view-tab-rename">
                 <Icon size={17} />
@@ -5061,20 +5068,23 @@ function DatabaseViewBody({
               aria-current={v.id === view.id ? "true" : undefined}
               className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
               onClick={() => {
-                if (v.id === view.id) return;
+                if (pressTab.swallowed() || v.id === view.id) return;
                 // A transition lets <ViewTransition> cross-fade the views.
                 if (prefersReducedMotion()) setViewId(v.id);
                 else startTransition(() => setViewId(v.id));
               }}
               onDoubleClick={() => viewEditable && setRenamingView(v.id)}
-              onContextMenu={(e) => {
-                if (!viewEditable) return;
-                e.preventDefault();
-                e.stopPropagation();
-                setViewMenu({ x: e.clientX, y: e.clientY, id: v.id });
-              }}
+              // A right-click, or a finger held on the tab (touch screens
+              // send no right-click; Android's own one comes after it).
+              onContextMenu={viewEditable ? pressTab.bind(v.id).onContextMenu : undefined}
               data-view-id={v.id}
-              onPointerDown={(e) => beginViewDrag(e, v.id)}
+              onPointerDown={(e) => {
+                if (viewEditable) pressTab.bind(v.id).onPointerDown(e);
+                beginViewDrag(e, v.id);
+              }}
+              onPointerMove={pressTab.bind(v.id).onPointerMove}
+              onPointerUp={pressTab.bind(v.id).onPointerUp}
+              onPointerCancel={pressTab.bind(v.id).onPointerCancel}
             >
               <Icon size={17} />
               {v.name}
@@ -8682,29 +8692,35 @@ function DatabaseViewBody({
           const index = views.findIndex((v) => v.id === viewMenu.id);
           const v = views[index];
           if (!v) return null;
-          return (
-            <ContextMenu
-              x={viewMenu.x}
-              y={viewMenu.y}
-              label={t("Ansicht", "View")}
-              onClose={() => setViewMenu(null)}
-              items={[
-                { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenamingView(v.id) },
-                { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => void duplicateView(v.id) },
-                { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), setConfig(true)) },
-                {
-                  icon: <Star weight={v.default ? "fill" : "regular"} />,
-                  label: v.default ? t("Nicht mehr Standardansicht", "No longer the default view") : t("Als Standardansicht festlegen", "Set as default view"),
-                  run: () => void setDefaultView(v.id),
-                },
-                "separator",
-                { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => void reorderView(v.id, views[index - 1].id, false) },
-                { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => void reorderView(v.id, views[index + 1].id, true) },
-                "separator",
-                { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => void deleteView(v.id) },
-              ]}
-            />
+          // The same items on desktop (at the pointer) and phones (a sheet).
+          const items: ContextMenuItem[] = [
+            { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenamingView(v.id) },
+            { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => void duplicateView(v.id) },
+            { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), setConfig(true)) },
+            {
+              icon: <Star weight={v.default ? "fill" : "regular"} />,
+              label: v.default ? t("Nicht mehr Standardansicht", "No longer the default view") : t("Als Standardansicht festlegen", "Set as default view"),
+              run: () => void setDefaultView(v.id),
+            },
+            "separator",
+            { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => void reorderView(v.id, views[index - 1].id, false) },
+            { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => void reorderView(v.id, views[index + 1].id, true) },
+            "separator",
+            { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => void deleteView(v.id) },
+          ];
+          return viewMenu.sheet ? (
+            <PhoneViewMenu title={v.name} items={items} onClose={() => setViewMenu(null)} />
+          ) : (
+            <ContextMenu x={viewMenu.x} y={viewMenu.y} label={t("Ansicht", "View")} onClose={() => setViewMenu(null)} items={items} />
           );
+        })()}
+      {/* Renaming on phones: a sheet (the tabs rename in place). */}
+      {renamingView &&
+        phoneLayout &&
+        (() => {
+          const v = views.find((x) => x.id === renamingView);
+          if (!v) return null;
+          return <PhoneViewRename name={v.name} onSave={(name) => void renameView(v.id, name)} onClose={() => setRenamingView(null)} />;
         })()}
       {optionMenu &&
         (() => {

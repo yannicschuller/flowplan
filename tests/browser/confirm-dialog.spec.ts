@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { showsPhoneTools, viewTabs } from "./database-controls";
+import { openViewMenu, viewTabs } from "./database-controls";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -92,35 +92,30 @@ test("deleting a view from its menu asks first; a click beside the dialog cancel
   const viewNames = async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { name: string }[]).map((v) => v.name);
   const start = await viewNames();
   await page.goto(`/#page=${id}`);
-  const tabs = page.locator(".database-tabs");
-  const tab = (name: string) => tabs.getByRole("button", { name, exact: true });
-  // The board's tab: on phones a table view shows view chips without a
-  // menu (#1013), other views keep the tabs.
-  const board = start[1];
-  expect(board).toBe("Board");
-  if (await showsPhoneTools(page)) await viewTabs(page).getByRole("button", { name: board, exact: true }).click();
-  await tab(board).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Duplizieren" }).click();
-  const copy = `${board} (Kopie)`;
+  const tab = (name: string) => viewTabs(page).getByRole("button", { name, exact: true });
+  // The table view: its tab's menu, on phones the menu of its view chip.
+  const table = start[0];
+  expect(table).toBe("Alle Aufgaben");
+  await (await openViewMenu(page, table)).getByRole("menuitem", { name: "Duplizieren" }).click();
+  const copy = `${table} (Kopie)`;
   await expect(tab(copy)).toHaveAttribute("aria-current", "true");
   await expect.poll(viewNames).toHaveLength(start.length + 1);
 
   // From the menu, by keyboard: the menu closes, the question keeps the focus.
-  await tab(copy).click({ button: "right" });
-  const item = page.getByRole("menuitem", { name: "Ansicht löschen" });
+  const item = (await openViewMenu(page, copy)).getByRole("menuitem", { name: "Ansicht löschen" });
   await item.focus();
   await page.keyboard.press("Enter");
   const ask = page.getByRole("alertdialog", { name: `Ansicht „${copy}“ löschen? Die Einträge bleiben erhalten.` });
   await expect(ask).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: copy, exact: true })).toHaveCount(0);
   await expect(ask.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   // A click on the dimmed page beside it cancels.
   await page.mouse.click(5, 5);
   await expect(ask).toHaveCount(0);
   await expect.poll(viewNames).toHaveLength(start.length + 1);
   // Confirmed: gone.
-  await tab(copy).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Ansicht löschen" }).click();
+  await (await openViewMenu(page, copy)).getByRole("menuitem", { name: "Ansicht löschen" }).click();
   await ask.getByRole("button", { name: "Löschen" }).click();
   await expect.poll(viewNames).toEqual(start);
   await expect(tab(copy)).toHaveCount(0);

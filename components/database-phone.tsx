@@ -7,7 +7,7 @@
 // swipe goes, what it changes) are pure and live in lib/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (lib/phone-media.ts).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowRight,
@@ -37,6 +37,7 @@ import { Modal, api } from "./ui";
 import { useRecordExportItems, type RecordExportProps } from "./record-export";
 import { ScrollFade } from "./scroll-fade";
 import { safeCollisionPadding } from "./safe-area";
+import type { ContextMenuItem } from "./context-menu";
 import { nativeHaptic } from "@/lib/native-app";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/lib/feed-folds";
@@ -575,11 +576,16 @@ export function PhoneTools({
   onTable,
   onReset,
   extra,
+  onViewMenu,
 }: {
   views: { id: string; name: string; icon: ReactNode }[];
   current: string;
   onView: (id: string) => void;
   onAddView?: () => void;
+  // A view's menu (rename, duplicate, delete …): a long press on its chip,
+  // or a tap on the current view's chip, which shows a ⋯ for it. Only for
+  // those who may change the views.
+  onViewMenu?: (id: string) => void;
   sheet: PhoneSheet;
   onSheet: (sheet: PhoneSheet) => void;
   // The body of the open sheet (filter, sort, group: the toolbar's own).
@@ -604,6 +610,7 @@ export function PhoneTools({
     mark = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(bar, mark);
   const chipRow = useRef<HTMLDivElement>(null);
+  const pressChip = useLongPress((id) => onViewMenu?.(id));
   // The current view's chip in sight.
   useEffect(() => {
     chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -626,12 +633,30 @@ export function PhoneTools({
     <div ref={bar} className={`phone-tools${hidden ? " phone-tools-hidden" : ""}`}>
       <ScrollFade className="phone-view-chips" role="group" aria-label={t("Ansichten", "Views")}>
         <div ref={chipRow} className="phone-view-chip-row">
-          {views.map((v) => (
-            <button key={v.id} type="button" className="phone-view-chip" data-view-id={v.id} aria-current={v.id === current ? "true" : undefined} onClick={() => onView(v.id)}>
-              {v.icon}
-              {v.name}
-            </button>
-          ))}
+          {views.map((v) => {
+            const here = v.id === current;
+            const menu = here && !!onViewMenu;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                className={`phone-view-chip${menu ? " phone-view-chip-menu" : ""}`}
+                data-view-id={v.id}
+                aria-current={here ? "true" : undefined}
+                aria-haspopup={menu ? "dialog" : undefined}
+                {...(onViewMenu ? pressChip.bind(v.id) : {})}
+                onClick={() => {
+                  if (pressChip.swallowed()) return;
+                  if (here) onViewMenu?.(v.id);
+                  else onView(v.id);
+                }}
+              >
+                {v.icon}
+                {v.name}
+                {menu && <DotsThree className="phone-view-chip-more" size={15} weight="bold" aria-hidden />}
+              </button>
+            );
+          })}
           {onAddView && (
             <button type="button" className="phone-view-chip phone-view-add" aria-label={t("Ansicht hinzufügen", "Add view")} onClick={onAddView}>
               <Plus size={15} />
@@ -728,6 +753,145 @@ export function PhoneTools({
       )}
     </div>
     </>
+  );
+}
+
+// ---- A view's menu ----
+
+/**
+ * A long press by a finger (not the mouse) on one of several elements:
+ * `bind(id)` gives an element the handlers, `swallowed()` tells its click
+ * that the press already happened (the click that ends it does nothing).
+ * A finger that moves (the row scrolls) is no press; the browser's own
+ * long-press menu (Android) and a right-click open the same.
+ */
+export function useLongPress(onPress: (id: string, at: { x: number; y: number }) => void) {
+  const press = useRef(onPress);
+  useEffect(() => {
+    press.current = onPress;
+  });
+  const state = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const swallow = useRef(false);
+  const stop = () => {
+    if (state.current) clearTimeout(state.current.timer);
+    state.current = null;
+  };
+  useEffect(() => stop, []);
+  const fire = (id: string, at: { x: number; y: number }) => {
+    stop();
+    swallow.current = true;
+    nativeHaptic("light");
+    press.current(id, at);
+  };
+  return {
+    bind: (id: string) => ({
+      onPointerDown: (e: ReactPointerEvent) => {
+        swallow.current = false;
+        stop();
+        if (e.pointerType === "mouse" || !e.isPrimary) return;
+        state.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => fire(id, { x: e.clientX, y: e.clientY }), LONG_PRESS_MS) };
+      },
+      onPointerMove: (e: ReactPointerEvent) => {
+        const s = state.current;
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onContextMenu: (e: ReactMouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // The press opened it already.
+        if (swallow.current) return;
+        fire(id, { x: e.clientX, y: e.clientY });
+      },
+    }),
+    swallowed: () => {
+      const was = swallow.current;
+      swallow.current = false;
+      return was;
+    },
+  };
+}
+
+/**
+ * A view's menu on a phone (#1013): the items of the desktop tab's menu
+ * (components/database-view.tsx) as rows of a bottom sheet, its separators
+ * as groups. The sheet closes first; what an item opens (the rename sheet,
+ * the question before deleting) comes after it.
+ */
+export function PhoneViewMenu({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
+  const groups: Exclude<ContextMenuItem, "separator">[][] = [[]];
+  for (const item of items) {
+    if (item === "separator") groups.push([]);
+    else groups[groups.length - 1].push(item);
+  }
+  return (
+    <Modal sheet open title={title} onClose={onClose} className="phone-action-sheet phone-view-menu">
+      {groups
+        .filter((g) => g.length)
+        .map((g, index) => (
+          <div key={index} className="phone-rows" role="menu" aria-label={title}>
+            {g.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                className={`phone-row phone-row-button${item.danger ? " danger" : ""}`}
+                aria-disabled={item.disabled || undefined}
+                onClick={() => {
+                  if (item.disabled) return;
+                  onClose();
+                  setTimeout(item.run, 0);
+                }}
+              >
+                <span className="phone-row-label">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </span>
+                {item.checked && <Check size={16} weight="bold" className="phone-row-check" aria-hidden />}
+              </button>
+            ))}
+          </div>
+        ))}
+    </Modal>
+  );
+}
+
+/** Renaming a view on a phone: its name in a small sheet. */
+export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
+  const t = useT();
+  const [value, setValue] = useState(name);
+  return (
+    <Modal sheet open title={t("Ansicht umbenennen", "Rename view")} onClose={onClose} className="phone-tool-sheet phone-view-rename">
+      <form
+        className="phone-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const next = value.trim();
+          onClose();
+          if (next && next !== name) onSave(next);
+        }}
+      >
+        <input
+          type="text"
+          autoFocus
+          aria-label={t("Name der Ansicht", "View name")}
+          value={value}
+          maxLength={80}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setValue(e.target.value)}
+          enterKeyHint="done"
+        />
+        <div className="phone-sheet-footer">
+          <button type="button" className="button" onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+          <button type="submit" className="button primary" disabled={!value.trim()}>
+            {t("Speichern", "Save")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
