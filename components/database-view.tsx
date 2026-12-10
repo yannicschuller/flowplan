@@ -6763,6 +6763,23 @@ function DatabaseViewBody({
                         >
                           ↓
                         </button>
+                        {/* The property's own dialog (rename, type, delete)
+                            from every kind of view, not only from a table's
+                            column header (#1021). */}
+                        {editable && allowFieldChanges && (
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={t(`${f.name} bearbeiten`, `Edit ${f.name}`)}
+                            title={t("Eigenschaft bearbeiten oder löschen", "Edit or delete the property")}
+                            onClick={() => {
+                              setConfig(false);
+                              openFieldSettings(f);
+                            }}
+                          >
+                            <PencilSimple size={15} aria-hidden="true" />
+                          </button>
+                        )}
                         {view.type === "table" && (
                           <DraftInput
                             type="number"

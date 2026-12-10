@@ -4241,6 +4241,19 @@ tr:hover .row-open,
   max-width: none;
   width: 100%;
 }
+/* The period dialog of a view without an end date (#1021): how to get one. */
+.timeline-end-setup {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-block-end: 12px;
+}
+.timeline-end-setup > p {
+  margin: 0;
+}
+.timeline-end-setup > label {
+  justify-self: stretch;
+}
 .timeline-label-fields {
   display: flex;
   flex-wrap: wrap;

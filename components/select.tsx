@@ -147,6 +147,8 @@ export function Select({
     },
     [ref],
   );
+  // A mouse press the styled list handles, until its click (#1021).
+  const mousePress = useRef(false);
   const latest = useRef(value);
   latest.current = value;
   const syncLabel = useCallback(() => {
@@ -341,8 +343,22 @@ export function Select({
           return;
         }
         e.preventDefault();
+        mousePress.current = true;
         if (open) setOpen(false);
         else show();
+      }}
+      // The rest of that mouse press must not reach the native select
+      // (#1021): the wrapper sits in a <label> almost everywhere, and the
+      // label passes the click on to the select (Chromium even after the
+      // press was cancelled above) – a browser that opens its picker on
+      // that click, or on the mouse down, showed both lists at once.
+      onMouseDown={(e) => {
+        if (mousePress.current && !list.current?.contains(e.target as Node)) e.preventDefault();
+      }}
+      onClick={(e) => {
+        if (!mousePress.current) return;
+        mousePress.current = false;
+        if (!list.current?.contains(e.target as Node)) e.preventDefault();
       }}
     >
       <select
