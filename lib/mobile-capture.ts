@@ -15,8 +15,9 @@
 //                                       search (iOS Spotlight)
 //   POST /api/mobile/capture/parse      the shorthand of a title as the capture
 //                                       sheet's 📅/🔁/🔔 chips (flowplan#1042,
-//                                       lib/task-draft-due.ts captureDraft);
-//                                       nothing is saved
+//                                       lib/task-draft-due.ts captureDraft) and,
+//                                       with its target, #tag/@person/!priority/
+//                                       >record (#1034); nothing is saved
 //
 // Saving goes through the web app's commands (capture.record, page.create)
 // and the same target checks as the capture widget (captureTarget). Text
@@ -48,7 +49,7 @@ import { createFilePage, filePagePlace, filePageSpaces, type FilePage } from "./
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
-import { captureDraft } from "./task-draft-due";
+import { captureDraft, draftShorthandText, type CaptureDraftChip } from "./task-draft-due";
 import { publishUpload } from "./storage";
 
 export const MAX_CAPTURE_FILES = 10;
@@ -404,13 +405,45 @@ export async function spotlightItems(user: Identity) {
 // it (capture.note / capture.task, lib/personal-tasks.ts
 // captureWithShorthand) – one parser for the web and the apps. `today` is
 // the device's day; the parser reads German, English and French.
+//
+// With the sheet's `targetId` (flowplan#1034) also the chips of the desktop
+// app's capture (lib/capture-parse.ts) that the target takes, read as the
+// save reads them (lib/personal-tasks.ts targetShorthand): into a database
+// #tag, @person, !priority and >record; into a document a task's @person.
+// "@name" only for someone who may open the target, ">Title" only records
+// the person may read and that are not ambiguous. Without a target, or one
+// they cannot capture into, the 📅/🔁/🔔 chips alone.
 export const captureParseSchema = z.object({
   text: z.string().max(300),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   locale: z.string().max(20).optional(),
+  targetId: z.uuid().optional(),
 });
-export function captureParse(raw: unknown) {
+const TARGET_CHIPS = new Set(["tag", "person", "priority", "relation"]);
+export async function captureParse(user: Identity, raw: unknown) {
   const input = captureParseSchema.parse(raw);
   const lang = (input.locale || "").slice(0, 2).toLowerCase();
-  return captureDraft(input.text, { today: input.today, ...(lang === "de" || lang === "en" || lang === "fr" ? { locale: lang } : {}) });
+  const locale = lang === "de" || lang === "en" || lang === "fr" ? lang : undefined;
+  const context: { today: string; locale?: "de" | "en" | "fr" } = { today: input.today, ...(locale ? { locale } : {}) };
+  const draft = captureDraft(input.text, context);
+  if (!input.targetId) return draft;
+  let page: Page;
+  try {
+    page = (await captureTarget(user, input.targetId)).page;
+  } catch (e) {
+    if (e instanceof HttpError) return draft;
+    throw e;
+  }
+  const { targetShorthand } = await import("./personal-tasks");
+  const written = draftShorthandText(input.text, context);
+  const parsed = await targetShorthand(writerOf(user), page, written, context);
+  const chips: CaptureDraftChip[] = parsed.chips
+    .filter((c) => c.field && TARGET_CHIPS.has(c.kind))
+    .map((c) => ({
+      kind: c.kind as "tag" | "person" | "priority" | "relation",
+      raw: c.raw.slice(0, 100),
+      label: String(c.label).slice(0, 200),
+      ...(c.field!.id !== "task" && c.field!.name ? { field: c.field!.name.slice(0, 100) } : {}),
+    }));
+  return { ...draft, title: parsed.title || draft.title, chips: [...draft.chips, ...chips] };
 }

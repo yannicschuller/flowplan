@@ -336,13 +336,19 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   };
 }
 
-// Into the own page "Aufgaben" – or, from the mobile apps' capture sheet
-// (flowplan#1042, captureWithShorthand), into the document chosen there.
-async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => unknown)[], into?: Page) {
-  const { page, created, spaceCreated } = into ? { page: into, created: false, spaceCreated: false } : await ensurePersonalTaskPage(user, input.workspaceId);
-  const people = await members(input.workspaceId);
+// ---- The shorthand for a target ----
+//
+// How a capture's text (without its repeat and reminder) is read for the
+// page it goes to – by saving (addToPage, captureIntoDatabase) and by the
+// mobile capture sheet's chips (flowplan#1034, lib/mobile-capture.ts
+// captureParse), so the chips say what is saved. "@name" only counts for
+// someone who may open the page; otherwise it stays in the text.
+type ShorthandContext = { today: string; locale?: "de" | "en" | "fr" };
+
+// A document: the task's due date and its assignee.
+async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext) {
+  const people = await members(page.workspace_id);
   const context = { today: input.today, locale: input.locale, task: true, members: people };
-  const { text: written, rule } = repeatIn(input.text);
   let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;
@@ -357,6 +363,39 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
       unassigned = person.name || person.email;
     }
   }
+  return { parsed, assignee, unassigned };
+}
+
+// A database: its properties the person may write – the due date, #tags,
+// @person, !priority – and ">Title" for records of a relation the person
+// may read (lib/capture-fields.ts relationProperties, as the desktop app's
+// capture, #821).
+async function databaseShorthand(user: Identity, db: Page, written: string, input: ShorthandContext) {
+  const { captureProperties } = await import("./desktop-capture");
+  const { relationProperties } = await import("./capture-fields");
+  const properties = await captureProperties(user, db);
+  const relations = await relationProperties(user, db, written);
+  const people = await members(db.workspace_id);
+  const context = { today: input.today, locale: input.locale, properties: [...properties, ...relations], members: people };
+  let parsed = parseCapture(written, context);
+  const personToken = parsed.chips.find((c) => c.kind === "person" && c.field);
+  if (personToken && personToken.cell !== user.id) {
+    const person = people.find((m) => m.id === personToken.cell);
+    if (person && !(await pageRole(asIdentity(person), db))) parsed = parseCapture(written, { ...context, literal: [personToken.id] });
+  }
+  return { parsed, properties };
+}
+
+export async function targetShorthand(user: Identity, page: Page, written: string, input: ShorthandContext) {
+  return page.kind === "database" ? (await databaseShorthand(user, page, written, input)).parsed : (await pageShorthand(user, page, written, input)).parsed;
+}
+
+// Into the own page "Aufgaben" – or, from the mobile apps' capture sheet
+// (flowplan#1042, captureWithShorthand), into the document chosen there.
+async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => unknown)[], into?: Page) {
+  const { page, created, spaceCreated } = into ? { page: into, created: false, spaceCreated: false } : await ensurePersonalTaskPage(user, input.workspaceId);
+  const { text: written, rule } = repeatIn(input.text);
+  const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input);
   const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
   const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : rule ? firstTaskDue(rule, input.today) : null;
   const repeat = rule ? formatTaskRepeat(rule) : null;
@@ -383,10 +422,10 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
 // "New task" / "New note" of flowplan-app (widgets, controls, Siri and the
 // app's own quick capture) with the shorthand of "Aufgabe hinzufügen …":
 // "!", "!1h" a reminder (#973), "jeden Montag" a repeat (#978), "morgen
-// 15 Uhr" the due date and quick capture's #tag, @name, !priority – read
+// 15 Uhr" the due date and quick capture's #tag, @name, !priority, >record (#1034) – read
 // as task.add reads them, into the target chosen in the sheet (already
 // checked with captureTarget by the caller). The sheet's chips come from
-// the same parse (lib/task-draft-due.ts captureDraft). `due` is the sheet's
+// the same parse (lib/task-draft-due.ts captureDraft, targetShorthand). `due` is the sheet's
 // "Due today": it wins over a date in the text, as a picked date does in
 // My tasks. A database gets a record (capture.record, so the text goes into
 // its document), a document a task at its end; a note into a document stays
@@ -406,23 +445,14 @@ export async function captureWithShorthand(user: Identity, page: Page, input: Sh
 }
 
 // A record as quick capture makes it (title, the text in its document)
-// with the shorthand in its properties: "@name" only for someone who may
+// with the shorthand in its properties (">Title" too, #1034): "@name" only for someone who may
 // open the database (else it stays in the text, as in addToDatabase), a
 // time as the instant it means in the person's zone, a repeat as the
 // record's rule on its due date.
 async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, body: string) {
   const { command } = await api;
-  const { captureProperties } = await import("./desktop-capture");
-  const properties = await captureProperties(user, db);
-  const people = await members(db.workspace_id);
-  const context = { today: input.today, locale: input.locale, properties, members: people };
   const { text: written, rule } = repeatIn(input.text);
-  let parsed = parseCapture(written, context);
-  const personToken = parsed.chips.find((c) => c.kind === "person" && c.field);
-  if (personToken && personToken.cell !== user.id) {
-    const person = people.find((m) => m.id === personToken.cell);
-    if (person && !(await pageRole(asIdentity(person), db))) parsed = parseCapture(written, { ...context, literal: [personToken.id] });
-  }
+  const { parsed, properties } = await databaseShorthand(user, db, written, input);
   const zone = input.zone && validZone(input.zone) ? input.zone : null;
   const cells: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(parsed.cells)) {
