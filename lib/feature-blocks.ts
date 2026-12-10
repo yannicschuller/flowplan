@@ -98,7 +98,7 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
   },
   views: {
     icon: "Kanban",
-    description: { de: "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints für Datenbanken.", en: "Board, calendar, timeline, gallery, chart, feed and sprints for databases." },
+    description: { de: "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed, Checkliste und Sprints für Datenbanken.", en: "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases." },
     content: { one: { de: "Datenbank mit weiteren Ansichten", en: "database with more views" }, other: { de: "Datenbanken mit weiteren Ansichten", en: "databases with more views" } },
   },
   forms: {

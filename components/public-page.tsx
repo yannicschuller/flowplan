@@ -60,6 +60,7 @@ import { isEncryptedPage } from "@/lib/e2ee-server";
 import {
   PublicCalendar,
   PublicChart,
+  PublicChecklist,
   PublicTimeline,
   publicLayout,
   publicMonth,
@@ -197,7 +198,7 @@ async function renderPublishedPage({
   // Views are published with their filters, sorting and order when their
   // layout only needs public properties; forms are never listed.
   const publicViews = (d?.views || []).filter((v) =>
-    publicLayout(v, d!.fields, d!.settings?.study),
+    publicLayout(v, d!.fields, d!.settings?.study, d!.settings),
   );
   const month = publicMonth(monthParam);
   // Without a publishable view the first one is shown as a plain table.
@@ -513,6 +514,15 @@ async function renderPublishedPage({
             <p className="muted">{records.length - 50} {t("weitere Einträge – in der Tabelle oder Liste zu sehen.", "more records – visible in the table or list.")}</p>
           )}
         </div>
+      ) : d && !record && activeView?.type === "checklist" ? (
+        <PublicChecklist
+          records={records}
+          fields={d.fields}
+          view={activeView}
+          settings={d.settings}
+          value={(f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false })}
+          recordLink={(r) => rowHref(r.id)}
+        />
       ) : d && !record && activeView?.type === "chart" ? (
         <PublicChart records={records} fields={d.fields} view={activeView} />
       ) : d && !record && activeView?.type === "board" ? (

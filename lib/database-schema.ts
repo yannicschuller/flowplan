@@ -3,6 +3,7 @@ import { calendarSchema } from "./database-calendar";
 import { eventTextSchema } from "./calendar-event-text";
 import { gallerySchema } from "./database-gallery";
 import { feedSchema } from "./database-feed";
+import { checklistSchema } from "./checklist-schema";
 import { chartSchema } from "./database-chart";
 import { studyViewSchema } from "./study-schema";
 import { filterSchema, filterGroupSchema } from "./database-filters";
@@ -122,8 +123,11 @@ export const view = z
       "sprint",
       // Flashcards (docs/specs/flashcards.md): the deck's overview and session.
       "study",
+      // A task database as a checklist (#1050, lib/checklist-view.ts).
+      "checklist",
     ]),
     chart: chartSchema.optional(),
+    checklist: checklistSchema.optional(),
     study: studyViewSchema.optional(),
     feed: feedSchema.optional(),
     gallery: gallerySchema.optional(),

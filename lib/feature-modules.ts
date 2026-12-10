@@ -129,6 +129,7 @@ export const VIEW_MODULE: Partial<Record<View["type"], FeatureModule>> = {
   chart: "views",
   feed: "views",
   sprint: "views",
+  checklist: "views",
 };
 // Widgets of the start page (the gallery, and placed widgets are skipped).
 export const HOME_WIDGET_MODULE: Partial<Record<HomeWidgetKind, FeatureModule>> = {

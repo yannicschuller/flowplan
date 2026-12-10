@@ -69,6 +69,7 @@ import "./database-phone.css";
 import "./block-display.css";
 import "./home-tasks-widget.css";
 import "./postpone-options.css";
+import "./checklist-view.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

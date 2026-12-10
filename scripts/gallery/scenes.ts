@@ -1504,6 +1504,7 @@ const databaseScenes: Scene[] = [
       ["list", "List"],
       ["chart", "Chart"],
       ["feed", "Feed"],
+      ["checklist", "Checklist"],
     ] as const
   ).map(
     ([id, name]): Scene => ({

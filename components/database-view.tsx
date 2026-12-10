@@ -26,7 +26,7 @@ import { suggestedPrefix } from "@/lib/ticket-ids";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
 import TicketThread from "./ticket-thread";
@@ -158,6 +158,8 @@ import {
   typedRecently,
 } from "@/lib/motion";
 import { defaultFeed } from "@/lib/database-feed";
+import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRule, groupableForChecklist, tickValue, type ChecklistBulk } from "@/lib/checklist-view";
+import { CHECKLIST_META_MAX } from "@/lib/checklist-schema";
 import type { FeedFolds } from "@/lib/feed-folds";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
@@ -312,6 +314,7 @@ const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints"
 });
 const DatabaseStudy = dynamic(() => loadView(() => import("./database-study")), { ssr: false, loading: () => <ViewSkeleton type="study" /> });
 const DatabaseFeed = dynamic(() => loadView(() => import("./database-feed")), { ssr: false, loading: () => <ViewSkeleton type="feed" /> });
+const DatabaseChecklist = dynamic(() => loadView(() => import("./database-checklist")), { ssr: false, loading: () => <ViewSkeleton type="checklist" /> });
 const DatabaseCalendar = dynamic(() => loadView(() => import("./database-calendar")), { ssr: false, loading: () => <ViewSkeleton type="calendar" /> });
 const DatabaseTimeline = dynamic(() => loadView(() => import("./database-timeline")), { ssr: false, loading: () => <ViewSkeleton type="timeline" /> });
 const DatabaseChart = dynamic(() => loadView(() => import("./database-chart")), { ssr: false, loading: () => <ViewSkeleton type="chart" /> });
@@ -516,6 +519,7 @@ const viewTypeNames: Record<View["type"], [string, string]> = {
   feed: ["Feed", "Feed"],
   sprint: ["Sprints", "Sprints"],
   study: ["Lernen", "Study"],
+  checklist: ["Checkliste", "Checklist"],
 };
 // i18n-table: 1 – [German, English] pairs
 const viewTypeHints: Record<View["type"], [string, string]> = {
@@ -530,6 +534,7 @@ const viewTypeHints: Record<View["type"], [string, string]> = {
   feed: ["Einträge mit Inhalt untereinander", "Records with their content"],
   sprint: ["Backlog und Sprintplanung", "Backlog and sprint planning"],
   study: ["Karten mit Wiederholung in Abständen lernen", "Learn cards with spaced repetition"],
+  checklist: ["Zum Abhaken, z. B. Einkauf oder Packliste", "To tick off, e.g. shopping or packing"],
 };
 const computedTypes = [
   "id",
@@ -1189,6 +1194,44 @@ function DatabaseViewBody({
     order.splice(order.indexOf(target), 0, source);
     await updateView({ fieldOrder: order });
   }
+  // "Erledigte löschen" / "Alle wieder öffnen" of a checklist (#1050): after
+  // asking, in batches of rows.bulk online (the workspace offers "Undo"; the
+  // deleted records go to the trash), one record change each offline – those
+  // wait in the offline queue (lib/checklist-view.ts checklistBulkCommands).
+  async function checklistBulk(kind: ChecklistBulk, list: Row[]) {
+    const rule = checklistRuleNow;
+    if (!rule || !list.length) return;
+    const n = list.length;
+    const asked =
+      kind === "delete"
+        ? await confirmDanger(
+            n === 1 ? t("Den erledigten Eintrag löschen? Er kommt in den Papierkorb.", "Delete the completed record? It goes to the trash.") : t(`${n} erledigte Einträge löschen? Sie kommen in den Papierkorb.`, `Delete ${n} completed records? They go to the trash.`),
+            t("Löschen", "Delete"),
+          )
+        : await confirmAsk(
+            n === 1 ? t("Den erledigten Eintrag wieder öffnen?", "Mark the completed record as open?") : t(`${n} erledigte Einträge wieder öffnen?`, `Mark ${n} completed records as open?`),
+            t("Wieder öffnen", "Mark as open"),
+          );
+    if (!asked) return;
+    const online = typeof navigator === "undefined" || navigator.onLine !== false;
+    const commands = checklistBulkCommands(kind, list, rule, { editable, readOnlyFields: data.readOnlyFields, online });
+    const since = toastSerial();
+    let ok = true;
+    if (online) {
+      for (const command of commands) if (!(await act(command))) { ok = false; break; }
+    } else ok = (await Promise.all(commands.map((command) => act(command)))).every(Boolean);
+    if (ok && commands.length && !undoShownSince(since))
+      showToast({
+        text:
+          kind === "delete"
+            ? n === 1 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.") : t(`${n} Einträge in den Papierkorb gelegt.`, `${n} records moved to the trash.`)
+            : n === 1 ? t("1 Eintrag wieder geöffnet.", "1 record marked as open.") : t(`${n} Einträge wieder geöffnet.`, `${n} records marked as open.`),
+      });
+  }
+  // A checklist in a database without "done": a checkbox "Erledigt" for it.
+  async function addDoneProperty() {
+    await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done"), type: "checkbox" }]);
+  }
   // Duplicate or delete the records of the right-click menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
     const list = data.rows.filter((r) => rowIds.includes(r.id));
@@ -1823,6 +1866,9 @@ function DatabaseViewBody({
     if (rowAskedFor === rowId)
       onError(t("Dieser Datensatz ist nicht mehr verfügbar.", "This record is no longer available."));
   }, [rowId, selected, rowAskedFor, onError, onRefresh]);
+  // A checklist ticks the database's done property (#1050); the view type is
+  // offered only when there is one.
+  const checklistRuleNow = checklistRule(fields, data.database.settings);
   const groupField = groupingField(fields, view);
   const dateField =
     fields.find((f) => f.id === view.dateField) ||
@@ -5965,6 +6011,31 @@ function DatabaseViewBody({
           onOpen={setRowId}
         />
       )}
+      {view.type === "checklist" && (
+        <DatabaseChecklist
+          key={view.id}
+          databaseId={page.id}
+          view={view}
+          fields={fields}
+          rows={shown}
+          rule={checklistRuleNow}
+          folds={data.feedFolds}
+          members={members}
+          related={related}
+          editable={editable}
+          readOnlyFields={data.readOnlyFields}
+          display={(r, f) => display(r, f, "button")}
+          onOpen={setRowId}
+          onTick={(r, ticked) => {
+            if (checklistRuleNow) void updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
+          }}
+          onAdd={(title, section) => void createRow(checklistNewRecord(fields, view, title, section, data.readOnlyFields).cells, false)}
+          onBulk={(kind, list) => void checklistBulk(kind, list)}
+          onAddDoneProperty={editable && allowFieldChanges && !page.locked ? () => void addDoneProperty() : undefined}
+          orderHandle={(r, key) => (editable ? orderHandle(r, key) : null)}
+          rowEvents={(r, key) => ({ className: dropClass(r, key) })}
+        />
+      )}
       {view.type === "feed" && (
         <DatabaseFeed
           key={view.id}
@@ -6173,7 +6244,7 @@ function DatabaseViewBody({
           {paging.failed ? t("Die Einträge konnten nicht geladen werden.", "The records could not be loaded.") : t("Einträge werden geladen …", "Loading records …")}
         </p>
       )}
-      {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && (
+      {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717): the timeline and the feed show
         // no notice of their own. The funnel only while a search or filter
         // hides records; "Add your first record" is a button.
@@ -6467,6 +6538,86 @@ function DatabaseViewBody({
                       ))}
                   </SettingsGroup>
                 )}
+                {view.type === "checklist" && (() => {
+                  // The checklist (#1050): grouping by a select property, where
+                  // the done records go and the small properties per line.
+                  const config = checklistConfig(view);
+                  const selects = groupableForChecklist(fields);
+                  const groupBy = selects.some((f) => f.id === view.groupBy) ? view.groupBy! : "";
+                  const choosable = fields.filter((f) => f.id !== fields[0]?.id && f.id !== checklistRuleNow?.field.id);
+                  const baseGroups = view.groupSettings || { hideEmpty: false, sort: "manual" as const, collapsed: [] };
+                  return (
+                    <SettingsGroup labelled title={t("Checkliste", "Checklist")} className="checklist-settings">
+                      <SettingsRow label={t("Gruppieren nach", "Group by")}>
+                        <Select
+                          aria-label={t("Checkliste gruppieren nach", "Group checklist by")}
+                          disabled={!viewEditable}
+                          value={groupBy}
+                          onChange={(e) =>
+                            updateView({
+                              groupBy: e.target.value || undefined,
+                              subGroupBy: undefined,
+                              groupLevels: undefined,
+                              groupSettings: { ...baseGroups, collapsed: [], order: [] },
+                            })
+                          }
+                        >
+                          <option value="">{t("Keine Gruppierung", "No grouping")}</option>
+                          {selects.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </SettingsRow>
+                      {groupBy && (
+                        <SettingsToggle
+                          label={t("Leere Gruppen ausblenden", "Hide empty groups")}
+                          disabled={!viewEditable}
+                          checked={!!view.groupSettings?.hideEmpty}
+                          onChange={(checked) => updateView({ groupSettings: { ...baseGroups, hideEmpty: checked } })}
+                        />
+                      )}
+                      <SettingsRow label={t("Erledigte Einträge", "Completed records")}>
+                        <Select
+                          aria-label={t("Erledigte Einträge", "Completed records")}
+                          disabled={!viewEditable}
+                          value={config.completed}
+                          onChange={(e) => updateView({ checklist: { ...view.checklist, completed: e.target.value as "group" | "end" } })}
+                        >
+                          <option value="group">{t("Eingeklappt am Ende jeder Gruppe", "Folded at the end of each group")}</option>
+                          <option value="end">{t("Eingeklappt am Ende der Liste", "Folded at the end of the list")}</option>
+                        </Select>
+                      </SettingsRow>
+                      <SettingsBlock>
+                        <fieldset className="checklist-meta-setting" disabled={!viewEditable}>
+                          <legend>{t(`Unter dem Titel zeigen (bis zu ${CHECKLIST_META_MAX})`, `Show below the title (up to ${CHECKLIST_META_MAX})`)}</legend>
+                          {choosable.map((f) => {
+                            const on = config.meta.includes(f.id);
+                            return (
+                              <label key={f.id} className="checkbox-label">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  disabled={!on && config.meta.length >= CHECKLIST_META_MAX}
+                                  onChange={(e) =>
+                                    updateView({
+                                      checklist: {
+                                        ...view.checklist,
+                                        meta: e.target.checked ? [...config.meta, f.id].slice(0, CHECKLIST_META_MAX) : config.meta.filter((id) => id !== f.id),
+                                      },
+                                    })
+                                  }
+                                />
+                                {f.name}
+                              </label>
+                            );
+                          })}
+                        </fieldset>
+                      </SettingsBlock>
+                    </SettingsGroup>
+                  );
+                })()}
                 {view.type === "gallery" && (
                   <SettingsGroup labelled title={t("Galerie-Cover", "Gallery cover")} className="gallery-settings">
                     <SettingsRow label={t("Bildquelle", "Image source")}>
@@ -8019,7 +8170,7 @@ function DatabaseViewBody({
           <fieldset className="view-type-picker">
             <legend>{t("Darstellung", "Display")}</legend>
             <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid">
-              {(Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type])).map((type) => {
+              {(Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow)).map((type) => {
                 const Icon = viewIcons[type];
                 return (
                   <label key={type} className="view-type-card" data-active={viewType === type}>

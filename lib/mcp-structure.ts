@@ -18,11 +18,15 @@ import { calendarSchema } from "./database-calendar";
 import { timelineSchema, NEW_TIMELINE } from "./database-timeline";
 import { defaultGallery, GALLERY_COVERS, newGallery } from "./database-gallery";
 import { feedSchema, defaultFeed } from "./database-feed";
+import { CHECKLIST_META_MAX } from "./checklist-schema";
+import { checklistGroupField, checklistRule, groupableForChecklist } from "./checklist-view";
 import { chartConfigError, chartSchema, defaultChart } from "./database-chart";
 import { filterOperators, operatorsFor } from "./database-filters";
 import { relativeDateNames } from "./relative-dates";
 import { canGroupField } from "./database-groups";
 import { readableDatabase } from "./field-access";
+import { databaseSettings } from "./database-settings";
+import type { DatabaseSettings } from "./database-settings-schema";
 import { findProperty } from "./mcp-properties";
 import { requirePage, spaceRole } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
@@ -44,7 +48,7 @@ export type StructureTool = {
 
 // The layouts set_view creates. Sprint boards and flashcard views come with
 // the sprint and flashcard settings of a database and are set up in Flowplan.
-export const VIEW_LAYOUTS = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed"] as const;
+export const VIEW_LAYOUTS = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "checklist"] as const;
 const MAX_VIEWS = 30;
 // Settings that only one layout uses.
 const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
@@ -53,6 +57,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   gallery: ["gallery"],
   chart: ["chart"],
   feed: ["feed"],
+  checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
   tintColumns: ["board"],
@@ -63,6 +68,7 @@ const REFERENCES: Record<string, { one: string[]; many: string[] }> = {
   timeline: { one: ["milestoneField", "dependencyField", "hierarchyField", "colorField"], many: ["labelFields"] },
   chart: { one: ["xField", "yField", "seriesField", "targetField"], many: [] },
   gallery: { one: ["fieldId"], many: [] },
+  checklist: { one: [], many: ["meta"] },
 };
 
 const property = z.string().min(1).max(500);
@@ -104,6 +110,13 @@ const settings = z.object({
     .describe("gallery: cover, fit, size"),
   chart: chartSchema.partial().optional().describe("chart: kind, xField, yField, aggregate, dateBucket … (properties by name or ID)"),
   feed: feedSchema.partial().optional().describe("feed: content, showAuthor, showDate, showComments"),
+  checklist: z
+    .object({
+      meta: z.array(z.string().max(500)).max(CHECKLIST_META_MAX).optional().describe("Properties shown small under each title (name or ID), e.g. quantity, due date, assignee"),
+      completed: z.enum(["group", "end"]).optional().describe("Done records folded at the end of each group (default) or of the whole view"),
+    })
+    .optional()
+    .describe("checklist (task databases only: a done checkbox or status): meta, completed; groupBy takes a select property"),
 });
 type SettingsIn = z.infer<typeof settings>;
 export const setViewInput = z.object({
@@ -203,6 +216,7 @@ export function viewInfo(view: View, fields: Field[]) {
     ...(view.gallery ? { gallery: named(view.gallery, "gallery") } : {}),
     ...(view.chart ? { chart: named(view.chart, "chart") } : {}),
     ...(view.feed ? { feed: view.feed } : {}),
+    ...(view.checklist ? { checklist: named(view.checklist, "checklist") } : {}),
   };
   return {
     id: view.id,
@@ -228,7 +242,7 @@ async function people(workspaceId: string) {
     workspaceId,
   );
 }
-type Context = { fields: Field[]; members: { id: string; name: string; email: string }[] };
+type Context = { fields: Field[]; members: { id: string; name: string; email: string }[]; settings?: DatabaseSettings };
 
 function filterFrom(input: ConditionIn, ctx: Context): Filter {
   const field = findProperty(ctx.fields, input.property);
@@ -424,6 +438,17 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       if (problem) throw new HttpError(400, problem);
     }
     if (s.feed) next.feed = { ...defaultFeed, ...next.feed, ...s.feed };
+    if (s.checklist) next.checklist = { ...next.checklist, ...(resolveReferences({ ...s.checklist }, "checklist", fields) as NonNullable<View["checklist"]>) };
+  }
+  // A checklist ticks the database's done property (#1050): only for task
+  // databases, grouped by a select property or not at all.
+  if (next.type === "checklist") {
+    if (old?.type !== "checklist" && !checklistRule(stored, ctx.settings))
+      throw new HttpError(400, "Eine Checkliste braucht eine Erledigt-Eigenschaft: ein Kontrollkästchen „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.");
+    if (next.groupBy && !checklistGroupField(fields, next))
+      throw new HttpError(400, `Eine Checkliste gruppiert nach einer Auswahl-Eigenschaft. Möglich: ${groupableForChecklist(fields).map((f) => f.name).join(", ") || "–"}.`);
+    next.subGroupBy = undefined;
+    next.groupLevels = undefined;
   }
   // Checked as the server stores it, with a readable answer.
   const parsed = viewSchema.safeParse(next);
@@ -445,7 +470,7 @@ export async function setView(user: Identity, args: SetViewArgs) {
   const page: Page = await changeableDatabase(user, args.databaseId);
   const stored = await database(page.id);
   const fields = (await readableDatabase(user, page, stored)).fields;
-  const ctx: Context = { fields, members: await people(page.workspace_id) };
+  const ctx: Context = { fields, members: await people(page.workspace_id), settings: await databaseSettings(page.id) };
   const old = args.view !== undefined ? findView(stored.views, args.view) : undefined;
   const answer = async (extra: Record<string, unknown>) => {
     const now = await database(page.id);

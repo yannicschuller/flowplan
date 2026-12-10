@@ -95,7 +95,7 @@ const SCREEN_AREAS: Record<string, string> = {
   subspace: "sub-space overview",
 };
 const PAGE_KINDS = ["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"];
-const VIEW_TYPES = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study"];
+const VIEW_TYPES = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist"];
 
 // What kind of place the report comes from – a fixed word, never the
 // page's title or id: "document", "database (board view)", "database
