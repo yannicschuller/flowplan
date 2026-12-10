@@ -12,7 +12,7 @@ import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
-import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
+import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
 import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
@@ -657,6 +657,12 @@ type Screen =
   | "chat"
   // Scheduled meetings (#953, components/scheduling/): #meetings, #meeting/<id>.
   | "meetings";
+// Quick capture: in the iPhone/Android app its own capture sheet – the one
+// of the widgets (flowplan#1042, lib/native-app.ts nativeQuickCapture) –,
+// in browsers and older apps the dialog (components/quick-capture.tsx).
+function openQuickCapture(open: (on: boolean) => void) {
+  if (!nativeQuickCapture()) open(true);
+}
 export default function WorkspaceApp({
   initial,
   useTemplate,
@@ -2577,7 +2583,7 @@ export default function WorkspaceApp({
       } else if (fragment === "search" || fragment === "new" || fragment === "capture") {
         // Quick actions of the mobile app and the home screen icon (long press).
         if (fragment === "search") openSearch();
-        else if (fragment === "capture") setCapture(true);
+        else if (fragment === "capture") openQuickCapture(setCapture);
         else setCreate(true);
         const back =
           screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
@@ -2933,7 +2939,7 @@ export default function WorkspaceApp({
         setCreate(true);
         break;
       case "capture":
-        setCapture(true);
+        openQuickCapture(setCapture);
         break;
       case "shortcuts":
         setShortcuts(true);
@@ -5256,7 +5262,7 @@ export default function WorkspaceApp({
     const openPageData = screen === "page" && data ? data : null;
     const commandActions: CommandAction[] = [
       { label: t("Neue Seite", "New page"), keywords: t("dokument anlegen erstellen notiz", "dokument anlegen erstellen notiz document new create note page"), icon: FileText, run: () => addPage() },
-      { label: t("Erfassen", "Capture"), keywords: t("eingang inbox notiz schnell erfassen", "eingang inbox notiz schnell erfassen inbox note quick capture"), icon: Tray, run: () => setCapture(true) },
+      { label: t("Erfassen", "Capture"), keywords: t("eingang inbox notiz schnell erfassen", "eingang inbox notiz schnell erfassen inbox note quick capture"), icon: Tray, run: () => openQuickCapture(setCapture) },
       { label: t("Neue Datenbank", "New database"), keywords: t("tabelle projekt anlegen", "tabelle projekt anlegen table project create database"), icon: Table, run: () => addPage("database") },
       { label: t("Neues Whiteboard", "New whiteboard"), keywords: "board canvas zeichnen", icon: PresentationChart, run: () => addPage("whiteboard"), module: PAGE_KIND_MODULE.whiteboard },
       { label: t("Neues Journal", "New journal"), keywords: t("tagebuch tag", "tagebuch tag diary day journal"), icon: Notebook, run: () => addPage("journal"), module: PAGE_KIND_MODULE.journal },
@@ -7280,7 +7286,7 @@ export default function WorkspaceApp({
               customize={customizeHome}
               openPage={(id, target) => void openPage(id, target)}
               addPage={(kind) => addPage(kind)}
-              openCapture={() => setCapture(true)}
+              openCapture={() => openQuickCapture(setCapture)}
               go={go}
               mutate={mutate}
               notify={notify}

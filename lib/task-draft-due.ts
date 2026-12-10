@@ -6,10 +6,10 @@
 // "morgen", "Freitag", "12.3.", "tomorrow 3pm" …) is the due date; without
 // one, a repeat starts on its first day (lib/task-repeat.ts firstTaskDue).
 // Pure, for the browser and the tests.
-import { tokens } from "./capture-parse";
-import { repeatInText } from "./task-repeat-parse";
-import { firstTaskDue } from "./task-repeat";
-import { reminderToken, withoutReminder } from "./task-reminder-parse";
+import { parseCapture, tokens } from "./capture-parse";
+import { findRepeatPhrase, repeatInText } from "./task-repeat-parse";
+import { firstTaskDue, formatTaskRepeat, type TaskRepeat } from "./task-repeat";
+import { quickReminder, reminderToken, withoutReminder } from "./task-reminder-parse";
 
 export type DraftDue = { date: string; time: string | null; fromRepeat: boolean };
 
@@ -21,4 +21,44 @@ export function draftDue(draft: string, context: { today: string; locale?: strin
   if (value?.date) return { date: value.date, time: value.time || null, fromRepeat: false };
   if (rule) return { date: firstTaskDue(rule, context.today), time: null, fromRepeat: true };
   return null;
+}
+
+// ---- The whole draft (flowplan#1042) ----
+//
+// What the mobile apps' capture sheet shows under the title before saving
+// (POST /api/mobile/capture/parse, lib/mobile-capture.ts): the 📅, 🔁 and
+// 🔔 chips of "Aufgabe hinzufügen …", read exactly as above and as the save
+// reads them again (lib/mobile-widget-actions.ts with `parse`), and the
+// title without that shorthand. Values, not labels: the app words them in
+// its own languages.
+export type CaptureDraftChip = { kind: "date" | "repeat" | "reminder"; raw: string };
+export type CaptureDraft = {
+  title: string;
+  due: DraftDue | null;
+  // The rule as stored (lib/task-repeat.ts formatTaskRepeat) and its parts.
+  repeat: (TaskRepeat & { rule: string }) | null;
+  // Local wall time "YYYY-MM-DDTHH:MM" and the minutes before the due time.
+  reminder: { at: string; offset: number } | null;
+  chips: CaptureDraftChip[];
+};
+
+export function captureDraft(draft: string, context: { today: string; locale?: string }): CaptureDraft {
+  const token = reminderToken(draft);
+  const wanted = quickReminder(draft, context);
+  const { text, rule } = repeatInText(wanted ? wanted.text : draft);
+  const phrase = rule ? findRepeatPhrase(wanted ? wanted.text : draft) : null;
+  const due = draftDue(draft, context);
+  const dateToken = tokens(text, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
+  const parsed = parseCapture(text, { today: context.today, locale: context.locale, task: true });
+  const chips: CaptureDraftChip[] = [];
+  if (due) chips.push({ kind: "date", raw: due.fromRepeat ? phrase?.raw || "" : dateToken?.raw || "" });
+  if (rule) chips.push({ kind: "repeat", raw: phrase?.raw || "" });
+  if (wanted && token) chips.push({ kind: "reminder", raw: token.raw });
+  return {
+    title: parsed.title || text.split("\n")[0].trim().slice(0, 300),
+    due,
+    repeat: rule ? { ...rule, rule: formatTaskRepeat(rule) } : null,
+    reminder: wanted ? { at: wanted.wall, offset: wanted.offset } : null,
+    chips,
+  };
 }

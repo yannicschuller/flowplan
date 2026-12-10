@@ -113,6 +113,19 @@ async function appendTask(writer: Identity, page: Page, text: string, due?: stri
 async function captureText(user: Identity, action: "capture.note" | "capture.task", input: z.infer<(typeof actionSchemas)["capture.note"]>) {
   const writer = writerOf(user);
   const { page } = await captureTarget(user, input.targetId);
+  // The shorthand of the title (flowplan#1042): into a database, or a task
+  // into a document; a note into a document stays a sub page as typed.
+  if (input.parse && input.today && (page.kind === "database" || action === "capture.task")) {
+    const { captureWithShorthand } = await import("./personal-tasks");
+    const afterCommit: (() => unknown)[] = [];
+    const added = await transaction(
+      async () =>
+        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}) }, afterCommit),
+      writer,
+    );
+    for (const done of afterCommit) done();
+    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}) };
+  }
   if (page.kind === "database") {
     return await transaction(async () => {
       const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "" }, true)) as { rowId: string };

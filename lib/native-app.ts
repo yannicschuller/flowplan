@@ -43,6 +43,13 @@ type FlowplanApp = {
   // record), through its own API (lib/mobile-capture.ts); the open editor
   // gets it like any change from elsewhere.
   scanDocument?: (target: { pageId: string; rowId?: string }) => void;
+  // The app's own capture sheet (flowplan#1042; apps newer than 1.3.1): the
+  // one that opens from the widgets, offline too, with the shorthand chips
+  // (POST /api/mobile/capture/parse) and the target search. Quick capture
+  // (⌘⇧N, the palette, the start page, the #capture quick action) opens it
+  // instead of the page's own dialog (nativeQuickCapture); browsers and
+  // older apps keep the dialog.
+  quickCapture?: () => void;
   // Opens an address of this instance in Safari / the browser (a
   // configuration profile installs only from there: components/caldav-profile.tsx).
   openInBrowser?: (url: string) => void;
@@ -396,6 +403,19 @@ export function nativeScan(pageId: string, rowId?: string) {
   try {
     nativeApp()?.scanDocument?.({ pageId, ...(rowId ? { rowId } : {}) });
   } catch {}
+}
+
+// Quick capture in the app's own sheet (flowplan#1042): true when the app
+// took it – the page then opens no dialog of its own.
+export function nativeQuickCapture() {
+  const open = nativeApp()?.quickCapture;
+  if (typeof open !== "function") return false;
+  try {
+    open();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;

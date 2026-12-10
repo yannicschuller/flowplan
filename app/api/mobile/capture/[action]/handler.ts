@@ -2,7 +2,7 @@ import { readFormData, readTextLimited } from "@/lib/request-body";
 import { NextResponse } from "next/server";
 import { HttpError } from "@/lib/auth";
 import { withDevice } from "@/lib/mobile-device-route";
-import { captureTargets, MAX_CAPTURE_FILES, saveCapture, spotlightItems } from "@/lib/mobile-capture";
+import { captureParse, captureTargets, MAX_CAPTURE_FILES, saveCapture, spotlightItems } from "@/lib/mobile-capture";
 import { limitWidgets } from "@/lib/mobile-widgets";
 import type { UploadFile } from "@/lib/mobile-widget-actions";
 import { requireBodySize } from "@/lib/upload-safety";
@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 // GET  /api/mobile/capture/targets
 // GET  /api/mobile/capture/spotlight
 // POST /api/mobile/capture/save   JSON, or multipart/form-data with the fields and up to 10 "file"
+// POST /api/mobile/capture/parse  JSON {text, today, locale}: the title's shorthand as chips (flowplan#1042)
 const headers = { "Cache-Control": "no-store" };
 const JSON_LIMIT = 150_000;
 // The whole request with its files; each file has its own limit as well.
@@ -37,6 +38,10 @@ export const POST = withIdempotency(handlePOST);
 async function handlePOST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
   return withDevice(req, async (user) => {
+    if (action === "parse") {
+      limitWidgets(user, "parse");
+      return NextResponse.json(captureParse(JSON.parse((await readTextLimited(req, 4_000)) || "{}")), { headers });
+    }
     if (action !== "save") throw new HttpError(404, "Nicht gefunden");
     limitWidgets(user, "action");
     if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) {

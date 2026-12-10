@@ -136,6 +136,10 @@ export type WidgetActionCaptureNote = {
   title: string;
   text?: string;
   due?: string;
+  parse?: boolean;
+  today?: string;
+  locale?: "de" | "en" | "fr";
+  zone?: string;
 };
 
 export type WidgetActionCaptureTask = {
@@ -144,6 +148,10 @@ export type WidgetActionCaptureTask = {
   title: string;
   text?: string;
   due?: string;
+  parse?: boolean;
+  today?: string;
+  locale?: "de" | "en" | "fr";
+  zone?: string;
 };
 
 export type WidgetActionCaptureUpload = {
@@ -7910,6 +7918,65 @@ export class FlowplanClient {
     files?: string[];
     [key: string]: unknown;
   }>("POST", `/api/mobile/capture/save`, { json: body, idempotent: true }, options);
+  }
+
+  /** Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse) */
+  async mobileCaptureParse(body: {
+    text: string;
+    today: string;
+    locale?: string;
+  }, options?: RequestOptions): Promise<{
+    title: string;
+    due: {
+      date?: string;
+      time?: string | null;
+      fromRepeat?: boolean;
+    } | null;
+    repeat: {
+      rule?: string;
+      freq?: "daily" | "weekly" | "monthly" | "yearly";
+      interval?: number;
+      weekdays?: number[];
+      day?: number;
+      done?: boolean;
+    } | null;
+    reminder: {
+      /** Local wall time YYYY-MM-DDTHH:MM */
+      at?: string;
+      /** Minutes before the due time */
+      offset?: number;
+    } | null;
+    chips: ({
+      kind: "date" | "repeat" | "reminder";
+      raw: string;
+    })[];
+  }> {
+    return this.json<{
+    title: string;
+    due: {
+      date?: string;
+      time?: string | null;
+      fromRepeat?: boolean;
+    } | null;
+    repeat: {
+      rule?: string;
+      freq?: "daily" | "weekly" | "monthly" | "yearly";
+      interval?: number;
+      weekdays?: number[];
+      day?: number;
+      done?: boolean;
+    } | null;
+    reminder: {
+      /** Local wall time YYYY-MM-DDTHH:MM */
+      at?: string;
+      /** Minutes before the due time */
+      offset?: number;
+    } | null;
+    chips: ({
+      kind: "date" | "repeat" | "reminder";
+      raw: string;
+    })[];
+  }>("POST", `/api/mobile/capture/parse`, { json: body }, options);
   }
 
   /** Pages and open tasks for the phone's search — The 500 most recently changed pages the person may read (title, place, a short excerpt) and up to 200 open tasks, for the on-device search index (iOS Spotlight). Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/spotlight) */
