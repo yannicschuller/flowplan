@@ -45,11 +45,18 @@ test("touch devices move whole-day calendar entries with a drag handle", async (
       },
     ],
   });
-  const month = new Date().toISOString().slice(0, 7);
+  const today = new Date().toISOString();
+  const month = today.slice(0, 7);
+  // A phone's month lists the entries of today below the grid at first:
+  // the entry and the day it moves to are days other than today (a day
+  // apart from it, whatever the browser's time zone).
+  const near = Math.abs(Number(today.slice(8, 10)) - 11) <= 2;
+  const entryDay = `${month}-${near ? "20" : "10"}`,
+    moveDay = `${month}-${near ? "22" : "12"}`;
   await command({
     action: "row.create",
     pageId: p.id,
-    cells: { title: "Workshop", date: `${month}-10` },
+    cells: { title: "Workshop", date: entryDay },
   });
   await page.goto(`/#page=${p.id}`);
   const handle = page.getByRole("button", { name: "Workshop verschieben" });
@@ -65,7 +72,7 @@ test("touch devices move whole-day calendar entries with a drag handle", async (
   expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await expect(page.locator(".calendar-grid .weekday")).toHaveCount(7);
   await expect(handle).toHaveCount(0);
-  await page.locator(`.calendar-day[data-day="${month}-10"] > button`).click();
+  await page.locator(`.calendar-day[data-day="${entryDay}"] > button`).click();
   const agenda = page.locator(".calendar-agenda");
   const event = agenda.locator(".calendar-agenda-event").filter({ hasText: "Workshop" });
   await expect(event).toBeVisible();
@@ -76,7 +83,7 @@ test("touch devices move whole-day calendar entries with a drag handle", async (
     expect(box.x).toBeGreaterThan(title.x + title.width - 1);
     expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThan(4);
   }
-  const target = page.locator(`.calendar-day[data-day="${month}-12"]`);
+  const target = page.locator(`.calendar-day[data-day="${moveDay}"]`);
   await target.scrollIntoViewIfNeeded();
   await handle.scrollIntoViewIfNeeded();
   const from = (await handle.boundingBox())!,
@@ -90,7 +97,7 @@ test("touch devices move whole-day calendar entries with a drag handle", async (
   await page.mouse.up();
   await expect
     .poll(async () => (await read()).rows[0].cells.date)
-    .toBe(`${month}-12`);
+    .toBe(moveDay);
   await page.screenshot({
     path: `test-results/calendar-touch-verification/mobile-month.png`,
   });

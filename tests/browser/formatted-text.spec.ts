@@ -106,6 +106,13 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   await address.press("Enter");
   await expect(page.getByText("Nur http-, https- und mailto-Links.")).toBeVisible();
   await address.fill("example.com/docs");
+  // On a busy machine the next frame comes late: the keys still go back to
+  // the text at once, and the Enter right after the link ends the edit.
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => raf.call(window, (t) => void setTimeout(() => cb(t), 300));
+    setTimeout(() => (window.requestAnimationFrame = raf), 1000);
+  });
   await address.press("Enter");
   await expect(editor.locator("a")).toHaveText("Hello");
   await page.keyboard.press("Enter");

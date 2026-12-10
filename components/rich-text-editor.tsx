@@ -642,16 +642,24 @@ export default function RichTextEditor({
 
   const applyLink = () => {
     if (!editor) return;
+    // The keys go back to the text at once: Tiptap's focus() waits a frame
+    // when the editor is not focused, while the address field disappears
+    // now – an Enter typed right after the link (ending a table cell)
+    // reached nothing and the edit stayed open.
+    const back = () => editor.view.focus();
     // A placeholder typed into the address (workflows): a slot behind the
     // address the author wrote (lib/notify-text.ts checks that).
     const raw = (slots ? (link || "").replace(TYPED_PLACEHOLDER, (p) => `\uE000${raws.current.push(p) - 1}\uE001`) : link || "").trim();
-    if (!raw) editor.chain().focus().extendMarkRange("link").unsetLink().run();
-    else {
+    if (!raw) {
+      back();
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    } else {
       const href = safeHref(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(raw) ? `mailto:${raw}` : `https://${raw}`);
       if (!href) {
         setLinkError(true);
         return;
       }
+      back();
       editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
     }
     setLink(null);
@@ -758,7 +766,7 @@ export default function RichTextEditor({
                     e.preventDefault();
                     e.stopPropagation();
                     setLink(null);
-                    editor.commands.focus();
+                    editor.view.focus();
                   }
                 }}
                 onBlur={(e) => {

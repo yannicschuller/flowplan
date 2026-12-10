@@ -31,8 +31,11 @@ test("the search field filters the shortcuts by name and keys; Escape clears it 
   await search.fill("mod+shift+z");
   await expect(rows.first()).toContainText("Rückgängig / Wiederholen");
   // By name, German or English; sections without a match disappear.
-  await search.fill("journal");
+  // "journal" alone also finds the destination search of quick capture
+  // (#1023); with "today" only the journal's shortcut is left.
+  await search.fill("journal today");
   await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Journal: heutigen Tag öffnen");
   await expect(dialog.locator(".shortcut-group")).toHaveCount(1);
   await search.fill("next slide");
   await expect(rows).toHaveCount(1);

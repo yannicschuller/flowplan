@@ -4,6 +4,8 @@ import { test, expect } from "@playwright/test";
 // http(s) address opens it like a URL property – in the table and the
 // record; any other result stays text. Number properties do not offer it.
 test("a formula with the format Link shows its address as a link", async ({ page }, testInfo) => {
+  // Two dialogs, the table and the record on one page load each.
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -55,7 +57,9 @@ test("a formula with the format Link shows its address as a link", async ({ page
     await page.locator('th[data-field-id="betrag"] > button').first().click();
     let dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
     await expect(dialog.getByLabel("Zahlenformat").locator('option[value="link"]')).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    // The property dialog has no "Abbrechen": its close button leaves it unsaved.
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    await expect(dialog).toBeHidden();
 
     // The formula: the preview hints at the format; "Link" hides the unit.
     await page.locator('th[data-field-id="rechnung"] > button').first().click();
