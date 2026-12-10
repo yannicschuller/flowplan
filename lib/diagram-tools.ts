@@ -1,6 +1,8 @@
-// Toolbar for rendered diagrams: enlarge with zoom, download as SVG or PNG.
-// Plain DOM so it works in editor node views and read-only documents.
-const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3, 4];
+// Toolbar for rendered diagrams: expand (the viewer of images and
+// diagrams, #1046), download as SVG or PNG. Plain DOM so it works in editor
+// node views and read-only documents.
+import { requestExpand } from "./expand-items";
+import { tr } from "./locale-tag";
 
 function download(href: string, name: string) {
   const link = document.createElement("a");
@@ -43,75 +45,16 @@ export async function diagramPng(url: string) {
 }
 // `exportUrl`: the picture for downloads when the one shown differs (a
 // Mermaid diagram drawn dark in dark mode is downloaded light, #241).
-export function openDiagramViewer(url: string, exportUrl: () => Promise<string> = () => Promise.resolve(url), theme: "light" | "dark" = "light") {
-  const dialog = document.createElement("dialog");
-  dialog.className = "diagram-viewer";
-  dialog.dataset.diagramTheme = theme;
-  dialog.setAttribute("aria-label", "Diagramm vergrößert");
-  const image = document.createElement("img");
-  image.src = url;
-  image.alt = "Mermaid-Diagramm";
-  image.draggable = false;
-  const stage = document.createElement("div");
-  stage.className = "diagram-viewer-stage";
-  stage.append(image);
-  let zoom = 2;
-  const label = document.createElement("output");
-  label.setAttribute("aria-live", "polite");
-  const apply = () => {
-    const width = image.naturalWidth || 600;
-    image.style.width = `${Math.round(width * ZOOMS[zoom])}px`;
-    label.textContent = `${Math.round(ZOOMS[zoom] * 100)} %`;
-    smaller.disabled = zoom === 0;
-    larger.disabled = zoom === ZOOMS.length - 1;
-  };
-  const smaller = button("Verkleinern", "−", () => {
-    zoom = Math.max(0, zoom - 1);
-    apply();
-  });
-  const larger = button("Vergrößern", "+", () => {
-    zoom = Math.min(ZOOMS.length - 1, zoom + 1);
-    apply();
-  });
-  const close = button("Schließen", "×", () => dialog.close());
-  const bar = document.createElement("div");
-  bar.className = "diagram-viewer-bar";
-  bar.append(
-    smaller,
-    label,
-    larger,
-    button("Als SVG herunterladen", "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
-    button(
-      "Als PNG herunterladen",
-      "PNG",
-      () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png")),
-    ),
-    close,
-  );
-  dialog.append(bar, stage);
-  dialog.addEventListener("close", () => dialog.remove());
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-  document.body.append(dialog);
-  image.decode().then(apply, apply);
-  apply();
-  dialog.showModal();
-  return dialog;
-}
-export function diagramToolbar(url: string, exportUrl: () => Promise<string> = () => Promise.resolve(url), theme: "light" | "dark" = "light") {
+export function diagramToolbar(url: string, exportUrl: () => Promise<string> = () => Promise.resolve(url)) {
   const tools = document.createElement("div");
   tools.className = "diagram-tools";
   tools.setAttribute("role", "toolbar");
-  tools.setAttribute("aria-label", "Diagramm");
+  tools.setAttribute("aria-label", tr("Diagramm", "Diagram"));
+  const expand = button(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () => requestExpand({ from: expand }));
   tools.append(
-    button("Diagramm vergrößern", "⤢", () => openDiagramViewer(url, exportUrl, theme)),
-    button("Als SVG herunterladen", "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
-    button(
-      "Als PNG herunterladen",
-      "PNG",
-      () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png")),
-    ),
+    expand,
+    button(tr("Als SVG herunterladen", "Download SVG"), "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
+    button(tr("Als PNG herunterladen", "Download PNG"), "PNG", () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png"))),
   );
   return tools;
 }

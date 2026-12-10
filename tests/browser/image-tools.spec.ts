@@ -64,7 +64,7 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   expect(bar.x + bar.width).toBeGreaterThan(pic.x + pic.width - 20);
   expect(bar.y).toBeGreaterThanOrEqual(pic.y);
   expect(bar.y).toBeLessThan(pic.y + 20);
-  for (const name of ["Kommentieren", "Beschriftung", "Bild ersetzen", "Herunterladen", "Vollbild", "Weitere Bildaktionen"])
+  for (const name of ["Kommentieren", "Beschriftung", "Bild ersetzen", "Herunterladen", "Bild vergrößern", "Weitere Bildaktionen"])
     await expect(toolbar.getByRole("button", { name }), name).toBeVisible();
   // No "Add caption" button below the image any more; the resize handles stay.
   await expect(editor.locator(".block-caption-add:visible")).toHaveCount(0);
@@ -76,9 +76,9 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   await toolbar.getByRole("button", { name: "Herunterladen" }).click();
   expect((await download).suggestedFilename()).toBe("foto.png");
 
-  // Full screen: the picture alone, Escape closes.
+  // Expand (#1046): the picture in the viewer, Escape closes.
   await showToolbar();
-  await toolbar.getByRole("button", { name: "Vollbild" }).click();
+  await toolbar.getByRole("button", { name: "Bild vergrößern" }).click();
   const viewer = page.getByRole("dialog", { name: "foto.png" });
   await expect(viewer.locator("img")).toBeVisible();
   await page.screenshot({ path: `test-results/image-tools-viewer-${info.project.name}.png` });

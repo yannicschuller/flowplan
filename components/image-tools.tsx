@@ -2,7 +2,7 @@
 // The tools of an image in a document (#240), as in Notion: pointing at an
 // image (on touch screens: tapping it, which selects it) shows a small bar
 // in its top right corner – comment, caption, replace, download, full
-// screen, "Markieren" (#404: visible, as it is how a pen writes on a
+// screen (expand, #1046), "Markieren" (#404: visible, as it is how a pen writes on a
 // worksheet; also double click and in "…") and "…" with alignment, marking up, copying the image or a link to
 // it, the masks of a flashcard (image occlusion, in records' documents), and
 // deleting. It replaces the "Add caption" button under the image
@@ -37,7 +37,7 @@ import { useT } from "./i18n";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem } from "./block-menu";
 import { editCaption } from "./block-captions-view";
 import { imageAlign } from "@/lib/document-schema";
-import { ImageViewer } from "./image-viewer";
+import { expandableImage, requestExpand } from "@/lib/expand-items";
 import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect, viewAttrs, viewOf, type ImageView } from "@/lib/image-view";
 
 // Cropping (#804): loaded when opened.
@@ -130,7 +130,6 @@ export function ImageTools({
   const layer = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<Shown | null>(null);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
-  const [viewer, setViewer] = useState<Shown | null>(null);
   const [cropping, setCropping] = useState<{ pos: number; src: string; view: ImageView } | null>(null);
   // Whether the bar shown is narrow (crop and rotate then live in "…").
   const narrowMenu = useRef(false);
@@ -289,6 +288,8 @@ export function ImageTools({
   // Below this width crop and rotate sit in "…" (#804), so the bar fits
   // on the picture as before.
   const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
+  const shownImg = element ? (element.matches("img") ? (element as HTMLImageElement) : element.querySelector("img")) : null;
+  const expandable = !!shownImg && expandableImage(shownImg);
   narrowMenu.current = narrow;
   return (
     <div ref={layer} className="image-tools-layer">
@@ -333,7 +334,11 @@ export function ImageTools({
               { "aria-haspopup": "menu", "aria-expanded": menu?.kind === "rotate" },
             )}
           {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => download(shown))}
-          {button(t("Vollbild", "Full screen"), <ArrowsOut size={16} />, () => setViewer(shown))}
+          {/* Expand (#1046): the viewer of the document's images and
+              diagrams; not on a picture too small to gain anything. */}
+          {expandable &&
+            element &&
+            button(t("Bild vergrößern", "Expand image"), <ArrowsOut size={16} />, () => requestExpand({ from: shownImg ?? element }))}
           {editable && (
             <button
               type="button"
@@ -380,7 +385,6 @@ export function ImageTools({
           }}
         />
       )}
-      {viewer && <ImageViewer image={viewer} onClose={() => setViewer(null)} />}
       {cropping && (
         <ImageCropDialog
           src={cropping.src}

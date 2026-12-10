@@ -17,6 +17,7 @@ import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
+import { decorateExpandImages } from "@/lib/expand-items";
 // Callers provide server-sanitized HTML. Generated math is never stored as document content.
 export function ReadOnlyDocument({
   html,
@@ -142,6 +143,8 @@ export function ReadOnlyDocument({
         for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken }));
       });
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
+    // Images: an Expand button each (#1046, the viewer of images and diagrams).
+    const undecorateImages = decorateExpandImages(root);
     // Code blocks: highlighting, line numbers, preview and collapsing
     // (components/code-block-static.ts).
     const codeHandles = Array.from(root.querySelectorAll<HTMLElement>("pre > code")).map((code) => enhanceCodeBlock(code, () => unmounted));
@@ -273,6 +276,7 @@ export function ReadOnlyDocument({
     );
     return () => {
       undecorate();
+      undecorateImages();
       undecorateIssues();
       pluginHandles.forEach((handle) => handle.destroy());
       workflowHandles.forEach((handle) => handle.destroy());

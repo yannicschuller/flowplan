@@ -112,7 +112,7 @@ export function mountDiagram(
         };
         image.src = url;
         element.dataset.diagramTheme = theme;
-        element.replaceChildren(image, ...(tools ? [diagramToolbar(url, () => renderDiagram(source, "light"), theme)] : []));
+        element.replaceChildren(image, ...(tools ? [diagramToolbar(url, () => renderDiagram(source, "light"))] : []));
       },
       (error: unknown) => {
         if (stale()) return;

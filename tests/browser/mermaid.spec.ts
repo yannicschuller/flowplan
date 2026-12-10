@@ -129,9 +129,7 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
     .toContain("Gemeinsam planen");
   await block.hover();
   await block.getByRole("button", { name: "Diagramm vergrößern" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Diagramm vergrößert" }),
-  ).toBeVisible();
+  await expect(page.locator(".expand-viewer")).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press("Escape");
   await f.command({
@@ -160,15 +158,15 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
       .toString(),
   ).toBe("PNG");
   await tools.getByRole("button", { name: "Diagramm vergrößern" }).click();
-  const viewer = page.getByRole("dialog", { name: "Diagramm vergrößert" });
+  // The viewer of images and diagrams (#1046): fitted, then zoomed in.
+  const viewer = page.locator(".expand-viewer");
   await expect(viewer).toBeVisible();
-  await expect(viewer.locator("output")).toHaveText("100 %");
+  await expect(viewer.locator("output")).toHaveText(/\d+ %/);
   const width = () =>
     viewer.locator("img").evaluate((img: HTMLImageElement) => img.offsetWidth);
   const before = await width();
   await viewer.getByRole("button", { name: "Vergrößern" }).click();
-  await expect(viewer.locator("output")).toHaveText("150 %");
-  expect(await width()).toBeGreaterThan(before);
+  await expect.poll(width).toBeGreaterThan(before);
   await viewer.getByRole("button", { name: "Schließen" }).click();
   await expect(viewer).toHaveCount(0);
   expect(errors).toEqual([]);

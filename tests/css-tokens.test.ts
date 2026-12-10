@@ -42,6 +42,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/workspace-wizard.tsx", ["--wizard-accent"], "the accent colour chosen for a new workspace, in its sidebar preview"],
   ["components/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
   ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
+  ["components/expand-viewer.tsx", ["--expand-w", "--expand-h", "--expand-x", "--expand-y"], "the size and place of a picture in the viewer of images and diagrams (#1046)"],
   ["lib/image-view-dom.ts", ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy", "--fp-view-aspect", "--fp-view-width"], "a cropped or turned picture's placement (#804)"],
   ["components/cover-frame.tsx", ["--fp-cover-y"], "a cropped cover's vertical position (#804)"],
   ["components/calls/call-stage.tsx", ["--call-pointer-x", "--call-pointer-y", "--call-zoom", "--call-pan-x", "--call-pan-y", "--call-cols"], "a pointer on a shared screen in a call (#952), its zoom, the gallery's columns"],
