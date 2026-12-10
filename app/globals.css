@@ -21806,6 +21806,61 @@ button.task-assignee {
 .my-task-move[aria-expanded="true"] {
   color: var(--text);
 }
+/* "In Seite verschieben" and "Wiederholen" (components/my-task-move-dialog.tsx,
+   my-task-repeat-dialog.tsx) name the task below their title: at most two
+   lines, cut with an ellipsis (the full text is the tooltip). A long title
+   took the heading's whole width before and pushed the buttons over the
+   title and the close button, a title without spaces past the dialog's
+   edge (#1036). */
+.modal:is(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading {
+  align-items: flex-start;
+}
+.modal:is(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading h2 {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.modal:is(.my-task-move-modal, .my-task-repeat-dialog) .modal-subtitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 2px 0 0;
+  line-height: 1.4;
+}
+.modal:is(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading > .icon-button {
+  flex: none;
+}
+/* The move dialog's buttons get a row of their own below title and close
+   button, at every width, on one line: "„Seite“ öffnen" gives up width
+   (its page name ends in an ellipsis), "Abbrechen" and "Verschieben" never. */
+.modal.my-task-move-modal > .modal-heading {
+  flex-wrap: wrap;
+}
+.modal.my-task-move-modal > .modal-heading > .icon-button {
+  margin-left: auto;
+}
+.modal.my-task-move-modal .modal-heading-actions {
+  order: 2;
+  flex-basis: 100%;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: 0;
+}
+.modal.my-task-move-modal .modal-heading-actions > .button {
+  flex: none;
+}
+.modal.my-task-move-modal .modal-heading-actions > .my-task-move-open {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.my-task-move-open > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* With a mouse: shown on the row's hover and to the keyboard. */
 @media (hover: hover) and (pointer: fine) {
   .my-tasks-group li:not(:hover, :focus-within) > .my-task-move:not([aria-expanded="true"]) {

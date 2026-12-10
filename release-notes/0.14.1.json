@@ -299,6 +299,15 @@
       "issues": [
         1022
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Der Dialog „In Seite verschieben“ bleibt bei langen Aufgabentiteln aufgeräumt – der Titel nimmt höchstens zwei Zeilen ein (ganz im Tooltip), die Knöpfe stehen in einer Reihe darunter, auch auf dem Handy.",
+      "en": "My tasks: the “Move to page” dialog stays tidy with long task titles – the title takes at most two lines (in full as a tooltip) and the buttons sit in one row below it, on phones too.",
+      "fr": "Mes tâches : la boîte « Déplacer vers une page » reste ordonnée avec des titres de tâche longs – le titre tient sur deux lignes au plus (en entier dans l’infobulle) et les boutons restent sur une ligne en dessous, aussi sur téléphone.",
+      "zh": "我的任务：任务标题很长时，“移动到页面”对话框依然整齐——标题最多占两行（完整内容见工具提示），按钮在其下方排成一行，手机上也是如此。",
+      "issues": [
+        1036
+      ]
     }
   ]
 }
