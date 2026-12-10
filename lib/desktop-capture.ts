@@ -45,7 +45,7 @@ import { rowTemplates } from "./row-documents";
 import { syncDocTasks } from "./doc-tasks";
 import { transcribe, transcriptionEnabled } from "./transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
-import { parseCapture, type CaptureMember, type CaptureProperty } from "./capture-parse";
+import { allDayRange, parseCapture, type CaptureMember, type CaptureProperty } from "./capture-parse";
 import { captureFieldCells, captureFieldsOf, captureRecordsOf, relationProperties } from "./capture-fields";
 import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
@@ -375,6 +375,8 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const set = await captureFieldCells(user, page, input.fields || {}, zone);
     for (const [key, value] of Object.entries(set.cells))
       cells[key] = Array.isArray(value) && Array.isArray(cells[key]) ? [...new Set([...(cells[key] as unknown[]), ...value])] : value;
+    // A day without a time in one end of a range: the other end the same day (#1038).
+    Object.assign(cells, allDayRange(properties, cells));
     const title =
       parsed.title ||
       input.linkTitle ||

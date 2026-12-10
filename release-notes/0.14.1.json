@@ -290,6 +290,15 @@
       "issues": [
         1022
       ]
+    },
+    {
+      "de": "Schnellerfassung und „Aufgabe hinzufügen“: Ein Tag ohne Uhrzeit füllt in einer Datenbank, deren Kalender oder Zeitleiste ein Enddatum nutzt, auch das Ende (ist das Fälligkeitsdatum das Ende: den Beginn) mit demselben Tag – ein ganztägiger Eintrag, der so auch in den synchronisierten Kalender geht.",
+      "en": "Quick capture and “Add task”: a day without a time in a database whose calendar or timeline uses an end date now fills the end too (or the start, when the due date is the end) with the same day – an all-day record that reaches the synced calendar as an all-day event.",
+      "fr": "Saisie rapide et « Ajouter une tâche » : un jour sans heure, dans une base dont le calendrier ou la frise a une date de fin, remplit aussi la fin (ou le début, si l’échéance est la fin) avec ce jour – un élément sur la journée, envoyé ainsi au calendrier synchronisé.",
+      "zh": "快速记录和“我的任务”中的“添加任务”：在日历或时间线使用单独结束日期的数据库中，只填日期不填时间时，结束日期也会填为同一天——成为全天条目，并以全天事件同步到已连接的日历。如果截止日期是时间段的结束，开始日期也会填为这一天，条目不会再因缺少开始日期而被跳过。",
+      "issues": [
+        1038
+      ]
     }
   ]
 }
