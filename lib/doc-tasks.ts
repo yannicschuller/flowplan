@@ -19,7 +19,7 @@ import { ensureRowDocument, requireRow } from "./row-documents";
 import { journalLocked } from "./journal-extras";
 import { notificationOn } from "./notification-kinds";
 import { rememberTaskTarget } from "./notification-targets";
-import { mayHear } from "./comment-recipients";
+import { asRecipient, mayHear } from "./comment-recipients";
 import type { Identity, Page, Row } from "./types";
 import { filterAsync } from "./each-async";
 import { leaderDuty } from "./cluster/leader";
@@ -671,7 +671,15 @@ export async function restoreDocTask(user: Identity, input: unknown) {
   return result.publish;
 }
 
-// Morning reminders: open tasks due today, once per task and person.
+// "Heute fällig" (subtype task_due): every open task in a document that is
+// given to a person and due today is announced to them once, from 8
+// o'clock (server time) – also when nobody set a reminder on it. It is not
+// a reminder (lib/page-reminders.ts, lib/date-reminders.ts) but belongs to
+// the kind "reminder" ("Fällige Aufgaben und Datums-Erinnerungen"), on for
+// every channel by default (lib/notification-kinds.ts notificationDefaults);
+// the inbox says why it came and where to switch it off (#1040). Records of
+// a database get no such notice themselves – only tasks in documents,
+// a record's document included (then with the record's title).
 export async function processDueTasks(today = localToday()) {
   const due = await all<{ id: string; page_id: string; row_id: string; text: string; assignee: string; title: string }>(
     `SELECT t.id,t.page_id,t.row_id,t.text,t.assignee,p.title FROM doc_tasks t JOIN pages p ON p.id=t.page_id
@@ -696,6 +704,12 @@ export async function processDueTasks(today = localToday()) {
     const page = await one<Page>("SELECT * FROM pages WHERE id=?", task.page_id);
     if (!page || !(await mayHear(task.assignee, page, task.row_id || null))) continue;
     sent++;
+    // In a record's document: the record's title as well – the database's
+    // title alone does not say where the task is –, when its reader may see it.
+    const recipient = task.row_id ? await asRecipient(task.assignee) : null;
+    const record = recipient
+      ? (await taskRecordContexts(recipient, [{ pageId: page.id, rowId: task.row_id }], new Map([[page.id, page]]))).get(`${page.id}:${task.row_id}`)?.title
+      : undefined;
     const notificationId = id();
     await run(
       `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,'reminder',${NOTIFICATION_FIELD_VALUES})`,
@@ -704,7 +718,7 @@ export async function processDueTasks(today = localToday()) {
       `Heute fällig: ${task.text.slice(0, 120)} („${task.title || "Ohne Titel"}“)`,
       task.page_id,
       task.row_id || null,
-      ...notificationFields({ subtype: "task_due", params: { page: task.title, task: task.text.slice(0, 120) } }),
+      ...notificationFields({ subtype: "task_due", params: { page: task.title, task: task.text.slice(0, 120), ...(record ? { record } : {}) } }),
     );
     // "Done" and "Tomorrow" on the app's notification (lib/notification-actions.ts).
     await rememberTaskTarget(notificationId, { type: "doc", pageId: task.page_id, rowId: task.row_id || null, key: taskKey(task.text) });

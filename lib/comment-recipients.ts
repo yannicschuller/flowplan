@@ -18,7 +18,8 @@ import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
 import { hidesModule } from "./user-feature-modules";
 
-async function asRecipient(userId: string): Promise<Identity | null> {
+// The person as an identity for checks on their behalf (null: disabled or gone).
+export async function asRecipient(userId: string): Promise<Identity | null> {
   const user = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", userId);
   if (!user) return null;
   const groups = (await all<{ group_id: string }>("SELECT group_id FROM group_members WHERE user_id=?", userId)).map((g) => g.group_id);

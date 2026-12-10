@@ -6,7 +6,9 @@ export const notificationKinds = {
   // to those who may share a page, and its outcome to who asked.
   share_request: "Zugangsanfragen für andere",
   comment: "Kommentare und Antworten",
-  reminder: "Datums-Erinnerungen",
+  // Tasks due today ("Heute fällig", lib/doc-tasks.ts processDueTasks) and
+  // the reminders of date properties (lib/date-reminders.ts) – #1040.
+  reminder: "Fällige Aufgaben und Datums-Erinnerungen",
   // "Erinnern …" of a page or record at a chosen time (#810,
   // lib/page-reminders.ts): the person's own reminders.
   page_reminder: "Seiten-Erinnerungen",

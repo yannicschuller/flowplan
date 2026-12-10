@@ -11,6 +11,8 @@ import {
   ArrowRight,
   At,
   Bell,
+  BellSlash,
+  CalendarCheck,
   CaretDown,
   CaretRight,
   ChatCircle,
@@ -34,7 +36,7 @@ import { useT } from "./i18n";
 import { NotificationText } from "./notification-text";
 import { relativeTime } from "./home/format";
 import { serverMessage } from "@/lib/server-message";
-import { categoryLabel, notificationActionLabel, notificationLine, notificationParams, similarKey, type NotificationLine } from "@/lib/notification-display";
+import { categoryLabel, notificationActionLabel, notificationLine, notificationParams, notificationSwitchOff, similarKey, type NotificationLine } from "@/lib/notification-display";
 import { notificationCategories, type NotificationCategory } from "@/lib/notification-kinds";
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
@@ -52,7 +54,8 @@ const subtypeIcon: Partial<Record<string, Icon>> = {
   comment_text: ChatCircle,
   comment_reply: ChatCircle,
   assignment: CheckSquare,
-  task_due: CheckSquare,
+  // A due date, not a tick and not a reminder's alarm clock (#1040).
+  task_due: CalendarCheck,
   share: ShareNetwork,
   workspace_added: UserPlus,
   date_reminder: Alarm,
@@ -176,6 +179,8 @@ export function Inbox(props: InboxProps) {
   const row = (i: Item, nested = false) => {
     const Glyph = iconOf(i.line);
     const action = notificationActionLabel(i.line, t);
+    // "Heute fällig" (#1040): where to switch it off, next to its button.
+    const switchOff = notificationSwitchOff(i.line, t);
     // Filled only where something waits for you: an approval, an incident.
     const added = /^workspace:([0-9a-f-]{36})$/i.exec(i.n.link || "")?.[1];
     const workspace = added ? props.workspaces.find((w) => w.id === added) : undefined;
@@ -283,9 +288,16 @@ export function Inbox(props: InboxProps) {
                 </button>
               </>
             ) : (
-              <button type="button" className={`button compact${i.unread && (i.line.subtype === "approval" || i.line.subtype === "incident") ? " primary" : ""}`} aria-label={`${action}: ${lineText(i.line)}`} onClick={() => open(i)}>
-                {action}
-              </button>
+              <>
+                <button type="button" className={`button compact${i.unread && (i.line.subtype === "approval" || i.line.subtype === "incident") ? " primary" : ""}`} aria-label={`${action}: ${lineText(i.line)}`} onClick={() => open(i)}>
+                  {action}
+                </button>
+                {switchOff && (
+                  <a className="icon-button" href={switchOff.href} aria-label={switchOff.label} title={switchOff.label} data-notification-switch-off>
+                    <BellSlash aria-hidden />
+                  </a>
+                )}
+              </>
             )}
           </span>
         )}
@@ -321,6 +333,13 @@ export function Inbox(props: InboxProps) {
               <Dropdown.Item className="dropdown-item" onSelect={() => change([i], "delete")}>
                 <Trash aria-hidden /> {t("Entfernen", "Remove")}
               </Dropdown.Item>
+              {switchOff && (
+                <Dropdown.Item className="dropdown-item" asChild>
+                  <a href={switchOff.href} data-notification-switch-off>
+                    <BellSlash aria-hidden /> {switchOff.label}
+                  </a>
+                </Dropdown.Item>
+              )}
             </Dropdown.Content>
           </Dropdown.Portal>
         </Dropdown.Root>

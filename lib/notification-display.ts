@@ -119,8 +119,17 @@ export function notificationLine(
       });
     case "change":
       return by(t("hat eine Seite geändert", "changed a page"));
+    // Not a reminder (#1040): it comes for every task given to you on its
+    // due date – the detail says so, the inbox links the switch.
     case "task_due":
-      return { category, subtype, title: p.task ? t(`Heute fällig: ${p.task}`, `Due today: ${p.task}`) : body(n.body), place: p.page || undefined, plain: false };
+      return {
+        category,
+        subtype,
+        title: p.task ? t(`Heute fällig: ${p.task}`, `Due today: ${p.task}`) : body(n.body),
+        place: [p.record, p.page].filter(Boolean).join(" · ") || undefined,
+        detail: t("Keine Erinnerung – kommt für jede dir zugewiesene Aufgabe am Fälligkeitstag.", "Not a reminder – sent for every task assigned to you on its due date."),
+        plain: false,
+      };
     case "date_reminder":
       return {
         category,
@@ -204,6 +213,15 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     default:
       return null;
   }
+}
+
+// Where a notification that nobody asked for one by one is switched off
+// (#1040): "Heute fällig" leads to the kinds of notifications, whose row
+// "Fällige Aufgaben und Datums-Erinnerungen" carries it.
+export function notificationSwitchOff(line: Pick<NotificationLine, "subtype">, t: T): { label: string; href: string } | null {
+  if (line.subtype === "task_due")
+    return { label: t("Benachrichtigungen für fällige Aufgaben ausschalten", "Turn off notifications for due tasks"), href: "#settings/notifications/kinds" };
+  return null;
 }
 
 // Notifications that say the same: an incident of one rule, or one person's

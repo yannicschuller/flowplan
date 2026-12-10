@@ -18,8 +18,8 @@ test("notification kinds are switched per channel in the settings", async ({
     return { inbox, push, email };
   };
   await page.goto("/#settings/notifications");
-  const inbox = page.getByLabel("Datums-Erinnerungen im Posteingang");
-  const push = page.getByLabel("Datums-Erinnerungen als Push");
+  const inbox = page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen im Posteingang");
+  const push = page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen als Push");
   await inbox.check();
   await push.check();
   await push.uncheck();
@@ -34,12 +34,12 @@ test("notification kinds are switched per channel in the settings", async ({
   // A reload keeps the section (#settings/notifications).
   await page.reload();
   await expect(
-    page.getByLabel("Datums-Erinnerungen im Posteingang"),
+    page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen im Posteingang"),
   ).not.toBeChecked();
   // Restore the defaults for other tests.
-  await page.getByLabel("Datums-Erinnerungen im Posteingang").check();
-  await page.getByLabel("Datums-Erinnerungen als Push").check();
-  await page.getByLabel("Datums-Erinnerungen per E-Mail").check();
+  await page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen im Posteingang").check();
+  await page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen als Push").check();
+  await page.getByLabel("Fällige Aufgaben und Datums-Erinnerungen per E-Mail").check();
   await expect
     .poll(reminder)
     .toEqual({ inbox: true, push: true, email: true });
