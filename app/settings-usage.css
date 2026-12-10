@@ -1,7 +1,8 @@
 /* Settings → Speicher & KI (modules/settings/ui/user/usage.tsx), its tile on
-   the settings' landing page (modules/settings/ui/shell.tsx, "bars") and the
-   notice at 80 % (modules/admin/ui/limits-notice.tsx). Native <progress> carries
-   the shares – no style attribute. */
+   the settings' landing page (modules/settings/ui/shell.tsx, "bars"; the
+   tile is Tailwind, its bars' colours stay here) and the notice at 80 %
+   (modules/admin/ui/limits-notice.tsx). Native <progress> carries the shares
+   – no style attribute. */
 .usage-bar progress,
 .settings-tile-bar progress {
   display: block;
@@ -43,52 +44,6 @@
 .usage-bar.full progress::-moz-progress-bar,
 .settings-tile-bar.full progress::-moz-progress-bar {
   background: var(--danger);
-}
-
-/* The tile: title and source on top, a figure with its bar per line. */
-.settings-tile.rich.bars {
-  align-content: start;
-  row-gap: 12px;
-}
-.settings-tile-bars {
-  grid-area: foot;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.settings-tile-bar {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.settings-tile-bar-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 10px;
-  color: var(--secondary);
-  font-size: var(--text-sm-plus);
-}
-.settings-tile-bar-text strong {
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-@container main (max-width: 767.98px) {
-  /* Phones keep both bars under the title (other rich tiles shrink). */
-  .settings-tile.rich.bars {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "icon text caret" "bars bars bars";
-    min-height: 0;
-  }
-  .settings-tile.rich.bars .settings-tile-caret {
-    align-self: start;
-  }
-  .settings-tile.rich.bars .settings-tile-bars {
-    grid-area: bars;
-  }
 }
 
 /* The page. */
