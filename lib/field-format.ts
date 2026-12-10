@@ -1,6 +1,7 @@
 import { LOCALE_TAG } from "./locale-tag";
 import { formatDateValue, sqlTimestampToIso } from "./date-values";
 import { cellText } from "./cell-text";
+import { LINK_FORMAT } from "./cell-links";
 import type { Field } from "./types";
 
 // Display formats of number and date properties. Stored values never change;
@@ -56,6 +57,10 @@ export const numberFormats: Record<string, string> = {
     ]),
   ),
 };
+// Formulas also offer "Link" (#1047): a text result that is an http(s)
+// address shows as a link (lib/cell-links.ts formulaHref). Not for number
+// properties.
+export const formulaFormats: Record<string, string> = { ...numberFormats, [LINK_FORMAT]: "Link" };
 export const dateFormats: Record<string, string> = {
   "": "Kurz (24. Sept. 2026)",
   long: "Lang (24. September 2026)",
@@ -110,7 +115,11 @@ export function formatNumber(value: number, format = "", decimals?: number, tag:
 // carry their own sign, so they show none. Stored values stay plain numbers.
 export const UNIT_MAX = 12;
 export const UNIT_SPACE = "\u202f";
-export const unitFormat = (format = "") => format !== "percent" && !Object.hasOwn(currencies, format);
+export const unitFormat = (format = "") => format !== "percent" && format !== LINK_FORMAT && !Object.hasOwn(currencies, format);
+// A formula's number result in the chosen number format or with a unit;
+// "Link" is no number format, so a number stays as computed.
+export const formulaNumberFormat = (field: Pick<Field, "format" | "unit">) =>
+  (!!field.format && field.format !== LINK_FORMAT) || !!fieldUnit(field);
 export function fieldUnit(field?: Pick<Field, "format" | "unit">) {
   const unit = field?.unit?.trim();
   return unit && unitFormat(field?.format) ? unit : "";
@@ -168,7 +177,7 @@ export function displayText(
   value: unknown,
   zone?: string,
 ) {
-  if ((field.type === "number" || (field.type === "formula" && (field.format || fieldUnit(field)))) && typeof value === "number")
+  if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && typeof value === "number")
     return formatFieldNumber(value, field);
   if (field.type === "date" && typeof value === "string" && value)
     return formatFieldDate(value, field, zone);

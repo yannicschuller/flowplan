@@ -14,7 +14,7 @@ import { setPageModeOverride } from "@/lib/read-mode";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { pinnedColumnLeft, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/lib/pinned-column";
 import { defaultColumnWidth } from "@/lib/column-widths";
-import { isLinkField, type LinkFieldType } from "@/lib/cell-links";
+import { formulaHref, isLinkField, LINK_FORMAT, type LinkFieldType } from "@/lib/cell-links";
 import { isEmptyValue } from "@/lib/empty-value";
 import { RecordPropertyValue } from "./record-property-value";
 import { LinkCellDisplay, LinkValue } from "./link-cell";
@@ -285,8 +285,9 @@ import {
   formatFieldDate,
   formatTimestamp,
   isTimestampType,
-  fieldUnit,
   formatFieldNumber,
+  formulaFormats,
+  formulaNumberFormat,
   numberFormats,
   ratingMax,
   timeFormats,
@@ -3334,8 +3335,11 @@ function DatabaseViewBody({
         return <RollupValue field={f} value={Number(v)} />;
       return formatFieldNumber(Number(v), f);
     }
+    // Formulas with the format "Link" (#1047): an http(s) address opens,
+    // like a URL property; any other result stays text.
+    if (formulaHref(f, v)) return <LinkValue type="url" value={v} />;
     // Formulas with a number result take the chosen number format and unit.
-    if (f.type === "formula" && typeof v === "number" && (f.format || fieldUnit(f)))
+    if (f.type === "formula" && typeof v === "number" && formulaNumberFormat(f))
       return formatFieldNumber(v, f);
     return cellText(v) || <span className="muted">—</span>;
   }
@@ -7212,6 +7216,8 @@ function DatabaseViewBody({
                         ai: undefined,
                         // Another type starts without a default (#411).
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
+                        // "Link" is a format of formulas only (#1047).
+                        ...(f.format === LINK_FORMAT && e.target.value !== "formula" ? { format: undefined } : {}),
                         ...(e.target.value === "id" && !f.prefix ? { prefix: suggestedPrefix(page.title) } : {}),
                       },
                 )
@@ -7347,13 +7353,14 @@ function DatabaseViewBody({
             <label>
               {t("Format", "Format")}
               <Select
-                aria-label={t("Zahlenformat", "Number format")}
+                aria-label={fieldDraft.type === "formula" ? t("Format", "Format") : t("Zahlenformat", "Number format")}
                 value={fieldDraft.format || ""}
                 onChange={(e) =>
                   setFieldDraft((f) => ({ ...f, format: e.target.value }))
                 }
               >
-                {Object.entries(numberFormats).map(([key, label]) => (
+                {/* "Link" only for formulas (#1047). */}
+                {Object.entries(fieldDraft.type === "formula" ? formulaFormats : numberFormats).map(([key, label]) => (
                   <option key={key} value={key}>
                     {t(label)}
                   </option>

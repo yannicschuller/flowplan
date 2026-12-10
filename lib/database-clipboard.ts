@@ -4,7 +4,7 @@
 // written as people read them in the table – names instead of ids, formatted
 // numbers and dates. Client-safe and pure.
 import { CSV_FORMULA, cellText } from "./cell-text";
-import { fieldUnit, formatFieldDate, formatFieldNumber, formatTimestamp } from "./field-format";
+import { fieldUnit, formatFieldDate, formatFieldNumber, formatTimestamp, formulaNumberFormat } from "./field-format";
 import { fileLabel, fileUrls } from "./file-cells";
 import { formatDuration } from "./durations";
 import { LOCALE_TAG } from "./locale-tag";
@@ -82,7 +82,7 @@ export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContex
         ...(percentAggregate(field.aggregate) ? { style: "percent" as const } : {}),
       }).format(value);
     case "formula":
-      return typeof value === "number" && (field.format || fieldUnit(field)) ? formatFieldNumber(value, field) : cellText(value);
+      return typeof value === "number" && formulaNumberFormat(field) ? formatFieldNumber(value, field) : cellText(value);
     case "checklist":
       return list(value)
         .map((item) =>
