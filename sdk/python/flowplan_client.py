@@ -397,8 +397,9 @@ Field = TypedDict("Field", {
 View = TypedDict("View", {
     "id": Required[str],
     "name": Required[str],
-    "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study"]],
+    "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist"]],
     "chart": dict[str, Any],
+    "checklist": dict[str, Any],
     "study": dict[str, Any],
     "feed": dict[str, Any],
     "gallery": dict[str, Any],

@@ -1003,6 +1003,8 @@ const exact: Record<string, string> = {
   "Dieses API-Token darf nur lesen.": "This API token may only read.",
   "Für eine neue Adresse oder ein anderes Format bitte die Zugangsdaten erneut eingeben.": "For a new address or another format, please enter the credentials again.",
   "Diese Seite ist gesperrt.": "This page is locked.",
+  "Eine Checkliste braucht eine Erledigt-Eigenschaft: ein Kontrollkästchen „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.":
+    "A checklist needs a done property: a checkbox “Done” or a status with an option like “Done”.",
   "Neue Arbeitsbereiche legen auf dieser Instanz nur Admins an.": "On this instance only administrators create new workspaces.",
   "Als Symbol sind ein Emoji, ein Bibliothekssymbol oder ein Bild (PNG, JPEG, WebP bis 100 KB) möglich.": "An icon can be an emoji, a library icon or an image (PNG, JPEG, WebP up to 100 KB).",
   "Kein Zugriff": "No access",
@@ -2165,6 +2167,7 @@ const patterns: [RegExp, string][] = [
   [/^Eine Ansicht „(.+)“ braucht eine Datumseigenschaft; lege zuerst eine an \(add_property mit type date\)\.$/, "A “$1” view needs a date property; create one first (add_property with type date)."],
   [/^Nach „(.+)“ \((.+)\) lässt sich nicht gruppieren\. Möglich: (.*)\.$/s, "“$1” ($2) cannot be grouped by. Possible: $3."],
   [/^„(.+)“ ist keine Datumseigenschaft\. Möglich: (.*)\.$/s, "“$1” is not a date property. Possible: $2."],
+  [/^Eine Checkliste gruppiert nach einer Auswahl-Eigenschaft\. Möglich: (.*)\.$/s, "A checklist groups by a select property. Possible: $1."],
   [/^Das Titelbild kommt aus einer Dateieigenschaft\. Möglich: (.*)\.$/s, "The cover comes from a files property. Possible: $1."],
   [/^Ungültige Ansicht: (.*)$/s, "Invalid view: $1"],
   [/^Eine Datenbank hat höchstens (\d+) Ansichten\.$/, "A database has at most $1 views."],

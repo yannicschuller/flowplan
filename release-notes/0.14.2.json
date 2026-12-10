@@ -17,6 +17,15 @@
       "issues": [
         1045
       ]
+    },
+    {
+      "de": "Neue Ansicht „Checkliste“ für Aufgabendatenbanken: große Kästchen zum Abhaken, kleine Angaben wie Menge, Gruppen nach einer Auswahl. Erledigtes klappt als „Erledigt (n)“ ans Ende, „+ Hinzufügen“ übernimmt Gruppe und Filter, dazu „Erledigte löschen“ und „Alle wieder öffnen“. Auch offline.",
+      "en": "New “Checklist” view for task databases: large boxes to tick off, small details such as quantity or due date, groups by a select property. Completed records fold into “Completed (n)”, “+ Add” takes the group’s and filters’ values, “Delete completed” and “Mark all as open” tidy up. Offline too.",
+      "fr": "Nouvelle vue « Liste de contrôle » pour les bases de tâches : grandes cases à cocher, petits détails (quantité, échéance), groupes par sélection. Les terminées se replient dans « Terminées (n) », « + Ajouter » reprend groupe et filtres, « Supprimer les terminées » fait le tri. Aussi hors ligne.",
+      "zh": "任务数据库新增“清单”视图：用大复选框逐项勾选，每条记录一行，最多显示三项小信息（例如数量、截止日期、负责人），可按单选属性分组。已完成的记录折叠到末尾的“已完成 (n)”中；“+ 添加”会按分组和筛选条件的值创建记录；“删除已完成”和“全部标为未完成”帮你整理清单。离线时同样可用。",
+      "issues": [
+        1050
+      ]
     }
   ],
   "improvements": [

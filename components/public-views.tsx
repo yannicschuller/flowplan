@@ -26,6 +26,9 @@ import {
 import { publicField, publicFieldIds } from "@/lib/shared-content";
 import { publicStudyMapping } from "@/lib/shared-study";
 import type { StudySettings } from "@/lib/study-schema";
+import type { DatabaseSettings } from "@/lib/database-settings-schema";
+import { checklistConfig, checklistGroupField, checklistRule, checklistSections } from "@/lib/checklist-view";
+import type { ReactNode } from "react";
 import type { Field, Row, View } from "@/lib/types";
 
 // Read-only, server-rendered calendar, timeline and chart views for
@@ -49,9 +52,14 @@ const monthLabel = (month: string, tag: string) =>
 // Whether a view can be published without revealing hidden properties. A
 // study view: when the card mapping reads only public properties
 // (lib/shared-study.ts).
-export function publicLayout(view: View, fields: Field[], study?: StudySettings) {
+export function publicLayout(view: View, fields: Field[], study?: StudySettings, settings?: DatabaseSettings) {
   if (view.type === "study") return publicStudyMapping(study, fields);
   const publicIds = publicFieldIds(fields);
+  // A checklist (#1050): when its done property is public.
+  if (view.type === "checklist") {
+    const rule = checklistRule(fields, settings);
+    return !!rule && publicIds.has(rule.field.id);
+  }
   const visible = (id?: string) => !!id && publicIds.has(id);
   if (view.type === "calendar" || view.type === "timeline") {
     const { start, end, invalidEnd } = scheduleFields(fields, view);
@@ -222,6 +230,83 @@ export async function PublicCalendar({
 // stores, its sorting, dependency arrows and critical path when the
 // dependency property is public. Records without a bar in the window stay
 // as empty rows.
+// A checklist, read-only (#1050): the records ticked or not, grouped by
+// the select property when it is public, the done ones folded into
+// "Erledigt (n)" (a <details>, no script) – the small properties only when
+// public.
+export async function PublicChecklist({
+  records,
+  fields,
+  view,
+  settings,
+  value,
+  recordLink,
+}: {
+  records: Row[];
+  fields: Field[];
+  view: View;
+  settings?: DatabaseSettings;
+  value: (field: Field, row: Row) => ReactNode;
+  recordLink: (row: Row) => string;
+}) {
+  const t = await serverT();
+  const rule = checklistRule(fields, settings);
+  if (!rule) return null;
+  const publicIds = publicFieldIds(fields);
+  const grouping = checklistGroupField(fields, view);
+  const shownView = grouping && !publicIds.has(grouping.id) ? { ...view, groupBy: undefined } : view;
+  const { sections, done, grouped } = checklistSections(records, fields, shownView, rule, { t });
+  const meta = checklistConfig(view)
+    .meta.map((id) => fields.find((f) => f.id === id))
+    .filter((f): f is Field => !!f && f.id !== fields[0]?.id && publicIds.has(f.id));
+  const untitled = t("Ohne Titel", "Untitled");
+  const item = (row: Row, ticked: boolean) => (
+    <li key={row.id} className={`checklist-item${ticked ? " checklist-item-done" : ""}`}>
+      <span className="checklist-check">
+        <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open")} />
+      </span>
+      <a className="checklist-title" href={recordLink(row)}>
+        <span className="checklist-title-text">{title(row, fields, untitled)}</span>
+        {meta.some((f) => cellText(row.cells[f.id])) && (
+          <span className="checklist-meta">
+            {meta
+              .filter((f) => cellText(row.cells[f.id]))
+              .map((f) => (
+                <span key={f.id} className="checklist-meta-value" title={f.name}>
+                  {value(f, row)}
+                </span>
+              ))}
+          </span>
+        )}
+      </a>
+    </li>
+  );
+  const doneList = (list: Row[]) =>
+    list.length > 0 && (
+      <details className="checklist-done">
+        <summary className="checklist-done-toggle">
+          {t("Erledigt", "Completed")} ({list.length})
+        </summary>
+        <ul className="checklist-items">{list.map((r) => item(r, true))}</ul>
+      </details>
+    );
+  return (
+    <section className="database-checklist public-checklist" aria-label={t("Checkliste", "Checklist")}>
+      {sections
+        .filter((section) => section.open.length + section.done.length > 0)
+        .map((section) => (
+          <div key={section.key} className="checklist-group">
+            {grouped && <h2 className="checklist-group-header public-checklist-group">{section.label}</h2>}
+            {section.open.length > 0 && <ul className="checklist-items">{section.open.map((r) => item(r, false))}</ul>}
+            {doneList(section.done)}
+          </div>
+        ))}
+      {doneList(done)}
+      {!records.length && <p className="muted">{t("Nichts auf der Liste.", "Nothing on the list.")}</p>}
+    </section>
+  );
+}
+
 export async function PublicTimeline({
   pageId,
   records,

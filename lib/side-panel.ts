@@ -65,9 +65,9 @@ export const RECORD_DOCK_MEDIA = `(min-width: ${RECORD_DOCK_MIN}px)`;
 
 // Whether "Seitenleiste" docks beside the view: timelines do unless the
 // view says "darüber", tables, boards and lists when the view says
-// "daneben"; other views keep the panel over them.
+// "daneben" (checklists too, #1050); other views keep the panel over them.
 export type SidePanelPlace = "beside" | "over";
-export const DOCKABLE_VIEWS = ["timeline", "table", "board", "list"] as const;
+export const DOCKABLE_VIEWS = ["timeline", "table", "board", "list", "checklist"] as const;
 export function recordDocks(viewType: string, place: SidePanelPlace | undefined) {
   if (!(DOCKABLE_VIEWS as readonly string[]).includes(viewType)) return false;
   return (place ?? (viewType === "timeline" ? "beside" : "over")) === "beside";

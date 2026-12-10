@@ -87,7 +87,7 @@ test("the new tools are for write tokens; set_view is destructive, update_record
   assert.equal(tool("update_record").annotations.destructiveHint, true);
   assert.equal(tool("create_space").annotations.destructiveHint, false);
   assert.equal(tool("update_space").annotations.readOnlyHint, false);
-  assert.deepEqual(tool("set_view").inputSchema.properties.type.enum, ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed"]);
+  assert.deepEqual(tool("set_view").inputSchema.properties.type.enum, ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "checklist"]);
   assert.ok(tool("update_record").inputSchema.properties.section);
   assert.ok(tool("update_record").inputSchema.properties.revision);
 });
@@ -187,6 +187,33 @@ test("#921: set_view explains what is wrong", async () => {
   // A calendar needs a date property.
   const plain = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Ohne Datum", kind: "database", properties: [{ name: "Ort", type: "text" }] });
   await refused(benWrite, "set_view", { databaseId: plain.id, type: "calendar" }, /(Datumseigenschaft|date property)/);
+});
+
+test("#1050: set_view makes a checklist of a task database, grouped by a select, with small properties", async () => {
+  const shop = await ok(benWrite, "create_page", {
+    workspaceId: wid,
+    spaceId: teamSpace,
+    title: "Einkauf",
+    kind: "database",
+    properties: [
+      { name: "Erledigt", type: "checkbox" },
+      { name: "Gang", type: "select", options: ["Obst", "Milch"] },
+      { name: "Menge", type: "text" },
+      { name: "Tags", type: "multiselect", options: ["a"] },
+    ],
+  });
+  const list = await ok(benWrite, "set_view", { databaseId: shop.id, name: "Liste", type: "checklist", groupBy: "Gang", settings: { checklist: { meta: ["Menge"], completed: "end" } } });
+  assert.equal(list.view.type, "checklist");
+  assert.deepEqual(list.view.settings.checklist, { meta: ["Menge"], completed: "end" });
+  const props = await fields(shop.id);
+  const stored = (await views(shop.id)).find((v) => v.id === list.view.id)!;
+  assert.equal(stored.groupBy, props.find((f) => f.name === "Gang")!.id);
+  assert.deepEqual(stored.checklist?.meta, [props.find((f) => f.name === "Menge")!.id]);
+  // Only a select groups it; only task databases get one.
+  await refused(benWrite, "set_view", { databaseId: shop.id, view: "Liste", groupBy: "Tags" }, /(Auswahl-Eigenschaft|select property)/);
+  await refused(benWrite, "set_view", { databaseId: shop.id, type: "board", settings: { checklist: { completed: "end" } } }, /checklist/);
+  const notes = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Notizen", kind: "database", properties: [{ name: "Ort", type: "text" }] });
+  await refused(benWrite, "set_view", { databaseId: notes.id, type: "checklist" }, /(Erledigt-Eigenschaft|done property)/);
 });
 
 test("#921: rights – viewers, read tokens, locked and encrypted databases; hidden properties stay hidden", async () => {

@@ -472,13 +472,13 @@
         "ru": "Другие представления"
       },
       "description": {
-        "de": "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints für Datenbanken.",
-        "en": "Board, calendar, timeline, gallery, chart, feed and sprints for databases.",
-        "fr": "Tableau, calendrier, chronologie, galerie, graphique, fil et sprints pour les bases de données.",
-        "pl": "Tablica, kalendarz, oś czasu, galeria, wykres, kanał i sprinty dla baz danych.",
-        "pt": "Quadro, calendário, cronologia, galeria, gráfico, feed e sprints para bases de dados.",
-        "zh": "数据库的看板、日历、时间线、画廊、图表、动态和冲刺视图。",
-        "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента и спринты для баз данных."
+        "de": "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed, Checkliste und Sprints für Datenbanken.",
+        "en": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "fr": "Tableau, calendrier, chronologie, galerie, graphique, fil, liste de contrôle et sprints pour les bases de données.",
+        "pl": "Tablica, kalendarz, oś czasu, galeria, wykres, kanał, lista kontrolna i sprinty dla baz danych.",
+        "pt": "Quadro, calendário, cronologia, galeria, gráfico, feed, lista de verificação e sprints para bases de dados.",
+        "zh": "数据库的看板、日历、时间线、画廊、图表、动态、清单和冲刺视图。",
+        "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента, контрольный список и спринты для баз данных."
       },
       "content": {
         "one": {

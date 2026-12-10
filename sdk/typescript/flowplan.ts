@@ -611,7 +611,7 @@ export type Field = {
 export type View = {
   id: string;
   name: string;
-  type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study";
+  type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist";
   chart?: {
     kind: "bar" | "horizontal" | "line" | "donut" | "flow";
     xField?: string;
@@ -636,6 +636,10 @@ export type View = {
     valueMax?: number;
     targetField?: string;
     unit?: string;
+  };
+  checklist?: {
+    meta?: string[];
+    completed?: "group" | "end";
   };
   study?: {
     order?: "due" | "random";
@@ -4146,7 +4150,7 @@ export type CommandDatabaseUpdate = {
   views?: ({
     id: string;
     name: string;
-    type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study";
+    type: "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "form" | "chart" | "feed" | "sprint" | "study" | "checklist";
     chart?: {
       kind: "bar" | "horizontal" | "line" | "donut" | "flow";
       xField?: string;
@@ -4171,6 +4175,10 @@ export type CommandDatabaseUpdate = {
       valueMax?: number;
       targetField?: string;
       unit?: string;
+    };
+    checklist?: {
+      meta?: string[];
+      completed?: "group" | "end";
     };
     study?: {
       order?: "due" | "random";
