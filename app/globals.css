@@ -21616,7 +21616,8 @@ button.task-assignee {
   font-size: var(--text-sm);
 }
 /* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973), the repeat
-   "jeden Montag" names (#978). */
+   "jeden Montag" names (#978), the due date the text names (#1024). */
+.my-tasks-date-chip,
 .my-tasks-reminder-chip,
 .my-tasks-repeat-chip {
   display: inline-flex;

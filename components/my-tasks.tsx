@@ -129,6 +129,14 @@
 // repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
 // ("jeden Montag", "every 2 weeks", lib/task-repeat-parse.ts) shows as a
 // 🔁 chip below the field before saving.
+//
+// #1023: Tab in "Aufgabe hinzufügen …" searches the destination as quick
+// capture does (lib/capture-target-keys.ts): the target chip's panel opens
+// with a search field; Alt+↓/↑ switch the destination directly.
+//
+// #1024: the due date the text names ("morgen", "Freitag 15:00", or the
+// first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
+// (lib/task-draft-due.ts).
 import { clockOptions } from "@/lib/clock";
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -169,6 +177,7 @@ import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
 import { formatTaskRepeat, parseTaskRepeat, taskRepeatText, type TaskRepeat } from "@/lib/task-repeat";
 import { repeatInText } from "@/lib/task-repeat-parse";
+import { draftDue } from "@/lib/task-draft-due";
 import { recordRuleOf, repeatEditable } from "@/lib/my-task-repeat";
 import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
 import { MyReminders } from "./my-reminders";
@@ -786,6 +795,29 @@ export function MyTasks({
     const time = at.toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }));
     return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
   }, [draft, locale]);
+  // #1024: the due date the text names ("morgen", "Freitag 15:00"), or
+  // the first day of a repeat, shown as a chip before saving:
+  // "Morgen, Fr. 11. Dez.".
+  const draftDate = useMemo(() => {
+    const now = today();
+    const found = draftDue(draft, { today: now, locale });
+    if (!found) return "";
+    const days = Math.round((Date.parse(`${found.date}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 864e5);
+    const date = new Date(`${found.date}T00:00:00Z`).toLocaleDateString(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(found.date.slice(0, 4) === now.slice(0, 4) ? {} : { year: "numeric" }),
+      timeZone: "UTC",
+    });
+    const relative = days === 0 ? t("Heute", "Today") : days === 1 ? t("Morgen", "Tomorrow") : "";
+    let time = "";
+    if (found.time) {
+      const [h, m] = found.time.split(":").map(Number);
+      time = ` ${new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit", timeZone: "UTC" }))}`;
+    }
+    return `${relative ? `${relative}, ` : ""}${date}${time}`;
+  }, [draft, locale, t]);
   // #978: the repeat the text names ("jeden Montag"), shown as a chip
   // before saving – a database's record counts from its date, without
   // "nach Erledigung".
@@ -2318,10 +2350,16 @@ export function MyTasks({
             }}
           />
           {targetChip()}
-          {/* What the text sets besides the task: its repeat (#978) and its
-              reminder (#973), on a line of their own below the field. */}
-          {(draftRepeat || draftReminder) && (
+          {/* What the text sets besides the task: its due date (#1024), its
+              repeat (#978) and its reminder (#973), on a line of their own
+              below the field. */}
+          {(draftDate || draftRepeat || draftReminder) && (
             <span className="my-tasks-add-chips">
+              {draftDate && (
+                <span className="my-tasks-date-chip" title={t("Fälligkeit", "Due date")}>
+                  <span aria-hidden="true">📅</span> {draftDate}
+                </span>
+              )}
               {draftRepeat && (
                 <span className="my-tasks-repeat-chip" title={t("Wiederholung", "Repeat")}>
                   <span aria-hidden="true">🔁</span> {draftRepeat}

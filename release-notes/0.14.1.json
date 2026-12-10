@@ -146,6 +146,15 @@
       "issues": [
         1025
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Unter „Aufgabe hinzufügen …“ zeigt ein Chip jetzt auch das erkannte Datum, etwa „📅 Morgen, Fr. 11. Dez.“ – vor Wiederholung und Erinnerung. Bei „jeden Montag“ ohne Datum zeigt er den ersten Tag.",
+      "en": "My tasks: below “Add a task …”, a chip now also shows the date it recognised, e.g. “📅 Tomorrow, Fri, Dec 11” – before the repeat and reminder chips. For “every Monday” without a date it shows the first day.",
+      "fr": "Mes tâches : sous « Ajouter une tâche … », une puce affiche désormais aussi la date reconnue, p. ex. « 📅 Demain, ven. 11 déc. » – avant la répétition et le rappel. Pour « chaque lundi » sans date, elle montre le premier jour.",
+      "zh": "我的任务：在“添加任务 …”下方，现在也会用标签显示识别到的日期，例如“📅 明天，12月11日周五”——排在重复和提醒之前。对于没有日期的“每周一”，显示第一天。",
+      "issues": [
+        1024
+      ]
     }
   ],
   "fixes": [
