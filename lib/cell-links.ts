@@ -45,6 +45,18 @@ export function cellHref(type: string, value: unknown): string | null {
   if (type === "phone") return telHref(value);
   return null;
 }
+// The "Link" format of formula properties (#1047): a text result that is an
+// http(s) address shows as a link, like a URL property. Only http(s) – no
+// mailto:, no relative paths; anything else stays plain text.
+export const LINK_FORMAT = "link";
+export function formulaLinkHref(value: unknown): string | null {
+  if (typeof value !== "string" || !/^\s*https?:\/\//i.test(value)) return null;
+  return webHref(value);
+}
+// Where a formula cell links to: only with the format "Link", else null.
+export function formulaHref(field: { type: string; format?: string }, value: unknown): string | null {
+  return field.type === "formula" && field.format === LINK_FORMAT ? formulaLinkHref(value) : null;
+}
 // The shortened text of a link: host (without "www.") and path, without a
 // trailing slash, cut with "…" after `max` characters; addresses and numbers
 // as they are.

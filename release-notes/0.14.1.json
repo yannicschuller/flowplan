@@ -197,6 +197,15 @@
       "issues": [
         1029
       ]
+    },
+    {
+      "de": "Formeln: das neue Format „Link“ macht ein Ergebnis wie concat(\"https://…/\", prop(\"Name\"), \".pdf\") anklickbar – in Tabelle, Eintrag, Karten und Markdown-Export, wie eine URL-Eigenschaft. Was keine http(s)-Adresse ist, bleibt Text.",
+      "en": "Formulas: the new format “Link” makes a result such as concat(\"https://…/\", prop(\"Name\"), \".pdf\") clickable – in the table, the record, cards and the Markdown export, like a URL property. Anything that isn't an http(s) address stays text.",
+      "fr": "Formules : le nouveau format « Lien » rend cliquable un résultat comme concat(\"https://…/\", prop(\"Name\"), \".pdf\") – dans le tableau, la fiche, les cartes et l’export Markdown, comme une propriété URL. Ce qui n’est pas une adresse http(s) reste du texte.",
+      "zh": "公式：新的“链接”格式可让 concat(\"https://…/\", prop(\"Name\"), \".pdf\") 这类结果可点击——在表格、记录、卡片和 Markdown 导出中，与 URL 属性一样。不是 http(s) 地址的结果仍为文本。",
+      "issues": [
+        1047
+      ]
     }
   ],
   "fixes": [

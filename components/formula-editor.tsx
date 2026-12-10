@@ -5,6 +5,7 @@ import { Select } from "./select";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { computedCellsDetailed, cellText } from "@/lib/database";
 import { formulaFunctions } from "@/lib/formula-catalog";
+import { formulaLinkHref } from "@/lib/cell-links";
 import {
   validateFormula,
   rewriteFormulaReferences,
@@ -307,6 +308,10 @@ export default function FormulaEditor({
           <output aria-label={t("Formelergebnis", "Formula result")}>
             {cellText(preview?.cells[field.id]) || t("Leer", "Empty")}
           </output>
+        )}
+        {/* An address as the result and no format yet (#1047). */}
+        {!syntax && !tooLong && !error && !field.format && formulaLinkHref(preview?.cells[field.id]) && (
+          <small>{t("Das Format „Link“ macht das Ergebnis anklickbar.", "The format “Link” makes the result clickable.")}</small>
         )}
         {!syntax && !tooLong && error && (
           <small>

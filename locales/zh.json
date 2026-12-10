@@ -15651,6 +15651,7 @@
   "The form could not be loaded.": "无法加载表单。",
   "The form is not enabled – enable it under “Share form”.": "表单未启用——请在“分享表单”中启用它。",
   "The form's security check failed. Please reload the page and send again.": "表单的安全检查未通过。请重新加载页面后再次发送。",
+  "The format “Link” makes the result clickable.": "“链接”格式可让结果可点击。",
   "The format of the file was not recognised.": "文件的格式无法识别。",
   "The format was not recognised. Choose below where the file comes from.": "无法识别格式。请在下方选择文件来源。",
   "The formatted comment is too large.": "格式化的评论太大。",
