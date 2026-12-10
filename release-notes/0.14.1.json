@@ -344,6 +344,15 @@
       "issues": [
         1040
       ]
+    },
+    {
+      "de": "iPhone- und Android-App: Schnell erfassen ist im Widget und in der App derselbe Dialog. Er versteht „morgen 15 Uhr“, „jeden Montag“ und „!1h“ wie „Aufgabe hinzufügen …“ und zeigt sie als Chips; „Speichern in“ hat eine Suche und merkt sich das letzte Ziel.",
+      "en": "iPhone and Android app: quick capture is the same dialog in the widget and in the app. It understands “tomorrow 3pm”, “every Monday” and “!1h” like “Add task …” and shows them as chips; “Save to” has a search and remembers the last target.",
+      "fr": "App iPhone et Android : la saisie rapide est la même fenêtre dans le widget et dans l’app. Elle comprend « demain 15h », « chaque lundi » et « !1h » comme « Ajouter une tâche … » et les affiche en puces ; « Enregistrer dans » a une recherche et retient la dernière cible.",
+      "zh": "iPhone 和 Android 应用：小组件和应用内的快速记录现在是同一个对话框。它像“添加任务 …”一样理解“明天下午3点”“每周一”和“!1h”，并以标签显示；“保存到”支持搜索，并会记住上次的目标。",
+      "issues": [
+        1042
+      ]
     }
   ]
 }

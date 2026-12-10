@@ -148,6 +148,10 @@ WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "title": Required[str],
     "text": str,
     "due": str,
+    "parse": bool,
+    "today": str,
+    "locale": Literal["de", "en", "fr"],
+    "zone": str,
 }, total=False)
 
 WidgetActionCaptureTask = TypedDict("WidgetActionCaptureTask", {
@@ -156,6 +160,10 @@ WidgetActionCaptureTask = TypedDict("WidgetActionCaptureTask", {
     "title": Required[str],
     "text": str,
     "due": str,
+    "parse": bool,
+    "today": str,
+    "locale": Literal["de", "en", "fr"],
+    "zone": str,
 }, total=False)
 
 WidgetActionCaptureUpload = TypedDict("WidgetActionCaptureUpload", {
@@ -5238,6 +5246,10 @@ class FlowplanClient:
     def mobile_capture_save(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Save shared text, a link, images or PDFs — From the share extension and the document scanner: JSON, or multipart/form-data with the fields and up to 10 `file` parts (images and PDFs). Into a database as a record (files in its first files property), into a document as a sub page (`place: subpage`) or at its end (`place: append`; also a record's document with `rowId`). `targetId: inbox` uses the capture database. `recognized` is the text the phone read in a scanned PDF, stored as its search text. 30 saves per person and minute, 20 with files per hour. (POST /api/mobile/capture/save)"""
         return self._json("POST", "/api/mobile/capture/save", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def mobile_capture_parse(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse)"""
+        return self._json("POST", "/api/mobile/capture/parse", json_body=body, headers=headers)
 
     def mobile_spotlight(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Pages and open tasks for the phone's search — The 500 most recently changed pages the person may read (title, place, a short excerpt) and up to 200 open tasks, for the on-device search index (iOS Spotlight). Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/spotlight)"""

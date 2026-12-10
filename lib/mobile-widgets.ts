@@ -86,8 +86,9 @@ export async function widgetLocale(user: Pick<Identity, "id">, lang: string | nu
 }
 
 // Per person and minute: data refreshes of all widgets, option lists,
-// actions; uploads per hour (they may reach the transcription service).
-const LIMITS = { data: [60, 60_000], options: [60, 60_000], action: [30, 60_000], upload: [20, 3_600_000] } as const;
+// actions; uploads per hour (they may reach the transcription service);
+// the capture sheet's shorthand while typing (flowplan#1042).
+const LIMITS = { data: [60, 60_000], options: [60, 60_000], action: [30, 60_000], upload: [20, 3_600_000], parse: [120, 60_000] } as const;
 export function limitWidgets(user: Pick<Identity, "id">, what: keyof typeof LIMITS) {
   const [max, windowMs] = LIMITS[what];
   if (!allow(`widgets-${what}:${user.id}`, max, windowMs))

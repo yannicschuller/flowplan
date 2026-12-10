@@ -150,9 +150,20 @@ export const widgetActions = [
 ] as const;
 export type WidgetAction = (typeof widgetActions)[number];
 
+const shorthand = {
+  parse: z.boolean().optional(),
+  today: day.optional(),
+  locale: z.enum(["de", "en", "fr"]).optional(),
+  zone: z.string().max(100).optional(),
+};
+
 export const actionSchemas = {
-  "capture.note": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional() }),
-  "capture.task": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional() }),
+  // `parse` (flowplan#1042): the title's shorthand ("morgen 15 Uhr", "jeden
+  // Montag", "!1h", #tag, @name) is read as "Aufgabe hinzufügen …" reads
+  // it (lib/personal-tasks.ts captureWithShorthand), with the device's
+  // `today`, `locale` and `zone` – also when the capture arrives later.
+  "capture.note": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
+  "capture.task": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
   "capture.upload": z.object({
     targetId: uuid,
     type: z.enum(["photo", "voice"]),

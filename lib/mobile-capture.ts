@@ -13,6 +13,10 @@
 //                                       own in a space (lib/file-pages.ts)
 //   GET  /api/mobile/capture/spotlight  pages and open tasks for the phone's own
 //                                       search (iOS Spotlight)
+//   POST /api/mobile/capture/parse      the shorthand of a title as the capture
+//                                       sheet's 📅/🔁/🔔 chips (flowplan#1042,
+//                                       lib/task-draft-due.ts captureDraft);
+//                                       nothing is saved
 //
 // Saving goes through the web app's commands (capture.record, page.create)
 // and the same target checks as the capture widget (captureTarget). Text
@@ -44,6 +48,7 @@ import { createFilePage, filePagePlace, filePageSpaces, type FilePage } from "./
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
+import { captureDraft } from "./task-draft-due";
 import { publishUpload } from "./storage";
 
 export const MAX_CAPTURE_FILES = 10;
@@ -391,4 +396,21 @@ export async function spotlightItems(user: Identity) {
     tasks: tasks.map((t) => ({ ...t, text: t.text.slice(0, 200), page: t.page.slice(0, 120) })),
     at: Date.now(),
   };
+}
+
+// ---- The shorthand (flowplan#1042) ----
+
+// What the capture sheet's title says, read as the save with `parse` reads
+// it (capture.note / capture.task, lib/personal-tasks.ts
+// captureWithShorthand) – one parser for the web and the apps. `today` is
+// the device's day; the parser reads German, English and French.
+export const captureParseSchema = z.object({
+  text: z.string().max(300),
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  locale: z.string().max(20).optional(),
+});
+export function captureParse(raw: unknown) {
+  const input = captureParseSchema.parse(raw);
+  const lang = (input.locale || "").slice(0, 2).toLowerCase();
+  return captureDraft(input.text, { today: input.today, ...(lang === "de" || lang === "en" || lang === "fr" ? { locale: lang } : {}) });
 }
