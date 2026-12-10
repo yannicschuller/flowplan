@@ -63,6 +63,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/sticky-table-head.ts", ["--sticky-head-y"], "a table head kept in view"],
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
   ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
+  ["components/row-timer.tsx", ["--timer-right", "--timer-bottom"], "the running timer's place on a dragged card's preview (#1039)"],
   ["components/select.tsx", ["--select-room"], "the room a select's list has to the edge of the visible area"],
   ["components/image-annotator.tsx", ["--swatch"], "a colour swatch (also the ink colour pickers)"],
   ["components/ink/color-picker.tsx", ["--hue"], "the picked hue"],
