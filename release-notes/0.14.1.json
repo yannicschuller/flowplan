@@ -344,6 +344,15 @@
       "issues": [
         1040
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Beim Bearbeiten eines Titels erscheint markierter Text nicht mehr durchgestrichen, und das Feld ist nur so hoch wie der Titel.",
+      "en": "My tasks: when editing a title, selected text no longer appears struck through, and the field is only as tall as the title.",
+      "fr": "Mes tâches : en modifiant un titre, le texte sélectionné n’apparaît plus barré, et le champ n’est pas plus haut que le titre.",
+      "zh": "我的任务：编辑标题时，选中的文字不再显示删除线，输入框高度也与标题相符。",
+      "issues": [
+        1043
+      ]
     }
   ]
 }

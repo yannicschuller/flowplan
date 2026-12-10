@@ -21288,12 +21288,14 @@ button.task-assignee {
   }
 }
 /* A title edited in place (#962, components/task-title-edit.tsx): as wide
-   as the text's column, growing with the text. */
+   as the text's column, growing with the text – one line high for a short
+   title, not the 100 px every other textarea starts at (#1043). */
 .my-task-title-edit {
   display: block;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  min-height: 0;
   margin: -3px 0;
   padding: 2px 6px;
   border: 1px solid var(--blue);
@@ -21403,15 +21405,31 @@ button.task-assignee {
   padding: 9px 4px;
   border-bottom: 1px solid var(--border);
 }
+/* An open task has no strike-through at all – not even a transparent one
+   (#1043): Chrome and Edge paint the decorations of selected text in the
+   selection's colour, and a decoration reaches every box inside the text,
+   the title edited in place (#962) included, where no `text-decoration:
+   none` takes it away. So a transparent line showed through every selection
+   and struck the whole field through once its text was selected. As in the
+   documents, ticking off fades the line in (@keyframes strike-in). */
 .my-tasks-group li .my-task-text {
-  text-decoration: line-through transparent;
-  transition:
-    color 0.2s ease,
-    text-decoration-color 0.15s ease 0.2s;
+  transition: color 0.2s ease;
 }
 .my-tasks-group li.checked .my-task-text {
   color: var(--muted);
   text-decoration: line-through;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .my-tasks-group li.checked .my-task-text {
+    animation: strike-in 0.15s ease 0.2s backwards;
+  }
+}
+/* While the title is edited in place, nothing of a done task's line reaches
+   the field (#1043). */
+.my-tasks-group li .my-task-text:has(.my-task-title-edit),
+.my-tasks-group li.checked .my-task-text:has(.my-task-title-edit) {
+  text-decoration: none;
+  animation: none;
 }
 .my-tasks-group li input[type="checkbox"] {
   width: 16px;
