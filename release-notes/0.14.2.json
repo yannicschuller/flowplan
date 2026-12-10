@@ -1,0 +1,15 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "Zeiterfassung: Nach dem Start eines Timers erscheint kurz „Timer gestartet: …“ mit „Rückgängig“ (oder ⌘Z / Strg+Z). Das stoppt ihn, löscht seinen Eintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte.",
+      "en": "Time tracking: after starting a timer, “Timer started: …” briefly shows with “Undo” (or ⌘Z / Ctrl+Z). It stops the timer, deletes its entry and lets the timer that starting it had stopped run on.",
+      "fr": "Suivi du temps : après le démarrage d’un minuteur, « Minuteur démarré : … » s’affiche brièvement avec « Annuler » (ou ⌘Z / Ctrl+Z). Il l’arrête, supprime sa saisie et relance le minuteur que ce démarrage avait arrêté.",
+      "zh": "时间追踪：启动计时器后会短暂显示“计时器已启动：…”及“撤销”（或 ⌘Z / Ctrl+Z）。撤销会停止该计时器、删除其条目，并让因此被停止的计时器继续运行。",
+      "issues": [
+        1030
+      ]
+    }
+  ],
+  "fixes": []
+}

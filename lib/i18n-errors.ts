@@ -939,6 +939,10 @@ const exact: Record<string, string> = {
   "Keine Eigenschaft für Zeiterfassung.": "No time tracking property.",
   "Zeiteintrag nicht gefunden.": "Time entry not found.",
   "Nur eigene Zeiteinträge löschen.": "Only delete your own time entries.",
+  // #1030: time.undoStart.
+  "Der Timer läuft nicht mehr – lösch den Zeiteintrag bei Bedarf im Eintrag.": "The timer is no longer running – delete the time entry in the record if needed.",
+  "Der Timer läuft schon zu lange, um ihn zurückzunehmen – stopp ihn und lösch den Zeiteintrag im Eintrag.":
+    "The timer has been running too long to take it back – stop it and delete the time entry in the record.",
   "Ein Eintrag hat höchstens einen übergeordneten Eintrag.": "A record has at most one parent record.",
   "Ein Eintrag kann nicht unter sich selbst oder seinen Unteraufgaben stehen.": "A record cannot sit below itself or its subtasks.",
   "Eine Datenbank hat höchstens eine Eigenschaft für übergeordnete Einträge.": "A database has at most one parent record property.",

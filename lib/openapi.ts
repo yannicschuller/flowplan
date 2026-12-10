@@ -151,7 +151,7 @@ export const commandActionNames = [
   // Flashcards (docs/specs/flashcards.md, lib/study.ts).
   "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
-  "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
+  "time.start", "time.stop", "time.add", "time.delete", "time.undoStart", "ticket.reply",
   "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.channel.join", "chat.channel.admins", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet", "chat.typing", "chat.showTyping",
   "scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.respond", "scheduling.vote", "scheduling.decide", "scheduling.minutes", "scheduling.actions", "scheduling.guestLink", "scheduling.guest", "scheduling.freebusy",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest", "member.changeName",
@@ -333,6 +333,14 @@ export const commandActions: ActionDoc[] = [
     summary: "Undo your last rating of a card",
     description: "Only the last rating of that card, within 24 hours. The card's state is computed again from the rest of its log; answers the counts and the card to show again (`card`).",
     input: z.object({ action: z.literal("study.undo"), pageId: uuid, reviewId: uuid, zone: z.string().max(100).optional(), viewId: z.string().max(100).optional() }),
+    result: z.object({}).passthrough(),
+  },
+  {
+    action: "time.undoStart",
+    summary: "Take back a timer you just started",
+    description:
+      "#1030: `entryId` is the `entryId` that `time.start` answers. Only your own entry on this database, only while it still runs and within 2 minutes of starting, and only while you may still change the record and its time property – otherwise 404 or 409 and nothing changes. The entry is deleted; the timer that starting it stopped (yours, ended at that moment) runs on from its original start, unless another timer of yours runs, it was marked billed meanwhile or you may no longer change its record (then it stays stopped, its time counted). Answers the record's time (as `time.start`) and `resumed` – the timer that runs again (`pageId`, `rowId`, `fieldId`, `start`) or null.",
+    input: z.object({ action: z.literal("time.undoStart"), pageId: uuid, entryId: uuid }),
     result: z.object({}).passthrough(),
   },
   {

@@ -5,7 +5,7 @@ import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
 import { formatDuration, parseMinutes, timeEntryDay } from "@/lib/durations";
-import { TIMER_CHANGED, timerChanged } from "./row-timer";
+import { TIMER_CHANGED, offerUndoStart, timerChanged } from "./row-timer";
 import { localZone } from "./home/format";
 import type { Field, Row } from "@/lib/types";
 
@@ -23,6 +23,7 @@ export function RecordTime({
   field,
   estimate,
   editable,
+  title,
   onChanged,
   onError,
 }: {
@@ -31,6 +32,8 @@ export function RecordTime({
   field: Field;
   estimate: number | null;
   editable: boolean;
+  // The record's title, for "Timer gestartet: …" (#1030).
+  title?: string;
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
@@ -63,9 +66,12 @@ export function RecordTime({
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
-      setData(await api<Data>("/api/command", { pageId, rowId: row.id, fieldId: field.id, ...body }));
+      const result = await api<Data & { entryId?: string }>("/api/command", { pageId, rowId: row.id, fieldId: field.id, ...body });
+      setData(result);
       if (body.action === "time.start" || body.action === "time.stop") timerChanged();
       onChanged();
+      // #1030: "Timer gestartet: … · Rückgängig".
+      if (body.action === "time.start") offerUndoStart(t, { pageId, entryId: result.entryId, title: title || t("Ohne Titel", "Untitled") }, onChanged);
     } catch (e) {
       onError((e as Error).message);
     } finally {

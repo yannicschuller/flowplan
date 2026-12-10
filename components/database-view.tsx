@@ -8534,6 +8534,7 @@ function DatabaseViewBody({
                           field={f}
                           estimate={f.estimateField && Number.isFinite(Number(selected.cells[f.estimateField])) && selected.cells[f.estimateField] !== null && selected.cells[f.estimateField] !== "" ? Number(selected.cells[f.estimateField]) : null}
                           editable={selectedEditable}
+                          title={recordTitle}
                           onChanged={onRefresh}
                           onError={onError}
                         />

@@ -16,7 +16,7 @@ import { cellText } from "./cell-text";
 import type { Field, Identity, Page } from "./types";
 import { markLiveActivity } from "./live-activity-queue";
 
-type Entry = { id: string; page_id: string; row_id: string; field_id: string; user_id: string; start: number; end: number | null; note: string };
+type Entry = { id: string; page_id: string; row_id: string; field_id: string; user_id: string; start: number; end: number | null; note: string; billing?: string };
 
 const fieldsOf = async (pageId: string) =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
@@ -71,6 +71,10 @@ export async function stopRunning(userId: string, now = Date.now()) {
   if (running.length) await markLiveActivity(userId, "timer");
 }
 
+// #1030: "Timer gestartet · Rückgängig" – how long after starting a timer
+// time.undoStart still takes it back.
+export const UNDO_START_MS = 2 * 60_000;
+
 const target = z.object({ rowId: z.uuid(), fieldId: z.string().min(1).max(500) });
 // A time property can carry its own read and write rule (and is hidden
 // with the estimate it reads, lib/field-access.ts): its entries and total
@@ -85,11 +89,16 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
     await requireRow(user, page.id, rowId, true);
     await timeField(page.id, fieldId);
     await assertTimeWritable(user, page, fieldId);
-    await stopRunning(user.id);
-    await run("INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start) VALUES(?,?,?,?,?,?)", id(), page.id, rowId, fieldId, user.id, Date.now());
+    // The timer it stops ends exactly when the new one starts: that is how
+    // time.undoStart finds it again (#1030).
+    const now = Date.now();
+    await stopRunning(user.id, now);
+    const entryId = id();
+    await run("INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start) VALUES(?,?,?,?,?,?)", entryId, page.id, rowId, fieldId, user.id, now);
     await markLiveActivity(user.id, "timer");
-    return await recordTime(user, page, rowId, fieldId);
+    return { ...(await recordTime(user, page, rowId, fieldId)), entryId };
   }
+  if (action === "time.undoStart") return await undoStart(user, page, z.uuid().parse(input.entryId));
   if (action === "time.stop") {
     const { rowId, fieldId } = target.parse(input);
     await requireRow(user, page.id, rowId, true);
@@ -139,6 +148,57 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
     return await recordTime(user, page, entry.row_id, entry.field_id);
   }
   throw new HttpError(400, "Unbekannte Aktion.");
+}
+
+// #1030: takes back a timer started by mistake – the entry it created goes
+// (it never counted: the total holds finished entries only), and the timer
+// that starting it stopped runs on as if it had never been stopped (its
+// entry is open again, so no time is lost). Only the person who started it,
+// only that entry, only while it still runs and within UNDO_START_MS;
+// anything else is refused and nothing changes.
+async function undoStart(user: Identity, page: Page, entryId: string, now = Date.now()) {
+  const entry = await one<Entry>("SELECT * FROM time_entries WHERE id=? AND page_id=? AND user_id=?", entryId, page.id, user.id);
+  if (!entry) throw new HttpError(404, "Zeiteintrag nicht gefunden.");
+  await requireRow(user, page.id, entry.row_id, true);
+  await assertTimeWritable(user, page, entry.field_id);
+  if (entry.end !== null) throw new HttpError(409, "Der Timer läuft nicht mehr – lösch den Zeiteintrag bei Bedarf im Eintrag.");
+  if (now - entry.start > UNDO_START_MS)
+    throw new HttpError(409, "Der Timer läuft schon zu lange, um ihn zurückzunehmen – stopp ihn und lösch den Zeiteintrag im Eintrag.");
+  // The timer it stopped: mine, ended at the moment this one started.
+  const previous = await one<Entry>(
+    `SELECT * FROM time_entries WHERE user_id=? AND "end"=? AND id<>? AND start<=? ORDER BY start DESC LIMIT 1`,
+    user.id,
+    entry.start,
+    entry.id,
+    entry.start,
+  );
+  await run("DELETE FROM time_entries WHERE id=?", entry.id);
+  let resumed: { pageId: string; rowId: string; fieldId: string; start: number } | null = null;
+  // Only while no other timer of mine runs (one per person), it was not
+  // marked billed meanwhile and I may still work on its record; otherwise it
+  // stays stopped at that moment (its time counted).
+  const stillRunning = await one<{ id: string }>(`SELECT id FROM time_entries WHERE user_id=? AND "end" IS NULL`, user.id);
+  if (previous && !stillRunning && (previous.billing ?? "open") === "open") {
+    const prevPage = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", previous.page_id);
+    const allowed = prevPage && (await canTrack(user, prevPage, previous));
+    if (allowed) {
+      await run(`UPDATE time_entries SET "end"=NULL WHERE id=?`, previous.id);
+      await refreshTotal(previous.page_id, previous.row_id, previous.field_id);
+      resumed = { pageId: previous.page_id, rowId: previous.row_id, fieldId: previous.field_id, start: previous.start };
+    }
+  }
+  await markLiveActivity(user.id, "timer");
+  return { ...(await recordTime(user, page, entry.row_id, entry.field_id)), resumed };
+}
+async function canTrack(user: Identity, page: Page, entry: Entry) {
+  try {
+    await requireRow(user, page.id, entry.row_id, true);
+    await timeField(page.id, entry.field_id);
+    await assertTimeWritable(user, page, entry.field_id);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // My running timer, for the time tracking button of database views (#963):

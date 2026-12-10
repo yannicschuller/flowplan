@@ -4516,6 +4516,7 @@ async function runCommand(
       case "time.stop":
       case "time.add":
       case "time.delete":
+      case "time.undoStart":
         result = await timeCommand(user, await requirePage(user, pid()), action, b);
         break;
       case "ticket.reply":
