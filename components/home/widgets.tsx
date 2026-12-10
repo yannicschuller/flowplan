@@ -5,7 +5,9 @@
 // already limited to what the person may see. The editing tools live in
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { loadView } from "../view-fallback";
+import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
   ArrowUpRight,
   CheckSquare,
@@ -706,13 +708,15 @@ function LinksWidget({ widget, config }: Props<"links">) {
 
 // ---- Server widgets ----
 
-type Task = { source: "doc" | "row"; pageId: string; rowId: string | null; index?: number; key?: string; text: string; due: string | null; page: string; icon?: string; url?: string; canEdit: boolean };
-function TasksWidget({ widget, config, data }: DataProps<"tasks">) {
+type Task = { source: "doc" | "row"; pageId: string; rowId: string | null; index?: number; key?: string; text: string; due: string | null; done?: boolean; page: string; icon?: string; url?: string; canEdit: boolean };
+// #1029: "Meine Aufgaben" is a compact My tasks (components/my-tasks.tsx,
+// loaded when the widget shows; the rows the server sent show meanwhile).
+const MyTasksList = lazy(() => loadView(() => import("../my-tasks").then((m) => ({ default: m.MyTasks }))));
+function TasksWidget(props: DataProps<"tasks">) {
+  const { widget, config, data } = props;
   const t = useT();
-  const env = useEnv();
   const open = useOpen();
-  const [done, setDone] = useState<Set<string>>(new Set());
-  const keyOf = (task: Task) => `${task.pageId}:${task.rowId}:${task.index ?? ""}`;
+  if (config.source === "mine") return <MyTasksWidget {...props} />;
   if (data.unconfigured)
     return (
       <>
@@ -727,7 +731,100 @@ function TasksWidget({ widget, config, data }: DataProps<"tasks">) {
         <Protected encrypted={data.encrypted} />
       </>
     );
-  const items = (data.items || []) as Task[];
+  return (
+    <>
+      <Heading widget={widget} action={data.url ? <More onClick={() => open(data.url)}>{t("Öffnen", "Open")}</More> : undefined}>
+        {data.total > 0 && <span className="home-count">{data.total}</span>}
+      </Heading>
+      <TaskRows items={(data.items || []) as Task[]} empty={config.filter === "open" ? t("Keine offenen Aufgaben.", "No open tasks.") : t("Nichts fällig – schön!", "Nothing due – nice!")} />
+    </>
+  );
+}
+
+// The widget of "Meine Aufgaben" (#1029): My tasks' field, filter, rows and
+// menu; its filters in the widget's settings (home.config), its number of
+// rows, "Alle" to My tasks.
+function MyTasksWidget({ widget, config, data }: DataProps<"tasks">) {
+  const t = useT();
+  const env = useEnv();
+  const filters = widgetTaskFilters(config);
+  // The start page loaded its widgets again: so does the list – unless its
+  // own change or new filters asked for that (it has loaded itself then).
+  const [refresh, setRefresh] = useState(0);
+  const seen = useRef(data);
+  const own = useRef(false);
+  const filterKey = JSON.stringify(filters);
+  const lastFilters = useRef(filterKey);
+  if (lastFilters.current !== filterKey) {
+    lastFilters.current = filterKey;
+    own.current = true;
+  }
+  useEffect(() => {
+    if (seen.current === data) return;
+    seen.current = data;
+    if (own.current) own.current = false;
+    else setRefresh((n) => n + 1);
+  }, [data]);
+  const heading = (tools: ReactNode, count: number | null) => {
+    const n = count ?? data.total ?? 0;
+    return (
+      <Heading
+        widget={widget}
+        action={
+          // A div: phones hide the heading's spans (the count).
+          <div className="home-tasks-tools">
+            {tools}
+            <More onClick={() => env.go("tasks")}>{t("Alle", "All")}</More>
+          </div>
+        }
+      >
+        {n > 0 && <span className="home-count">{n}</span>}
+      </Heading>
+    );
+  };
+  const rows = (
+    <TaskRows
+      items={(data.items || []) as Task[]}
+      empty={filters.range === "today" || filters.range === "overdue" || filters.range === "week" ? t("Nichts fällig – schön!", "Nothing due – nice!") : t("Keine offenen Aufgaben.", "No open tasks.")}
+    />
+  );
+  return (
+    <Suspense
+      fallback={
+        <>
+          {heading(null, null)}
+          {rows}
+        </>
+      }
+    >
+      <MyTasksList
+        workspaceId={env.boot.workspace.id}
+        onOpen={(pageId, rowId) => env.openPage(pageId, { pageId, ...(rowId ? { rowId } : {}) })}
+        onError={env.notifyError}
+        onChanged={() => {
+          own.current = true;
+          env.reload();
+        }}
+        widget={{
+          filters,
+          onFilters: (next) => env.saveConfig(widget.id, { mine: next }),
+          max: config.max,
+          heading,
+          placeholder: rows,
+          refresh,
+        }}
+      />
+    </Suspense>
+  );
+}
+
+// The rows the server sent: a box to tick off, the text, the date.
+function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
+  const t = useT();
+  const env = useEnv();
+  const open = useOpen();
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const keyOf = (task: Task) => `${task.pageId}:${task.rowId}:${task.index ?? ""}`;
   const check = async (task: Task) => {
     const key = keyOf(task);
     // A short chime (#960, lib/task-done-sound-client.ts) – still inside the click.
@@ -741,48 +838,30 @@ function TasksWidget({ widget, config, data }: DataProps<"tasks">) {
         return next;
       });
   };
+  if (!items.length) return <Empty>{empty}</Empty>;
   return (
-    <>
-      <Heading
-        widget={widget}
-        action={
-          config.source === "mine" ? (
-            <More onClick={() => env.go("tasks")}>{t("Alle", "All")}</More>
-          ) : data.url ? (
-            <More onClick={() => open(data.url)}>{t("Öffnen", "Open")}</More>
-          ) : undefined
-        }
-      >
-        {data.total > 0 && <span className="home-count">{data.total}</span>}
-      </Heading>
-      {!items.length && (
-        <Empty>
-          {config.filter === "open" ? t("Keine offenen Aufgaben.", "No open tasks.") : t("Nichts fällig – schön!", "Nothing due – nice!")}
-        </Empty>
-      )}
-      <ul className="home-list home-tasks">
-        {items.map((task) => {
-          const key = keyOf(task);
-          const checked = done.has(key);
-          return (
-            <li key={`${key}:${task.text}`} className={checked ? "checked" : ""}>
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={!task.canEdit || checked}
-                aria-label={t(`${task.text} erledigt`, `${task.text} done`)}
-                onChange={() => void check(task)}
-              />
-              <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(task.rowId ? { rowId: task.rowId } : {}) }))}>
-                <span>{task.text || t("Ohne Text", "No text")}</span>
-                <small>{task.page}</small>
-              </button>
-              {task.due && <span className={`task-due task-due-${dueState(task.due, checked, env.today)}`}>{dueLabel(task.due, env.today)}</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <ul className="home-list home-tasks">
+      {items.map((task) => {
+        const key = keyOf(task);
+        const checked = done.has(key) || !!task.done;
+        return (
+          <li key={`${key}:${task.text}`} className={checked ? "checked" : ""}>
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={!task.canEdit || checked}
+              aria-label={t(`${task.text} erledigt`, `${task.text} done`)}
+              onChange={() => void check(task)}
+            />
+            <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(task.rowId ? { rowId: task.rowId } : {}) }))}>
+              <span>{task.text || t("Ohne Text", "No text")}</span>
+              <small>{task.page}</small>
+            </button>
+            {task.due && <span className={`task-due task-due-${dueState(task.due, checked, env.today)}`}>{dueLabel(task.due, env.today)}</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

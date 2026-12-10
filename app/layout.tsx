@@ -66,6 +66,7 @@ import "./group-access.css";
 import "./settings-dialog.css";
 import "./database-phone.css";
 import "./block-display.css";
+import "./home-tasks-widget.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

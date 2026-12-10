@@ -188,6 +188,15 @@
       "issues": [
         1028
       ]
+    },
+    {
+      "de": "Startseiten-Widget „Meine Aufgaben“: jetzt ein kompaktes Meine Aufgaben – Aufgaben in natürlicher Sprache erfassen, das Ziel per Tab wählen, filtern wie dort (je Widget gespeichert), abhaken mit Rückgängig und über ⋯ Datum, Erinnerung oder Ziel ändern oder löschen.",
+      "en": "Home page widget “My tasks”: now a compact My tasks – add tasks in natural language, pick the destination with Tab, filter as there (saved per widget), tick off with undo, and use ⋯ to change the date, reminder or destination, or to delete.",
+      "fr": "Widget « Mes tâches » de l’accueil : désormais un Mes tâches compact – ajoutez des tâches en langage naturel, choisissez la destination avec Tab, filtrez comme là-bas (enregistré par widget), cochez avec annulation et, via ⋯, changez date, rappel ou destination, ou supprimez.",
+      "zh": "主页小组件“我的任务”：现在是精简版的“我的任务”——用自然语言添加任务，按 Tab 选择目标，像那里一样筛选（每个小组件单独保存），勾选完成后可撤销，并可通过 ⋯ 更改日期、提醒或目标，或删除。",
+      "issues": [
+        1029
+      ]
     }
   ],
   "fixes": [
