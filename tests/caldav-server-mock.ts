@@ -47,6 +47,9 @@ export type MockOptions = {
   // Called before a PUT or DELETE of an event is handled: a change "in the
   // calendar app" between Flowplan's sync and its write.
   beforeWrite?: (method: string, calendar: string, file: string) => void;
+  // The principal's calendar-user-address-set (RFC 6638, #1035): the
+  // addresses the account is known by (mailto: hrefs); none when unset.
+  addresses?: string[];
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -158,7 +161,10 @@ export class CalDavMock {
           ok(
             path,
             `<D:current-user-principal><D:href>${principal}</D:href></D:current-user-principal>` +
-              (path === principal ? `<C:calendar-home-set><D:href>${this.origin}${this.home}</D:href></C:calendar-home-set>` : ""),
+              (path === principal ? `<C:calendar-home-set><D:href>${this.origin}${this.home}</D:href></C:calendar-home-set>` : "") +
+              (path === principal && this.options.addresses?.length
+                ? `<C:calendar-user-address-set>${this.options.addresses.map((a) => `<D:href>${esc(a)}</D:href>`).join("")}</C:calendar-user-address-set>`
+                : ""),
           ),
         ),
       );

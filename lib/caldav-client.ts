@@ -129,6 +129,8 @@ const PROPFIND_CALENDARS = xmlBody(
   "d:propfind",
   "<d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><cs:getctag/><d:sync-token/></d:prop>",
 );
+// RFC 6638: the addresses the server knows the account by (ORGANIZER, #1035).
+const PROPFIND_ADDRESSES = xmlBody("d:propfind", "<d:prop><c:calendar-user-address-set/></d:prop>");
 const PROPFIND_STATE = xmlBody("d:propfind", "<d:prop><d:resourcetype/><cs:getctag/><d:sync-token/><d:displayname/></d:prop>");
 
 const hrefIn = (prop: XmlNode | undefined) => (child(prop, "href")?.text || "").trim();
@@ -197,6 +199,22 @@ export class CalDavClient {
     if (!home) throw new DavFailed("discovery", 404);
     if (!isCollection(home)) home += "/";
     return { principal: principal || home, home };
+  }
+
+  // The mailto: addresses of a principal (calendar-user-address-set of RFC
+  // 6638), lower-case; empty when the server names none.
+  async addresses(principal: string): Promise<string[]> {
+    const { entries } = await this.multistatus("principal addresses", "PROPFIND", principal, PROPFIND_ADDRESSES, "0");
+    const set = entries.find((e) => e.props.has("calendar-user-address-set"))?.props.get("calendar-user-address-set");
+    return [
+      ...new Set(
+        children(set, "href")
+          .map((h) => h.text.trim())
+          .filter((h) => /^mailto:/i.test(h))
+          .map((h) => h.slice(7).trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ].slice(0, 20);
   }
 
   // The event calendars of a calendar home (VEVENT among the components,
@@ -384,7 +402,14 @@ export type IcsEvent = {
   recurring: boolean;
   // People invited (ATTENDEE with a mailto: address, not rooms or resources).
   attendees: { email: string; name: string }[];
+  // LOCATION as text, and the ORGANIZER's address ("" when none, #1035).
+  location: string;
+  organizer: string;
 };
+// The address of a mailto: value ("" for anything else), lower-case.
+export const mailOf = (value: string) => (/^mailto:/i.test(value.trim()) ? value.trim().slice(7).trim().toLowerCase() : "");
+// A parameter value: RFC 6868 (^^, ^', ^n) read back.
+const unParam = (value: string) => value.replace(/\^(\^|'|n)/g, (_, c: string) => (c === "^" ? "^" : c === "'" ? '"' : "\n"));
 
 const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
 // The IANA zone of a TZID: the name itself, the VTIMEZONE's X-LIC-LOCATION
@@ -506,9 +531,11 @@ function eventOf(props: Property[], cal: Calendar, zone: string, recurring: bool
       recurring,
       attendees: (props.some((p) => p.name === "ATTENDEE") ? props : fallback || [])
         .filter((p) => p.name === "ATTENDEE" && /^mailto:/i.test(p.value.trim()) && !["RESOURCE", "ROOM"].includes((p.params.CUTYPE || "").toUpperCase()))
-        .map((p) => ({ email: p.value.trim().slice(7).toLowerCase(), name: (p.params.CN || "").slice(0, 200) }))
+        .map((p) => ({ email: p.value.trim().slice(7).toLowerCase(), name: unParam(p.params.CN || "").slice(0, 200) }))
         .filter((a) => a.email.includes("@"))
         .slice(0, 200),
+      location: unText(get("LOCATION")?.value || ""),
+      organizer: mailOf(get("ORGANIZER")?.value || ""),
     };
   } catch {
     return null;
@@ -637,7 +664,42 @@ export function icsOccurrences(ics: string, zone: string, window: IcsWindow, max
   return { occurrences: out.slice(0, max), series, unsupported: null };
 }
 
-export type IcsContent = { title: string; description: string; allDay: boolean; start: string; end: string };
+// `location`, `guests`: written only when set (#1035) – undefined leaves
+// the event's own LOCATION and ATTENDEEs as they are. `organizer`: the
+// calendar account (its address and the addresses it is known by); without
+// it no ORGANIZER is written and attendees get no RSVP. `retired`: addresses
+// Flowplan sent before and no longer has – the only attendees removed.
+export type IcsGuest = { email: string; name: string };
+export type IcsOrganizer = { email: string; name: string; self: string[] };
+export type IcsContent = {
+  title: string;
+  description: string;
+  allDay: boolean;
+  start: string;
+  end: string;
+  location?: string;
+  guests?: IcsGuest[];
+  organizer?: IcsOrganizer | null;
+  retired?: string[];
+};
+// A parameter value (CN): always quoted, RFC 6868 for ^, " and line breaks,
+// no other control characters.
+// eslint-disable-next-line no-control-regex
+const paramText = (value: string) => `"${value.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(/\^/g, "^^").replace(/"/g, "^'").replace(/\r?\n/g, "^n")}"`;
+const organizerLine = (o: IcsOrganizer) => `ORGANIZER${o.name ? `;CN=${paramText(o.name)}` : ""}:mailto:${o.email}`;
+// A new attendee: invited, not answered yet; RSVP only with an organizer
+// (RFC 6638: the server schedules for the organizer's account only).
+const attendeeLine = (g: IcsGuest, rsvp: boolean) =>
+  `ATTENDEE${g.name ? `;CN=${paramText(g.name)}` : ""};CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION${rsvp ? ";RSVP=TRUE" : ""}:mailto:${g.email}`;
+const locationLine = (location: string) => `LOCATION:${icsText(location)}`;
+function newExtras(event: IcsContent) {
+  const lines = event.location ? [locationLine(event.location)] : [];
+  if (event.guests?.length) {
+    if (event.organizer?.email) lines.push(organizerLine(event.organizer));
+    lines.push(...event.guests.map((g) => attendeeLine(g, !!event.organizer?.email)));
+  }
+  return lines;
+}
 const compactDate = (date: string) => date.slice(0, 10).replace(/-/g, "");
 const compactUtc = (value: string) => `${value.slice(0, 16).replace(/[-:]/g, "")}00Z`;
 const nowUtc = () => new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -664,6 +726,7 @@ export function newIcsEvent(event: IcsContent, extra: { uid?: string; link: stri
     ...timeLines(event),
     `SUMMARY:${icsText(event.title)}`,
     `DESCRIPTION:${icsText(event.description)}`,
+    ...newExtras(event),
     `URL:${extra.link}`,
     `X-FLOWPLAN-ROW:${extra.rowId}`,
     "END:VEVENT",
@@ -745,6 +808,45 @@ function likeStart(name: string, startProp: Property, rid: string, ics: string, 
 // written when there is none) – are replaced; everything else (alarms,
 // attendees, location, categories, the repeat rule, other occurrences)
 // stays as it is.
+// Location and attendees of a changed VEVENT (#1035), from its own lines:
+// which go and which come. An event another account organizes keeps its
+// attendees (only its organizer may change them); attendees added in the
+// calendar stay; one goes only when Flowplan sent it and no longer has it.
+function extrasPatch(own: Scanned[], event: IcsContent) {
+  const drop = new Set<Scanned>();
+  const add: string[] = [];
+  if (event.location !== undefined) {
+    for (const l of own) if (l.p?.name === "LOCATION") drop.add(l);
+    if (event.location) add.push(locationLine(event.location));
+  }
+  if (event.guests) {
+    const organizer = own.find((l) => l.p?.name === "ORGANIZER");
+    const self = new Set([event.organizer?.email || "", ...(event.organizer?.self || [])].filter(Boolean).map((a) => a.toLowerCase()));
+    if (organizer && !self.has(mailOf(organizer.p!.value))) return { drop, add };
+    const wanted = new Map(event.guests.map((g) => [g.email, g]));
+    const retired = new Set(event.retired || []);
+    const present = new Set<string>();
+    let remaining = 0,
+      removed = 0;
+    for (const l of own) {
+      if (l.p?.name !== "ATTENDEE") continue;
+      const email = mailOf(l.p.value);
+      if (email && retired.has(email) && !wanted.has(email)) {
+        drop.add(l);
+        removed++;
+        continue;
+      }
+      if (email) present.add(email);
+      remaining++;
+    }
+    const fresh = [...wanted.values()].filter((g) => !present.has(g.email) && !self.has(g.email));
+    if (fresh.length && !organizer && event.organizer?.email) add.push(organizerLine(event.organizer));
+    add.push(...fresh.map((g) => attendeeLine(g, !!event.organizer?.email)));
+    // Nobody left to invite: no longer a meeting of the account's.
+    if (organizer && removed && !remaining && !fresh.length) drop.add(organizer);
+  }
+  return { drop, add };
+}
 const REPLACED = new Set(["SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "DURATION", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE", "X-ALT-DESC"]);
 // Not carried from the main event into a new override.
 const SERIES_ONLY = new Set([...REPLACED, "RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID"]);
@@ -760,9 +862,11 @@ export function patchIcsEvent(ics: string, event: IcsContent, rid = "", zone = "
     const main = lines.filter((l) => l.event === master);
     const startProp = main.find((l) => l.own && l.p?.name === "DTSTART")?.p;
     if (!startProp) throw new Error("No DTSTART.");
-    const body = main.filter((l) => !l.begin && !l.end && !(l.own && l.p && SERIES_ONLY.has(l.p.name))).map((l) => l.text);
+    const kept = main.filter((l) => !l.begin && !l.end && !(l.own && l.p && SERIES_ONLY.has(l.p.name)));
+    const extras = extrasPatch(kept.filter((l) => l.own), event);
+    const body = kept.filter((l) => !extras.drop.has(l)).map((l) => l.text);
     const sequence = Number(main.find((l) => l.own && l.p?.name === "SEQUENCE")?.p?.value) || 0;
-    const block = ["BEGIN:VEVENT", likeStart("RECURRENCE-ID", startProp, rid, ics, zone), ...body, ...contentLines(event, sequence), "END:VEVENT"];
+    const block = ["BEGIN:VEVENT", likeStart("RECURRENCE-ID", startProp, rid, ics, zone), ...body, ...contentLines(event, sequence), ...extras.add, "END:VEVENT"];
     const out = lines.map((l) => l.text);
     const close = out.map((t) => t.toUpperCase()).lastIndexOf("END:VCALENDAR");
     out.splice(close < 0 ? out.length : close, 0, ...block);
@@ -770,12 +874,14 @@ export function patchIcsEvent(ics: string, event: IcsContent, rid = "", zone = "
   }
   const out: string[] = [];
   let sequence = 0;
+  const extras = extrasPatch(lines.filter((l) => l.event === target && l.own), event);
   for (const l of lines) {
     if (l.event === target && l.own && l.p && REPLACED.has(l.p.name)) {
       if (l.p.name === "SEQUENCE") sequence = Number(l.p.value) || 0;
       continue;
     }
-    if (l.event === target && l.end) out.push(...contentLines(event, sequence));
+    if (extras.drop.has(l)) continue;
+    if (l.event === target && l.end) out.push(...contentLines(event, sequence), ...extras.add);
     out.push(l.text);
   }
   return join(out);
