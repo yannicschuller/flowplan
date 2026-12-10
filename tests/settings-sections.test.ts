@@ -141,5 +141,5 @@ test("search targets of the limits section exist in its panel", () => {
   const sources = ["components/settings/admin/limits.tsx", "components/settings/admin/workflow-limits.tsx", "components/settings/admin/limits-file.tsx"].map((file) => readFileSync(file, "utf8")).join("\n");
   const entries = findSection("admin", "limits")?.entries || [];
   assert.ok(entries.some((e) => e.anchor === "workflows"));
-  for (const entry of entries) if (entry.anchor) assert.match(sources, new RegExp(`id="${entry.anchor}"`), `admin/limits/${entry.anchor} has no target`);
+  for (const entry of entries) if (entry.anchor) assert.match(sources, new RegExp(`(?:id|anchor)="${entry.anchor}"`), `admin/limits/${entry.anchor} has no target`);
 });

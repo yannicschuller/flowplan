@@ -1586,6 +1586,7 @@ const exact: Record<string, string> = {
   "Bitte zuerst einen KI-Anbieter wählen.": "Please choose an AI provider first.",
   "Ungültiger API-Schlüssel.": "Invalid API key.",
   "Ungültiger Modellname.": "Invalid model name.",
+  "Ungültiger Wert für reasoning_effort.": "Invalid value for reasoning_effort.",
   "Herunterladen fehlgeschlagen.": "Download failed.",
   "Unbekannte KI-Funktion.": "Unknown AI feature.",
   "KI ist in der Demo nicht verfügbar.": "AI is not available in the demo.",

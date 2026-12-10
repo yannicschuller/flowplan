@@ -773,6 +773,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Export / Import", en: "Export / import" }, keywords: { de: "tarife pläne datei json import export abrechnung ki kontingent modell", en: "plans file json import export billing ai quota model" }, anchor: "limits-file" },
       { title: { de: "Versionen aufbewahren", en: "Keep versions" }, anchor: "retention" },
       { title: { de: "Workflows", en: "Workflows" }, keywords: { de: "automation läufe ablauf grenzen warteschlange", en: "automation runs flow limits queue" }, anchor: "workflows" },
+      {
+        title: { de: "KI-Tokens pro Workflow und Tag", en: "AI tokens per workflow per day" },
+        keywords: { de: "ki budget tokens workflow tag kontingent knoten", en: "ai budget tokens workflow day quota nodes" },
+        anchor: "workflow-ai-tokens",
+      },
     ],
   },
   {

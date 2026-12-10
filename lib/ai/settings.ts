@@ -9,6 +9,8 @@
 //   FLOWPLAN_AI_PROVIDER=ollama|openai|anthropic|gemini
 //   FLOWPLAN_AI_BASE_URL / OLLAMA_URL   address of the provider
 //   FLOWPLAN_AI_MODEL, FLOWPLAN_AI_EMBEDDING_MODEL
+//   FLOWPLAN_AI_REASONING_EFFORT        OpenAI-compatible only: reasoning_effort
+//                                       of every chat request (none, low, …)
 //   FLOWPLAN_AI_API_KEY / _FILE         never stored; used only while the
 //                                       provider equals the one from the environment
 //   FLOWPLAN_AI_ACCESS=everyone|selected, FLOWPLAN_AI_GUESTS=on,
@@ -26,7 +28,7 @@ import { HttpError } from "../auth";
 import { all, audit, one, run } from "../db";
 import { requireAdmin } from "../permissions";
 import type { Identity } from "../types";
-import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
+import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, REASONING_EFFORT_MAX, reasoningEffortValue, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
 import { keyHint, openSecret, sealSecret, secretsKeySource } from "./secrets";
 import { checkAiUrl } from "./transport";
 
@@ -35,6 +37,15 @@ export const aiProviderSchema = z.object({
   baseUrl: z.string().trim().max(500),
   model: z.string().trim().max(200),
   embeddingModel: z.string().trim().max(200).default(""),
+  // OpenAI-compatible only (#1048): `reasoning_effort` of every chat
+  // request; empty or absent: not sent, the request stays as before.
+  reasoningEffort: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(REASONING_EFFORT_MAX, "Ungültiger Wert für reasoning_effort.")
+    .regex(/^[a-z_-]*$/, "Ungültiger Wert für reasoning_effort.")
+    .optional(),
 });
 export type AiProviderSettings = z.infer<typeof aiProviderSchema>;
 export const AI_CURRENCIES = ["EUR", "USD", "CHF", "GBP"] as const;
@@ -104,7 +115,21 @@ function envProvider(): AiProviderSettings | null {
     baseUrl: process.env.FLOWPLAN_AI_BASE_URL?.trim() || (kind === "ollama" ? process.env.OLLAMA_URL?.trim() : "") || AI_DEFAULTS[kind].baseUrl,
     model: process.env.FLOWPLAN_AI_MODEL?.trim() || AI_DEFAULTS[kind].model,
     embeddingModel: process.env.FLOWPLAN_AI_EMBEDDING_MODEL?.trim() ?? AI_DEFAULTS[kind].embeddingModel,
+    ...envReasoningEffort(kind),
   };
+}
+// FLOWPLAN_AI_REASONING_EFFORT (#1048): only for an OpenAI-compatible
+// provider; an invalid value is ignored (and reported once).
+let reportedEffort = false;
+function envReasoningEffort(kind: AiProviderKind): { reasoningEffort?: string } {
+  const raw = process.env.FLOWPLAN_AI_REASONING_EFFORT?.trim();
+  if (!raw || kind !== "openai") return {};
+  const value = reasoningEffortValue(raw);
+  if (!value && !reportedEffort) {
+    reportedEffort = true;
+    console.error("FLOWPLAN_AI_REASONING_EFFORT ist ungültig (nur a–z, _ und -, höchstens 32 Zeichen) und wird ignoriert.");
+  }
+  return value ? { reasoningEffort: value } : {};
 }
 function envKey(): string {
   let key = process.env.FLOWPLAN_AI_API_KEY?.trim() || "";
