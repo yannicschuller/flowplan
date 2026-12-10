@@ -70,7 +70,7 @@ const condition = z.object({
   property: property.describe("Property name or ID"),
   op: z.enum(filterOperators).describe("Operator; which fit a property depends on its type (the error lists them)"),
   value: z.union([z.string().max(500), z.number(), z.boolean()]).optional().describe("The value: text, number, YYYY-MM-DD, an option, a person (e-mail or name), a record ID; for in_relative/not_in_relative a range such as today, this_week, past_days"),
-  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values"),
+  values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact"),
   to: z.string().max(500).optional().describe("between: the upper bound"),
   days: z.number().int().min(1).max(36600).optional().describe("past_days/next_days: the number of days"),
   timeZone: z.string().max(100).optional().describe("Relative dates: IANA time zone (default UTC)"),

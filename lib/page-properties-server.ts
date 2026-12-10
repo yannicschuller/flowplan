@@ -61,6 +61,7 @@ import type { Identity, Page, Space } from "./types";
 import { rewriteTagValues, syncTagFieldOptions, syncTagFieldOptionsAsync, taggedRecords } from "./tag-fields";
 import { filterAsync, forEachAsync, mapAsync } from "./each-async";
 import { cleanTagIcon, MAX_TAG_ICON, newTagColor, tagColorForName } from "./tag-look";
+import { renamedTagPath, tagAncestors, tagCredits, tagIdsWithin, tagPath } from "./tag-paths";
 
 // color_auto and icon: schema 166 (#948, lib/tag-look.ts).
 export type TagRow = { id: string; workspace_id: string; space_id: string | null; name: string; color: string; position: number; color_auto?: number | null; icon?: string | null };
@@ -362,20 +363,40 @@ export async function resolveTag(user: Identity | null, scope: MetaScope, ref: s
     if (!inScope({ spaceId: byId.space_id }, spaceId)) throw new HttpError(400, OTHER_SPACE_TAG);
     return byId.id;
   }
-  const name = cleanTagName(ref);
+  const cleaned = cleanTagName(ref);
+  if (!cleaned) return null;
+  const named = async (name: string) =>
+    (await one<{ id: string }>(
+      `SELECT id FROM page_tags WHERE workspace_id=? AND (space_id IS NULL OR space_id=?) AND ${d().ieq("name")} ORDER BY space_id IS NOT NULL`,
+      workspaceId,
+      spaceId,
+      name,
+    ))?.id;
+  const byName = await named(cleaned);
+  if (byName) return byName;
+  // A path (#1045, lib/tag-paths.ts) is stored without spaces around "/".
+  const name = tagPath(cleaned);
   if (!name) return null;
-  const byName = await one<{ id: string }>(
-    `SELECT id FROM page_tags WHERE workspace_id=? AND (space_id IS NULL OR space_id=?) AND ${d().ieq("name")} ORDER BY space_id IS NOT NULL`,
-    workspaceId,
-    spaceId,
-    name,
-  );
-  if (byName) return byName.id;
+  if (name !== cleaned) {
+    const byPath = await named(name);
+    if (byPath) return byPath;
+  }
   if (user && !(await canCreateTags(user, workspaceId, spaceId)))
     throw new HttpError(
       403,
       spaceId ? "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten an." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.",
     );
+  // Its missing ancestors come along ("Health" and "Health/Skin" for
+  // "Health/Skin/Eczema"), so filters and the tag view can name them; one
+  // that cannot be created (a name of another space, the limit) is left out.
+  for (const ancestor of tagAncestors(name)) {
+    if (await named(ancestor)) continue;
+    try {
+      await resolveTag(user, scope, ancestor);
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+    }
+  }
   // Names, the limit and the position: one creation at a time per workspace.
   await lockFor(`tags:${workspaceId}`);
   const clash = await scopeClash("page_tags", workspaceId, spaceId, name);
@@ -534,6 +555,37 @@ const metaAnswer = async (pageId: string) => {
   return { ok: true, tags: meta.tags, values: meta.values };
 };
 
+// Renaming a tag renames the tags below it (#1045): "Health" → "Wellbeing"
+// makes "Health/Skin" "Wellbeing/Skin". Those of its scope and – for a
+// workspace tag – of the spaces the person manages; checked before
+// anything changes (a name taken refuses the whole rename).
+type BranchRename = { id: string; from: string; to: string; spaceId: string | null };
+async function tagBranchRenames(user: Identity, before: TagRow, name: string): Promise<BranchRename[]> {
+  if (before.name === name) return [];
+  const out: BranchRename[] = [];
+  for (const tag of await all<TagRow>("SELECT * FROM page_tags WHERE workspace_id=? AND id<>?", before.workspace_id, before.id)) {
+    const to = renamedTagPath(tag.name, before.name, name);
+    if (to === null || tag.name.toLowerCase() === before.name.toLowerCase()) continue;
+    if (before.space_id ? tag.space_id !== before.space_id : tag.space_id && !(await canManageScope(user, before.workspace_id, tag.space_id))) continue;
+    out.push({ id: tag.id, from: tag.name, to: tagPath(cleanTagName(to)), spaceId: tag.space_id });
+  }
+  const moving = new Set(out.map((r) => r.id).concat(before.id));
+  for (const r of out) {
+    const clash = await scopeClash("page_tags", before.workspace_id, r.spaceId, r.to, r.id);
+    if (clash && !moving.has(clash.id)) throw new HttpError(409, `Einen Tag „${r.to}“ gibt es schon – so hieße ein Tag darunter.`);
+  }
+  return out;
+}
+async function renameTagBranch(user: Identity, workspaceId: string, renames: BranchRename[]) {
+  // Through a name no tag can have (a leading "#" is never stored), so
+  // names within the branch do not collide on the way.
+  for (const r of renames) await run("UPDATE page_tags SET name=? WHERE id=?", `#${r.id}`, r.id);
+  for (const r of renames) {
+    await run("UPDATE page_tags SET name=? WHERE id=?", r.to, r.id);
+    if (r.from !== r.to) await rewriteTagValues(user, workspaceId, r.from, r.to, r.spaceId);
+  }
+}
+
 // `write` is the command's page check (editor rights, journal PIN, lock).
 export async function pagePropertiesCommand(user: Identity, action: string, input: Record<string, unknown>, write: () => (Page) | Promise<Page>): Promise<unknown> {
   switch (action) {
@@ -587,7 +639,8 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
     case "tag.save": {
       const b = tagSaveSchema.parse(input);
       await requireMember(user, b.workspaceId, "editor");
-      const name = cleanTagName(b.name);
+      // A path (#1045) without spaces around "/".
+      const name = tagPath(cleanTagName(b.name));
       if (!name) throw new HttpError(400, "Bitte einen Namen angeben.");
       if (!b.tagId) {
         const spaceId = b.spaceId ?? null;
@@ -609,6 +662,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       await requireManage(user, b.workspaceId, before.space_id);
       const clash = await scopeClash("page_tags", b.workspaceId, before.space_id, name, b.tagId);
       if (clash) throw new HttpError(409, `${await clashMessage("page_tags", clash)} Zum Zusammenführen „Zusammenführen“ wählen.`);
+      const branch = await tagBranchRenames(user, before, name);
       await run(
         "UPDATE page_tags SET name=?,color=COALESCE(?,color),color_auto=CASE WHEN ?=1 THEN 0 ELSE color_auto END,icon=CASE WHEN ?=1 THEN ? ELSE icon END WHERE id=?",
         name,
@@ -620,6 +674,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       );
       // Records of tag-backed properties keep the tag under its new name.
       if (before.name !== name) await rewriteTagValues(user, b.workspaceId, before.name, name, before.space_id);
+      await renameTagBranch(user, b.workspaceId, branch);
       await syncTagFieldOptions(b.workspaceId);
       await audit(user.id, "tag.save", b.tagId, name);
       return { ok: true, id: b.tagId };
@@ -1135,10 +1190,37 @@ export async function tagListing(user: Identity, workspaceId: string, tagId?: st
   for (const r of records) for (const t of r.tags) recordCounts.set(t, (recordCounts.get(t) || 0) + 1);
   const chosen = taxonomy.tags.find((t) => t.id === tagId);
   if (tagId && !chosen) throw new HttpError(404, "Schlagwort (Tag) nicht gefunden.");
-  const wanted = new Set(chosen ? (sameName ? taxonomy.tags.filter((t) => foldName(t.name) === foldName(chosen.name)).map((t) => t.id) : [chosen.id]) : []);
+  // A tag counts as each of its ancestors (#1045): the tags below the
+  // chosen one come along.
+  const wanted = new Set(
+    chosen ? (sameName ? taxonomy.tags.filter((t) => foldName(t.name) === foldName(chosen.name)) : [chosen]).flatMap((t) => tagIdsWithin(taxonomy.tags, t)) : [],
+  );
   const carries = (ids: string[] | undefined) => !!ids?.some((t) => wanted.has(t));
+  // How many pages and records carry a tag or one below it (each once).
+  const within = (lists: (string[] | undefined)[]) => {
+    const credited = tagCredits(taxonomy.tags);
+    const out = new Map<string, number>();
+    for (const list of lists) {
+      const ids = new Set((list ?? []).flatMap((x) => credited.get(x) ?? []));
+      for (const x of ids) out.set(x, (out.get(x) || 0) + 1);
+    }
+    return out;
+  };
+  const branches = taxonomy.tags.some((t) => t.name.includes("/"));
+  const pagesWithin = branches ? within(Object.values(taxonomy.links)) : counts,
+    recordsWithin = branches ? within(records.map((r) => r.tags)) : recordCounts;
   return {
-    tags: taxonomy.tags.map((t) => ({ ...t, pages: counts.get(t.id) || 0, records: recordCounts.get(t.id) || 0 })),
+    tags: taxonomy.tags.map((t) => {
+      const pagesHere = counts.get(t.id) || 0,
+        recordsHere = recordCounts.get(t.id) || 0;
+      return {
+        ...t,
+        pages: pagesHere,
+        records: recordsHere,
+        pagesWithin: pagesWithin.get(t.id) || 0,
+        recordsWithin: recordsWithin.get(t.id) || 0,
+      };
+    }),
     properties: taxonomy.properties,
     ...(tagId
       ? {
@@ -1309,7 +1391,7 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
   const b = tagSaveSchema.parse(input);
   return db.tx(async () => {
     await requireMember(user, b.workspaceId, "editor");
-    const name = cleanTagName(b.name);
+    const name = tagPath(cleanTagName(b.name));
     if (!name) throw new HttpError(400, "Bitte einen Namen angeben.");
     if (!b.tagId) {
       const spaceId = b.spaceId ?? null;
@@ -1319,6 +1401,9 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
       if (clash) throw new HttpError(409, await clashMessage("page_tags", clash));
       if (!(await canCreateTags(user, b.workspaceId, spaceId)))
         throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.");
+      // Missing ancestors come along (#1045), as in resolveTag().
+      for (const ancestor of tagAncestors(name))
+        if (!(await tagClash(b.workspaceId, spaceId, ancestor))) await createTag(user, b.workspaceId, spaceId, ancestor);
       const tagId = await createTag(user, b.workspaceId, spaceId, name, b.color, b.icon);
       await syncTagFieldOptionsAsync(b.workspaceId);
       await auditAsync(user.id, "tag.create", tagId, `${name}${spaceId ? ` (${spaceId})` : ""}`);
@@ -1329,6 +1414,7 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
     await requireManage(user, b.workspaceId, before.space_id);
     const clash = await tagClash(b.workspaceId, before.space_id, name, b.tagId);
     if (clash) throw new HttpError(409, `${await clashMessage("page_tags", clash)} Zum Zusammenführen „Zusammenführen“ wählen.`);
+    const branch = await tagBranchRenames(user, before, name);
     await db.run(
       "UPDATE page_tags SET name=?,color=COALESCE(?,color),color_auto=CASE WHEN ?=1 THEN 0 ELSE color_auto END,icon=CASE WHEN ?=1 THEN ? ELSE icon END WHERE id=?",
       name,
@@ -1341,6 +1427,7 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
     // Still synchronous (records of tag-backed properties): on Postgres it
     // refuses inside this transaction once it has records to rewrite.
     if (before.name !== name) await rewriteTagValues(user, b.workspaceId, before.name, name, before.space_id);
+    await renameTagBranch(user, b.workspaceId, branch);
     await syncTagFieldOptionsAsync(b.workspaceId);
     await auditAsync(user.id, "tag.save", b.tagId, name);
     return { ok: true as const, id: b.tagId };

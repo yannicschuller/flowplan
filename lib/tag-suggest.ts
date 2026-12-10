@@ -9,21 +9,23 @@ const fold = (text: string) =>
 
 // The tags whose name contains `query` anywhere, the best first: the same
 // name, then names that start with it, then a word in the name that starts
-// with it, then the rest; within each, shorter names first, then by name.
-// An empty query keeps every tag in the given order.
+// with it, then the rest; within each, fewer levels first (a path,
+// "Health/Skin", #1045: "Health/" offers the tags right below Health
+// first), then shorter names, then by name. An empty query keeps every tag
+// in the given order.
 export function rankTags<T extends { name: string }>(tags: readonly T[], query: string): T[] {
   const q = fold(query.replace(/^#/, ""));
   if (!q) return [...tags];
-  const scored: { tag: T; name: string; score: number; index: number }[] = [];
+  const scored: { tag: T; name: string; score: number; depth: number; index: number }[] = [];
   tags.forEach((tag, index) => {
     const name = fold(tag.name);
     const at = name.indexOf(q);
     if (at < 0) return;
     const score = name === q ? 0 : at === 0 ? 1 : new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(q)}`, "u").test(name) ? 2 : 3;
-    scored.push({ tag, name, score, index });
+    scored.push({ tag, name, score, depth: name.split("/").length, index });
   });
   return scored
-    .sort((a, b) => a.score - b.score || a.name.length - b.name.length || a.name.localeCompare(b.name) || a.index - b.index)
+    .sort((a, b) => a.score - b.score || a.depth - b.depth || a.name.length - b.name.length || a.name.localeCompare(b.name) || a.index - b.index)
     .map((s) => s.tag);
 }
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -16,6 +16,7 @@ import { TagMention, tagOfMention } from "@/lib/tag-mention";
 import type { PageTag } from "@/lib/page-properties";
 import { TagSymbol } from "./tag-symbol";
 import { tr } from "@/lib/locale-tag";
+import { tagLabel } from "@/lib/tag-paths";
 
 import { mentionTags, setMentionTags, subscribeMentionTags, useMentionTags } from "./tag-mention-store";
 export { mentionTags, setMentionTags, useMentionTags };
@@ -47,8 +48,10 @@ export function tagMentionView(initial: PMNode): NodeView {
     const label = tag?.name || String(node.attrs.name || "");
     dom.dataset.tag = id;
     dom.className = `tag-mention page-tag page-tag-${tag?.color || "gray"}${tag ? " linked" : ""}`;
-    if (text.data !== "#" + label) text.data = "#" + label;
-    dom.title = tag ? tr(`Alle Seiten mit #${label}`, `All pages with #${label}`) : "";
+    // A deep path shortened ("#…/Skin/Eczema", #1045), whole in the title.
+    const shown = "#" + tagLabel(label);
+    if (text.data !== shown) text.data = shown;
+    dom.title = tag ? tr(`Alle Seiten mit #${label}`, `All pages with #${label}`) : shown !== "#" + label ? "#" + label : "";
     const wanted = tag?.icon || "";
     if (wanted !== drawnIcon) {
       drawnIcon = wanted;

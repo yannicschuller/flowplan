@@ -8,6 +8,15 @@
       "issues": [
         1046
       ]
+    },
+    {
+      "de": "Verschachtelte Tags: Schreib einen Tag als Pfad, etwa „Gesundheit/Haut/Ekzem“ – er zählt dann auch als „Gesundheit/Haut“ und „Gesundheit“. #Gesundheit in der Suche, die Tag-Übersicht (jetzt als Baum) und Filter wie „ist eines von“ finden alles darunter; Umbenennen nimmt die Tags darunter mit.",
+      "en": "Nested tags: write a tag as a path, such as “Health/Skin/Eczema” – it then also counts as “Health/Skin” and “Health”. #Health in the search, the tag overview (now a tree) and filters such as “is any of” find everything below; renaming a tag renames the tags below it.",
+      "fr": "Étiquettes imbriquées : écris une étiquette comme un chemin, par ex. « Santé/Peau/Eczéma » : elle compte aussi comme « Santé/Peau » et « Santé ». #Santé en recherche, la vue des étiquettes (en arbre) et les filtres « est l’un de » trouvent tout le dessous ; renommer emporte les sous-étiquettes.",
+      "zh": "嵌套标签：把标签写成路径，例如“健康/皮肤/湿疹”——它同时也算作“健康/皮肤”和“健康”。搜索中的 #健康、标签总览（现为树形）以及“是其中之一”等筛选都会找到其下的所有内容；重命名标签时其下的标签也会一并重命名。",
+      "issues": [
+        1045
+      ]
     }
   ],
   "improvements": [
