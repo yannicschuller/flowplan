@@ -808,8 +808,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const done = url.searchParams.get("done") === "1";
       return NextResponse.json(
         {
-          tasks: await myTasks(user, wid, done),
-          others: await otherWorkspaceTasks(user, wid, done),
+          tasks: await myTasks(user, wid, done, { records: true }),
+          others: await otherWorkspaceTasks(user, wid, done, { records: true }),
           // The own task page ("Aufgabe hinzufügen", #208): its id once made,
           // and whether the person may add tasks here (not guests, readers).
           // Where the field writes (#457): the page or a task database.

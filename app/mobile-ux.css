@@ -1277,7 +1277,8 @@ label.hit-check {
   }
   /* The page, the date and its "×" (#958): 40 px high to hit, the row as
      high as before. */
-  .my-tasks-group li:not(.my-record) > .my-task-page {
+  .my-tasks-group li:not(.my-record) > .my-task-page,
+  .my-tasks-group li:not(.my-record) > .my-task-where > :is(.my-task-page, .my-task-record) {
     min-height: 40px;
     margin-block: -10px;
   }

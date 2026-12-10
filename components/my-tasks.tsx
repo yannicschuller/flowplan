@@ -129,6 +129,23 @@
 // repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
 // ("jeden Montag", "every 2 weeks", lib/task-repeat-parse.ts) shows as a
 // 🔁 chip below the field before saving.
+//
+// #1026: ticking a task or record off shows "… erledigt · Rückgängig";
+// ⌘Z / Ctrl+Z (not while typing in a field or the editor, not with a
+// dialog open) brings back the last one ticked off here – pressed again,
+// the one before, up to the last UNDO_KEEP of this visit. A task gets its
+// state from before (task.update, a recurring task's next occurrence goes
+// again), a record the value of its status or checkbox from before
+// (row.update) – the steps of tasks.batch.undo (lib/my-tasks-batch.ts),
+// which runs them. "Erledigt" of a selection counts as one.
+//
+// #1027: a task in a record's document shows its database and, after "›",
+// the record (its icon and title; a click opens it) – where the person may
+// see the record's title (lib/task-record-context.ts).
+//
+// #1028: within a day, the records whose due date has a time come after
+// those without one, by their time in this device's time zone
+// (lib/task-order.ts dueMinutes) – the tasks from documents have a day only.
 import { clockOptions } from "@/lib/clock";
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -148,7 +165,9 @@ import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
 import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
-import { showUndo } from "./toast";
+import { dismissToast, showUndo, UNDO_COMBO } from "./toast";
+import { eventMatches, isMacPlatform } from "@/lib/keymap";
+import { compareTimes, dueMinutes } from "@/lib/task-order";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
@@ -200,6 +219,9 @@ type Task = {
   workspaceId?: string;
   // May change it (#882); older servers send none.
   editable?: boolean;
+  // #1027: the record whose document holds it – null when its title is
+  // hidden from the person; older servers send none.
+  record?: { title: string; icon: string } | null;
 };
 type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
@@ -214,9 +236,15 @@ type AddResult = {
   reminder?: string | null;
 };
 // One line of the list: a task in a document or a record of a database.
+// `time` (#1028): when on its day it starts, in minutes (records only).
 type Entry =
-  | { kind: "task"; key: string; due: string | null; checked: boolean; task: Task }
-  | { kind: "record"; key: string; due: string | null; checked: boolean; record: TaskRecord };
+  | { kind: "task"; key: string; due: string | null; time: null; checked: boolean; task: Task }
+  | { kind: "record"; key: string; due: string | null; time: number | null; checked: boolean; record: TaskRecord };
+// #1026: what brings back one tick-off (or one "Erledigt" of a selection):
+// the steps of tasks.batch.undo, the keys of its rows.
+type TickUndo = { id: number; keys: string[]; steps: unknown[]; toast?: number };
+// How many tick-offs ⌘Z / Ctrl+Z can bring back, the latest first.
+const UNDO_KEEP = 10;
 // What moving an entry needs – a card of the board and a row of the list (#864).
 type Mover = Pick<BoardCard, "key" | "due" | "checked" | "busy" | "movable" | "onMove">;
 
@@ -277,6 +305,14 @@ const taskKey = (task: Task) => `${task.pageId}:${task.rowId}:${task.index}`;
 const recordKey = (r: TaskRecord) => `record:${r.pageId}:${r.rowId}`;
 // The device's today, for "morgen", "Freitag" … in a new task and the date ranges.
 const today = () => localToday();
+// Someone is typing: ⌘Z / Ctrl+Z belongs to the field or the editor. A
+// box just ticked keeps the focus – that is no typing.
+const NOT_TYPED = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+const typingIn = (el: Element | null) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable ||
+    (el instanceof HTMLInputElement ? !NOT_TYPED.has(el.type) : /^(TEXTAREA|SELECT)$/.test(el.tagName)) ||
+    !!el.closest("[contenteditable='true']"));
 
 // Phones: the compact filter row and the sheets.
 function usePhoneLayout(): boolean {
@@ -837,12 +873,60 @@ export function MyTasks({
       else n.delete(key);
       return n;
     });
+  // #1026: the tick-offs of this visit that can still be brought back.
+  const ticks = useRef<TickUndo[]>([]);
+  const tickSerial = useRef(0);
+  const forgetTick = (key: string) => {
+    ticks.current = ticks.current.filter((tick) => !tick.keys.includes(key));
+  };
+  const undoTick = async (tick: TickUndo) => {
+    ticks.current = ticks.current.filter((x) => x.id !== tick.id);
+    // Its offer goes too (brought back with the keys, not the button).
+    if (tick.toast !== undefined) dismissToast(tick.toast);
+    try {
+      await api("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
+    } catch (e) {
+      onError((e as Error).message);
+    }
+    await reloadTasks();
+    if (!everywhere) await loadRecords();
+    onChanged();
+  };
+  const rememberTick = (label: string, keys: string[], steps: unknown[], message?: string) => {
+    const tick: TickUndo = { id: ++tickSerial.current, keys, steps };
+    ticks.current = [...ticks.current.filter((x) => !keys.some((k) => x.keys.includes(k))), tick].slice(-UNDO_KEEP);
+    const name = label.length > 60 ? `${label.slice(0, 59)}…` : label;
+    tick.toast = showUndo(message ?? t(`„${name}“ erledigt`, `“${name}” completed`), () => undoTick(tick));
+  };
+  // ⌘Z / Ctrl+Z: the last tick-off back – unless someone types, a dialog
+  // or menu is open, or the toast's own offer takes it (components/toast.tsx).
+  const undoLast = useRef<() => boolean>(() => false);
+  undoLast.current = () => {
+    const tick = ticks.current[ticks.current.length - 1];
+    if (!tick) return false;
+    void undoTick(tick);
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || !eventMatches(e, UNDO_COMBO, isMacPlatform())) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (typingIn(el) || typingIn(document.activeElement) || el?.closest('[role="dialog"], [role="menu"]')) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (undoLast.current()) e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const change = async (task: Task, patch: { checked?: boolean; due?: string | null; status?: TaskStatus }) => {
     const key = taskKey(task);
     setBusy(key);
     // A state (#882) decides whether it is closed, as in the document.
     const applied = patch.status ? { ...patch, checked: isClosedStatus(patch.status) } : patch.checked !== undefined ? { ...patch, status: patch.checked ? "done" as const : "open" as const } : patch;
     const leaving = applied.checked === true && !done && !task.checked;
+    const ticking = applied.checked === true && !task.checked;
+    // Opened again by hand: nothing of it to bring back any more (#1026).
+    if (applied.checked === false) forgetTick(key);
     // A short chime when it becomes done (#960) – still inside the click.
     if (applied.checked === true && !task.checked) taskTicked(true);
     if (leaving) settle(key, true);
@@ -873,6 +957,12 @@ export function MyTasks({
       },
       onError: (e) => onError((e as Error).message),
     });
+    if (sent && ticking) {
+      // #1026: back to its state from before (lib/my-tasks-batch.ts taskStep).
+      const where = { pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text };
+      const back = { kind: "task.update", ...where, status: task.status ?? "open", ...(task.repeat ? { repeat: task.repeat } : {}) };
+      rememberTick(task.text || t("Ohne Text", "No text"), [key], task.repeat ? [{ kind: "task.delete", ...where, index: task.index + 1 }, back] : [back]);
+    }
     try {
       if (sent) {
         if (leaving) await foldAway(key);
@@ -1036,6 +1126,7 @@ export function MyTasks({
     const key = recordKey(record);
     setBusy(key);
     const leaving = checked && !done && !record.done;
+    if (!checked) forgetTick(key);
     // A short chime when it becomes done (#960) – still inside the click.
     if (checked && !record.done) taskTicked(true);
     if (leaving) settle(key, true);
@@ -1051,6 +1142,11 @@ export function MyTasks({
       },
       onError: (e) => onError((e as Error).message),
     });
+    // #1026: its status or checkbox back to the value from before.
+    if (sent && checked && !record.done && record.doneState)
+      rememberTick(record.title || t("Ohne Titel", "Untitled"), [key], [
+        { kind: "row.cells", pageId: record.pageId, rowId: record.rowId, cells: { [record.doneState.field]: record.doneState.value } },
+      ]);
     try {
       if (sent) {
         if (leaving) await foldAway(key);
@@ -1259,23 +1355,25 @@ export function MyTasks({
 
   // Both sources in one list: sorted by due date (undated last), so the
   // records fall in between the tasks of their group.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const entries: Entry[] = [];
   for (const task of tasks || []) {
     if (!shown(task)) continue;
     const key = taskKey(task);
     // Tasks folding away keep their place until they are gone.
-    entries.push({ kind: "task", key, due: task.due, checked: task.checked && !settling.has(key), task });
+    entries.push({ kind: "task", key, due: task.due, time: null, checked: task.checked && !settling.has(key), task });
   }
   if (wantRecords)
     for (const record of records?.records || []) {
       const key = recordKey(record);
-      entries.push({ kind: "record", key, due: record.due, checked: record.done && !settling.has(key), record });
+      entries.push({ kind: "record", key, due: record.due, time: record.due ? dueMinutes(record.dueAt, zone, record.due) : null, checked: record.done && !settling.has(key), record });
     }
-  entries.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  // #1028: within a day, those without a time first, then by their time.
+  entries.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.due ? compareTimes(a.time, b.time) : 0));
   // The search (#865): the title, or the name of the page or database.
   const searching = search.trim() !== "";
   const searchTexts = (entry: Entry) =>
-    entry.kind === "task" ? [entry.task.text, entry.task.title] : [entry.record.title, entry.record.database, entry.record.key];
+    entry.kind === "task" ? [entry.task.text, entry.task.title, entry.task.record?.title ?? ""] : [entry.record.title, entry.record.database, entry.record.key];
   const found = searching ? entries.filter((entry) => matchesSearch(search, searchTexts(entry))) : entries;
   const otherShown = others
     .map((w) => ({ ...w, tasks: w.tasks.filter((task) => shown(task) && (!searching || matchesSearch(search, [task.text, task.title]))) }))
@@ -1355,6 +1453,8 @@ export function MyTasks({
               : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
       const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
       if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
+      // #1026: "Erledigt" of a selection is one tick-off for ⌘Z / Ctrl+Z.
+      else if (op.kind === "done") rememberTick("", list.map((x) => x.entry.key), r.undo, what + skipped);
       else
         showUndo(what + skipped, async () => {
           try {
@@ -1520,6 +1620,29 @@ export function MyTasks({
       )}
     </>
   );
+  // #1027: a task in a record's document – its database, "›", the record
+  // (a click opens it); the database label alone otherwise.
+  const placeOf = (task: Task, label: ReactNode) => {
+    if (!task.rowId || !task.record) return label;
+    const name = task.record.title || t("Ohne Titel", "Untitled");
+    return (
+      <span className="my-task-where">
+        {label}
+        <span className="my-task-where-sep" aria-hidden="true">
+          ›
+        </span>
+        <button
+          type="button"
+          className="my-task-record"
+          title={t(`Eintrag „${name}“ öffnen`, `Open the record “${name}”`)}
+          onClick={() => onOpen(task.pageId, task.rowId)}
+        >
+          {task.record.icon && <PageIcon name={task.record.icon} size={14} />}
+          <span className="my-task-record-name">{name}</span>
+        </button>
+      </span>
+    );
+  };
   // `m`: in the list's due groups (not in "Aus anderen Arbeitsbereichen").
   const taskItem = (task: Task, m?: Mover) => {
     const key = taskKey(task);
@@ -1584,27 +1707,30 @@ export function MyTasks({
             {statusName(t, task.status)}
           </span>
         )}
-        <button
-          type="button"
-          className={`my-task-page${task.editable !== false ? " my-task-source" : ""}`}
-          // #969: the source label moves the task to another page (click or
-          // right click); read-only tasks keep opening their page.
-          title={task.editable !== false ? t("In Seite verschieben …", "Move to page …") : undefined}
-          aria-haspopup={task.editable !== false ? "dialog" : undefined}
-          onClick={() => (task.editable !== false ? moveTask(task) : onOpen(task.pageId, task.rowId))}
-          onContextMenu={
-            task.editable !== false
-              ? (e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  moveTask(task);
-                }
-              : undefined
-          }
-        >
-          <PageIcon name={task.icon} size={14} />
-          <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
-        </button>
+        {placeOf(
+          task,
+          <button
+            type="button"
+            className={`my-task-page${task.editable !== false ? " my-task-source" : ""}`}
+            // #969: the source label moves the task to another page (click or
+            // right click); read-only tasks keep opening their page.
+            title={task.editable !== false ? t("In Seite verschieben …", "Move to page …") : undefined}
+            aria-haspopup={task.editable !== false ? "dialog" : undefined}
+            onClick={() => (task.editable !== false ? moveTask(task) : onOpen(task.pageId, task.rowId))}
+            onContextMenu={
+              task.editable !== false
+                ? (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    moveTask(task);
+                  }
+                : undefined
+            }
+          >
+            <PageIcon name={task.icon} size={14} />
+            <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
+          </button>,
+        )}
         <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
           {task.due ? (
             <>
@@ -1698,7 +1824,7 @@ export function MyTasks({
         ...mover(entry),
         flash: flash === entry.key,
         title: task.text,
-        source: { title: task.title, icon: task.icon },
+        source: { title: task.title, icon: task.icon, ...(task.rowId && task.record ? { record: task.record } : {}) },
         workspace: workspaceLabel(task.workspaceId),
         people: [],
         menu: menuOf(entry),

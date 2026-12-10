@@ -25,8 +25,9 @@ export type BoardCard = {
   checked: boolean;
   due: string | null;
   busy: boolean;
-  // Where it lives: the page or the database.
-  source: { title: string; icon: string };
+  // Where it lives: the page or the database – and the record of a task
+  // in a record's document (#1027).
+  source: { title: string; icon: string; record?: { title: string; icon: string } };
   // In "Alle Arbeitsbereiche": the workspace's label.
   workspace?: ReactNode;
   people: { id: string; name: string }[];
@@ -158,6 +159,15 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                       <span className="my-task-card-source">
                         <PageIcon name={card.source.icon} size={13} />
                         <span>{card.source.title || t("Ohne Titel", "Untitled")}</span>
+                        {card.source.record && (
+                          <>
+                            <span className="my-task-where-sep" aria-hidden="true">
+                              ›
+                            </span>
+                            {card.source.record.icon && <PageIcon name={card.source.record.icon} size={13} />}
+                            <span>{card.source.record.title || t("Ohne Titel", "Untitled")}</span>
+                          </>
+                        )}
                       </span>
                       {card.due && (
                         <span className={`task-due task-due-${dueState(card.due, card.checked)}`}>

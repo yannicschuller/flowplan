@@ -128,6 +128,33 @@
       "en": "Large databases: from 10,000 records, tables and lists load only the records you scroll to – the count, column calculations, “Select all” and the CSV export still cover all of them. When someone changes something, open tabs fetch just the changed records instead of all.",
       "fr": "Grandes bases de données : à partir de 10 000 enregistrements, tableaux et listes ne chargent que ceux vers lesquels vous défilez – le nombre, les calculs de colonne, « Tout sélectionner » et l’export CSV portent toujours sur tous. Les onglets ouverts ne récupèrent ensuite que les modifications.",
       "zh": "大型数据库：超过 10,000 条记录时，表格和列表只加载你滚动到的记录——计数、列计算、“全选”和 CSV 导出仍涵盖全部记录。有人修改后，已打开的标签页只获取改动的记录，而不是全部。"
+    },
+    {
+      "de": "Meine Aufgaben: Nach dem Abhaken zeigt die Meldung „Rückgängig“, und ⌘Z bzw. Strg+Z holt die zuletzt abgehakte Aufgabe oder den Eintrag zurück – mehrmals gedrückt auch die davor, mit dem Status von vorher. Beim Tippen in Feldern bleibt die Tastenkombination beim Text.",
+      "en": "My tasks: after ticking something off, the message offers “Undo”, and ⌘Z or Ctrl+Z brings back the task or record ticked off last – pressed again, the ones before, with the status they had. While you type in a field the shortcut stays with the text.",
+      "fr": "Mes tâches : après avoir coché une tâche, le message propose « Annuler », et ⌘Z ou Ctrl+Z rétablit la dernière tâche ou entrée cochée – en appuyant encore, les précédentes, avec leur statut d’avant. Pendant la saisie dans un champ, le raccourci reste au texte.",
+      "zh": "我的任务：勾选完成后，提示中提供“撤销”，按 ⌘Z 或 Ctrl+Z 可恢复最近勾选的任务或条目——再按一次恢复更早的，并还原之前的状态。在输入框中打字时，该快捷键仍作用于文本。",
+      "issues": [
+        1026
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Aufgaben aus dem Dokument eines Datenbank-Eintrags zeigen neben der Datenbank auch den Eintrag, etwa „Projekte › Website-Relaunch“, mit seinem Symbol – ein Klick öffnet ihn. Wer den Titel des Eintrags nicht sehen darf, sieht nur die Datenbank.",
+      "en": "My tasks: tasks from a database record's document show the record next to the database, such as “Projects › Website relaunch”, with its icon – a click opens it. Whoever may not see the record's title sees the database only.",
+      "fr": "Mes tâches : les tâches du document d’un enregistrement affichent, à côté de la base de données, l’enregistrement lui-même, par ex. « Projets › Refonte du site », avec son icône – un clic l’ouvre. Qui ne peut pas voir son titre ne voit que la base.",
+      "zh": "我的任务：来自数据库条目文档中的任务，除数据库外还会显示所属条目及其图标，例如“项目 › 网站改版”——点击即可打开。无权查看条目标题的人只会看到数据库。",
+      "issues": [
+        1027
+      ]
+    },
+    {
+      "de": "Meine Aufgaben und das Startseiten-Widget „Meine Aufgaben“: Einträge mit Datum und Uhrzeit stehen innerhalb eines Tages in der Reihenfolge ihrer Uhrzeit (in deiner Zeitzone), nach denen ohne Uhrzeit – wie ganztägige Termine im Kalender – statt alphabetisch.",
+      "en": "My tasks and the home page's “My tasks” widget: records with a date and a time are listed within a day in the order of their time (in your time zone), after those without a time – like all-day events in the calendar – instead of alphabetically.",
+      "fr": "Mes tâches et le widget « Mes tâches » de l’accueil : les entrées avec date et heure apparaissent au sein d’une journée dans l’ordre de leur heure (dans votre fuseau horaire), après celles sans heure – comme les événements sur la journée – et non plus par ordre alphabétique.",
+      "zh": "我的任务和主页的“我的任务”小组件：同一天内带日期和时间的条目按时间顺序排列（按你的时区），排在没有时间的条目之后——与日历中的全天事件一样——而不再按字母顺序。",
+      "issues": [
+        1028
+      ]
     }
   ],
   "fixes": [

@@ -195,6 +195,17 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       ],
     },
     {
+      // components/my-tasks.tsx: the search (#865), the selection (#971)
+      // and bringing back what was ticked off (#1026) – not while typing.
+      title: t("Meine Aufgaben", "My tasks"),
+      items: [
+        { label: t("Suchen", "Search"), keys: ["/"] },
+        { label: t("Aufgaben auswählen / einen Bereich auswählen", "Select tasks / select a range"), keys: [mac ? t("⌘ + Klick", "⌘ + click") : t("Ctrl + Klick", "Ctrl + click"), mac ? t("⇧ + Klick", "⇧ + click") : t("Shift + Klick", "Shift + click")] },
+        { label: t("Suche leeren oder Auswahl aufheben", "Clear the search or the selection"), keys: ["Esc"] },
+        { label: t("Zuletzt abgehakte Aufgabe zurückholen (nochmal: die davor)", "Bring back the task ticked off last (again: the one before)"), keys: [k("Mod+Z")] },
+      ],
+    },
+    {
       // A flashcard session (components/study/focus.tsx, lib/keymap.ts STUDY_KEYS).
       title: t("Lernkarten", "Flashcards"),
       items: [

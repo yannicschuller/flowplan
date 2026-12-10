@@ -30,8 +30,14 @@ export type TaskRecord = {
   // The status option's colour (#719); older servers send none.
   statusColor?: OptionColor | null;
   due: string | null;
+  // The due date with its time of day, null without one (#1028); older
+  // servers send none.
+  dueAt?: string | null;
   done: boolean;
   tracked: boolean;
+  // The "done" property and its value now (#1026, "Rückgängig" after
+  // ticking it off); older servers send none.
+  doneState?: { field: string; value: string | boolean } | null;
   people: { id: string; name: string }[];
   // For the board's moves (#564); older servers send neither.
   dueField?: string | null;

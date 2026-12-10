@@ -646,6 +646,7 @@ Task = TypedDict("Task", {
     "fresh": bool,  # Given to you by someone else since you last opened My tasks
     "fromMyPages": bool,  # Unassigned and undated, in a page you created: listed only with command `tasks.unassigned` on (#511)
     "repeat": str,  # A recurring task's rule (#810), e.g. `weekly/1/d=1` – see command `task.update`
+    "record": Optional[dict[str, Any]],  # A task in a record's document (#1027): the record's title and icon when you may see its title property, else null (GET /api/tasks)
 }, total=False)
 
 McpRequest = TypedDict("McpRequest", {
@@ -4551,7 +4552,7 @@ class FlowplanClient:
         return self._json("GET", "/api/tasks/all", query=dict(query) if query else None, headers=headers)
 
     def records(self, query: "RecordsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: "options", values: [{ text, color }] }`, `{ kind: "records", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: "people", values: [{ id, name }] }`, `{ kind: "text" | "number" | "checkbox", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's. (GET /api/records)"""
+        """Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, `dueAt` (the due date's value when it has a time of day, else null, #1028), `doneState` (the status or checkbox property that says done and its value now, `{ field, value }`, null without one, #1026), and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: "options", values: [{ text, color }] }`, `{ kind: "records", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: "people", values: [{ id, name }] }`, `{ kind: "text" | "number" | "checkbox", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's. (GET /api/records)"""
         return self._json("GET", "/api/records", query=dict(query) if query else None, headers=headers)
 
     def export_workspace(self, query: "ExportWorkspaceQuery", headers: Optional[dict[str, str]] = None) -> "WorkspaceExport":

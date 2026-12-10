@@ -93,9 +93,18 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // null for an option without one (it keeps its fixed look).
     statusColor: OptionColor | null;
     due: string | null;
+    // #1028: the due date property's value when it has a time of day
+    // ("2026-12-10T09:30", or an instant with its offset), else null – My
+    // tasks and the start page order a day's records by it, in the
+    // person's time zone (lib/task-order.ts dueMinutes).
+    dueAt: string | null;
     done: boolean;
     // Whether the database knows "done" (a status or checkbox property).
     tracked: boolean;
+    // #1026: the status or checkbox property that says "done" (one the
+    // reader sees) and its value now, null without one – "Rückgängig" after
+    // ticking a record off in My tasks puts that value back.
+    doneState: { field: string; value: string | boolean } | null;
     people: string[];
     // For moving it to another day (the board of My tasks, #564): the due
     // date property it is read from and the record's version, as row.update
@@ -222,7 +231,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       if (filter.mine && !assignedTo(people, r.cells, user.id)) continue;
       const done = isDone(rule, r.cells);
       if (filter.open && done) continue;
-      const date = due && typeof r.cells[due.id] === "string" && r.cells[due.id] ? String(r.cells[due.id]).slice(0, 10) : null;
+      const dueValue = due && typeof r.cells[due.id] === "string" && r.cells[due.id] ? String(r.cells[due.id]) : null;
+      const date = dueValue ? dueValue.slice(0, 10) : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";
@@ -241,8 +251,15 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         status,
         statusColor: status && rule ? (optionColor(rule.field, status) ?? null) : null,
         due: date,
+        dueAt: dueValue && dueValue.includes("T") ? dueValue : null,
         done,
         tracked: !!rule,
+        doneState: rule
+          ? {
+              field: rule.field.id,
+              value: rule.field.type === "checkbox" ? r.cells[rule.field.id] === true : typeof r.cells[rule.field.id] === "string" ? String(r.cells[rule.field.id]) : "",
+            }
+          : null,
         people: [...new Set(people.flatMap((f) => {
           const v = r.cells[f.id];
           return (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && !!x);

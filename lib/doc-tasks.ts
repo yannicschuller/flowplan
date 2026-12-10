@@ -33,6 +33,7 @@ import { nextRepeatTask } from "./task-repeat-node";
 import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
 import { cleanTaskText, editTaskLine } from "./task-line-edit";
 import { parseTaskAssignees, taskAssigneesValue } from "./task-assignee";
+import { taskRecordContexts, type TaskRecordContext } from "./task-record-context";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
 const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : null);
@@ -286,7 +287,12 @@ type TaskRow = {
 };
 // A list of ids: those of the person's workspaces among them (My tasks →
 // "Alle Arbeitsbereiche", #564), still in one query.
-async function taskRows(user: Identity, workspaceId: string | readonly string[] | null, includeDone: boolean) {
+// What the lists carry besides the tasks themselves. `records` (#1027, My
+// tasks): each task in a record's document with that record's title and
+// icon (lib/task-record-context.ts) – null where the person may not see
+// the title; left out (undefined) without it.
+export type TaskListOptions = { records?: boolean };
+async function taskRows(user: Identity, workspaceId: string | readonly string[] | null, includeDone: boolean, options: TaskListOptions = {}) {
   const some = Array.isArray(workspaceId) ? (workspaceId as readonly string[]) : null;
   if (some && !some.length) return [];
   const where =
@@ -320,6 +326,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
   );
   // Given to the person by someone else since they last opened My tasks (#208).
   const seen = Number((await one<{ tasks_seen_at: number | null }>("SELECT tasks_seen_at FROM users WHERE id=?", user.id))?.tasks_seen_at || 0);
+  const pages = new Map<string, Page | null>();
   const allowed = new Map<string, boolean>(),
     hidden = new Map<string, Set<string>>(),
     // May change the page's tasks (#882: what My tasks' menu offers).
@@ -327,9 +334,10 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
   // The roles of all pages of the workspaces with tasks at once (#383):
   // pageRole() below answers from them.
   if (rows.length) for (const w of new Set(rows.map((r) => r.workspace_id))) await workspaceRoles(user, w);
-  return (await filterAsync(rows, async (row) => {
+  const listed = (await filterAsync(rows, async (row) => {
       if (!allowed.has(row.page_id)) {
         const page = await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id);
+        pages.set(row.page_id, page ?? null);
         const role = page ? await pageRole(user, page) : null;
         allowed.set(row.page_id, !!page && !!role && !(await journalLocked(user, page)));
         writable.set(row.page_id, !!page && (role === "editor" || role === "owner") && !page.locked && user.apiScope !== "read");
@@ -365,9 +373,13 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       // a read-only record's tasks are refused by the server (#882).
       editable: writable.get(row.page_id) === true,
     }));
+  type Listed = (typeof listed)[number] & { record?: TaskRecordContext | null };
+  if (!options.records) return listed as Listed[];
+  const records = await taskRecordContexts(user, listed, pages);
+  return listed.map((task): Listed => ({ ...task, record: task.rowId ? (records.get(`${task.pageId}:${task.rowId}`) ?? null) : null }));
 }
-export async function myTasks(user: Identity, workspaceId: string, includeDone = false) {
-  return (await taskRows(user, workspaceId, includeDone)).slice(0, 500);
+export async function myTasks(user: Identity, workspaceId: string, includeDone = false, options: TaskListOptions = {}) {
+  return (await taskRows(user, workspaceId, includeDone, options)).slice(0, 500);
 }
 // Open tasks across all of the person's workspaces (widgets of the mobile app).
 export async function openTasksEverywhere(user: Identity) {
@@ -375,11 +387,11 @@ export async function openTasksEverywhere(user: Identity) {
 }
 // Tasks in the given workspaces of the person (one query, at most 1000),
 // for My tasks → "Alle Arbeitsbereiche" (lib/all-workspace-tasks.ts, #564).
-export async function tasksInWorkspaces(user: Identity, workspaceIds: readonly string[], includeDone = false) {
-  return await taskRows(user, workspaceIds, includeDone);
+export async function tasksInWorkspaces(user: Identity, workspaceIds: readonly string[], includeDone = false, options: TaskListOptions = {}) {
+  return await taskRows(user, workspaceIds, includeDone, options);
 }
 // The person's tasks in their other workspaces, per workspace.
-export async function otherWorkspaceTasks(user: Identity, workspaceId: string, includeDone = false) {
+export async function otherWorkspaceTasks(user: Identity, workspaceId: string, includeDone = false, options: TaskListOptions = {}) {
   const names = new Map(
     (await all<{ id: string; name: string }>(
       "SELECT w.id,w.name FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? AND w.id<>? ORDER BY lower(w.name)",
@@ -388,7 +400,7 @@ export async function otherWorkspaceTasks(user: Identity, workspaceId: string, i
     )).map((w) => [w.id, w.name]),
   );
   if (!names.size) return [];
-  const tasks = (await taskRows(user, null, includeDone)).filter((t) => names.has(t.workspaceId));
+  const tasks = (await taskRows(user, null, includeDone, options)).filter((t) => names.has(t.workspaceId));
   return [...names]
     .map(([id, name]) => ({ workspaceId: id, name, tasks: tasks.filter((t) => t.workspaceId === id).slice(0, 200) }))
     .filter((w) => w.tasks.length);

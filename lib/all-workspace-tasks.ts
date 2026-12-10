@@ -45,7 +45,7 @@ export async function allWorkspaceTasks(user: Identity, input: unknown) {
   const wanted = options.workspaces.length ? mine.filter((w) => options.workspaces.includes(w.id)) : mine;
   const chosen = wanted.slice(0, ALL_WORKSPACES_MAX);
   const ids = chosen.map((w) => w.id);
-  const tasks = (await tasksInWorkspaces(user, ids, options.done)).slice(0, ALL_TASKS_MAX);
+  const tasks = (await tasksInWorkspaces(user, ids, options.done, { records: true })).slice(0, ALL_TASKS_MAX);
   type Found = Awaited<ReturnType<typeof crossRecords>>["records"][number] & { workspaceId: string };
   const records: Found[] = [];
   // The properties shown per database (#820, lib/my-task-properties.ts).

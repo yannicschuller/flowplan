@@ -33,7 +33,7 @@ import { pagePreview } from "./page-preview";
 import { pageRole, requireMember, requirePage } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
-import { sortTasks, type OrderedTask } from "./task-order";
+import { dueMinutes, sortTasks, type OrderedTask } from "./task-order";
 import { myTaskLists } from "./task-badges";
 import {
   calendarSourceList,
@@ -135,7 +135,8 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
     ...lists.tasks.filter((t) => keep(t.due)).map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, doc: t })),
-    ...readable.filter((r) => keep(r.due)).map((r) => ({ due: r.due, priority: r.priority, page: r.database, pageId: r.pageId, rowId: r.rowId, record: r })),
+    // #1028: a record with a time on its day goes by that time (lib/task-order.ts).
+    ...readable.filter((r) => keep(r.due)).map((r) => ({ due: r.due, time: r.due ? dueMinutes(r.dueAt, ctx.zone, r.due) : null, priority: r.priority, page: r.database, pageId: r.pageId, rowId: r.rowId, record: r })),
   ];
   const sorted = sortTasks(entries, today);
   return {
