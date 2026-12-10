@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createPalmGuard, createTwoFingerPan, drawsWith, forgetPen, isEraser, nearBox, notePenActivity, PALM_MS, PALM_SIZE, palmLikely, palmSized, penNear, pushPressure, SCRIBBLE_MARGIN, stylusTouch, writingInField, type PressureTrack } from "../lib/stylus";
+import { createPalmGuard, createTwoFingerPan, drawsWith, forgetPen, isEraser, nearBox, notePen, notePenActivity, notePenAsTouch, PALM_MS, PALM_SIZE, PEN_REACH, palmLikely, palmSized, penAsTouch, penNear, penOnlySetting, setPenOnly, pushPressure, SCRIBBLE_MARGIN, stylusTouch, writingInField, type PressureTrack } from "../lib/stylus";
 import { pressurePieces } from "../lib/whiteboard-tools";
 import { penPolygons } from "../lib/pen-outline";
 
@@ -210,4 +210,58 @@ test("two fingers that are not the hand pan a surface holding the page (#441)", 
   assert.deepEqual(pan.move([at(1, 100, 124), at(2, 200, 144), at(3, 150, 503)], isHand), { dx: 0, dy: 3 });
   pan.reset();
   assert.equal(pan.move([at(1, 100, 200), at(2, 200, 200)], isHand), null);
+});
+
+test("e-ink tablets: the pen reported as a touch where it hovers is the pen, not the palm (#1022)", () => {
+  forgetPen();
+  const now = 2_000_000;
+  const touch = (x: number, y: number, size = 1) => ({ pointerType: "touch", clientX: x, clientY: y, width: size, height: size });
+  // No pen seen: a touch is just a touch (fingers draw as before).
+  assert.equal(penAsTouch(touch(100, 100), now), false);
+  // The pen hovers (as a pen), then touches down there as a finger.
+  notePenActivity({ pointerType: "pen", buttons: 0, clientX: 100, clientY: 100 }, now);
+  assert.equal(palmLikely(touch(102, 101), now + 30), true, "palm rejection alone would drop it");
+  assert.equal(penAsTouch(touch(102, 101), now + 30), true);
+  assert.equal(penAsTouch(touch(100 + PEN_REACH - 1, 100), now + 30), true);
+  // The hand holding it: away from the tip, or as wide as a palm.
+  assert.equal(penAsTouch(touch(100 + PEN_REACH + 20, 160), now + 30), false);
+  assert.equal(penAsTouch(touch(101, 101, PALM_SIZE + 10), now + 30), false);
+  // Only while the pen was seen a moment ago …
+  assert.equal(penAsTouch(touch(100, 100), now + PALM_MS), false);
+  // … and not while the pen itself is on the screen (that touch is the hand).
+  notePenActivity({ pointerType: "pen", buttons: 1, clientX: 100, clientY: 100 }, now);
+  assert.equal(penAsTouch(touch(100, 100), now + 30), false);
+  // Lifted: its last place counts.
+  notePenActivity({ pointerType: "pen", buttons: 0, clientX: 300, clientY: 200 }, now + 100);
+  assert.equal(penAsTouch(touch(305, 205), now + 150), true);
+  assert.equal(penAsTouch({ ...touch(305, 205), pointerType: "pen" }, now + 150), false, "a pen is no touch");
+  forgetPen();
+  assert.equal(penAsTouch(touch(305, 205), now + 150), false);
+});
+
+test("e-ink tablets: pen-only drawing that the pen switched on goes off once the pen comes as a touch (#1022)", () => {
+  const store = new Map<string, string>();
+  const g = globalThis as { localStorage?: unknown };
+  const before = g.localStorage;
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  try {
+    // The person chose pen-only drawing: it stays.
+    setPenOnly(true);
+    assert.equal(notePenAsTouch(), false);
+    assert.equal(notePenAsTouch(), false);
+    assert.equal(penOnlySetting(), "on");
+    // A pen switched it on: the next time the pen comes as a touch it goes off,
+    // and a pen does not switch it on again.
+    store.clear();
+    assert.equal(notePen({ pointerType: "pen" }), true);
+    // The editor stores its new state right after (use-ink-editor.ts).
+    setPenOnly(true);
+    assert.equal(penOnlySetting(), "on");
+    assert.equal(notePenAsTouch(), true);
+    assert.equal(penOnlySetting(), "off");
+    assert.equal(notePen({ pointerType: "pen" }), false);
+    assert.equal(penOnlySetting(), "off");
+  } finally {
+    g.localStorage = before;
+  }
 });

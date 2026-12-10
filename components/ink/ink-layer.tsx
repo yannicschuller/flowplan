@@ -74,7 +74,10 @@ import {
   isEraser,
   notePen,
   notePenActivity,
+  notePenAsTouch,
+  penAsTouch,
   palmLikely,
+  palmSized,
   penNear,
   createPalmGuard,
   createTwoFingerPan,
@@ -115,6 +118,9 @@ function loadGestures() {
 const styled = (raw: Pt[], style: PenStyle, width: number) => (style !== "fountain" && gestures ? gestures.styledPressures(raw, style, width) : raw);
 // How long the pen rests at the end of a stroke before it snaps (ms).
 const HOLD_MS = 550;
+// Fingers drawing: how soon after the first a second finger must come to
+// scroll and zoom (later, it is the hand coming to rest).
+const TWO_FINGER_MS = 250;
 const LASER_MS = 700;
 // Selection handles: how far a press reaches them, how far above the box
 // the rotation handle sits (CSS pixels).
@@ -142,6 +148,8 @@ type Gesture =
       // The pen's style (#815) and when the stroke began (scratch-out).
       style: PenStyle;
       started: number;
+      // A touch that is the pen (penAsTouch, #1022).
+      pen?: boolean;
     }
   | { kind: "shape"; pointer: number; start: XY; client: XY; stroke: InkStroke | null }
   | { kind: "erase"; pointer: number; mode: EraserMode; radius: number; items: InkItem[] }
@@ -568,8 +576,13 @@ export function InkLayer({
     // this surface (a drawing block in the document being edited).
     if (!document.activeElement?.contains(root.current) && writingInField(e)) return;
     const running = gesture.current;
-    // Fingers drawing (pen-only off): a second finger scrolls and zooms instead.
+    // Fingers drawing (pen-only off): a second finger that comes with the
+    // first scrolls and zooms instead. One that comes later, as wide as a
+    // palm, or while the pen reported as a touch draws (e-ink tablets,
+    // #1022), is the hand coming to rest: the stroke goes on, nothing scrolls.
     if (e.pointerType === "touch" && running && running.kind !== "pan" && "type" in running && running.type === "touch") {
+      const hand = running.kind === "draw" && (running.pen || palmSized(e) || Date.now() - running.started > TWO_FINGER_MS);
+      if (hand) return;
       return startPan(e, running);
     }
     if (running?.kind === "pan" && e.pointerType === "touch") {
@@ -609,11 +622,15 @@ export function InkLayer({
     // The hand holding the pen, or anything else while a gesture runs.
     if (running) return;
     if (notePen(e)) ed.setPenOnly(true);
-    if (e.pointerType === "touch" && palmLikely(e)) return;
+    // The pen itself, reported as a touch (e-ink tablets, #1022): it draws
+    // like the pen, and pen-only drawing a pen switched on goes off again.
+    const asPen = penAsTouch(e);
+    if (asPen && notePenAsTouch()) ed.setPenOnly(false);
+    if (e.pointerType === "touch" && !asPen && palmLikely(e)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const at = toPage(e.clientX, e.clientY);
     ed.lastPage.current = page;
-    const fingerOnly = !drawsWith(e, ed.penOnly || fingersScroll);
+    const fingerOnly = !asPen && !drawsWith(e, ed.penOnly || fingersScroll);
     // Text is placed with a tap, also by a finger: scrolling stays possible.
     if (ed.tool === "text" && !isEraser(e)) {
       gesture.current = { kind: "tap", pointer: e.pointerId, client: { x: e.clientX, y: e.clientY }, at };
@@ -684,6 +701,7 @@ export function InkLayer({
       recognise: !!settings,
       style: ed.tool === "pen" ? ed.penStyle : "fountain",
       started: Date.now(),
+      pen: asPen,
     };
     drawDraft();
     if (!guide) armSnap();

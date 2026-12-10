@@ -280,6 +280,14 @@
       "zh": "时间线：下拉框只打开一个列表，不再同时出现浏览器自带的列表。“编辑时间段”对话框可添加缺少的结束日期，设置中可添加里程碑属性。在视图设置的“列”中可编辑和删除属性。",
       "issues": [
         1021
+    },
+    {
+      "de": "Zeichnen mit dem Stift von E-Ink-Tablets: Meldet das Tablet den Stift als Finger (auch nur beim Aufsetzen), zeichnet er trotzdem und gilt nicht als Handballen; legst du beim Schreiben die Hand ab, läuft der Strich weiter, statt die Seite zu scrollen.",
+      "en": "Drawing with an e-ink tablet's stylus: when the tablet reports the stylus as a finger (even only as it touches down), it still draws and isn't taken for the palm; resting your hand while writing keeps the stroke going instead of scrolling the page.",
+      "fr": "Dessin au stylet sur liseuse e-ink : si la tablette signale le stylet comme un doigt (même seulement au contact), il dessine quand même et n’est pas pris pour la paume ; poser la main en écrivant prolonge le trait au lieu de faire défiler la page.",
+      "zh": "使用墨水屏平板的手写笔绘图：即使平板将手写笔报告为手指（哪怕只在落笔时），它仍能绘图，不会被当作手掌；书写时放下手，笔画会继续，而不会滚动页面。",
+      "issues": [
+        1022
       ]
     }
   ]

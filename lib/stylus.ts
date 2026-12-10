@@ -12,6 +12,11 @@
 //   jitter are evened out (pushPressure).
 // - Scribble (handwriting into text fields) runs past a field's edges: the
 //   pen next to the focused field writes, it does not draw (writingInField).
+// - A pen that some e-ink tablets report as a touch now and then (hovering
+//   as a pen, touching as a finger, #1022): a touch where the pen hovers
+//   or lifted a moment ago is the pen itself (penAsTouch) – it draws, also
+//   with pen-only drawing, and is never taken for the palm. Seen twice,
+//   pen-only drawing switched on by that pen goes off again (notePenAsTouch).
 // - The eraser end or button of a pen erases.
 // - Fast strokes keep every point the device measured (coalesced events).
 // - Apple Pencil double-tap and squeeze reach the page from the iPad app
@@ -20,6 +25,9 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
 const PEN_ONLY = "flowplan-pen-only";
+// Set while pen-only drawing is on because a pen was seen (notePen), not
+// because the person chose it.
+const PEN_ONLY_AUTO = "flowplan-pen-only-auto";
 
 // "on", "off" or "auto" (not decided yet: switches on with the first pen).
 export function penOnlySetting(): "on" | "off" | "auto" {
@@ -33,12 +41,35 @@ export function penOnlySetting(): "on" | "off" | "auto" {
 export function setPenOnly(on: boolean) {
   try {
     localStorage.setItem(PEN_ONLY, on ? "1" : "0");
+    // Off is the person's choice (or notePenAsTouch's) from then on. On is
+    // stored again right after notePen (the editor's state): it stays automatic.
+    if (!on) localStorage.removeItem(PEN_ONLY_AUTO);
   } catch {}
 }
 // A pen touched the screen: from now on fingers navigate, unless switched off.
 export function notePen(event: { pointerType: string }) {
   if (event.pointerType !== "pen" || penOnlySetting() !== "auto") return false;
   setPenOnly(true);
+  try {
+    localStorage.setItem(PEN_ONLY_AUTO, "1");
+  } catch {}
+  return true;
+}
+// The pen came as a touch (penAsTouch): this device reports its pen as a
+// finger, too, and pen-only drawing would drop those strokes. Pen-only
+// drawing that a pen switched on (not the person) goes off at the second
+// time – a finger that once landed by the pen does not switch it off.
+// Whether it went off now.
+let penAsTouchSeen = 0;
+export function notePenAsTouch() {
+  penAsTouchSeen++;
+  if (penAsTouchSeen < 2) return false;
+  try {
+    if (penOnlySetting() !== "on" || localStorage.getItem(PEN_ONLY_AUTO) !== "1") return false;
+  } catch {
+    return false;
+  }
+  setPenOnly(false);
   return true;
 }
 // Should this pointer draw, when pen-only drawing is on?
@@ -88,13 +119,16 @@ export const PALM_SIZE = 40;
 const PEN_DOWN_MAX = 5000;
 let lastPen = Number.NEGATIVE_INFINITY;
 let penDown = false;
+// Where the pen was last seen (client pixels).
+let penAt: { x: number; y: number } | null = null;
 // Any pointer event: a pen's marks the pen as near; with `buttons` it also
 // says whether the tip (or the eraser end) touches the screen – a pen held
 // still on the screen sends no events but is still drawing.
-export function notePenActivity(event: { pointerType: string; buttons?: number }, now = Date.now()) {
+export function notePenActivity(event: { pointerType: string; buttons?: number; clientX?: number; clientY?: number }, now = Date.now()) {
   if (event.pointerType !== "pen") return;
   lastPen = now;
   if (typeof event.buttons === "number") penDown = (event.buttons & (1 | 32)) !== 0;
+  if (typeof event.clientX === "number" && typeof event.clientY === "number") penAt = { x: event.clientX, y: event.clientY };
 }
 // The pen touches the screen, or was seen within `within` ms.
 export const penNear = (now = Date.now(), within = PALM_MS) => (penDown && now - lastPen < PEN_DOWN_MAX) || now - lastPen < within;
@@ -104,7 +138,26 @@ export const palmLikely = (event: { pointerType: string }, now = Date.now(), wit
 export function forgetPen() {
   lastPen = Number.NEGATIVE_INFINITY;
   penDown = false;
+  penAt = null;
 }
+// How close (CSS pixels) to where the pen was last seen a touch is the pen.
+export const PEN_REACH = 40;
+// The pen itself, reported as a touch (#1022): some e-ink tablets (and
+// their web views) report their stylus hovering as a pen but touching the
+// screen as a finger, or now and then. A touch that comes down where the
+// pen hovers or lifted a moment ago, with the pen not on the screen, is the
+// pen: the hand holding it is never at its tip, and never that narrow.
+export const penAsTouch = (
+  event: { pointerType: string; clientX: number; clientY: number; width?: number; height?: number },
+  now = Date.now(),
+  within = PALM_MS,
+) =>
+  event.pointerType === "touch" &&
+  !!penAt &&
+  !(penDown && now - lastPen < PEN_DOWN_MAX) &&
+  now - lastPen < within &&
+  Math.hypot(event.clientX - penAt.x, event.clientY - penAt.y) <= PEN_REACH &&
+  !palmSized(event);
 
 type TouchPoint = { identifier: number; radiusX?: number; radiusY?: number };
 // A contact as wide as a palm.
