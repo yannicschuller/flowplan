@@ -43,6 +43,7 @@ import {
 import { releaseSegmenter, segmentationState, startEffects, type EffectRenderer } from "./effects";
 import type { Denoised } from "./noise";
 import { meshTransport } from "./mesh-transport";
+import { stalledPeers, type StallWatch } from "@/lib/calls/stalled";
 import type { CallTransport, MeshSignal, RemoteMedia } from "./transport";
 import { ADAPT_START, adapt, linkStats, qualityOf, type AdaptState, type LinkQuality, type StatsSample } from "@/lib/calls/quality";
 
@@ -98,6 +99,9 @@ export type SessionView = {
   devices: Device[];
   choice: DeviceChoice;
   turn: boolean;
+  // Peers of the mesh still without a connection after STALLED_MS (#1020,
+  // lib/calls/stalled.ts): the call says why instead of "connecting …".
+  stalled: string[];
   // The browsers find each other through Google's STUN server (no STUN or
   // TURN of the instance, mesh only): the call's settings say so.
   googleStun: boolean;
@@ -310,6 +314,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     devices: [],
     choice: start?.choice ?? readDeviceChoice(),
     turn: false,
+    stalled: [],
     googleStun: false,
     moderator: false,
     room: 0,
@@ -699,10 +704,30 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           reported.add(r.userId);
           void post("failed", { peer: r.userId }).catch(() => {});
         }
+      checkStalled(remote);
       // Who speaks, as people (an added device's microphone is its person's voice).
       set({ remote, speaking: [...new Set((next.speaking?.() ?? []).map((id) => owners.get(id) ?? id))] });
     });
     return next;
+  }
+  // Connections that do not come about (#1020): shown after STALLED_MS and
+  // reported like a failed one. Only the mesh: the media server has its own.
+  const stallWatch: StallWatch = new Map();
+  function checkStalled(remote = transport?.remote() ?? []) {
+    if (ended || transport?.kind !== "mesh") {
+      stallWatch.clear();
+      if (view.stalled.length) set({ stalled: [] });
+      return;
+    }
+    // Two listeners send each other nothing: their connection is never made.
+    const speakers = new Map(devicePeers(view.call?.people ?? [], view.peer).map((d) => [d.id, d.person.speaker]));
+    const stalled = stalledPeers(stallWatch, remote, Date.now(), (id) => view.speaker || speakers.get(id) === true);
+    for (const id of stalled)
+      if (!reported.has(id)) {
+        reported.add(id);
+        void post("failed", { peer: id }).catch(() => {});
+      }
+    if (stalled.join() !== view.stalled.join()) set({ stalled });
   }
 
   // This added device became the main one (lib/calls/store.ts "Promotion"):
@@ -836,7 +861,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
       };
       window.addEventListener("pagehide", onPageHide);
-      if (!statsTimer) statsTimer = window.setInterval(() => void measure().catch(() => {}), STATS_MS);
+      if (!statsTimer)
+        statsTimer = window.setInterval(() => {
+          checkStalled();
+          void measure().catch(() => {});
+        }, STATS_MS);
       void listDevices().then((devices) => set({ devices }));
       void readOwnBackground().then((own) => !ended && set({ ownBackground: !!own }));
       // The device check's choice: once, after the first join (an added

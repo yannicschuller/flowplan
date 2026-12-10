@@ -203,6 +203,15 @@
       "issues": [
         441
       ]
+    },
+    {
+      "de": "Anrufe ohne Medienserver: Kommt eine Verbindung nach 15 Sekunden nicht zustande, zeigt die Kachel statt „verbindet …“ eine Warnung, und der Anruf erklärt, dass in verschiedenen Netzen (etwa Handy im Mobilfunk) vermutlich ein TURN-Server fehlt.",
+      "en": "Calls without a media server: if a connection has not come about after 15 seconds, the tile shows a warning instead of “connecting …”, and the call explains that on different networks (such as a phone on mobile data) a TURN server is probably missing.",
+      "fr": "Appels sans serveur média : si une connexion ne s’établit pas en 15 secondes, la vignette affiche un avertissement au lieu de « connexion … », et l’appel explique que sur des réseaux différents (téléphone en données mobiles) il manque sans doute un serveur TURN.",
+      "zh": "无媒体服务器的通话：如果连接在 15 秒后仍未建立，画面会显示警告，而不再一直显示“正在连接 …”，通话中也会说明在不同网络中（例如使用移动数据的手机）可能缺少 TURN 服务器。",
+      "issues": [
+        1020
+      ]
     }
   ]
 }

@@ -8,14 +8,14 @@
 // Guests see the same list without the actions. No inline styles
 // (app/calls.css).
 import { useState } from "react";
-import { CircleNotch, Crown, Devices, Ear, HandPalm, Microphone, MicrophoneSlash, SpeakerSlash, UserMinus, VideoCamera } from "@phosphor-icons/react";
+import { CircleNotch, Crown, Devices, Ear, HandPalm, Microphone, MicrophoneSlash, SpeakerSlash, UserMinus, VideoCamera, WarningCircle } from "@phosphor-icons/react";
 import type { Participant } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import type { CallSession, SessionView } from "./call-session";
 import { CallWaitingGuests, type useCallWaitingRoom } from "./call-guests";
 import { RoomOf } from "./call-extras";
-import { QualityMark } from "./call-stage";
+import { QualityMark, stalledText } from "./call-stage";
 
 type Room = ReturnType<typeof useCallWaitingRoom>;
 
@@ -101,7 +101,11 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                     <Devices size={14} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
                   </span>
                 )}
-                {connecting ? (
+                {connecting && remote && view.stalled.includes(remote.userId) ? (
+                  <span className="call-badge call-stalled" title={stalledText(t, view.turn)}>
+                    <WarningCircle size={14} aria-label={stalledText(t, view.turn)} />
+                  </span>
+                ) : connecting ? (
                   <span className="call-badge subtle call-connecting" title={t("verbindet …", "connecting …")}>
                     <CircleNotch size={14} aria-label={t("verbindet …", "connecting …")} />
                   </span>
