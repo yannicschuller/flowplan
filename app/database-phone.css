@@ -77,6 +77,21 @@
   background: var(--text);
   color: var(--bg);
 }
+/* The current view's chip opens its menu (rename, duplicate, delete …):
+   the ⋯ says so; a long press on any chip does the same, without the
+   browser's own callout or a text selection. */
+.phone-view-chip {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.phone-view-chip-menu {
+  padding-right: 10px;
+}
+.phone-view-chip-more {
+  flex: none;
+  margin-left: -1px;
+  opacity: 0.75;
+}
 .phone-view-add {
   justify-content: center;
   min-width: 44px;
