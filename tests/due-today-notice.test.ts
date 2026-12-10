@@ -78,7 +78,7 @@ test("a plain document task given to oneself, due today, no reminder set: 'Heute
   assert.equal(line.title, "Due today: Test @Lime");
   assert.equal(line.place, "Notes");
   assert.match(line.detail || "", /Not a reminder/);
-  assert.deepEqual(notificationSwitchOff(line, en), { label: "Turn off notifications for due tasks", href: "#settings/notifications/kind-task_due" });
+  assert.deepEqual(notificationSwitchOff(line, en), { label: "Turn off notifications for due tasks", href: "#settings/notifications/kinds" });
   // Once a day only.
   await allWorkers();
   assert.equal((await notices()).length, 1);

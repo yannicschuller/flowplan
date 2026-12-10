@@ -220,7 +220,7 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
 // "task_due") among the kinds of notifications.
 export function notificationSwitchOff(line: Pick<NotificationLine, "subtype">, t: T): { label: string; href: string } | null {
   if (line.subtype === "task_due")
-    return { label: t("Benachrichtigungen für fällige Aufgaben ausschalten", "Turn off notifications for due tasks"), href: "#settings/notifications/kind-task_due" };
+    return { label: t("Benachrichtigungen für fällige Aufgaben ausschalten", "Turn off notifications for due tasks"), href: "#settings/notifications/kinds" };
   return null;
 }
 
