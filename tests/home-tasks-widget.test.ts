@@ -93,8 +93,9 @@ test("the widget shows what My tasks shows for “due” and for “all open”"
   const open = await widget({ filter: "open" });
   assert.deepEqual(open.items.map((t) => t.text).sort(), await page("any"));
   assert.equal(open.total, (await page("any")).length);
-  // Only today; only overdue.
-  assert.deepEqual((await widget({ filter: "today" })).items.map((t) => t.text).sort(), ["Doc task for me @Saskia", "Doc task today", "Record today"]);
+  // "Heute fällig" set up before #1029 reads as My tasks' "Heute" (with
+  // what is overdue); only overdue.
+  assert.deepEqual((await widget({ filter: "today" })).items.map((t) => t.text).sort(), await page("today"));
   assert.deepEqual((await widget({ filter: "overdue" })).items.map((t) => t.text), ["Record overdue"]);
   // Overdue first, then today; a record is ticked off as a record.
   assert.equal(due.items[0].text, "Record overdue");
@@ -120,6 +121,59 @@ test("a reader sees the records but cannot tick them off", async () => {
   assert.ok(mine);
   assert.equal(mine.canEdit, false);
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, other.id);
+});
+
+// #1029: the widget is a compact My tasks with My tasks' filters, kept in
+// its settings (`mine`, set on the widget with home.config).
+test("the widget's own filters are My tasks' filters (lib/home-task-filters.ts)", async () => {
+  const { widgetTaskFilters, otherWidgetFilters } = await import("../lib/home-task-filters");
+  assert.deepEqual(widgetTaskFilters({ filter: "due" }), { ...MY_TASKS_DEFAULTS, range: "today" });
+  assert.deepEqual(widgetTaskFilters({ filter: "open" }), MY_TASKS_DEFAULTS);
+  assert.deepEqual(widgetTaskFilters({ filter: "overdue" }).range, "overdue");
+  assert.deepEqual(widgetTaskFilters({}), { ...MY_TASKS_DEFAULTS, range: "today" });
+  const mine = { source: "databases", person: "all", range: "week", done: true } as const;
+  // The widget's own choice wins over the old one, and is a copy.
+  const read = widgetTaskFilters({ filter: "due", mine });
+  assert.deepEqual(read, mine);
+  assert.notEqual(read, mine);
+  assert.equal(otherWidgetFilters(MY_TASKS_DEFAULTS), 0);
+  assert.equal(otherWidgetFilters({ ...MY_TASKS_DEFAULTS, range: "week" }), 0);
+  assert.equal(otherWidgetFilters(mine), 3);
+});
+
+test("the widget lists what My tasks lists for its own filters", async () => {
+  // Source: databases only – the records, not the tasks from documents.
+  const records = await widget({ mine: { source: "databases", person: "mine", range: "today", done: false } });
+  assert.deepEqual(records.items.map((t) => t.text).sort(), (await page("today")).filter((t) => t.startsWith("Record")));
+  // Documents only, next 7 days.
+  const docs = await widget({ mine: { source: "documents", person: "mine", range: "week", done: false } });
+  assert.ok(docs.items.length > 0 && docs.items.every((t) => t.source === "doc"));
+  // Person "all": the records of someone else too.
+  const everyone = await widget({ mine: { source: "databases", person: "all", range: "today", done: false } });
+  assert.ok(everyone.items.some((t) => t.text === "Record of someone else"));
+  // Completed ones on request, marked done.
+  const done = await widget({ mine: { source: "databases", person: "mine", range: "today", done: true } });
+  const finished = done.items.find((t) => t.text === "Record done") as (Item & { done?: boolean }) | undefined;
+  assert.ok(finished?.done);
+});
+
+test("the widget keeps its filters in its settings (home.config), nothing else", async () => {
+  const S = await import("../lib/home-layout-schema");
+  const { homeLayout } = await import("../lib/home-layout");
+  const layout = S.defaultLayout();
+  layout.widgets.push(S.makeWidget("tasks", "mytasks"));
+  await act({ action: "home.save", workspaceId: wid, layout });
+  const mine = { source: "all", person: "own", range: "week", done: false };
+  await act({ action: "home.config", workspaceId: wid, widgetId: "mytasks", config: { mine } });
+  const saved = (await homeLayout(saskia, wid)).layout.widgets.find((w) => w.id === "mytasks")!.config as Record<string, unknown>;
+  assert.deepEqual(saved.mine, mine);
+  assert.equal(saved.filter, "due");
+  await assert.rejects(async () => await act({ action: "home.config", workspaceId: wid, widgetId: "mytasks", config: { mine: { ...mine, range: "soon" } } }));
+  await assert.rejects(async () => await act({ action: "home.config", workspaceId: wid, widgetId: "mytasks", config: { mine: { ...mine, extra: 1 } } }));
+  await assert.rejects(async () => await act({ action: "home.config", workspaceId: wid, widgetId: "mytasks", config: { source: "view" } }));
+  // A stored layout with the filters parses back with them.
+  const parsed = S.parseLayout({ version: 1, widgets: [{ id: "t", kind: "tasks", size: "m", config: { mine } }] }).widgets[0].config as { mine?: unknown };
+  assert.deepEqual(parsed.mine, mine);
 });
 
 test("the dashboard's tile lists the dated records too", async () => {

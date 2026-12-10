@@ -35,6 +35,7 @@ import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
 import { dueMinutes, sortTasks, type OrderedTask } from "./task-order";
 import { myTaskLists } from "./task-badges";
+import { widgetTaskFilters } from "./home-task-filters";
 import {
   calendarSourceList,
   habitDatabases,
@@ -127,16 +128,17 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
     return { ...data, items: items.slice(0, config.max), total: config.filter === "due" ? items.length : data.total };
   }
   // What My tasks lists (#1019): the tasks from documents and the open
-  // records of task databases given to the person, from the same lists.
+  // records of task databases given to the person, from the same lists –
+  // with the widget's own filters of My tasks (#1029). The browser shows
+  // this until the widget's list (components/my-tasks.tsx) has loaded.
   const canEdit = editableIn(ctx.user);
-  const range = config.filter === "open" ? "any" : config.filter === "overdue" ? "overdue" : "today";
-  const lists = await myTaskLists(ctx.user, scope.workspaceId, range, today);
+  const lists = await myTaskLists(ctx.user, scope.workspaceId, widgetTaskFilters(config), today);
   const readable = await shownRecords(lists.records);
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
-    ...lists.tasks.filter((t) => keep(t.due)).map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, doc: t })),
+    ...lists.tasks.map((t) => ({ due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index, doc: t })),
     // #1028: a record with a time on its day goes by that time (lib/task-order.ts).
-    ...readable.filter((r) => keep(r.due)).map((r) => ({ due: r.due, time: r.due ? dueMinutes(r.dueAt, ctx.zone, r.due) : null, priority: r.priority, page: r.database, pageId: r.pageId, rowId: r.rowId, record: r })),
+    ...readable.map((r) => ({ due: r.due, time: r.due ? dueMinutes(r.dueAt, ctx.zone, r.due) : null, priority: r.priority, page: r.database, pageId: r.pageId, rowId: r.rowId, record: r })),
   ];
   const sorted = sortTasks(entries, today);
   return {
@@ -151,7 +153,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
           rowId: r.rowId,
           text: clip(r.title || untitled(), 200),
           due: r.due,
-          done: false,
+          done: !!r.done,
           page: clip(r.database || untitled(), 80),
           icon: r.icon,
           canEdit: r.doneEditable,
@@ -166,7 +168,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
         key: taskKey(t.text),
         text: clip(t.text, 200),
         due: t.due,
-        done: false,
+        done: !!t.checked,
         page: clip(t.title || untitled(), 80),
         icon: t.icon,
         canEdit: await canEdit(t.pageId),

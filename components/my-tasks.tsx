@@ -154,15 +154,26 @@
 // #1028: within a day, the records whose due date has a time come after
 // those without one, by their time in this device's time zone
 // (lib/task-order.ts dueMinutes) – the tasks from documents have a day only.
+//
+// #1029: with `widget`, this is the start page's "Meine Aufgaben" widget
+// (components/home/widgets.tsx, loaded when the widget shows) – the same
+// list, field and rows in a compact form: "Aufgabe hinzufügen …" with its
+// chips and destination, one filter chip next to the widget's title (the
+// same filters, kept in the widget's settings instead of on this device),
+// the rows without group headings up to the widget's number, each with
+// "⋯" for its menu. No search, board, selection, dragging, reminders list
+// or other workspaces; ⌘Z / Ctrl+Z brings back a tick-off while the focus
+// is in the widget (or nowhere, after its own tick-off).
 import { clockOptions } from "@/lib/clock";
 import { useLocale, useT } from "./i18n";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { otherWidgetFilters } from "@/lib/home-task-filters";
 import dynamic from "next/dynamic";
 import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { captureFieldKey, captureSearchKey, filterCaptureTargets, stepCaptureTarget } from "@/lib/capture-target-keys";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
@@ -363,6 +374,21 @@ function storedFilters(): Filters {
   return DEFAULTS;
 }
 
+// #1029: the start page's widget – its filters (kept in its settings), its
+// number of rows, its heading (given the filter chip and the count), what
+// shows while the lists load, and a number the start page counts up when
+// its widgets reload (the list loads again).
+export type MyTasksWidget = {
+  filters: Filters;
+  onFilters: (next: Filters) => void;
+  max: number;
+  heading: (tools: ReactNode, count: number | null) => ReactNode;
+  placeholder: ReactNode;
+  refresh: number;
+};
+// The widget that ticked off last: ⌘Z with the focus nowhere is its.
+let lastTicker: object | null = null;
+
 export function MyTasks({
   workspaceId,
   onOpen,
@@ -370,7 +396,10 @@ export function MyTasks({
   onChanged,
   onSeen,
   workspaces = [],
+  widget,
 }: {
+  // #1029: the compact list of the start page's widget.
+  widget?: MyTasksWidget;
   workspaceId: string;
   // The person's workspaces (the bootstrap's), for "Alle Arbeitsbereiche"
   // and the labels' icons (#564).
@@ -390,7 +419,15 @@ export function MyTasks({
   const [unassigned, setUnassigned] = useState(false);
   const [unassignedBusy, setUnassignedBusy] = useState(false);
   const [records, setRecords] = useState<RecordsResult | null>(null);
-  const [filters, setFiltersState] = useState<Filters>(DEFAULTS);
+  const [ownFilters, setFiltersState] = useState<Filters>(DEFAULTS);
+  // #1029: the widget's filters come from its settings.
+  const compact = !!widget;
+  const filters = widget ? widget.filters : ownFilters;
+  const widgetFilters = useRef(filters);
+  widgetFilters.current = filters;
+  // Ids and radio groups of their own: a start page may hold two widgets.
+  const rid = useId();
+  const uid = (name: string) => (compact ? `${name}${rid}` : name);
   // Records only: which database, a search, the saved view shown. Not kept
   // on the device – a saved view is the way to keep them.
   const [database, setDatabase] = useState("");
@@ -445,14 +482,18 @@ export function MyTasks({
   const [allWorkspaces, setAllWorkspaces] = useState<{ id: string; name: string }[]>([]);
   const [allLimits, setAllLimits] = useState({ tasks: false, workspaces: false });
   useEffect(() => {
-    setFiltersState(storedFilters());
-    setScopeState(stored<Scope>(SCOPE_KEY, ["here", "all"], "here"));
-    setLayoutState(stored<Layout>(LAYOUT_KEY, ["list", "board"], "list"));
-    setChosen(storedWorkspaces());
+    // The widget (#1029): this workspace, as a list, its own filters.
+    if (!compact) {
+      setFiltersState(storedFilters());
+      setScopeState(stored<Scope>(SCOPE_KEY, ["here", "all"], "here"));
+      setLayoutState(stored<Layout>(LAYOUT_KEY, ["list", "board"], "list"));
+      setChosen(storedWorkspaces());
+    }
     setReady(true);
-  }, []);
+  }, [compact]);
   // "/" goes to the search – unless someone is typing or a dialog is open.
   useEffect(() => {
+    if (compact) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
@@ -464,7 +505,7 @@ export function MyTasks({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [compact]);
   // Only with more than one workspace; a stored "all" waits for a second one.
   const everywhere = scope === "all" && workspaces.length > 1;
   const setScope = (next: Scope) => {
@@ -492,6 +533,13 @@ export function MyTasks({
     });
   const setFilters = (patch: Partial<Filters>, keepView = false) => {
     if (!keepView) setView("");
+    if (widget) {
+      // Into the widget's settings; several changes in a row add up.
+      const next = { ...widgetFilters.current, ...patch };
+      widgetFilters.current = next;
+      widget.onFilters(next);
+      return;
+    }
     setFiltersState((current) => {
       const next = { ...current, ...patch };
       try {
@@ -626,8 +674,9 @@ export function MyTasks({
       setUnassigned(result.unassigned === true);
       const now = [...result.tasks, ...(result.others || []).flatMap((w) => w.tasks)].filter((task) => task.fresh).map(taskKey);
       if (now.length) setFresh((current) => new Set([...current, ...now]));
-      // Opened: what was new counts as seen from now on (once per opening).
-      if (!seen.current) {
+      // Opened: what was new counts as seen from now on (once per opening) –
+      // not by the start page's widget, which shows "Neu" as well (#1029).
+      if (!seen.current && !compact) {
         seen.current = true;
         void api("/api/command", { action: "tasks.seen" })
           .then(() => onSeen?.())
@@ -636,7 +685,7 @@ export function MyTasks({
     } catch (e) {
       onError((e as Error).message);
     }
-  }, [ready, workspaceId, done, onError, onSeen]);
+  }, [ready, workspaceId, done, onError, onSeen, compact]);
   // The records' filter: the shared choices plus the record-only ones;
   // `tasks` leaves out databases without a status or checkbox (#314). The
   // day is added when asking (a saved view keeps neither).
@@ -707,6 +756,16 @@ export function MyTasks({
     const timer = setTimeout(() => void loadRecords(), query ? 250 : 0);
     return () => clearTimeout(timer);
   }, [everywhere, loadRecords, query]);
+  // #1029: the start page reloaded its widgets (back on it, a change
+  // elsewhere, every few minutes) – the widget's list loads again.
+  const refresh = widget?.refresh ?? 0;
+  const lastRefresh = useRef(refresh);
+  useEffect(() => {
+    if (refresh === lastRefresh.current) return;
+    lastRefresh.current = refresh;
+    void loadTasks();
+    void loadRecords();
+  }, [refresh, loadTasks, loadRecords]);
   const currentTarget = () => personal.target;
   const journalName = (title: string) => title || t("Journal", "Journal");
   const targetName = (target: TaskTarget | undefined) =>
@@ -969,6 +1028,8 @@ export function MyTasks({
   // #1026: the tick-offs of this visit that can still be brought back.
   const ticks = useRef<TickUndo[]>([]);
   const tickSerial = useRef(0);
+  // This list, for "the widget that ticked off last" (#1029).
+  const [ticker] = useState(() => ({}));
   const forgetTick = (key: string) => {
     ticks.current = ticks.current.filter((tick) => !tick.keys.includes(key));
   };
@@ -989,6 +1050,7 @@ export function MyTasks({
     const tick: TickUndo = { id: ++tickSerial.current, keys, steps };
     ticks.current = [...ticks.current.filter((x) => !keys.some((k) => x.keys.includes(k))), tick].slice(-UNDO_KEEP);
     const name = label.length > 60 ? `${label.slice(0, 59)}…` : label;
+    lastTicker = ticker;
     tick.toast = showUndo(message ?? t(`„${name}“ erledigt`, `“${name}” completed`), () => undoTick(tick));
   };
   // ⌘Z / Ctrl+Z: the last tick-off back – unless someone types, a dialog
@@ -1007,11 +1069,18 @@ export function MyTasks({
       if (typingIn(el) || typingIn(document.activeElement) || el?.closest('[role="dialog"], [role="menu"]')) return;
       // A dialog, or the destination panel of "Aufgabe hinzufügen …" (#1023) open.
       if (document.querySelector('[role="dialog"][aria-modal="true"], .my-tasks-target-panel')) return;
+      // The widget (#1029): with the focus in it – or nowhere (the row
+      // ticked off has gone) after its own tick-off.
+      if (compact) {
+        const focus = document.activeElement;
+        const nowhere = !focus || focus === document.body;
+        if (!(list.current?.contains(focus) || (nowhere && lastTicker === ticker))) return;
+      }
       if (undoLast.current()) e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [compact, ticker]);
   const change = async (task: Task, patch: { checked?: boolean; due?: string | null; status?: TaskStatus }) => {
     const key = taskKey(task);
     setBusy(key);
@@ -1476,7 +1545,7 @@ export function MyTasks({
     .map((w) => ({ ...w, tasks: w.tasks.filter((task) => shown(task) && (!searching || matchesSearch(search, [task.text, task.title]))) }))
     .filter((w) => w.tasks.length);
   // While a new task is typed: the open ones like it (#865).
-  const similar = addFocused && !targetOpen ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
+  const similar = addFocused && !targetOpen && !compact ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const loading = !tasks || (wantRecords && !records);
   // #971: the selection in the order shown (the due groups), for Shift+click.
   const shownKeys = groupByDue(found).flatMap(([, group]) => group.map((entry) => entry.key));
@@ -1504,6 +1573,8 @@ export function MyTasks({
     if (!e.shiftKey || !anchor) selectAnchor.current = key;
   };
   function withSelect(key: string, row: TaskMenuRow): TaskMenuRow {
+    // The widget (#1029) selects nothing.
+    if (compact) return row;
     return {
       ...row,
       onClickCapture: (e) => {
@@ -1628,7 +1699,7 @@ export function MyTasks({
       // In the list only: the board's cards have no field for it.
       rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
       relocate: task.editable !== false ? () => moveTask(task) : undefined,
-      select: m ? () => startSelecting(key) : undefined,
+      select: m && !compact ? () => startSelecting(key) : undefined,
       remind: remindOf(bellOfTask(task)),
       repeat: repeatEditable({ kind: "task", editable: task.editable }) && !task.checked ? () => repeatTask(task) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
@@ -1661,7 +1732,7 @@ export function MyTasks({
       onOpen: () => onOpen(record.pageId, record.rowId),
       rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
       relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
-      select: () => startSelecting(m.key),
+      select: compact ? undefined : () => startSelecting(m.key),
       remind: remindOf(bellOfRecord(record)),
       repeat: repeatEditable({ kind: "record", ...record }) && !record.done ? () => repeatRecord(record) : undefined,
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
@@ -1678,7 +1749,7 @@ export function MyTasks({
   // where it would fight the scrolling (as on the board).
   const rowDrag = (m: Mover) => {
     // Not while its title is a field: dragging there selects text.
-    const draggable = !phone && canDrag(m) && editing !== m.key;
+    const draggable = !compact && !phone && canDrag(m) && editing !== m.key;
     return {
       draggable: draggable || undefined,
       className: [dragging === m.key && "dragging", flash === m.key && "flash", selected.has(m.key) && "selected"].filter(Boolean).join(" ") || undefined,
@@ -1705,9 +1776,24 @@ export function MyTasks({
     };
   };
   // The handle (hover, mouse and pen only) and "Verschieben nach …" of a row.
-  const rowTools = (m: Mover, title: string) => (
+  // The widget (#1029): "⋯" opens the row's menu – the date, the destination,
+  // the reminder, deleting – instead of the handle and the button.
+  const rowTools = (m: Mover, title: string, menuTarget: () => TaskMenuTarget) =>
+    compact ? (
+      <button
+        type="button"
+        className="icon-button my-task-move my-task-more"
+        aria-haspopup="menu"
+        aria-expanded={taskMenu.openKey === m.key || undefined}
+        aria-label={t(`Aktionen für „${title}“`, `Actions for “${title}”`)}
+        title={t("Aktionen", "Actions")}
+        onClick={(e) => taskMenu.openAt(menuTarget(), e.currentTarget, e.detail === 0)}
+      >
+        <DotsThree size={16} weight="bold" />
+      </button>
+    ) : (
     <>
-      {!phone && canDrag(m) && (
+      {!compact && !phone && canDrag(m) && (
         <span className="my-task-handle" aria-hidden="true" title={t("Ziehen, um das Datum zu ändern", "Drag to change the date")}>
           <DotsSixVertical size={14} weight="bold" />
         </span>
@@ -1716,7 +1802,7 @@ export function MyTasks({
         <MoveToButton title={title} className="my-task-move" disabled={m.busy} expanded={move.openKey === m.key} onOpen={(button) => move.open(m, button)} />
       )}
     </>
-  );
+    );
   // #1027: a task in a record's document – its database, "›", the record
   // (a click opens it); the database label alone otherwise.
   const placeOf = (task: Task, label: ReactNode) => {
@@ -1856,7 +1942,7 @@ export function MyTasks({
             onChange={(e) => void change(task, { due: e.target.value || null })}
           />
         </label>
-        {task.due && (
+        {task.due && !compact && (
           <button
             type="button"
             className="icon-button my-task-clear"
@@ -1868,8 +1954,8 @@ export function MyTasks({
             <X size={13} />
           </button>
         )}
-        {m && <TaskBell target={bellOfTask(task)} onError={onError} />}
-        {m && rowTools(m, task.text || t("Ohne Text", "No text"))}
+        {m && !compact && <TaskBell target={bellOfTask(task)} onError={onError} />}
+        {m && rowTools(m, task.text || t("Ohne Text", "No text"), () => taskMenuTarget(task, m))}
       </li>
     );
   };
@@ -1887,12 +1973,12 @@ export function MyTasks({
         onToggle={(checked) => void tick(entry.record, checked)}
         onOpen={() => onOpen(entry.record.pageId, entry.record.rowId)}
         workspace={workspaceLabel(entry.record.workspaceId)}
-        properties={recordProperties(entry.record)}
+        properties={compact ? null : recordProperties(entry.record)}
         row={rowDrag(mover(entry))}
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
         onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
-        bell={<TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
+        bell={compact ? null : <TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
             ? {
@@ -1904,7 +1990,7 @@ export function MyTasks({
             : undefined
         }
       >
-        {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"))}
+        {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"), () => recordMenuTarget(entry.record, mover(entry)))}
       </RecordRow>
     );
   // The same entries as cards of the board (#564).
@@ -2129,8 +2215,8 @@ export function MyTasks({
             placeholder={t("Ziel suchen …", "Search destinations …")}
             aria-label={t("Ziel suchen", "Search destinations")}
             aria-expanded="true"
-            aria-controls="my-tasks-targets"
-            aria-activedescendant={active >= 0 ? `my-tasks-target-${shown[active].key}` : undefined}
+            aria-controls={uid("my-tasks-targets")}
+            aria-activedescendant={active >= 0 ? `${uid("my-tasks-target")}-${shown[active].key}` : undefined}
             enterKeyHint="go"
             onChange={(e) => {
               setTargetQuery(e.target.value);
@@ -2153,7 +2239,7 @@ export function MyTasks({
           />
         </div>
         <fieldset
-          id="my-tasks-targets"
+          id={uid("my-tasks-targets")}
           className="chip-panel chip-options my-tasks-targets"
           disabled={targetBusy}
           // Enter on a choice does not add the half-typed task (the panel sits in the form).
@@ -2162,7 +2248,7 @@ export function MyTasks({
           <legend className="sr-only">{t("Neue Aufgaben landen in", "New tasks go to")}</legend>
           {!targetDatabases && (
             <label data-active={!target || target.kind === "page"}>
-              <input type="radio" name="my-tasks-target" checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
+              <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
               <span>
                 {t("Meine Seite „Aufgaben“", "My page “Tasks”")}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
@@ -2171,7 +2257,7 @@ export function MyTasks({
           )}
           {!searching && target && target.kind !== "page" && !(target.kind === "database" ? targetDatabases : targetDatabases && targetJournals)?.some((d) => d.id === target.id) && (
             <label data-active="true">
-              <input type="radio" name="my-tasks-target" checked readOnly />
+              <input type="radio" name={uid("my-tasks-target")} checked readOnly />
               <span>
                 {targetName(target)}
                 <small>
@@ -2190,9 +2276,9 @@ export function MyTasks({
             shown.map((choice, index) => (
               <label key={choice.key} data-active={isCurrentTarget(choice)} data-highlight={index === active || undefined}>
                 <input
-                  id={`my-tasks-target-${choice.key}`}
+                  id={`${uid("my-tasks-target")}-${choice.key}`}
                   type="radio"
-                  name="my-tasks-target"
+                  name={uid("my-tasks-target")}
                   tabIndex={-1}
                   checked={isCurrentTarget(choice)}
                   onChange={() => void chooseTarget(choice.databaseId, choice.journalId)}
@@ -2230,7 +2316,7 @@ export function MyTasks({
     ["databases", t("Datenbanken", "Databases"), t("Einträge aus Datenbanken mit Status oder Erledigt-Häkchen", "Records from databases with a status or a done checkbox")],
   ];
   const personFilter = segmented(
-    "my-tasks-person",
+    uid("my-tasks-person"),
     t("Person", "Person"),
     person,
     [
@@ -2242,13 +2328,13 @@ export function MyTasks({
     "my-tasks-person",
   );
   const rangeFilter = segmented(
-    "my-tasks-range",
+    uid("my-tasks-range"),
     t("Fälligkeit", "Due"),
     range,
     DUE_RANGES.map((option): [DueRange, string, string] => [option, rangeNames[option][0], rangeNames[option][1]]),
     (value) => setFilters({ range: value }),
     "my-tasks-range",
-    "my-tasks-range-hint",
+    uid("my-tasks-range-hint"),
   );
   const doneFilter = (
     <label className="my-tasks-done">
@@ -2371,7 +2457,7 @@ export function MyTasks({
         <span className="my-tasks-filter-heading" aria-hidden="true">
           {t("Quelle", "Source")}
         </span>
-        {segmented("my-tasks-source", t("Quelle", "Source"), source, sourceOptions, (value) => setFilters({ source: value }), "my-tasks-source")}
+        {segmented(uid("my-tasks-source"), t("Quelle", "Source"), source, sourceOptions, (value) => setFilters({ source: value }), "my-tasks-source")}
       </div>
       <div className="my-tasks-filter-field">
         <span className="my-tasks-filter-heading" aria-hidden="true">
@@ -2384,7 +2470,7 @@ export function MyTasks({
           {t("Fälligkeit", "Due")}
         </span>
         {rangeFilter}
-        <small id="my-tasks-range-hint" className="my-tasks-range-hint">
+        <small id={uid("my-tasks-range-hint")} className="my-tasks-range-hint">
           {rangeNames[range][1]}
         </small>
       </div>
@@ -2397,18 +2483,10 @@ export function MyTasks({
     </div>
   );
   const propertiesBody = <TaskPropertiesPicker databases={propertyChoices} busy={propsBusy} onChange={(id, fields) => void chooseProperties(id, fields)} />;
-  return (
-    <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}${dragging ? " my-tasks-dragging" : ""}`} ref={list}>
-      <div className="utility-title">
-        <CheckSquare size={30} />
-        <h1>{t("Meine Aufgaben", "My tasks")}</h1>
-        <p>
-          {t(
-            "Aufgaben, die dir mit @Name gegeben wurden, deine eigenen, die aus deinen Journalen und Einträge aus Datenbanken mit Status, in denen du als Person eingetragen bist.",
-            "Tasks given to you with @name, your own, those from your journals and records from databases with a status that list you in a person property.",
-          )}
-        </p>
-      </div>
+  // "Aufgabe hinzufügen …" with its chips and destination, and what it says
+  // afterwards – on the page and in the widget (#1029).
+  const addSection = (
+    <>
       {personal.canAdd && (
         <form
           className="my-tasks-add"
@@ -2430,7 +2508,7 @@ export function MyTasks({
             enterKeyHint="done"
             placeholder={t("Aufgabe hinzufügen …", "Add a task …")}
             aria-label={t("Aufgabe hinzufügen", "Add a task")}
-            aria-describedby="my-tasks-add-hint"
+            aria-describedby={uid("my-tasks-add-hint")}
             // The open tasks like it (#865): ↓ goes into the list, Enter on
             // an untouched list still adds the new task.
             role="combobox"
@@ -2499,7 +2577,7 @@ export function MyTasks({
               )}
             </span>
           )}
-          <small id="my-tasks-add-hint" className="my-tasks-add-hint">
+          <small id={uid("my-tasks-add-hint")} className="my-tasks-add-hint">
             {intoJournal
               ? t(
                   `Enter legt sie im heutigen Tag von „${linkName}“ an – „morgen“ oder „Freitag“ setzen das Datum.`,
@@ -2556,6 +2634,150 @@ export function MyTasks({
           {notice}
         </p>
       )}
+    </>
+  );
+  // The dialogs and menus of the rows, on the page and in the widget.
+  const overlays = (
+    <>
+      {move.menu}
+      {taskMenu.menu}
+      {moving && (
+        <MyTaskMoveDialog
+          source={moving.source}
+          title={moving.title}
+          where={moving.where}
+          workspaceId={moving.workspaceId}
+          onClose={() => setMoving(null)}
+          onDone={(result) => moved(moving.title, result)}
+          onOpenSource={() => {
+            setMoving(null);
+            moving.open();
+          }}
+        />
+      )}
+      {repeating && (
+        <MyTaskRepeatDialog
+          kind={repeating.kind}
+          title={repeating.title}
+          rule={repeating.rule}
+          due={repeating.due}
+          onSave={repeating.save}
+          onClose={() => {
+            const key = repeating.key;
+            setRepeating(null);
+            // Back to the row (its box), as after the menu.
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true }));
+          }}
+        />
+      )}
+    </>
+  );
+  if (widget) {
+    // #1029: the start page's widget. The filter chip goes next to its
+    // title: the due range on it, "+n" for the other filters set.
+    const moreFilters = otherWidgetFilters(filters);
+    const chipLabel = moreFilters ? `${rangeNames[range][0]} +${moreFilters}` : rangeNames[range][0];
+    const chipName = t(`Filter: ${chipLabel}`, `Filters: ${chipLabel}`);
+    const widgetFilterBody = (
+      <div className="my-tasks-filter-body">
+        <div className="my-tasks-filter-field">
+          <span className="my-tasks-filter-heading" aria-hidden="true">
+            {t("Fälligkeit", "Due")}
+          </span>
+          {rangeFilter}
+          <small id={uid("my-tasks-range-hint")} className="my-tasks-range-hint">
+            {rangeNames[range][1]}
+          </small>
+        </div>
+        <div className="my-tasks-filter-field">
+          <span className="my-tasks-filter-heading" aria-hidden="true">
+            {t("Quelle", "Source")}
+          </span>
+          {segmented(uid("my-tasks-source"), t("Quelle", "Source"), source, sourceOptions, (value) => setFilters({ source: value }), "my-tasks-source")}
+        </div>
+        <div className="my-tasks-filter-field">
+          <span className="my-tasks-filter-heading" aria-hidden="true">
+            {t("Person", "Person")}
+          </span>
+          {personFilter}
+        </div>
+        <div className="my-tasks-filter-checks">{doneFilter}</div>
+      </div>
+    );
+    const filterChip = phone ? (
+      <>
+        <button
+          type="button"
+          className={`toolbar-chip my-tasks-more my-tasks-widget-filter${moreFilters || range !== DEFAULTS.range ? " active" : ""}`}
+          aria-haspopup="dialog"
+          aria-expanded={filtersOpen}
+          aria-label={chipName}
+          onClick={() => setFiltersOpen(true)}
+        >
+          <FunnelSimple size={14} aria-hidden />
+          <span className="toolbar-chip-text">{chipLabel}</span>
+        </button>
+        <Modal open={filtersOpen} sheet title={t("Filter", "Filters")} className="my-tasks-sheet my-tasks-filters-sheet" onClose={() => setFiltersOpen(false)}>
+          {widgetFilterBody}
+        </Modal>
+      </>
+    ) : (
+      <ChipPopover
+        icon={<FunnelSimple size={14} aria-hidden />}
+        label={chipLabel}
+        name={chipName}
+        active={moreFilters > 0 || range !== DEFAULTS.range}
+        panelLabel={t("Filter", "Filters")}
+        className="my-tasks-more my-tasks-widget-filter"
+        panelClassName="my-tasks-filters-panel"
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+      >
+        {widgetFilterBody}
+      </ChipPopover>
+    );
+    // In the order of My tasks' groups (overdue first), up to the widget's number.
+    const rows = groupByDue(entries).flatMap(([, group]) => group);
+    const open = rows.filter((entry) => !entry.checked).length;
+    const emptyText =
+      range === "today" || range === "overdue" || range === "week"
+        ? t("Nichts fällig – schön!", "Nothing due – nice!")
+        : moreFilters
+          ? t("Nichts passt zu diesen Filtern.", "Nothing matches these filters.")
+          : t("Keine offenen Aufgaben.", "No open tasks.");
+    return (
+      <div className="my-tasks my-tasks-compact" ref={list}>
+        {widget.heading(filterChip, loading ? null : open)}
+        {addSection}
+        {loading ? (
+          widget.placeholder
+        ) : !rows.length ? (
+          <p className="my-tasks-compact-empty">{emptyText}</p>
+        ) : (
+          <section className="my-tasks-group" aria-label={t("Aufgaben", "Tasks")}>
+            <ul>{rows.slice(0, widget.max).map(item)}</ul>
+          </section>
+        )}
+        {!loading && rows.length > widget.max && (
+          <p className="my-tasks-compact-more">{t(`${rows.length - widget.max} weitere`, `${rows.length - widget.max} more`)}</p>
+        )}
+        {overlays}
+      </div>
+    );
+  }
+  return (
+    <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}${dragging ? " my-tasks-dragging" : ""}`} ref={list}>
+      <div className="utility-title">
+        <CheckSquare size={30} />
+        <h1>{t("Meine Aufgaben", "My tasks")}</h1>
+        <p>
+          {t(
+            "Aufgaben, die dir mit @Name gegeben wurden, deine eigenen, die aus deinen Journalen und Einträge aus Datenbanken mit Status, in denen du als Person eingetragen bist.",
+            "Tasks given to you with @name, your own, those from your journals and records from databases with a status that list you in a person property.",
+          )}
+        </p>
+      </div>
+      {addSection}
       <div className="my-tasks-modes" ref={filterRow}>
         <div className="my-tasks-modes-row">
           {phone ? (
@@ -2826,37 +3048,7 @@ export function MyTasks({
           );
         })
       )}
-      {move.menu}
-      {taskMenu.menu}
-      {moving && (
-        <MyTaskMoveDialog
-          source={moving.source}
-          title={moving.title}
-          where={moving.where}
-          workspaceId={moving.workspaceId}
-          onClose={() => setMoving(null)}
-          onDone={(result) => moved(moving.title, result)}
-          onOpenSource={() => {
-            setMoving(null);
-            moving.open();
-          }}
-        />
-      )}
-      {repeating && (
-        <MyTaskRepeatDialog
-          kind={repeating.kind}
-          title={repeating.title}
-          rule={repeating.rule}
-          due={repeating.due}
-          onSave={repeating.save}
-          onClose={() => {
-            const key = repeating.key;
-            setRepeating(null);
-            // Back to the row (its box), as after the menu.
-            requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true }));
-          }}
-        />
-      )}
+      {overlays}
       {wantRecords && records?.limited && (
         <p className="muted">{t("Die ersten 500 Einträge – grenze die Suche ein.", "The first 500 records – narrow the search.")}</p>
       )}

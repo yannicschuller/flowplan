@@ -768,17 +768,22 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
               <ViewPicker workspaceId={workspaceId} pageId={c.pageId} viewId={c.viewId} onChange={(id) => set({ viewId: id })} />
             </>
           )}
-          <Choice
-            legend={t("Zeigen", "Show")}
-            value={c.filter}
-            options={[
-              ["due", t("Heute fällig und überfällig", "Due today and overdue")],
-              ["today", t("Heute fällig", "Due today")],
-              ["overdue", t("Überfällig", "Overdue")],
-              ["open", t("Alle offenen", "All open")],
-            ]}
-            onChange={(v) => set({ filter: v })}
-          />
+          {c.source === "view" ? (
+            <Choice
+              legend={t("Zeigen", "Show")}
+              value={c.filter}
+              options={[
+                ["due", t("Heute fällig und überfällig", "Due today and overdue")],
+                ["today", t("Heute fällig", "Due today")],
+                ["overdue", t("Überfällig", "Overdue")],
+                ["open", t("Alle offenen", "All open")],
+              ]}
+              onChange={(v) => set({ filter: v })}
+            />
+          ) : (
+            // #1029: My tasks' filters, in the widget's own filter menu.
+            <p className="muted">{t("Was das Widget zeigt, wählst du im Widget selbst – mit dem Filter neben dem Titel, wie in „Meine Aufgaben“.", "What the widget shows is chosen in the widget itself – with the filter next to its title, as in “My tasks”.")}</p>
+          )}
           <Count label={t("Anzahl", "Number")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
         </>
       );

@@ -71,7 +71,13 @@ export type TaskMenuRow = {
   onClickCapture: (e: MouseEvent<HTMLElement>) => void;
 };
 
-export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; menu: ReactNode; openKey: string | null } {
+export function useTaskMenu(): {
+  row: (target: TaskMenuTarget) => TaskMenuRow;
+  // #1029: opened from a button ("⋯" of the start page's widget), below it.
+  openAt: (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => void;
+  menu: ReactNode;
+  openKey: string | null;
+} {
   const t = useT();
   const choicesOf = useMoveChoices();
   // `keyboard`: opened with a key – an item takes the focus.
@@ -305,5 +311,6 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
       </Dropdown.Root>
     );
   }
-  return { row, menu, openKey: state?.target.key ?? null };
+  const openAt = (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => open(target, boxOf(button), button, { keyboard });
+  return { row, openAt, menu, openKey: state?.target.key ?? null };
 }

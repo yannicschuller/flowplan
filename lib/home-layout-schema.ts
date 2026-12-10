@@ -9,6 +9,7 @@
 // unknown widgets are dropped, broken settings fall back to their defaults.
 // saveSchema() is the strict check for what the browser sends.
 import { z } from "zod";
+import { DUE_RANGES } from "./due-range";
 
 export const LAYOUT_VERSION = 1;
 // Caps: widgets per start page, bytes of a stored layout, text of a note.
@@ -59,6 +60,16 @@ export type ActivityPeriod = (typeof activityPeriods)[number];
 
 const uuid = z.uuid();
 const viewId = z.string().min(1).max(100);
+// #1029: the filters of My tasks (lib/my-tasks-filter.ts) a "Meine
+// Aufgaben" widget keeps for itself – chosen in its own filter menu.
+export const widgetTaskFiltersSchema = z
+  .object({
+    source: z.enum(["all", "documents", "databases"]),
+    person: z.enum(["mine", "all", "own"]),
+    range: z.enum(DUE_RANGES),
+    done: z.boolean(),
+  })
+  .strict();
 const title = z.string().trim().max(60).optional();
 const count = (min: number, max: number, fallback: number) => z.number().int().min(min).max(max).default(fallback);
 // Links of a bookmarks widget: web and mail addresses only.
@@ -100,6 +111,9 @@ export const widgetConfigs = {
     viewId: viewId.optional(),
     // "due": overdue and due today.
     filter: z.enum(["due", "today", "overdue", "open"]).default("due"),
+    // "mine" (#1029): My tasks' filters, set in the widget's own menu; none
+    // yet: from `filter` (lib/home-task-filters.ts).
+    mine: widgetTaskFiltersSchema.optional(),
     max: count(1, 10, 6),
   }),
   inbox: z.object({ title, unreadOnly: z.boolean().default(false), max: count(1, 10, 5) }),
@@ -318,6 +332,7 @@ function repairAppearance(raw: unknown): HomeAppearance {
 // (command home.config): only these keys, only for these kinds.
 export const inlineConfigs = {
   myActivity: z.object({ period: z.enum(activityPeriods) }).strict(),
+  tasks: z.object({ mine: widgetTaskFiltersSchema }).strict(),
 } satisfies Partial<Record<HomeWidgetKind, z.ZodObject>>;
 export type InlineKind = keyof typeof inlineConfigs;
 

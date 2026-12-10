@@ -1,0 +1,121 @@
+/* "Meine Aufgaben" on the start page (#1029, components/my-tasks.tsx with
+   `widget`, components/home/widgets.tsx): My tasks' field, filter chip and
+   rows in a widget's width. The rows always take the narrow arrangement –
+   the text next to the box, below it the page or record, the state and the
+   date; "⋯" for the row's menu at the end of the first line. */
+.kind-tasks .home-widget-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.home-tasks-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+}
+.home-tasks-tools .home-more {
+  margin-left: 0;
+}
+.my-tasks-widget-filter .toolbar-chip,
+.toolbar-chip.my-tasks-widget-filter {
+  height: 26px;
+  max-width: 170px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+}
+:is(.my-tasks-widget-filter .toolbar-chip, .toolbar-chip.my-tasks-widget-filter) .toolbar-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-tasks-compact {
+  min-width: 0;
+}
+.my-tasks-compact .my-tasks-add {
+  margin-bottom: 8px;
+}
+.my-tasks-compact .my-tasks-add input {
+  padding: 8px 0;
+  font-size: var(--text-md);
+}
+.my-tasks-compact .my-tasks-target .toolbar-chip {
+  max-width: 130px;
+}
+.my-tasks-compact .my-tasks-notice {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+}
+.my-tasks-compact .my-tasks-group ul {
+  border-top: 0;
+}
+.my-tasks-compact .my-tasks-group li:last-child {
+  border-bottom: 0;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-move);
+  gap: 2px 8px;
+  padding: 6px 2px;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) > input[type="checkbox"] {
+  grid-row: 1;
+  grid-column: 1;
+  margin-right: 0;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) > .my-task-text {
+  grid-row: 1;
+  grid-column: 2 / -2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.my-tasks-compact .my-tasks-group li > .my-task-more {
+  grid-row: 1;
+  grid-column: -2;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) > :is(.my-task-page, .my-task-where) {
+  grid-row: 2;
+  grid-column: 2;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) > .my-task-status {
+  grid-row: 2;
+  grid-column: 3;
+}
+.my-tasks-compact .my-tasks-group li:not(.my-record) > .task-due {
+  grid-row: 2;
+  grid-column: 4 / -1;
+  justify-self: end;
+  margin: 0;
+}
+.my-tasks-compact .my-tasks-group li.my-record {
+  grid-template-columns: auto minmax(0, 1fr) var(--my-task-move);
+  gap: 2px 8px;
+  padding: 6px 2px;
+  font-size: inherit;
+}
+.my-tasks-compact .my-tasks-group li.my-record > input[type="checkbox"] {
+  grid-row: 1;
+  grid-column: 1;
+}
+.my-tasks-compact .my-tasks-group li.my-record > .my-record-main {
+  grid-row: 1;
+  grid-column: 2;
+}
+.my-tasks-compact .my-tasks-group li.my-record > .my-record-meta {
+  grid-row: 2;
+  grid-column: 2;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.my-tasks-compact-empty {
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.my-tasks-compact-more {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
