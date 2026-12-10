@@ -508,7 +508,29 @@ async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   ).map(({ item: { order: _order, ...item } }) => item);
   // Overdue among all of them, not only the ones sent ("24 offen · 10 überfällig").
   const overdue = sorted.filter((t) => !!t.due && t.due.slice(0, 10) < today).length;
-  return { title: heading, total: sorted.length, overdue, items: sorted.slice(0, config.max) };
+  const sent = sorted.slice(0, config.max);
+  if (!config.details) return { title: heading, total: sorted.length, overdue, items: sent };
+  return fitDetails({ title: heading, total: sorted.length, overdue, items: await withDetails(user, sent) });
+}
+
+// "Tags und Relationen zeigen" (#1033, lib/widget-task-context.ts): each
+// task with the record it belongs to and its tags.
+async function withDetails<T extends WidgetTask>(user: Identity, items: T[]) {
+  const { widgetTaskDetails } = await import("./widget-task-context");
+  const details = await widgetTaskDetails(user, items);
+  return items.map((item, i) => ({ ...item, ...details[i] }));
+}
+// A list too long with them keeps every task: from the last task up, a
+// task loses its tags, then its context, before capped() would drop tasks.
+export function fitDetails<T extends { items: (WidgetTask & { context?: unknown; tags?: unknown })[] }>(data: T, limit = LIST_WIDGET_BYTES): T {
+  const size = () => Buffer.byteLength(JSON.stringify(data));
+  for (let i = data.items.length - 1; i >= 0 && size() > limit; i--)
+    for (const key of ["tags", "context"] as const)
+      if (size() > limit && key in data.items[i]) {
+        const { [key]: _gone, ...rest } = data.items[i];
+        data.items[i] = rest as T["items"][number];
+      }
+  return data;
 }
 
 // ---- 3. Today / calendar and 11. Meeting now ----

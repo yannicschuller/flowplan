@@ -15,6 +15,8 @@ export type WidgetConfigTasks = {
   viewId?: string;
   filter?: "today" | "overdue" | "open";
   max?: number;
+  /** Each task with `context` ({ title, database }: the record it belongs to – the record of a task in a record's document, a record's first related record) and `tags` (at most 3 tag names), only where the person may read them; left out when empty */
+  details?: boolean;
 };
 
 /** Configuration of a `calendar` widget. */
