@@ -20,7 +20,7 @@
 // #978: "Wiederholen …" (after "Erinnerung") sets, changes or removes the
 // repeat rule (components/my-task-repeat-dialog.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
@@ -79,7 +79,8 @@ export function useTaskMenu(): {
   openKey: string | null;
 } {
   const t = useT();
-  const choicesOf = useMoveChoices();
+  // #1031: the person's postpone options, and the dialog of "Datum wählen …".
+  const { choicesOf, picker } = useMoveChoices();
   // `keyboard`: opened with a key – an item takes the focus.
   // `touch`: when a long press opened it.
   const [state, setState] = useState<{ id: number; target: TaskMenuTarget; anchor: Anchor; focus: HTMLElement | null; keyboard?: boolean; touch?: number } | null>(null);
@@ -234,10 +235,14 @@ export function useTaskMenu(): {
                     collisionPadding={safeCollisionPadding()}
                   >
                     {moves.map((choice) => (
-                      <Dropdown.Item key={choice.column} className="dropdown-item" onSelect={choice.run}>
-                        {choice.icon}
-                        {choice.label}
-                      </Dropdown.Item>
+                      <Fragment key={choice.column}>
+                        {choice.column === "pick" && <Dropdown.Separator className="dropdown-separator" />}
+                        <Dropdown.Item className="dropdown-item" onSelect={choice.run}>
+                          {choice.icon}
+                          <span>{choice.label}</span>
+                          {choice.hint && <span className="dropdown-item-hint">{choice.hint}</span>}
+                        </Dropdown.Item>
+                      </Fragment>
                     ))}
                   </Dropdown.SubContent>
                 </Dropdown.Portal>
@@ -312,5 +317,15 @@ export function useTaskMenu(): {
     );
   }
   const openAt = (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => open(target, boxOf(button), button, { keyboard });
-  return { row, openAt, menu, openKey: state?.target.key ?? null };
+  return {
+    row,
+    openAt,
+    menu: (
+      <>
+        {menu}
+        {picker}
+      </>
+    ),
+    openKey: state?.target.key ?? null,
+  };
 }

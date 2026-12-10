@@ -110,6 +110,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // date property it is read from and the record's version, as row.update
     // takes them. Null without a due date property the reader sees.
     dueField: string | null;
+    // #1031 (My tasks' postpone options): whether that property takes a
+    // time of day ("Mit Uhrzeit" not switched off).
+    dueTimes: boolean;
     version: number;
     // #882 (My tasks' menu): the person may change the record (its role,
     // the database not locked), its status property (a select, see
@@ -265,6 +268,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
           return (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && !!x);
         }))],
         dueField: due?.id ?? null,
+        dueTimes: !!due && !due.noTime,
         version: Number(r.version),
         editable: writer(r.role),
         statusEditable: writer(r.role) && statusWritable,

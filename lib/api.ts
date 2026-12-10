@@ -31,6 +31,7 @@ import { setUserNotificationSound, userNotificationSound } from "./user-notifica
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
 import { setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
+import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
@@ -564,6 +565,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     clock: await userClock(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
+    // The postpone options of My tasks (#1031, lib/postpone-options.ts).
+    postponeOptions: await userPostponeOptions(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
     startScreen: await userStartScreen(user.id),
     // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts): the level
@@ -1479,6 +1482,10 @@ async function runCommand(
       // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
       case "profile.clock":
         result = await setUserClock(user, b.clock);
+        break;
+      // "Aufgaben verschieben": the options of "Verschieben nach …" in My tasks (#1031, lib/postpone-options.ts).
+      case "profile.postponeOptions":
+        result = await setUserPostponeOptions(user, b.postponeOptions);
         break;
       case "profile.taskDoneSound":
         result = await setUserTaskDoneSound(user, b.taskDoneSound);

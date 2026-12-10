@@ -116,23 +116,23 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
     await expect(card("Heute")).toBeVisible();
     await expect.poll(dueOnServer).toBe(today);
   }
-  // "Verschieben nach …" → Später is today + 8: from the keyboard on
-  // desktops, a tap on phones.
+  // "Verschieben nach …" → "In einer Woche" is today + 7 (#1031): from the
+  // keyboard on desktops, a tap on phones.
   const move = card("Heute").getByRole("button", { name: /verschieben nach/ });
   if (info.project.name === "desktop") {
     await move.focus();
     await page.keyboard.press("Enter");
   } else await move.click();
   await expect(page.getByRole("menu", { name: "Verschieben nach" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Später (in 8 Tagen)" }).click();
-  await expect(card("Später")).toBeVisible();
+  await page.getByRole("menuitem", { name: /^In einer Woche/ }).click();
+  await expect(card("Nächste 7 Tage")).toBeVisible();
   const later = new Date(`${today}T00:00:00Z`);
-  later.setUTCDate(later.getUTCDate() + 8);
+  later.setUTCDate(later.getUTCDate() + 7);
   await expect.poll(dueOnServer).toBe(later.toISOString().slice(0, 10));
   // "Ohne Datum" removes the date; "Überfällig" takes no cards.
-  await card("Später").getByRole("button", { name: /verschieben nach/ }).click();
+  await card("Nächste 7 Tage").getByRole("button", { name: /verschieben nach/ }).click();
   await expect(page.getByRole("menuitem", { name: /Überfällig/ })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Ohne Datum (Datum entfernen)" }).click();
+  await page.getByRole("menuitem", { name: "Kein Datum" }).click();
   await expect(card("Ohne Datum")).toBeVisible();
   await expect.poll(dueOnServer).toBe(null);
   // The board stays chosen on this device; ticking a card off works there too.

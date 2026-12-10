@@ -713,6 +713,32 @@ const pages: Scene[] = [
       await dialog.getByRole("button", { name: "Th", exact: true }).click();
     },
   },
+  // "Move to …" (#1031): the person's postpone options with where each
+  // moves the task, then "Pick a date …" and "No date".
+  {
+    id: "tasks-postpone",
+    group: "Pages",
+    title: "My tasks – postpone a task",
+    covers: ["components/move-to-menu.tsx"],
+    path: "#tasks",
+    steps: async (page) => {
+      await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
+      await page.getByRole("menu", { name: "Move to" }).waitFor();
+    },
+  },
+  // "Pick a date …" in "Move to …" (#1031): the app's date field – a bottom
+  // sheet on phones.
+  {
+    id: "tasks-postpone-pick",
+    group: "Pages",
+    title: "My tasks – postpone to a picked date",
+    path: "#tasks",
+    steps: async (page) => {
+      await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
+      await page.getByRole("menuitem", { name: "Pick a date …" }).click();
+      await page.getByRole("dialog", { name: /^Pick a date/ }).waitFor();
+    },
+  },
   // Where "Add a task" writes (#457): the own page or a task database.
   {
     id: "tasks-target",

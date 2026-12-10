@@ -102,6 +102,7 @@ export const SECTION_TABS = {
           "toolbar-layout",
           "full-width-pages",
           "strike-done-tasks",
+          "postpone-options",
           "comment-margin",
           "quote-shortcut",
           "block-handles",

@@ -174,7 +174,7 @@ test("A record: its status, moving on the board, the trash and undo", async ({ p
   await expect(card).toBeVisible();
   await card.locator(".my-task-card-source").click({ button: "right" });
   await menu(page).getByRole("menuitem", { name: "Verschieben nach …" }).click();
-  await page.getByRole("menu", { name: "Verschieben nach" }).getByRole("menuitem", { name: "Ohne Datum (Datum entfernen)" }).click();
+  await page.getByRole("menu", { name: "Verschieben nach" }).getByRole("menuitem", { name: "Kein Datum" }).click();
   await expect.poll(async () => (await cells())?.due || null).toBe(null);
   await expect(page.locator('.my-tasks-column[data-column="Ohne Datum"] .my-task-card', { hasText: title })).toBeVisible();
 

@@ -132,16 +132,17 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     await button.click();
-    await page.getByRole("menuitem", { name: "Ohne Datum (Datum entfernen)" }).click();
+    await page.getByRole("menuitem", { name: "Kein Datum" }).click();
     await expect(row(page, "Ohne Datum", moved)).toBeVisible();
     await expect.poll(dueOnServer).toBe(null);
     await row(page, "Ohne Datum", moved).getByRole("button", { name: /verschieben nach/ }).click();
-    await page.getByRole("menuitem", { name: "Später (in 8 Tagen)" }).click();
-    await expect(row(page, "Später", moved)).toBeVisible();
-    await expect.poll(dueOnServer).toBe(shift(today, 8));
+    // #1031: "In einer Woche" (a postpone option on by default) – today + 7.
+    await page.getByRole("menuitem", { name: /^In einer Woche/ }).click();
+    await expect(row(page, "Nächste 7 Tage", moved)).toBeVisible();
+    await expect.poll(dueOnServer).toBe(shift(today, 7));
   }
   // Ticked off: no handle, no "Verschieben nach …".
-  await row(page, "Heute", moved).or(row(page, "Später", moved)).getByRole("checkbox").click();
+  await row(page, "Heute", moved).or(row(page, "Nächste 7 Tage", moved)).getByRole("checkbox").click();
   await expect(page.locator(".my-tasks-group li", { hasText: moved })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -198,7 +199,7 @@ test("List: a record moves with its due date property; overdue and completed tak
     await record("Überfällig").getByRole("button", { name: /verschieben nach/ }).click();
   }
   await expect(page.getByRole("menuitem", { name: /Überfällig|Erledigt/ })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Ohne Datum (Datum entfernen)" }).click();
+  await page.getByRole("menuitem", { name: "Kein Datum" }).click();
   await expect(record("Ohne Datum")).toBeVisible();
   await expect.poll(dueOnServer).toBe(null);
   expect(errors).toEqual([]);

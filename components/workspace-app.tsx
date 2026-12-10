@@ -406,6 +406,7 @@ import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { formatDateTime, primeClockPref, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
+import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
@@ -973,6 +974,10 @@ export default function WorkspaceApp({
   // text, so an unchanged list in a new bootstrap changes nothing.
   const myTasksFolded = (boot.myTasksFolded || []).join("\n");
   useEffect(() => setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []), [myTasksFolded]);
+  // The postpone options of My tasks (#1031, lib/postpone-options.ts); as
+  // text, like the folded groups.
+  const postponeKey = JSON.stringify(boot.postponeOptions ?? null);
+  useEffect(() => setPostponeOptionsLocal(JSON.parse(postponeKey)), [postponeKey]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
   // workspace menu and a long press on the own account row (lib/native-app.ts).
   const profileSwitcher = useProfileSwitcherWay();

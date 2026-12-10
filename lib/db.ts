@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 197;
+export const SCHEMA_VERSION = 198;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1916,6 +1916,9 @@ function migrate(d: DatabaseSync) {
   // notification kind "task_due" and the preferences copied from
   // "reminder" are a data step (lib/data-steps.ts taskDueKind).
   migrateTaskRemindersRow(d);
+  // Schema 198 – the postpone options of My tasks per person (#1031,
+  // lib/postpone-options.ts): users.postpone_options.
+  migratePostponeOptions(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3482,6 +3485,14 @@ export function migratePageOpenPref(d: DatabaseSync) {
 export function migratePageReminderPaused(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_reminders)").all() as { name: string }[]).some((c) => c.name === "paused_at"))
     d.exec("ALTER TABLE page_reminders ADD COLUMN paused_at INTEGER");
+}
+// Schema 198 – users.postpone_options (#1031, lib/postpone-options.ts): the
+// options of "Verschieben nach …" in My tasks, each on or off with its
+// time, as JSON; NULL = the defaults. An older version would offer its own
+// fixed choices, hence the number.
+export function migratePostponeOptions(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "postpone_options"))
+    d.exec("ALTER TABLE users ADD COLUMN postpone_options TEXT");
 }
 // Schema 189 – users.clock (#986, lib/clock-pref.ts): times of day in 24 hours
 // ('24') or 12 hours ('12'); NULL = automatic (the device's setting where

@@ -17,6 +17,7 @@ import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName } from "@/lib/due-groups";
+import type { PostponeItem } from "@/lib/postpone-options";
 import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue, type BoardColumn } from "@/lib/board-due";
 
 export type BoardCard = {
@@ -46,6 +47,12 @@ export type BoardCard = {
   onOpen: () => void;
   onToggle: (checked: boolean) => void;
   onMove: (due: string | null) => void;
+  // #1031 (the postpone options, components/move-to-menu.tsx): a record's
+  // date with its time of day and whether it can hold a time; a selected
+  // card moves the whole selection, each with its own value.
+  dueAt?: string | null;
+  canTime?: boolean;
+  onMoveEach?: (valueOf: (item: PostponeItem) => string | null) => void;
 };
 
 // The list's rows use the same type (#864, lib/board-due.ts).

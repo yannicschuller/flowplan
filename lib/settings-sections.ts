@@ -251,6 +251,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Aufgaben verschieben", en: "Postponing tasks" },
+        keywords: {
+          de: "verschieben später morgen nächste woche wochenende heute abend schlummern zurückstellen meine aufgaben fälligkeit uhrzeit optionen",
+          en: "postpone snooze defer later today tomorrow next week weekend this evening my tasks due date time options move to",
+        },
+        anchor: "postpone-options",
+        level: "normal",
+      },
+      {
         title: { de: "Formatierungsleiste", en: "Formatting toolbar" },
         keywords: { de: "symbolleiste toolbar leiste ausblenden fokusmodus formatieren", en: "toolbar bar hide focus mode formatting" },
         anchor: "formatting-toolbar",
