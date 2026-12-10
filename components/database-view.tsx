@@ -58,7 +58,7 @@ import { RecordLayoutEditor } from "./record-layout-editor";
 import { RecordPropertyList } from "./record-property-order";
 import { RecordPropertiesFold, useRecordDevice } from "./record-properties-fold";
 import { recordDateExtras, reminderRowLabel, summaryFields, SUMMARY_VALUES, SUMMARY_VALUES_NARROW } from "@/lib/record-properties";
-import { doneRule } from "@/lib/database-settings-schema";
+import { doneRule, isDone } from "@/lib/database-settings-schema";
 import type { RecordPropertiesChoice } from "@/lib/page-view-prefs";
 import {
   defaultRecordLayout,
@@ -3788,9 +3788,13 @@ function DatabaseViewBody({
     const offsets = reminderOffsets(value);
     const target =
       reminder && reminderTarget(value, reminder.offset, reminder.timeZone);
+    // A done record (#1025) is not reminded of; the reminder stays for when it is open again.
+    const paused = !!reminder && isDone(doneRule(fields, data.database.settings), row.cells);
     const hint = !reminder
       ? ""
-      : !target
+      : paused
+        ? t("Erledigt – Erinnerung pausiert", "Done – reminder paused")
+        : !target
         ? t("Diese Erinnerung passt nicht zum aktuellen Datum und ist inaktiv.", "This reminder does not fit the current date and is inactive.")
         : target.epochMilliseconds < Date.now() - ARM_GRACE_MS
           ? t("Der Erinnerungszeitpunkt liegt in der Vergangenheit.", "The reminder time is in the past.")
@@ -3823,7 +3827,7 @@ function DatabaseViewBody({
         setReminderBusy(false);
       }
     };
-    return { reminder, value, options, hint, change };
+    return { reminder, value, options, hint, change, paused };
   }
   // In the date sheet of the full-screen record on phones (#992).
   function phoneReminder(row: Row, field: Field): PhoneReminder | null {
@@ -3840,7 +3844,7 @@ function DatabaseViewBody({
   function reminderControl(row: Row, field: Field) {
     const model = reminderModel(row, field);
     if (!model) return null;
-    const { reminder, value, options, hint, change } = model;
+    const { reminder, value, options, hint, change, paused } = model;
     // Several dates with a reminder row: each says which one (#521).
     const rows = recordFields.filter(
       (d) => d.type === "date" && (validDateValue(row.cells[d.id]) || data.reminders?.some((x) => x.rowId === row.id && x.fieldId === d.id)),
@@ -3851,7 +3855,7 @@ function DatabaseViewBody({
           <BellIcon size={13} aria-hidden />
           <span className="row-property-label">{reminderRowLabel(t("Erinnerung", "Reminder"), field.name, rows)}</span>
         </span>
-        <span className="reminder-choice">
+        <span className={`reminder-choice${paused ? " paused" : ""}`}>
           <Select
             aria-label={t(`Erinnerung für ${field.name}`, `Reminder for ${field.name}`)}
             disabled={reminderBusy || !validDateValue(value)}

@@ -1887,6 +1887,10 @@ function migrate(d: DatabaseSync) {
   // spotlight.ts): a new nullable column an older version leaves alone, so
   // the schema number stays.
   migrateCallSpotlight(d);
+  // A reminder of a task that is done waits (#1025, lib/page-reminders.ts):
+  // a new nullable column an older version leaves alone, so the schema
+  // number stays.
+  migratePageReminderPaused(d);
   // Schema 191 – the media server per call (lib/calls/route.ts):
   // calls.media_route.
   migrateCallMediaRoute(d);
@@ -3446,6 +3450,14 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 export function migratePageOpenPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
+}
+// page_reminders.paused_at (#1025, lib/page-reminders.ts): when the worker
+// last found the reminder due while its task was done (NULL: not paused).
+// A paused reminder is kept – un-ticking the task brings it back – and is
+// looked at again in turns, oldest check first.
+export function migratePageReminderPaused(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(page_reminders)").all() as { name: string }[]).some((c) => c.name === "paused_at"))
+    d.exec("ALTER TABLE page_reminders ADD COLUMN paused_at INTEGER");
 }
 // Schema 189 – users.clock (#986, lib/clock-pref.ts): times of day in 24 hours
 // ('24') or 12 hours ('12'); NULL = automatic (the device's setting where

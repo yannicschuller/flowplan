@@ -157,6 +157,17 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
     chordsFor(map, action, mac).map((chord) => t(`${formatChord(chord, mac)} halten`, `Hold ${formatChord(chord, mac)}`));
   return [
     {
+      // The destination search of quick capture (the desktop app's window)
+      // and of "Aufgabe hinzufügen …" in My tasks (#1023,
+      // lib/capture-target-keys.ts); next to the "Schnell erfassen" shortcut above.
+      title: t("Schnell erfassen und „Aufgabe hinzufügen …“", "Quick capture and “Add a task …”"),
+      items: [
+        { label: t("Ziel suchen (Seite, Datenbank, Journal)", "Search the destination (page, database, journal)"), keys: ["Tab"] },
+        { label: t("Nächstes / vorheriges Ziel", "Next / previous destination"), keys: [k("Alt+ArrowDown"), k("Alt+ArrowUp")] },
+        { label: t("In der Zielsuche: bewegen / übernehmen / zurück", "In the destination search: move / take / back"), keys: ["↑", "↓", "↵", "Tab", "Esc"] },
+      ],
+    },
+    {
       title: t("Seitenbaum", "Page tree"),
       items: [
         { label: t("Zwischen Seiten bewegen", "Move between pages"), keys: ["↑", "↓"] },

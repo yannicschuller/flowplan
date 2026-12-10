@@ -128,6 +128,24 @@
       "en": "Large databases: from 10,000 records, tables and lists load only the records you scroll to – the count, column calculations, “Select all” and the CSV export still cover all of them. When someone changes something, open tabs fetch just the changed records instead of all.",
       "fr": "Grandes bases de données : à partir de 10 000 enregistrements, tableaux et listes ne chargent que ceux vers lesquels vous défilez – le nombre, les calculs de colonne, « Tout sélectionner » et l’export CSV portent toujours sur tous. Les onglets ouverts ne récupèrent ensuite que les modifications.",
       "zh": "大型数据库：超过 10,000 条记录时，表格和列表只加载你滚动到的记录——计数、列计算、“全选”和 CSV 导出仍涵盖全部记录。有人修改后，已打开的标签页只获取改动的记录，而不是全部。"
+    },
+    {
+      "de": "Meine Aufgaben: In „Aufgabe hinzufügen …“ öffnet Tab wie beim Schnell erfassen die Zielsuche – tippen filtert, ↑ ↓ wählt, Enter oder Tab übernimmt, Esc zurück; Alt + ↑/↓ wechselt das Ziel direkt. Auch in der Übersicht der Tastenkürzel.",
+      "en": "My tasks: in “Add a task …”, Tab opens the destination search as in quick capture – typing filters, ↑ ↓ choose, Enter or Tab take it, Esc goes back; Alt + ↑/↓ switches the destination directly. Listed in the keyboard shortcut overview too.",
+      "fr": "Mes tâches : dans « Ajouter une tâche … », Tab ouvre la recherche de destination comme la capture rapide – la saisie filtre, ↑ ↓ choisit, Entrée ou Tab valide, Échap revient ; Alt + ↑/↓ change directement de destination. Aussi dans l’aperçu des raccourcis.",
+      "zh": "我的任务：在“添加任务 …”中按 Tab 会像快速捕获一样打开目标搜索——输入即筛选，↑ ↓ 选择，Enter 或 Tab 确认，Esc 返回；Alt + ↑/↓ 直接切换目标。键盘快捷键概览中也已列出。",
+      "issues": [
+        1023
+      ]
+    },
+    {
+      "de": "Erinnerungen erledigter Aufgaben kommen nicht mehr: Hakst du eine Aufgabe vorher ab – im Dokument, in Meine Aufgaben oder als Eintrag mit Status oder Häkchen –, wird ihre Erinnerung durchgestrichen und pausiert; wieder offen, gilt sie wieder. Wiederkehrende geben sie an die nächste weiter.",
+      "en": "Reminders of done tasks no longer arrive: tick a task off early – in a document, in My tasks or as a record with a status or checkbox – and its reminder is struck through and paused; open again, it applies again. Recurring tasks pass it on to the next one.",
+      "fr": "Les rappels des tâches terminées n’arrivent plus : cochez une tâche en avance – dans un document, dans Mes tâches ou un enregistrement avec statut ou case – et son rappel est barré et mis en pause ; rouverte, il revient. Les tâches récurrentes le passent à la suivante.",
+      "zh": "已完成任务的提醒不再发送：提前勾选任务（文档中、我的任务中，或带状态或复选框的记录）后，其提醒会显示为划线并暂停；重新打开后恢复生效。重复任务会把提醒转给下一次。",
+      "issues": [
+        1025
+      ]
     }
   ],
   "fixes": [

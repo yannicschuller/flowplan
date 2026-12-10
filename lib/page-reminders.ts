@@ -18,6 +18,17 @@
 // while the server was down arrive at the next start (catch-up). Each one
 // is deleted in the same transaction as its notification is written – a
 // second round, or a second server, finds nothing left to send.
+//
+// #1025: a reminder of a task that is done does not go out. Whether it is
+// is decided when it is due (reminderPaused): a reminder whose note is the
+// text of a task in the page's (or record's) document belongs to that task
+// – done when every task with that text is closed; otherwise a reminder of
+// a record is the record's – done by the database's done rule (status or
+// checkbox). A due reminder of a done task is kept with `paused_at` set
+// and looked at again in later rounds; once the task is open again it goes
+// out (late, as a missed one would). "Meine Erinnerungen" and the bells
+// show it as paused. When a recurring task is ticked off, its reminders
+// move on to the next one (shiftTaskReminders, moveRecordReminders).
 import { z } from "zod";
 import { all, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -26,7 +37,8 @@ import { requireRow } from "./row-documents";
 import { mayHear } from "./comment-recipients";
 import { cellText } from "./cell-text";
 import { isEncryptedPage } from "./e2ee-server";
-import { validZone } from "./date-values";
+import { Temporal, validZone } from "./date-values";
+import { doneRule, isDone, settingsSchema, type DatabaseSettings } from "./database-settings-schema";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
@@ -49,8 +61,21 @@ export type PageReminder = {
   note: string;
   title: string;
   icon: string;
+  // Its task is done (#1025): it waits and does not go out.
+  paused?: boolean;
 };
-type Stored = { id: string; user_id: string; workspace_id: string; page_id: string; row_id: string | null; at: number; time_zone: string; note: string; created_at: number };
+type Stored = {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  page_id: string;
+  row_id: string | null;
+  at: number;
+  time_zone: string;
+  note: string;
+  created_at: number;
+  paused_at?: number | null;
+};
 
 export const pageReminderInput = z.object({
   // Given: that reminder of the person changes (its time and note).
@@ -72,8 +97,9 @@ async function titleOf(page: Page, rowId: string | null) {
   const cells = row ? (JSON.parse(row.cells || "{}") as Record<string, unknown>) : {};
   return (fields[0] && cellText(cells[fields[0].id]).slice(0, 200)) || "";
 }
-function shape(r: Stored, title: string, icon: string): PageReminder {
+function shape(r: Stored, title: string, icon: string, paused = false): PageReminder {
   return {
+    ...(paused ? { paused: true } : {}),
     id: r.id,
     pageId: r.page_id,
     rowId: r.row_id || null,
@@ -107,8 +133,9 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
     const own = await one<Stored>("SELECT * FROM page_reminders WHERE id=? AND user_id=?", b.id, user.id);
     if (!own) throw new HttpError(404, "Erinnerung nicht gefunden.");
     if (own.page_id !== page.id || (own.row_id || null) !== rowId) throw new HttpError(400, "Die Erinnerung gehört zu einer anderen Seite.");
-    await run("UPDATE page_reminders SET at=?,time_zone=?,note=? WHERE id=? AND user_id=?", at, zone, note, own.id, user.id);
-    stored = { ...own, at, time_zone: zone, note };
+    // Changed: looked at afresh when it is due (#1025).
+    await run("UPDATE page_reminders SET at=?,time_zone=?,note=?,paused_at=NULL WHERE id=? AND user_id=?", at, zone, note, own.id, user.id);
+    stored = { ...own, at, time_zone: zone, note, paused_at: null };
   } else {
     const count = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM page_reminders WHERE user_id=?", user.id))?.n || 0);
     if (count >= MAX_PAGE_REMINDERS) throw new HttpError(400, "Du hast schon zu viele offene Erinnerungen.");
@@ -158,6 +185,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     ...params,
   );
   const readable = new Map<string, Page | null>();
+  const done = doneCache();
   const reminders: PageReminder[] = [];
   for (const r of rows) {
     if (!readable.has(r.page_id)) {
@@ -166,14 +194,100 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || ""));
+    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done)));
   }
   return { reminders };
 }
 
+// What reminderPaused reads, kept for one round or list: the tasks of a
+// document and the done rule of a database.
+function doneCache() {
+  return {
+    tasks: new Map<string, { text: string; checked: number }[]>(),
+    rules: new Map<string, ReturnType<typeof doneRule>>(),
+  };
+}
+type DoneCache = ReturnType<typeof doneCache>;
+// A task's text as a reminder's note holds it (lib/task-reminder-parse.ts).
+const asNote = (text: string) => text.slice(0, PAGE_REMINDER_NOTE_MAX).trim();
+
+// Is the task this reminder belongs to done (#1025)? A task in the page's or
+// the record's document with the note as its text: done when every task
+// with that text is closed (done or cancelled). Otherwise, for a record:
+// done by its database's done rule. A page without such a task: never.
+export async function reminderPaused(reminder: Pick<Stored, "page_id" | "row_id" | "note">, cache: DoneCache = doneCache()) {
+  const rowId = reminder.row_id || null;
+  const note = reminder.note.trim();
+  if (note) {
+    const key = `${reminder.page_id}\u0000${rowId || ""}`;
+    if (!cache.tasks.has(key))
+      cache.tasks.set(key, await all<{ text: string; checked: number }>("SELECT text,checked FROM doc_tasks WHERE page_id=? AND row_id=?", reminder.page_id, rowId || ""));
+    const tasks = cache.tasks.get(key)!.filter((t) => asNote(t.text) === note);
+    if (tasks.length) return tasks.every((t) => Number(t.checked) === 1);
+  }
+  if (!rowId) return false;
+  if (!cache.rules.has(reminder.page_id)) {
+    const db = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", reminder.page_id);
+    let settings: DatabaseSettings = {};
+    try {
+      settings = settingsSchema.parse(JSON.parse(db?.settings || "{}"));
+    } catch {}
+    cache.rules.set(reminder.page_id, db ? doneRule(JSON.parse(db.fields || "[]") as Field[], settings) : null);
+  }
+  const rule = cache.rules.get(reminder.page_id);
+  if (!rule) return false;
+  const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, reminder.page_id);
+  return !!row && isDone(rule, JSON.parse(row.cells || "{}") as Record<string, unknown>);
+}
+
+// Moves a moment by whole days in a zone (09:00 stays 09:00 across a clock change).
+function shiftDays(at: number, days: number, zone: string) {
+  return Temporal.Instant.fromEpochMilliseconds(at)
+    .toZonedDateTimeISO(validZone(zone) ? zone : "UTC")
+    .add({ days }).epochMilliseconds;
+}
+
+// A recurring task in a document ticked off (#1025, #810): its next one has
+// the same text, so the reminders with that text as their note move on by
+// as many days as its due date did – the next one's reminder.
+export async function shiftTaskReminders(pageId: string, rowId: string | null, text: string, days: number) {
+  const note = asNote(text);
+  if (!days || !note) return 0;
+  const reminders = await all<Stored>("SELECT * FROM page_reminders WHERE page_id=? AND row_id IS NOT DISTINCT FROM ?", pageId, rowId);
+  let moved = 0;
+  for (const r of reminders) {
+    if (r.note.trim() !== note) continue;
+    await run("UPDATE page_reminders SET at=?,paused_at=NULL WHERE id=?", shiftDays(Number(r.at), days, r.time_zone), r.id);
+    moved++;
+  }
+  return moved;
+}
+
+// A repeating record done and its successor made (lib/repeat-records.ts):
+// the reminders of the record go with the rule to the successor, moved by
+// as many days as its date (#1025).
+export async function moveRecordReminders(pageId: string, fromRowId: string, toRowId: string, days: number) {
+  const reminders = await all<Stored>("SELECT * FROM page_reminders WHERE page_id=? AND row_id=?", pageId, fromRowId);
+  for (const r of reminders)
+    await run("UPDATE page_reminders SET row_id=?,at=?,paused_at=NULL WHERE id=?", toRowId, days ? shiftDays(Number(r.at), days, r.time_zone) : Number(r.at), r.id);
+  return reminders.length;
+}
+
+// Paused reminders whose task is open again: no longer paused, so they go
+// out with this round (#1025). A batch per round, the longest unchecked
+// first; those still paused wait for their next turn.
+const PAUSED_BATCH = 200;
+async function resumePageReminders(now: number, cache: DoneCache) {
+  const paused = await all<Stored>("SELECT * FROM page_reminders WHERE paused_at IS NOT NULL ORDER BY paused_at,id LIMIT ?", PAUSED_BATCH);
+  for (const reminder of paused)
+    await run("UPDATE page_reminders SET paused_at=? WHERE id=?", (await reminderPaused(reminder, cache)) ? now : null, reminder.id);
+}
+
 // Sends what is due by `now`; returns how many notifications went out.
 export async function processPageReminders(now = Date.now()) {
-  const due = await all<Stored>("SELECT * FROM page_reminders WHERE at<=? ORDER BY at LIMIT 500", now);
+  const cache = doneCache();
+  await resumePageReminders(now, cache);
+  const due = await all<Stored>("SELECT * FROM page_reminders WHERE at<=? AND paused_at IS NULL ORDER BY at LIMIT 500", now);
   let fired = 0;
   for (const reminder of due) {
     const page = await one<Page>("SELECT * FROM pages WHERE id=?", reminder.page_id);
@@ -182,6 +296,12 @@ export async function processPageReminders(now = Date.now()) {
     // record), and the page not in the trash: else it lapses unseen.
     const deliver =
       !!page && !page.deleted_at && (!rowId || !!(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", rowId, page.id))) && (await mayHear(reminder.user_id, page, rowId));
+    // Its task is done (#1025): kept, but not sent – checked when it is
+    // due, so a task ticked off after the reminder was set counts too.
+    if (deliver && (await reminderPaused(reminder, cache))) {
+      await run("UPDATE page_reminders SET paused_at=? WHERE id=?", now, reminder.id);
+      continue;
+    }
     const title = page && deliver ? await titleOf(page, rowId) : "";
     await transaction(async () => {
       // Gone already: another round or server sent it.
