@@ -4,7 +4,7 @@
 // and the other dates moved by as many days. The rule moves on to the
 // successor, so marking the old record done again creates nothing.
 import { z } from "zod";
-import { id, one, run, nowText } from "./db";
+import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { localDay, nextOccurrence, parseRepeat, repeatSchema, shiftDateValue } from "./recurrence";
@@ -48,6 +48,24 @@ export async function setRowRepeat(user: Identity, input: unknown) {
     row.id,
   );
   return { ok: true };
+}
+
+// The reminders of a record's dates (lib/date-reminders.ts) moved to its
+// successor: armed from now, for the successor's dates.
+async function moveDateReminders(pageId: string, fromRowId: string, toRowId: string, cells: Cells) {
+  const reminders = await all<{ user_id: string; field_id: string }>("SELECT user_id,field_id FROM date_reminders WHERE row_id=? AND page_id=?", fromRowId, pageId);
+  for (const r of reminders) {
+    const value = cells[r.field_id];
+    await run(
+      "UPDATE date_reminders SET row_id=?,observed_value=?,armed_at=?,fired_value=NULL WHERE user_id=? AND row_id=? AND field_id=?",
+      toRowId,
+      validDateValue(value) ? value : null,
+      Date.now(),
+      r.user_id,
+      fromRowId,
+      r.field_id,
+    );
+  }
 }
 
 // After a change: when a repeating record became done, creates its successor
@@ -109,6 +127,10 @@ export async function spawnNextRecord(
     rowId,
   );
   await run("UPDATE rows SET repeat='' WHERE id=?", rowId);
+  // The reminders go with the rule (#1025): the done record's would not go
+  // out any more; the successor's remind of its own dates.
+  await moveDateReminders(pageId, rowId, rid, cells);
+  await (await import("./page-reminders")).moveRecordReminders(pageId, rowId, rid, days);
   const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId))?.html;
   if (html) await replaceRowDocument(rid, html, author);
   return rid;

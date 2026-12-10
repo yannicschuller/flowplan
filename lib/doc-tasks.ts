@@ -147,6 +147,7 @@ export async function syncDocTasks(
   const wasDone = new Set(previous.filter((t) => Number(t.checked) && !t.status).map((t) => t.text));
   const previousOf = taskBefore(previous, tasks);
   await followDoneLog(page, rowId, previousOf, tasks, wasDone);
+  if (notify) await moveRecurringReminders(page.id, rowId, previous, tasks);
   await run("DELETE FROM doc_tasks WHERE page_id=? AND row_id=?", page.id, rowId || "");
   const notified = new Set<string>();
   const logged = new Set<string>();
@@ -223,6 +224,39 @@ export async function syncDocTasks(
     }
   }
   return assignees;
+}
+
+// A recurring task ticked off in this change (#1025, #810 – from My tasks,
+// a widget or the editor): one more closed task with its text, as many
+// open ones as before (the next one took its place). The reminders with
+// that text as their note (lib/page-reminders.ts) move on by as many days
+// as the due date did, so the next one reminds as the ticked one would
+// have – the ticked one is done and would not remind any more.
+async function moveRecurringReminders(pageId: string, rowId: string | null, previous: { idx: number; text: string; checked: number }[], tasks: DocTask[]) {
+  type Count = { open: number; closed: number };
+  const counts = (list: { text: string; closed: boolean }[]) => {
+    const map = new Map<string, Count>();
+    for (const t of list) {
+      const c = map.get(t.text) || { open: 0, closed: 0 };
+      if (t.closed) c.closed++;
+      else c.open++;
+      map.set(t.text, c);
+    }
+    return map;
+  };
+  // One stored row per assignee: each task once, by its position.
+  const before = counts([...new Map(previous.map((t) => [Number(t.idx), t])).values()].map((t) => ({ text: t.text, closed: Number(t.checked) === 1 })));
+  const current = tasks.filter((t) => !t.continued).map((t) => ({ ...t, text: t.text.slice(0, TASK_TEXT_MAX), closed: t.checked }));
+  const after = counts(current);
+  const day = (value: string) => Date.parse(`${value}T00:00:00Z`) / 86_400_000;
+  for (const [text, now] of after) {
+    const was = before.get(text) || { open: 0, closed: 0 };
+    if (!text || now.closed !== was.closed + 1 || now.open !== was.open || !now.open) continue;
+    const next = current.filter((t) => t.text === text && !t.closed && t.repeat && t.due).sort((a, b) => b.due!.localeCompare(a.due!))[0];
+    const ticked = next && current.filter((t) => t.text === text && t.closed && t.due && t.due < next.due!).sort((a, b) => b.due!.localeCompare(a.due!))[0];
+    if (!next || !ticked) continue;
+    await (await import("./page-reminders")).shiftTaskReminders(pageId, rowId, text, day(next.due!) - day(ticked.due!));
+  }
 }
 
 type StoredTask = { idx: number; text: string; checked: number; status: string | null; block_id: string | null };

@@ -134,6 +134,33 @@
       "en": "Databases on phones: a table's view chips now have the view's menu – tap the active chip (⋯) or hold any chip to rename, duplicate, move, set as default or delete the view. The tabs of other views open it with a long press too.",
       "fr": "Bases de données sur téléphone : les puces de vue d’un tableau ont désormais le menu de la vue – touchez la puce active (⋯) ou maintenez une puce pour renommer, dupliquer, déplacer, définir par défaut ou supprimer la vue. Les onglets des autres vues l’ouvrent aussi par appui long.",
       "zh": "手机上的数据库：表格的视图标签现在有视图菜单——轻点当前标签（⋯）或长按任意标签，即可重命名、复制、移动、设为默认或删除视图。其他视图的标签页也可通过长按打开该菜单。"
+    },
+    {
+      "de": "Meine Aufgaben: In „Aufgabe hinzufügen …“ öffnet Tab wie beim Schnell erfassen die Zielsuche – tippen filtert, ↑ ↓ wählt, Enter oder Tab übernimmt, Esc zurück; Alt + ↑/↓ wechselt das Ziel direkt. Auch in der Übersicht der Tastenkürzel.",
+      "en": "My tasks: in “Add a task …”, Tab opens the destination search as in quick capture – typing filters, ↑ ↓ choose, Enter or Tab take it, Esc goes back; Alt + ↑/↓ switches the destination directly. Listed in the keyboard shortcut overview too.",
+      "fr": "Mes tâches : dans « Ajouter une tâche … », Tab ouvre la recherche de destination comme la capture rapide – la saisie filtre, ↑ ↓ choisit, Entrée ou Tab valide, Échap revient ; Alt + ↑/↓ change directement de destination. Aussi dans l’aperçu des raccourcis.",
+      "zh": "我的任务：在“添加任务 …”中按 Tab 会像快速捕获一样打开目标搜索——输入即筛选，↑ ↓ 选择，Enter 或 Tab 确认，Esc 返回；Alt + ↑/↓ 直接切换目标。键盘快捷键概览中也已列出。",
+      "issues": [
+        1023
+      ]
+    },
+    {
+      "de": "Erinnerungen erledigter Aufgaben kommen nicht mehr: Hakst du eine Aufgabe vorher ab – im Dokument, in Meine Aufgaben oder als Eintrag mit Status oder Häkchen –, wird ihre Erinnerung durchgestrichen und pausiert; wieder offen, gilt sie wieder. Wiederkehrende geben sie an die nächste weiter.",
+      "en": "Reminders of done tasks no longer arrive: tick a task off early – in a document, in My tasks or as a record with a status or checkbox – and its reminder is struck through and paused; open again, it applies again. Recurring tasks pass it on to the next one.",
+      "fr": "Les rappels des tâches terminées n’arrivent plus : cochez une tâche en avance – dans un document, dans Mes tâches ou un enregistrement avec statut ou case – et son rappel est barré et mis en pause ; rouverte, il revient. Les tâches récurrentes le passent à la suivante.",
+      "zh": "已完成任务的提醒不再发送：提前勾选任务（文档中、我的任务中，或带状态或复选框的记录）后，其提醒会显示为划线并暂停；重新打开后恢复生效。重复任务会把提醒转给下一次。",
+      "issues": [
+        1025
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Unter „Aufgabe hinzufügen …“ zeigt ein Chip jetzt auch das erkannte Datum, etwa „📅 Morgen, Fr. 11. Dez.“ – vor Wiederholung und Erinnerung. Bei „jeden Montag“ ohne Datum zeigt er den ersten Tag.",
+      "en": "My tasks: below “Add a task …”, a chip now also shows the date it recognised, e.g. “📅 Tomorrow, Fri, Dec 11” – before the repeat and reminder chips. For “every Monday” without a date it shows the first day.",
+      "fr": "Mes tâches : sous « Ajouter une tâche … », une puce affiche désormais aussi la date reconnue, p. ex. « 📅 Demain, ven. 11 déc. » – avant la répétition et le rappel. Pour « chaque lundi » sans date, elle montre le premier jour.",
+      "zh": "我的任务：在“添加任务 …”下方，现在也会用标签显示识别到的日期，例如“📅 明天，12月11日周五”——排在重复和提醒之前。对于没有日期的“每周一”，显示第一天。",
+      "issues": [
+        1024
+      ]
     }
   ],
   "fixes": [
