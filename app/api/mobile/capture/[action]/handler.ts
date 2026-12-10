@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 // GET  /api/mobile/capture/targets
 // GET  /api/mobile/capture/spotlight
 // POST /api/mobile/capture/save   JSON, or multipart/form-data with the fields and up to 10 "file"
-// POST /api/mobile/capture/parse  JSON {text, today, locale}: the title's shorthand as chips (flowplan#1042)
+// POST /api/mobile/capture/parse  JSON {text, today, locale, targetId?}: the title's shorthand as chips (flowplan#1042, #1034)
 const headers = { "Cache-Control": "no-store" };
 const JSON_LIMIT = 150_000;
 // The whole request with its files; each file has its own limit as well.
@@ -40,7 +40,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
   return withDevice(req, async (user) => {
     if (action === "parse") {
       limitWidgets(user, "parse");
-      return NextResponse.json(captureParse(JSON.parse((await readTextLimited(req, 4_000)) || "{}")), { headers });
+      return NextResponse.json(await captureParse(user, JSON.parse((await readTextLimited(req, 4_000)) || "{}")), { headers });
     }
     if (action !== "save") throw new HttpError(404, "Nicht gefunden");
     limitWidgets(user, "action");

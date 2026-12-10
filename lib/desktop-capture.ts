@@ -264,6 +264,11 @@ export const desktopSaveSchema = z.object({
   parse: flag.default(true),
   literal: jsonList.default([]),
   task: flag.default(false),
+  // With `task` and no date in the text: due today. The desktop app's "As a
+  // task" (#1032) sends false – a task without a date unless the text names
+  // one ("heute", "morgen 15 Uhr"); older apps ("As a task for today")
+  // leave it out and keep today.
+  dueToday: flag.default(true),
   // The capturing computer's day and time zone (the queue may send later).
   today: z.string().regex(DAY),
   timeZone: z.string().max(100).optional(),
@@ -287,9 +292,9 @@ export const desktopSaveSchema = z.object({
 
 const isHttps = (value: string | undefined) => !!value && /^https:\/\/\S+$/i.test(value);
 // The person as the task's assignee (#998, lib/task-assignee.ts), not a name in its text.
-const taskHtml = (title: string, due: string, person: { id: string; name: string } | null) => {
+const taskHtml = (title: string, due: string | null, person: { id: string; name: string } | null) => {
   const people = person ? taskAssigneesValue([person]) : null;
-  return `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${due}"${people ? ` data-assignees="${escaped(people)}"` : ""}><p>${escaped(title)}</p></li></ul>`;
+  return `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"${due ? ` data-due="${due}"` : ""}${people ? ` data-assignees="${escaped(people)}"` : ""}><p>${escaped(title)}</p></li></ul>`;
 };
 const paragraphs = (text: string) =>
   text
@@ -387,10 +392,11 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const body = parsed.text;
     const people = await members(page.workspace_id);
     const assignee = parsed.assignee ? people.find((m) => m.id === parsed.assignee) || null : null;
-    // The task's day: the parsed date (of the page, or the record's date property), else today.
-    // The start, not an end (#834).
+    // The task's day: the parsed date (of the page, or the record's date
+    // property) – the start, not an end (#834) –, else today only for older
+    // desktop apps (`dueToday`, #1032): none.
     const dateChip = parsed.chips.find((c) => c.kind === "date" && c.field && typeof parsed.cells[c.field.id] === "string");
-    const due = parsed.due || (dateChip ? String(parsed.cells[dateChip.field!.id]).slice(0, 10) : input.today);
+    const due = parsed.due || (dateChip ? String(parsed.cells[dateChip.field!.id]).slice(0, 10) : input.dueToday ? input.today : null);
     const me = people.find((m) => m.id === user.id);
     const card =
       link && isHttps(link) && input.linkTitle

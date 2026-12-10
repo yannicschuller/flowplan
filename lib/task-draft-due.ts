@@ -31,7 +31,13 @@ export function draftDue(draft: string, context: { today: string; locale?: strin
 // reads them again (lib/mobile-widget-actions.ts with `parse`), and the
 // title without that shorthand. Values, not labels: the app words them in
 // its own languages.
-export type CaptureDraftChip = { kind: "date" | "repeat" | "reminder"; raw: string };
+export type CaptureDraftChip =
+  | { kind: "date" | "repeat" | "reminder"; raw: string }
+  // With the sheet's target (flowplan#1034, lib/mobile-capture.ts
+  // captureParse): what goes into its properties, `label` the option, the
+  // person's name or the record's title, `field` the property's name (none
+  // for a task's assignee in a document). Older apps skip kinds they do not know.
+  | { kind: "tag" | "person" | "priority" | "relation"; raw: string; label: string; field?: string };
 export type CaptureDraft = {
   title: string;
   due: DraftDue | null;
@@ -41,6 +47,13 @@ export type CaptureDraft = {
   reminder: { at: string; offset: number } | null;
   chips: CaptureDraftChip[];
 };
+
+// The text the rest of the shorthand is read in: without the reminder token
+// and the repeat, as captureWithShorthand reads it (lib/personal-tasks.ts).
+export function draftShorthandText(draft: string, context: { today: string; locale?: string }) {
+  const wanted = quickReminder(draft, context);
+  return repeatInText(wanted ? wanted.text : draft).text;
+}
 
 export function captureDraft(draft: string, context: { today: string; locale?: string }): CaptureDraft {
   const token = reminderToken(draft);

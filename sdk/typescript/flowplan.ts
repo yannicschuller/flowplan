@@ -6368,13 +6368,14 @@ export class FlowplanClient {
   }>("POST", `/api/capture/preview`, { json: body }, options);
   }
 
-  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
+  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
   async captureSave(body: {
     targetId?: string;
     text?: string;
     parse?: boolean;
     literal?: string[];
     task?: boolean;
+    dueToday?: boolean;
     today: string;
     timeZone?: string;
     locale?: "de" | "en" | "fr";
@@ -7931,11 +7932,12 @@ export class FlowplanClient {
   }>("POST", `/api/mobile/capture/save`, { json: body, idempotent: true }, options);
   }
 
-  /** Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse) */
+  /** Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. With `targetId` (flowplan#1034) also what the target takes of quick capture's shorthand, as the save applies it: into a database `#tag`, `@person`, `!priority` and `>record` (`>Property: Title` names the relation; only records you may read, not when the title may mean several), into a document a task's `@person` – `@name` only for someone who may open the target. These chips carry `label` (the option, the person's name, the record's title) and `field` (the property's name); clients skip chip kinds they do not know. A target you cannot capture into gives the 📅/🔁/🔔 chips alone. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse) */
   async mobileCaptureParse(body: {
     text: string;
     today: string;
     locale?: string;
+    targetId?: string;
   }, options?: RequestOptions): Promise<{
     title: string;
     due: {
@@ -7958,8 +7960,10 @@ export class FlowplanClient {
       offset?: number;
     } | null;
     chips: ({
-      kind: "date" | "repeat" | "reminder";
+      kind: "date" | "repeat" | "reminder" | "tag" | "person" | "priority" | "relation";
       raw: string;
+      label?: string;
+      field?: string;
     })[];
   }> {
     return this.json<{
@@ -7984,8 +7988,10 @@ export class FlowplanClient {
       offset?: number;
     } | null;
     chips: ({
-      kind: "date" | "repeat" | "reminder";
+      kind: "date" | "repeat" | "reminder" | "tag" | "person" | "priority" | "relation";
       raw: string;
+      label?: string;
+      field?: string;
     })[];
   }>("POST", `/api/mobile/capture/parse`, { json: body }, options);
   }

@@ -37,6 +37,24 @@
       "issues": [
         1049
       ]
+    },
+    {
+      "de": "Schnell erfassen in der Desktop-App: „Als Aufgabe“ macht eine Aufgabe ohne Datum – fällig wird sie erst, wenn du es dazuschreibst („heute“, „morgen 15 Uhr“), angezeigt als 📅-Chip. So landet Erfasstes im Backlog nicht mehr bei den Aufgaben von heute.",
+      "en": "Quick capture in the desktop app: “As a task” makes a task without a date – it only gets one when you write it (“today”, “tomorrow 3pm”), shown as a 📅 chip. So what you capture into a backlog no longer lands among today’s tasks.",
+      "fr": "Capture rapide dans l’app de bureau : « Comme tâche » crée une tâche sans date – elle n’en reçoit une que si vous l’écrivez (« aujourd’hui », « demain 15h »), affichée en puce 📅. Ce que vous capturez dans un backlog n’arrive plus parmi les tâches du jour.",
+      "zh": "桌面应用快速捕获：“作为任务”现在创建不带日期的任务——只有在文字中写明（如“today”“tomorrow 3pm”）时才设置截止日期，并显示为 📅 标签。记入待办清单的内容不再出现在今天的任务中。",
+      "issues": [
+        1032
+      ]
+    },
+    {
+      "de": "Schnell erfassen auf dem Handy versteht jetzt auch #Schlagwort, @Person, !Priorität und >Eintrag wie die Desktop-App – als Chips unter dem Titel und beim Speichern in die Eigenschaften der Datenbank übernommen. In ein Dokument gilt @Person für die Aufgabe.",
+      "en": "Quick capture on the phone now also understands #tag, @person, !priority and >record like the desktop app – as chips under the title, saved into the database’s properties. Into a document, @person assigns the task.",
+      "fr": "La capture rapide sur le téléphone comprend aussi #étiquette, @personne, !priorité et >fiche comme l’app de bureau – en puces sous le titre, enregistrées dans les propriétés de la base. Dans un document, @personne attribue la tâche.",
+      "zh": "手机上的快速捕获现在也能识别 #标签、@人员、!优先级 和 >记录，与桌面应用一致——以标签显示在标题下方，并在保存时写入数据库属性。在文档中，@人员 会指派该任务。",
+      "issues": [
+        1034
+      ]
     }
   ],
   "fixes": []
