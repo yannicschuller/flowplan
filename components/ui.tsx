@@ -284,7 +284,12 @@ export function Modal({
           <div className="modal-heading" data-stuck={stuck || undefined}>
             <Dialog.Title>
               {title}
-              {subtitle && <span className="modal-subtitle">{subtitle}</span>}
+              {/* The full text as a tooltip: dialogs may cut a long one short (#1036). */}
+              {subtitle && (
+                <span className="modal-subtitle" title={subtitle}>
+                  {subtitle}
+                </span>
+              )}
             </Dialog.Title>
             <Dialog.Close className="icon-button" aria-label={t("Schließen", "Close")}>
               <X size={20} />

@@ -93,11 +93,13 @@ export function MyTaskMoveDialog({
       onOpenAutoFocus={touchInput() ? (e) => e.preventDefault() : undefined}
       title={t("In Seite verschieben", "Move to page")}
       subtitle={title}
+      className="my-task-move-modal"
       actions={
         <>
           {onOpenSource && (
-            <button type="button" className="button my-task-move-open" disabled={busy} onClick={onOpenSource}>
-              {t(`„${where}“ öffnen`, `Open “${where}”`)}
+            <button type="button" className="button my-task-move-open" disabled={busy} onClick={onOpenSource} title={t(`„${where}“ öffnen`, `Open “${where}”`)}>
+              {/* Its own element: a long name ends in an ellipsis (#1036). */}
+              <span>{t(`„${where}“ öffnen`, `Open “${where}”`)}</span>
             </button>
           )}
           <button type="button" className="button" disabled={busy} onClick={onClose}>
