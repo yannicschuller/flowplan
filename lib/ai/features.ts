@@ -155,6 +155,18 @@ export const AI_DEFAULTS: Record<AiProviderKind, { baseUrl: string; model: strin
   gemini: { baseUrl: "https://generativelanguage.googleapis.com", model: "gemini-2.5-flash", embeddingModel: "text-embedding-004", keyRequired: true },
 };
 
+// OpenAI-compatible providers: `reasoning_effort` of the chat requests
+// (#1048). Sent only when set – which values a provider accepts differs by
+// provider and model, so any short token is allowed; these are suggestions.
+export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;
+export const REASONING_EFFORT_MAX = 32;
+export const REASONING_EFFORT_PATTERN = /^[a-z_-]+$/;
+// The value to send, or "" for none (not set or not a valid token).
+export const reasoningEffortValue = (raw: unknown) => {
+  const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return value.length <= REASONING_EFFORT_MAX && REASONING_EFFORT_PATTERN.test(value) ? value : "";
+};
+
 // Why AI is not available (resolveAi → { ok: false, reason }).
 export type AiReason =
   | "unknown-feature"

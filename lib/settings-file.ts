@@ -10,7 +10,8 @@
 //                   limits.ts, null = the environment), "maintenance": {message,
 //                   start, end} | null (lib/admin-ops.ts), "sftpBackup": {…
 //                   options…, "password": {"set": true}, …} | null },
-//     "ai":       { enabled, provider: {kind, baseUrl, model, embeddingModel} | null,
+//     "ai":       { enabled, provider: {kind, baseUrl, model, embeddingModel,
+//                   reasoningEffort?} | null,
 //                   access, guests, userProviders, features, semanticSearch,
 //                   device, tokens, prices, currency (lib/ai/settings.ts),
 //                   "apiKey": {"set": true},

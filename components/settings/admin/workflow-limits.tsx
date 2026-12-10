@@ -3,11 +3,14 @@
 // §12): the main switch, outside e-mail (also to addresses from
 // placeholders) and the limits of wave 1. Stored values take
 // precedence, empty follows the environment (its value is the placeholder);
-// beside them the current load (monitoring counters).
+// beside them the current load (monitoring counters). The AI tokens per
+// workflow and day (#1049) also show the limit in force and go back to the
+// server's default with a button.
 import { useCallback, useEffect, useId, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { api, reportError } from "../../ui";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
 import { NumberInput } from "./parts";
 
@@ -129,6 +132,12 @@ export function WorkflowLimits() {
               onCommit={(v) => save({ [key]: v })}
             />
           ))}
+          <AiTokensRow
+            stored={(data.stored.aiTokensPerDay as number | null | undefined) ?? null}
+            effective={Number(data.limits.aiTokensPerDay ?? 0)}
+            fallback={Number(data.defaults.aiTokensPerDay ?? 0)}
+            onCommit={(v) => save({ aiTokensPerDay: v })}
+          />
         </>
       )}
     </SettingGroup>
@@ -140,6 +149,47 @@ function LimitRow({ label, description, value, placeholder, min, max, unit, onCo
   return (
     <SettingRow id={id} label={label} description={description}>
       <NumberInput id={id} value={value} min={min} max={max} placeholder={placeholder} unit={unit} onCommit={onCommit} />
+    </SettingRow>
+  );
+}
+
+// KI-Tokens pro Workflow und Tag (#1049): FLOWPLAN_WORKFLOW_AI_TOKENS_PER_DAY
+// or the stored override; 0 switches the AI nodes off. Separate from the
+// personal AI quotas (Administration → KI → Kontingente).
+const AI_TOKENS_MAX = 100_000_000;
+function AiTokensRow({ stored, effective, fallback, onCommit }: { stored: number | null; effective: number; fallback: number; onCommit: (v: number | null) => void }) {
+  const t = useT();
+  const id = useId();
+  const n = (value: number) => value.toLocaleString(LOCALE_TAG);
+  const state =
+    stored === null
+      ? effective === 0
+        ? t("Gilt: 0 – KI-Knoten aus (Standard des Servers).", "In force: 0 – AI nodes off (server default).")
+        : t(`Gilt: ${n(effective)} Tokens (Standard des Servers).`, `In force: ${n(effective)} tokens (server default).`)
+      : effective === 0
+        ? t(`Gilt: 0 – KI-Knoten aus (hier festgelegt; Standard des Servers: ${n(fallback)}).`, `In force: 0 – AI nodes off (set here; server default: ${n(fallback)}).`)
+        : t(`Gilt: ${n(effective)} Tokens (hier festgelegt; Standard des Servers: ${n(fallback)}).`, `In force: ${n(effective)} tokens (set here; server default: ${n(fallback)}).`);
+  return (
+    <SettingRow
+      id={id}
+      anchor="workflow-ai-tokens"
+      label={t("KI-Tokens pro Workflow und Tag", "AI tokens per workflow per day")}
+      description={
+        <>
+          {t(
+            "Das Budget jedes einzelnen Workflows für seine KI-Knoten an einem Tag; ist es aufgebraucht, enden weitere KI-Schritte bis zum nächsten Tag mit einem Fehler. 0 schaltet KI-Knoten ab. Unabhängig von den persönlichen KI-Kontingenten: Ein Workflow kann sein Budget erreichen, auch wenn das Kontingent der Person unbegrenzt ist.",
+            "The budget of each single workflow for its AI nodes on one day; once it is used up, further AI steps fail until the next day. 0 switches AI nodes off. Separate from the personal AI quotas: a workflow can reach its budget even when the person’s quota is unlimited.",
+          )}{" "}
+          {state}
+        </>
+      }
+    >
+      <NumberInput id={id} value={stored} min={0} max={AI_TOKENS_MAX} placeholder={String(fallback)} onCommit={onCommit} />
+      {stored !== null && (
+        <button type="button" className="button compact" onClick={() => onCommit(null)}>
+          {t("Auf Standard des Servers zurücksetzen", "Reset to server default")}
+        </button>
+      )}
     </SettingRow>
   );
 }

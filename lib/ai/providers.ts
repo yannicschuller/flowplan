@@ -8,7 +8,7 @@
 // Configs come only from resolveAi (lib/ai/resolve.ts) or, for the
 // administration's tests, from the stored settings. Errors are AiError
 // (HttpError) with a German message that never contains the key.
-import { AI_DEFAULTS, type AiProviderKind } from "./features";
+import { AI_DEFAULTS, reasoningEffortValue, type AiProviderKind } from "./features";
 import { redactSecrets } from "./redact";
 import { estimateTokens, noteAiCall } from "../metrics";
 import { AI_MESSAGES, AiError, aiFetch, lines, sseEvents, type AiResponse } from "./transport";
@@ -18,6 +18,8 @@ export type AiConfig = {
   baseUrl: string;
   model: string;
   embeddingModel?: string;
+  // OpenAI-compatible only (#1048): sent as `reasoning_effort` when set.
+  reasoningEffort?: string;
   apiKey?: string;
   // Set by an administrator (may reach private addresses, may use http).
   trusted: boolean;
@@ -125,6 +127,9 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
       });
       // api.openai.com wants max_completion_tokens; compatible servers max_tokens.
       const official = /^https:\/\/([^/]+\.)?openai\.com(\/|$)/i.test(base(config));
+      // Only when the administration (or the person, for their own
+      // provider) set one: otherwise the request stays as it was (#1048).
+      const effort = reasoningEffortValue(config.reasoningEffort);
       return {
         url: `${base(config)}/chat/completions`,
         body: {
@@ -133,6 +138,7 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
           messages: input.system ? [{ role: "system", content: input.system }, ...withImages] : withImages,
           ...(official ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
           ...(temperature === undefined ? {} : { temperature }),
+          ...(effort ? { reasoning_effort: effort } : {}),
         },
       };
     }

@@ -1,0 +1,24 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "KI-Anbieter: Für OpenAI-kompatible Anbieter lässt sich ein Denkaufwand (reasoning effort) eintragen, z. B. none für kurze Workflow-Aufgaben. Er geht mit jeder Anfrage an diesen Anbieter mit; leer bleibt die Anfrage wie bisher. Auch per Umgebungsvariable.",
+      "en": "AI providers: OpenAI-compatible providers take an optional reasoning effort, e.g. none for short workflow tasks. It goes with every request to that provider; left empty, requests stay as before. Also as an environment variable.",
+      "fr": "Fournisseurs d’IA : les fournisseurs compatibles OpenAI acceptent un effort de réflexion facultatif (reasoning effort), par ex. none pour de courtes tâches de workflow. Il accompagne chaque requête ; vide, rien ne change. Aussi par variable d’environnement.",
+      "zh": "AI 提供商：OpenAI 兼容的提供商可以设置可选的推理强度（reasoning effort），例如为简短的工作流任务设为 none。它会随发往该提供商的每个请求发送；留空时请求保持不变。也可通过环境变量设置。",
+      "issues": [
+        1048
+      ]
+    },
+    {
+      "de": "Workflows: Die KI-Tokens pro Workflow und Tag stellst du jetzt unter Grenzen & Aufbewahrung → Workflows ein – mit dem geltenden Wert und „Auf Standard des Servers zurücksetzen“. Das Budget ist unabhängig von den persönlichen KI-Kontingenten.",
+      "en": "Workflows: the AI tokens per workflow per day are now set under Limits & retention → Workflows – showing the limit in force, with “Reset to server default”. This budget is separate from the personal AI quotas.",
+      "fr": "Workflows : les jetons IA par workflow et par jour se règlent désormais sous Limites et conservation → Workflows – avec la valeur en vigueur et « Rétablir la valeur par défaut du serveur ». Ce budget est indépendant des quotas IA personnels.",
+      "zh": "工作流：现在可以在“限制与保留 → 工作流”中设置每个工作流每天的 AI token 数——显示当前生效的值，并可“恢复为服务器默认值”。该预算与个人 AI 配额相互独立。",
+      "issues": [
+        1049
+      ]
+    }
+  ],
+  "fixes": []
+}

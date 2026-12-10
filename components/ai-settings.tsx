@@ -20,6 +20,8 @@ import {
   AI_PROVIDER_KINDS,
   AI_PROVIDER_NAMES,
   AI_PROVIDER_NAMES_EN,
+  REASONING_EFFORT_MAX,
+  REASONING_EFFORTS,
   aiProviderLabel,
   type AiFeature,
   type AiProviderKind,
@@ -32,7 +34,8 @@ import { useDeviceAi } from "./ai-context";
 import { AiModelSelect } from "./ai-model-choice";
 import type { Bootstrap } from "@/lib/types";
 
-type Provider = { kind: AiProviderKind; baseUrl: string; model: string; embeddingModel: string };
+// reasoningEffort: OpenAI-compatible only (#1048); empty or absent: not sent.
+type Provider = { kind: AiProviderKind; baseUrl: string; model: string; embeddingModel: string; reasoningEffort?: string };
 type KeyInfo = { stored: boolean; hint: string; fromEnv?: boolean; unreadable?: boolean };
 type InstanceAi = {
   enabled: boolean;
@@ -196,6 +199,32 @@ function ProviderFields({
       {value.kind !== "anthropic" && (
         <SettingRow id={`${idPrefix}-embed`} label={t("Modell für Embeddings (optional)", "Embedding model (optional)")} description={t("Für die Suche nach Bedeutung, z. B. ", "For searching by meaning, e.g. ") + AI_DEFAULTS[value.kind].embeddingModel}>
           <input id={`${idPrefix}-embed`} list={`${idPrefix}-models`} maxLength={200} value={value.embeddingModel} onChange={(e) => onChange({ ...value, embeddingModel: e.target.value })} />
+        </SettingRow>
+      )}
+      {value.kind === "openai" && (
+        <SettingRow
+          id={`${idPrefix}-effort`}
+          label={t("Denkaufwand (reasoning_effort, optional)", "Reasoning effort (reasoning_effort, optional)")}
+          description={t(
+            "Leer: wird nicht mitgeschickt. Sonst geht der Wert mit jeder Anfrage an diesen Anbieter mit – im Chat, in Workflows und Aktionen. Welche Werte gelten, hängt von Anbieter und Modell ab, z. B. none, low oder high; „none“ schaltet das Nachdenken bei manchen Modellen ab.",
+            "Empty: not sent. Otherwise the value goes with every request to this provider – in chat, workflows and actions. Which values apply depends on provider and model, e.g. none, low or high; “none” turns thinking off for some models.",
+          )}
+        >
+          <input
+            id={`${idPrefix}-effort`}
+            list={`${idPrefix}-efforts`}
+            maxLength={REASONING_EFFORT_MAX}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={t("nicht gesetzt", "not set")}
+            value={value.reasoningEffort ?? ""}
+            onChange={(e) => onChange({ ...value, reasoningEffort: e.target.value.toLowerCase().replace(/[^a-z_-]/g, "") })}
+          />
+          <datalist id={`${idPrefix}-efforts`}>
+            {REASONING_EFFORTS.map((effort) => (
+              <option key={effort} value={effort} />
+            ))}
+          </datalist>
         </SettingRow>
       )}
       <SettingRow
