@@ -221,6 +221,10 @@
 .call-badge.subtle {
   color: var(--muted);
 }
+/* No connection after a while (#1020). */
+.call-badge.call-stalled {
+  color: var(--warn);
+}
 
 /* Raised hands and who was let speak. */
 .call-hands {

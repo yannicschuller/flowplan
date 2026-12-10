@@ -2,7 +2,8 @@
 // "Meine Erinnerungen" in My tasks (#810): the person's open reminders of
 // pages and records (lib/page-reminders.ts), soonest first – to open the
 // page, change the time or note (components/page-reminder.tsx) or delete
-// one. Only shown when there are some.
+// one. Only shown when there are some. One whose task is done (#1025) is
+// muted and its time struck through: it waits and does not go out.
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { BellRinging, PencilSimple, Trash } from "@phosphor-icons/react";
@@ -10,6 +11,7 @@ import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { PageIcon, api } from "./ui";
 import { PAGE_REMINDERS_CHANGED, openPageReminder } from "./page-reminder-open";
+import { pausedText } from "./task-bell";
 import type { PageReminder } from "@/lib/page-reminders";
 
 const when = (at: string, tag: string) =>
@@ -50,10 +52,11 @@ export function MyReminders({ workspaceId, onOpen, onError }: { workspaceId: str
       </h2>
       <ul>
         {reminders.map((r) => (
-          <li key={r.id}>
-            <time dateTime={r.at} className="my-reminder-when">
+          <li key={r.id} className={r.paused ? "my-reminder-paused" : undefined}>
+            <time dateTime={r.at} className="my-reminder-when" title={r.paused ? pausedText(t) : undefined}>
               {when(r.at, tag)}
             </time>
+            {r.paused && <span className="sr-only">{pausedText(t)}</span>}
             <button type="button" className="my-task-page" onClick={() => onOpen(r.pageId, r.rowId)}>
               <PageIcon name={r.icon} size={14} />
               {r.title || t("Ohne Titel", "Untitled")}

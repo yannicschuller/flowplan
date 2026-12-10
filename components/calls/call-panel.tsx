@@ -345,7 +345,8 @@ function Hints({ view, self }: { view: SessionView; self: Self }) {
   // Over the media server the call stays in full quality at any size (lib/calls/limits.ts callMode).
   const people = view.call?.media === "livekit" ? 0 : (view.call?.people.length ?? 0);
   const plan = view.call?.features.plan;
-  const failed = view.remote.filter((r) => r.state === "failed");
+  // Failed, or still without a connection after a while (#1020, lib/calls/stalled.ts).
+  const failed = view.remote.filter((r) => r.state === "failed" || view.stalled.includes(r.userId));
   const names = new Map(devicePeers(view.call?.people ?? [], view.peer).map((d) => [d.id, d.person.name]));
   return (
     <>
@@ -374,8 +375,8 @@ function Hints({ view, self }: { view: SessionView; self: Self }) {
           {view.turn
             ? t(`Keine Verbindung zu ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")} – es wird weiter versucht.`, `No connection to ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")} – still trying.`)
             : t(
-                `Keine Verbindung zu ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")}. Hinter strengen Firewalls braucht ein Anruf ohne Medienserver einen TURN-Server – die Administration kann ihn einrichten.`,
-                `No connection to ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")}. Behind strict firewalls, a call without a media server needs a TURN server – the administrators can set one up.`,
+                `Keine Verbindung zu ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")}. In verschiedenen Netzen (etwa Handy im Mobilfunk) und hinter strengen Firewalls braucht ein Anruf ohne Medienserver einen TURN-Server – die Administration kann ihn einrichten.`,
+                `No connection to ${failed.map((r) => names.get(r.userId) ?? "?").join(", ")}. On different networks (such as a phone on mobile data) and behind strict firewalls, a call without a media server needs a TURN server – the administrators can set one up.`,
               )}
         </p>
       )}

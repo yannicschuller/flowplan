@@ -27,6 +27,7 @@ import {
   PushPin,
   PushPinSlash,
   Star,
+  WarningCircle,
 } from "@phosphor-icons/react";
 import { videoAllowed } from "@/lib/calls/limits";
 import { chooseLayout, galleryColumns, isScreenKey, screenPeer } from "@/lib/calls/layout";
@@ -293,6 +294,13 @@ export function QualityMark({ quality }: { quality: LinkQuality }) {
   );
 }
 
+// The short reason on a tile whose connection does not come about (#1020).
+export function stalledText(t: ReturnType<typeof useT>, turn: boolean) {
+  return turn
+    ? t("Keine Verbindung – es wird weiter versucht", "No connection – still trying")
+    : t("Keine Verbindung – vermutlich fehlt ein TURN-Server", "No connection – probably a TURN server is missing");
+}
+
 // A person once, however many devices they are on (a badge with the
 // number): their main device's camera, muted only when no device sends
 // sound, a hand raised on any of them, the quality of the connection to
@@ -304,6 +312,8 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
   const own = me && (!view.added || view.cam);
   const camera = own ? (view.cam ? view.preview : null) : person.media.cam && person.speaker && !view.audioOnly ? (remote?.camera ?? null) : null;
   const connecting = !me && person.speaker && remote && remote.state !== "connected";
+  // No connection after a while (#1020): say so instead of "connecting …" forever.
+  const stalled = connecting && view.stalled.includes(remote.userId);
   const devices = 1 + (person.devices?.length ?? 0);
   const mic = person.media.mic || !!person.devices?.some((d) => d.media.mic);
   const hand = !!person.hand || !!person.devices?.some((d) => d.hand);
@@ -318,7 +328,11 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
           </span>
         )}
         <span className="call-tile-label">{name}</span>
-        {connecting ? (
+        {stalled ? (
+          <span className="call-badge call-stalled" title={stalledText(t, view.turn)}>
+            <WarningCircle size={12} weight="bold" aria-label={stalledText(t, view.turn)} />
+          </span>
+        ) : connecting ? (
           <span className="call-badge subtle call-connecting" title={t("verbindet …", "connecting …")}>
             <CircleNotch size={12} weight="bold" aria-label={t("verbindet …", "connecting …")} />
           </span>

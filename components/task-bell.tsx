@@ -6,7 +6,9 @@
 // record (lib/page-reminders.ts, listed under "Meine Erinnerungen"), with
 // the task's text as its note (lib/task-reminder-parse.ts). Filled while
 // one is set, its time in the tooltip. On phones the same choices are in
-// the row's menu (bellChoices).
+// the row's menu (bellChoices). #1025: while the task is done the bell is
+// muted and crossed out – "Erledigt – Erinnerung pausiert" – and the
+// reminder does not go out; ticking the task open again brings it back.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Bell, BellRinging, BellSlash, CalendarPlus, Check } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -26,8 +28,14 @@ export type BellTarget = {
   title: string;
   due: string | null;
   reminder: PageReminder | undefined;
+  // The task is done (#1025): its reminder waits and does not go out.
+  done?: boolean;
 };
-export type BellChoice = { key: string; label: string; checked?: boolean; run: () => void };
+// The reminder of a done task (#1025), for the bells, "Meine Erinnerungen"
+// and a record's date reminder.
+export const pausedText = (t: (de: string, en: string) => string) => t("Erledigt – Erinnerung pausiert", "Done – reminder paused");
+
+export type BellChoice ={ key: string; label: string; checked?: boolean; run: () => void };
 
 const zone = () => {
   try {
@@ -103,18 +111,19 @@ export function TaskBell({ target, onError, disabled }: { target: BellTarget; on
   const tag = localeTag(useLocale());
   const choicesOf = useBellChoices(onError);
   const on = !!target.reminder;
-  const label = on
-    ? t(`Erinnerung: ${reminderWhen(target.reminder!.at, tag)}`, `Reminder: ${reminderWhen(target.reminder!.at, tag)}`)
-    : t("Erinnerung …", "Reminder …");
+  const paused = on && !!target.done;
+  const when = on ? t(`Erinnerung: ${reminderWhen(target.reminder!.at, tag)}`, `Reminder: ${reminderWhen(target.reminder!.at, tag)}`) : "";
+  const label = paused ? `${pausedText(t)} · ${when}` : on ? when : t("Erinnerung …", "Reminder …");
   return (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild disabled={disabled}>
-        <button type="button" className={`icon-button my-task-bell${on ? " on" : ""}`} aria-label={label} title={label}>
-          {on ? <BellRinging size={14} weight="fill" aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}
+        <button type="button" className={`icon-button my-task-bell${on ? " on" : ""}${paused ? " paused" : ""}`} aria-label={label} title={label}>
+          {paused ? <BellSlash size={14} aria-hidden="true" /> : on ? <BellRinging size={14} weight="fill" aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content className="dropdown my-task-bell-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()} aria-label={t("Erinnerung", "Reminder")}>
+          {paused && <p className="dropdown-hint muted">{pausedText(t)}</p>}
           {!target.due && <p className="dropdown-hint muted">{t("Ohne Fälligkeit nur zu einer eigenen Zeit.", "Without a due date only at a time of your own.")}</p>}
           {choicesOf(target).map((choice) => (
             <Dropdown.Item key={choice.key} className={`dropdown-item${choice.key === "off" ? " danger" : ""}`} onSelect={choice.run}>
