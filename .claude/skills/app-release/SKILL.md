@@ -18,6 +18,7 @@ The maintainer is Yannic Schuller. Talk to him in **German**. Repo: `/home/user/
 ## 2. Release notes and build
 
 1. Write the release notes from `git log v<live>..HEAD` (user-facing changes only, short bullets, no internals):
+   - The App Store text is shown on iPhone and iPad only: no Android-only changes there (`npm test` refuses "Android" in them). Android-only changes go into the GitHub release notes.
    - `store/app-store/{de-DE,en-US,fr-FR,zh-Hans}/release_notes.txt` (≤ 4000 chars, Apple's wording style; Simplified Chinese with Apple's official terms);
    `npm test` checks the limits. Commit and push (`main` + session branch).
 2. Dispatch **`release.yml`** on `main`: `bump: patch` (or as asked), `upload: true`, `confirm: <the new version>`. For a failed build: `rebuild: <version>`, `build: <n+1>`, same `confirm`.
