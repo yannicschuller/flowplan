@@ -16,7 +16,6 @@ import { liveStreamCount } from "./cluster/runtime";
 import { multiProcess, processIndex, processTable } from "./cluster/processes";
 import { poolStats } from "./db-driver";
 import { workerPoolState } from "./worker-pool";
-import { mapAsync } from "./each-async";
 
 // Storage quota in MB: per-workspace override or FLOWPLAN_WORKSPACE_QUOTA_MB;
 // 0 or unset means unlimited.
@@ -105,6 +104,11 @@ function fileSize(path: string) {
     return 0;
   }
 }
+// The uploads' bytes: files and the files kept with templates.
+export async function uploadBytes() {
+  const sum = async (sql: string) => Number((await one<{ n: number }>(sql))?.n || 0);
+  return (await sum("SELECT COALESCE(SUM(size),0) n FROM files")) + (await sum("SELECT COALESCE(SUM(length(data)),0) n FROM template_files"));
+}
 // shared=false (the metrics of a cluster pod that does not lead): only what
 // belongs to this process, no counts from the database.
 export async function instanceMetrics(options: { shared?: boolean } = {}) {
@@ -115,9 +119,7 @@ export async function instanceMetrics(options: { shared?: boolean } = {}) {
   const demos = await demoCounts();
   return {
     databaseBytes: shared ? await databaseBytes() : 0,
-    uploadBytes:
-      (await count("SELECT COALESCE(SUM(size),0) n FROM files")) +
-      (await count("SELECT COALESCE(SUM(length(data)),0) n FROM template_files")),
+    uploadBytes: shared ? await uploadBytes() : 0,
     files: await count("SELECT COUNT(*) n FROM files"),
     pages: await count("SELECT COUNT(*) n FROM pages WHERE deleted_at IS NULL"),
     // Of those, days of journals (shown apart: "120 Seiten · 340 Journaltage").
@@ -145,15 +147,24 @@ export async function instanceMetrics(options: { shared?: boolean } = {}) {
     node: process.version,
   };
 }
+// The stored bytes of every workspace, as workspaceBytes() counts them,
+// with one grouped query per kind of file instead of six per workspace
+// (#1055): files has no index on page_id, so the per-workspace join read
+// the whole table once for every workspace.
 export async function workspaceUsage() {
-  return await mapAsync(await all<{ id: string; quota_mb: number | null }>(
-    "SELECT id,quota_mb FROM workspaces",
-  ), async (w) => ({
-    id: w.id,
-    bytes: await workspaceBytes(w.id),
-    quotaMb: w.quota_mb,
-    effectiveQuotaMb: w.quota_mb ?? await defaultQuotaMb(),
-  }));
+  const workspaces = await all<{ id: string; quota_mb: number | null }>("SELECT id,quota_mb FROM workspaces");
+  const bytes = new Map<string, number>();
+  const add = async (sql: string) => {
+    for (const r of await all<{ w: string | null; n: number | null }>(sql)) if (r.w) bytes.set(r.w, (bytes.get(r.w) || 0) + Number(r.n || 0));
+  };
+  await add("SELECT p.workspace_id AS w,SUM(f.size) AS n FROM files f JOIN pages p ON p.id=f.page_id GROUP BY p.workspace_id");
+  await add("SELECT t.workspace_id AS w,SUM(length(tf.data)) AS n FROM template_files tf JOIN templates t ON t.id=tf.template_id GROUP BY t.workspace_id");
+  await add("SELECT workspace_id AS w,SUM(COALESCE(length(data),0)) AS n FROM notebook_stickers GROUP BY workspace_id");
+  await add("SELECT workspace_id AS w,SUM(length(data)) AS n FROM notebook_templates GROUP BY workspace_id");
+  await add("SELECT workspace_id AS w,SUM(length(data)) AS n FROM workspace_fonts GROUP BY workspace_id");
+  await add("SELECT c.workspace_id AS w,SUM(f.size) AS n FROM files f JOIN chat_channels c ON c.id=f.chat_channel_id WHERE f.page_id IS NULL GROUP BY c.workspace_id");
+  const fallback = await defaultQuotaMb();
+  return workspaces.map((w) => ({ id: w.id, bytes: bytes.get(w.id) || 0, quotaMb: w.quota_mb, effectiveQuotaMb: w.quota_mb ?? fallback }));
 }
 export async function setWorkspaceQuota(workspaceId: string, quotaMb: number | null) {
   if (
