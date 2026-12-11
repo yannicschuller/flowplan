@@ -81,10 +81,13 @@ async function checkLabels(wb: Locator, where: string) {
     // The pill has the canvas colour (opaque), so the line behind it is hidden.
     expect(l.background, `${where}: ${l.text}`).toBe(l.canvas);
     // Room between the letters and the pill's edges, where the line stops.
-    expect(l.glyphs.left - l.pill.left, `${where}: ${l.text} left`).toBeGreaterThanOrEqual(1);
-    expect(l.pill.right - l.glyphs.right, `${where}: ${l.text} right`).toBeGreaterThanOrEqual(1);
-    expect(l.glyphs.top - l.pill.top, `${where}: ${l.text} top`).toBeGreaterThanOrEqual(0.5);
-    expect(l.pill.bottom - l.glyphs.bottom, `${where}: ${l.text} bottom`).toBeGreaterThanOrEqual(0.5);
+    // The pill scales with the zoom, so the room is measured relative to its
+    // height (about 21 px at 100 %: at least 1 px beside, 0.5 px above/below).
+    const unit = (l.pill.bottom - l.pill.top) / 21;
+    expect(l.glyphs.left - l.pill.left, `${where}: ${l.text} left`).toBeGreaterThanOrEqual(unit);
+    expect(l.pill.right - l.glyphs.right, `${where}: ${l.text} right`).toBeGreaterThanOrEqual(unit);
+    expect(l.glyphs.top - l.pill.top, `${where}: ${l.text} top`).toBeGreaterThanOrEqual(0.5 * unit);
+    expect(l.pill.bottom - l.glyphs.bottom, `${where}: ${l.text} bottom`).toBeGreaterThanOrEqual(0.5 * unit);
     // The pill is centred in its box, which is centred on the line.
     const pillMid = (l.pill.top + l.pill.bottom) / 2,
       frameMid = l.frame.top + l.frame.height / 2;
