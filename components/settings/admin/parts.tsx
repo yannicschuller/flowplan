@@ -16,14 +16,15 @@ import { useAdmin } from "../admin-context";
 
 // The state of a section in one line: badges, a sentence and – for a
 // problem – the way to fix it ("SMTP nicht eingerichtet · So richtest du es ein").
-export type StatusItem = { tone: Tone; label: string };
+// title: a tooltip that explains the label (e.g. DAU / WAU / MAU).
+export type StatusItem = { tone: Tone; label: string; title?: string };
 export function AdminStatus({ items, children, action }: { items: StatusItem[]; children?: ReactNode; action?: ReactNode }) {
   const t = useT();
   return (
     <div className="admin-status" role="status" aria-label={t("Zustand", "State")}>
       <div className="admin-status-badges">
         {items.map((item) => (
-          <StatusBadge key={item.label} tone={item.tone}>
+          <StatusBadge key={item.label} tone={item.tone} title={item.title}>
             {item.label}
           </StatusBadge>
         ))}
