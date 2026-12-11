@@ -5584,6 +5584,31 @@ kbd.shortcut-badge {
   outline-offset: 1px;
   border-radius: 3px;
 }
+/* "Als Symbol" (#1079): an address as a small icon by its file type. */
+.cell-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--blue);
+  vertical-align: middle;
+}
+a.cell-link-icon:hover {
+  background: var(--hover);
+}
+.cell-link-icon:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+@media (hover: none) {
+  a.cell-link-icon {
+    min-width: 32px;
+    height: 32px;
+  }
+}
 .link-cell,
 .link-field {
   display: inline-flex;
@@ -7690,6 +7715,10 @@ button.record-value:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.record-value-wrap.with-links > .cell-link-icon {
+  align-self: center;
+  margin-left: 6px;
 }
 .record-value-links {
   display: inline-flex;

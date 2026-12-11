@@ -1,6 +1,8 @@
 import { PublicOutline } from "./document-outline";
 import { moduleOff, pageModule } from "@/lib/instance-modules";
 import { coloredChoices } from "./option-chips";
+import { LinkFileIcon } from "./link-cell";
+import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
 import { choiceChipClass, columnTint } from "@/lib/option-colors";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
@@ -86,6 +88,13 @@ import { pageRole } from "@/lib/permissions";
 function publicValue(f: Field, value: unknown, fields: Field[], options: { links: boolean; block?: boolean }) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
+  // "Als Symbol" (#1079): a web address as an icon (a formula's other
+  // results show nothing; a URL property's other values stay text).
+  if (showsLinkIcon(f)) {
+    const href = linkIconHref(f, value);
+    if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} link={options.links} />;
+    if (f.type === "formula") return "";
+  }
   if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;

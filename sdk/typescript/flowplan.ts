@@ -605,6 +605,7 @@ export type Field = {
     kind: "creator";
   };
   required?: boolean;
+  linkDisplay?: "icon";
 };
 
 /** A view of a database (table, board, calendar, …). */
@@ -4146,6 +4147,7 @@ export type CommandDatabaseUpdate = {
       kind: "creator";
     };
     required?: boolean;
+    linkDisplay?: "icon";
   })[];
   views?: ({
     id: string;

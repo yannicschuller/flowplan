@@ -5,6 +5,7 @@
 // (versions, notifications, webhooks). Read tokens only get read tools.
 import { workspaceNavigation } from "./workspace-navigation-server";
 import { isMultiPerson } from "./person-values";
+import { showsLinkIcon } from "./cell-links";
 import { inWorkspaceOrder } from "./user-workspace-order";
 import { moduleOff, moduleOffError, modulesOff, toolModule } from "./instance-modules";
 import { workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
@@ -332,6 +333,8 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   ...(f.format ? { format: f.format } : {}),
   ...(f.decimals !== undefined ? { decimals: f.decimals } : {}),
   ...(f.unit ? { unit: f.unit } : {}),
+  // Addresses shown as icons (#1079).
+  ...(showsLinkIcon(f) ? { linkDisplay: "icon" } : {}),
   ...(f.type === "id" && f.prefix ? { prefix: f.prefix } : {}),
   ...(f.ai ? { ai: true } : {}),
 });

@@ -118,6 +118,15 @@
       "issues": [
         1056
       ]
+    },
+    {
+      "de": "Datenbanken: URL-Eigenschaften und Formeln im Format „Link“ zeigen auf Wunsch „Als Symbol“ ein kleines Symbol nach Dateityp (PDF, Bild, Office, Archiv, Audio, Video) statt der langen Adresse. Ein Klick öffnet einen neuen Tab, die Adresse steht im Tooltip. Exporte und API behalten die Adresse.",
+      "en": "Databases: URL properties and formulas with the “Link” format can show “As icon” – a small icon by file type (PDF, image, Office, archive, audio, video) instead of the long address. A click opens a new tab, the address is in the tooltip. Exports and the API keep the address.",
+      "fr": "Bases de données : propriétés URL et formules au format « Lien » peuvent s’afficher « Sous forme d’icône » – une petite icône par type de fichier (PDF, image, Office, archive, audio, vidéo) au lieu de l’adresse. Un clic ouvre un nouvel onglet, l’adresse est dans l’info-bulle.",
+      "zh": "数据库：URL 属性和格式为“链接”的公式可以“显示为图标”——按文件类型显示小图标（PDF、图片、Office、压缩包、音频、视频），不再显示冗长的地址。点击会在新标签页中打开，完整地址显示在工具提示中。导出和 API 仍保留地址。",
+      "issues": [
+        1079
+      ]
     }
   ],
   "fixes": [

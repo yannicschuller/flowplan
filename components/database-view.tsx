@@ -14,10 +14,10 @@ import { setPageModeOverride } from "@/lib/read-mode";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { pinnedColumnLeft, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/lib/pinned-column";
 import { defaultColumnWidth } from "@/lib/column-widths";
-import { formulaHref, isLinkField, LINK_FORMAT, type LinkFieldType } from "@/lib/cell-links";
+import { formulaHref, isLinkField, LINK_FORMAT, linkIconHref, linkIconOffered, showsLinkIcon, type LinkFieldType } from "@/lib/cell-links";
 import { isEmptyValue } from "@/lib/empty-value";
 import { RecordPropertyValue } from "./record-property-value";
-import { LinkCellDisplay, LinkValue } from "./link-cell";
+import { LinkCellDisplay, LinkFileIcon, LinkValue } from "./link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/lib/database-csv";
 import { takeDatabaseImport } from "./pending-database-import";
 import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
@@ -3239,8 +3239,9 @@ function DatabaseViewBody({
     }
     if (f.type === "rollup") return <RollupValue field={f} value={v} />;
     // Web, mail and phone links open (issue #67).
+    // "Als Symbol" (#1079): web addresses of URL properties as an icon.
     if (isLinkField(f.type))
-      return cellText(v).trim() ? <LinkValue type={f.type} value={cellText(v)} /> : <span className="muted">—</span>;
+      return cellText(v).trim() ? <LinkValue type={f.type} value={cellText(v)} icon={showsLinkIcon(f)} /> : <span className="muted">—</span>;
     if (f.type === "sprint") {
       const sprint = data.database.settings?.sprints?.find((s) => s.id === v);
       return sprint ? <span className={`sprint-chip sprint-${sprint.state}`}>{sprint.name}</span> : null;
@@ -3383,6 +3384,13 @@ function DatabaseViewBody({
       if (f.rollupDisplay && f.rollupDisplay !== "number")
         return <RollupValue field={f} value={Number(v)} />;
       return formatFieldNumber(Number(v), f);
+    }
+    // "Als Symbol" (#1079): an http(s) address as an icon; any other result
+    // shows nothing.
+    if (f.type === "formula" && showsLinkIcon(f)) {
+      const href = linkIconHref(f, v);
+      if (href) return <LinkFileIcon href={href} text={cellText(v)} />;
+      return place === "cell" ? <span className="muted">—</span> : null;
     }
     // Formulas with the format "Link" (#1047): an http(s) address opens,
     // like a URL property; any other result stays text.
@@ -3575,7 +3583,7 @@ function DatabaseViewBody({
         name={f.name}
         text={recordValueText(r, f)}
         display={recordValueDisplay(r, f)}
-        links={isLinkField(f.type) ? <LinkValue type={f.type as LinkFieldType} value={cellText(v)} /> : f.type === "files" ? recordFileLinks(v) : undefined}
+        links={isLinkField(f.type) ? <LinkValue type={f.type as LinkFieldType} value={cellText(v)} icon={showsLinkIcon(f)} /> : f.type === "files" ? recordFileLinks(v) : undefined}
         wide={f.type === "relation" || f.type === "files" || isFormattedText(f, fields)}
         editor={(done, leave) => (
           <>
@@ -4568,6 +4576,7 @@ function DatabaseViewBody({
                     type={f.type}
                     name={f.name}
                     value={cellText(r.cells[f.id])}
+                    icon={showsLinkIcon(f)}
                     onEdit={() => setEditingCell({ rowId: r.id, fieldId: f.id, groupKey })}
                   />
                 ) : isMissing(f, r.cells) ? (
@@ -7372,6 +7381,8 @@ function DatabaseViewBody({
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
                         ...(f.format === LINK_FORMAT && e.target.value !== "formula" ? { format: undefined } : {}),
+                        // "Als Symbol" belongs to the type it was chosen for (#1079).
+                        linkDisplay: undefined,
                         ...(e.target.value === "id" && !f.prefix ? { prefix: suggestedPrefix(page.title) } : {}),
                       },
                 )
@@ -7510,7 +7521,12 @@ function DatabaseViewBody({
                 aria-label={fieldDraft.type === "formula" ? t("Format", "Format") : t("Zahlenformat", "Number format")}
                 value={fieldDraft.format || ""}
                 onChange={(e) =>
-                  setFieldDraft((f) => ({ ...f, format: e.target.value }))
+                  setFieldDraft((f) => ({
+                    ...f,
+                    format: e.target.value,
+                    // "Als Symbol" only with "Link" (#1079).
+                    ...(f.type === "formula" && e.target.value !== LINK_FORMAT ? { linkDisplay: undefined } : {}),
+                  }))
                 }
               >
                 {/* "Link" only for formulas (#1047). */}
@@ -7535,6 +7551,30 @@ function DatabaseViewBody({
                 />
               </label>
             )}
+          {/* #1079: addresses as a small icon by their file type. */}
+          {linkIconOffered(fieldDraft) && (
+            <>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={fieldDraft.linkDisplay === "icon"}
+                  disabled={!editable || !allowFieldChanges}
+                  onChange={(e) =>
+                    setFieldDraft((f) => ({ ...f, linkDisplay: e.target.checked ? "icon" : undefined }))
+                  }
+                />
+                {t("Als Symbol", "As icon")}
+              </label>
+              {fieldDraft.linkDisplay === "icon" && (
+                <p className="muted">
+                  {t(
+                    "Statt der Adresse zeigt die Zelle ein kleines Symbol für den Dateityp (PDF, Bild, Dokument, Tabelle, Archiv …). Ein Klick öffnet die Adresse in einem neuen Tab; die volle Adresse steht im Tooltip. Exporte und API behalten die Adresse.",
+                    "Instead of the address, the cell shows a small icon for the file type (PDF, image, document, spreadsheet, archive …). A click opens the address in a new tab; the full address is in the tooltip. Exports and the API keep the address.",
+                  )}
+                </p>
+              )}
+            </>
+          )}
           {fieldDraft.type === "number" && (
             <>
               <label>
