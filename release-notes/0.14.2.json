@@ -145,6 +145,15 @@
       "issues": [
         1078
       ]
+    },
+    {
+      "de": "Eigenschaften rechts neben dem Text: „Layout anpassen“ einer Datenbank → „Rechts neben dem Text“ zeigt die Eigenschaften eines Eintrags auf breiten Bildschirmen in einer Spalte, die beim Scrollen stehen bleibt und sich einklappen lässt. Schmal, auf dem Handy, in der Seitenleiste und gedruckt oben.",
+      "en": "Properties right of the text: under a database’s “Adjust layout”, “Right of the text” shows a record’s properties on wide screens in a column that stays in view while you scroll and can be collapsed. In narrow windows, on phones, in the side panel and when printing they stay on top.",
+      "fr": "Propriétés à droite du texte : « Ajuster la mise en page » d’une base → « À droite du texte » affiche sur grand écran les propriétés dans une colonne qui reste visible au défilement et se replie. En fenêtre étroite, sur téléphone, dans le panneau latéral et à l’impression, elles restent en haut.",
+      "zh": "属性显示在文本右侧：在数据库的“调整布局”中选择“在文本右侧”，宽屏上记录的属性会显示在一栏中，滚动时保持可见，并可折叠。在窄窗口、手机、侧边面板中以及打印时，属性仍显示在上方。",
+      "issues": [
+        1070
+      ]
     }
   ],
   "fixes": [

@@ -124,6 +124,12 @@ export async function recordSubPagesPlace(pageId: string) {
   const db = await one<{ record_layout: string | null }>("SELECT record_layout FROM databases WHERE page_id=?", pageId);
   return parseRecordLayout(db?.record_layout).subpages;
 }
+// Where the shared record shows its properties (#1070): "side" in a column
+// right of the document on wide screens, as inside Flowplan.
+export async function recordPropertiesPlace(pageId: string) {
+  const db = await one<{ record_layout: string | null }>("SELECT record_layout FROM databases WHERE page_id=?", pageId);
+  return parseRecordLayout(db?.record_layout).properties;
+}
 
 // ---- Linked records ----
 

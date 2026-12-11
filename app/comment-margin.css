@@ -15,6 +15,11 @@
 .record-page:not(.record-page-wide):has(.editor-wrapper.with-comment-margin) {
   max-width: calc(900px + var(--comment-margin-room, 296px));
 }
+/* With the properties right of the text (#1070) the page also keeps their
+   column (app/globals.css, .record-page-side). */
+.record-page.record-page-side:not(.record-page-wide):has(.editor-wrapper.with-comment-margin) {
+  max-width: calc(900px + 24px + 300px + var(--comment-margin-room, 296px));
+}
 .page-content:has(.editor-wrapper.with-comment-margin) {
   --comment-margin-room: 296px;
 }

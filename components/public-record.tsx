@@ -19,7 +19,7 @@ import { PageIcon } from "./ui";
 import { publicFile, publishedHtml, publishedLinkPages, shareAppearance } from "@/lib/publication";
 import { publicAppearanceClasses } from "@/lib/public-appearance";
 import { PersonalFontStyle } from "./personal-font-style";
-import { recordHtml, recordReferenceNames, recordSharePages, recordSubPagesPlace, recordTitle, type RecordScope } from "@/lib/record-share";
+import { recordHtml, recordPropertiesPlace, recordReferenceNames, recordSharePages, recordSubPagesPlace, recordTitle, type RecordScope } from "@/lib/record-share";
 import { publicHiddenFieldIds, stripCells } from "@/lib/field-access";
 import { computedCells } from "@/lib/database";
 import { displayText } from "@/lib/field-format";
@@ -80,6 +80,9 @@ export async function renderPublicRecord(scope: RecordScope) {
   // Its sub-pages, when the share includes them (#231): below the document
   // or, as the database's record layout says (#449), above it.
   const subPagesPlace = await recordSubPagesPlace(page.id);
+  // Its properties above the document or, as the record layout says
+  // (#1070), in a column right of it on wide screens (app/globals.css).
+  const beside = (await recordPropertiesPlace(page.id)) === "side" && shown.length > 0;
   const subPages = children.length > 0 && (
     <nav className={`public-children${subPagesPlace === "top" ? " public-children-top" : ""}`} aria-label={t("Unterseiten", "Sub-pages")}>
       <h2>{t("Unterseiten", "Sub-pages")}</h2>
@@ -101,6 +104,42 @@ export async function renderPublicRecord(scope: RecordScope) {
           return { tagName, attribs: attrs };
         })
       : value;
+  const properties = shown.length > 0 && (
+    <dl className="public-properties">
+      {await mapAsync(shown, async (f) => (
+        <div key={f.id}>
+          <dt>{f.name}</dt>
+          <dd>
+            {f.type === "relation" ? (
+              <span className="public-relations">{names.relations[f.id].map((name, i) => <span key={i}>{name}</span>)}</span>
+            ) : ["person", "created_by", "updated_by"].includes(f.type) ? (
+              names.people[f.id].join(", ")
+            ) : f.type === "files" ? (
+              await recordFiles(values[f.id], token, page.id)
+            ) : f.type === "checkbox" ? (
+              t("Ja", "Yes")
+            ) : (
+              propertyValue(f, values[f.id], scope.fields)
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const body = (
+    <>
+      {subPagesPlace === "top" && subPages}
+      <PublicOutline />
+      <ReadOnlyDocument
+        className={`font-${page.font}`}
+        shareToken={token}
+        linkPages={linkPages}
+        title={title}
+        html={withPlugins(await withInkPictures(await publishedHtml(html, token, pages), page, { row: row.id }))}
+      />
+      {subPagesPlace === "bottom" && subPages}
+    </>
+  );
   const tag = localeTag(await requestLocale());
   const look = await shareAppearance(token);
   const date = (value: number | string | null | undefined) =>
@@ -166,38 +205,19 @@ export async function renderPublicRecord(scope: RecordScope) {
           <h1>{title}</h1>
         </>
       )}
-      {shown.length > 0 && (
-        <dl className="public-properties">
-          {await mapAsync(shown, async (f) => (
-            <div key={f.id}>
-              <dt>{f.name}</dt>
-              <dd>
-                {f.type === "relation" ? (
-                  <span className="public-relations">{names.relations[f.id].map((name, i) => <span key={i}>{name}</span>)}</span>
-                ) : ["person", "created_by", "updated_by"].includes(f.type) ? (
-                  names.people[f.id].join(", ")
-                ) : f.type === "files" ? (
-                  await recordFiles(values[f.id], token, page.id)
-                ) : f.type === "checkbox" ? (
-                  t("Ja", "Yes")
-                ) : (
-                  propertyValue(f, values[f.id], scope.fields)
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {beside ? (
+        <div className="public-record-columns">
+          <aside className="public-record-aside" aria-label={t("Eigenschaften", "Properties")}>
+            {properties}
+          </aside>
+          <div className="public-record-main">{body}</div>
+        </div>
+      ) : (
+        <>
+          {properties}
+          {body}
+        </>
       )}
-      {subPagesPlace === "top" && subPages}
-      <PublicOutline />
-      <ReadOnlyDocument
-        className={`font-${page.font}`}
-        shareToken={token}
-        linkPages={linkPages}
-        title={title}
-        html={withPlugins(await withInkPictures(await publishedHtml(html, token, pages), page, { row: row.id }))}
-      />
-      {subPagesPlace === "bottom" && subPages}
       {/* A publication only reads: no permission line, no guest comments. */}
       {!scope.publication && <SharedInteractions key={row.id} token={token} initial={await sharedContent(token, page.id, row.id)} />}
       <footer className="home-footnote">{t("Mit Flowplan geteilt", "Shared with Flowplan")}</footer>

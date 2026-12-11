@@ -5272,8 +5272,12 @@ tr:hover .row-open,
     top: calc(var(--modal-heading-bottom, 0px) + 12px);
   }
 }
-.modal .row-columns.properties-side .row-properties {
-  top: var(--modal-heading-bottom, 0px);
+.modal .row-columns.properties-side {
+  --record-side-top: var(--modal-heading-bottom, 0px);
+}
+/* A centred dialog is at most 85 % of the window high (#1070). */
+.modal:not(.modal-full) .row-columns.properties-side {
+  --record-side-room: 85dvh;
 }
 .modal-heading h2 {
   font-size: 18px;
@@ -10150,6 +10154,41 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .public-properties dd {
   margin: 0;
 }
+/* A shared record with its properties right of the text (#1070): from
+   1100 px of window a sticky column with its own scroll, the text keeps
+   its width; narrower, and printed, the properties stay above it. */
+@media screen and (min-width: 1100px) {
+  .public-page:not(.public-wide):has(> .public-record-columns) {
+    max-width: calc(850px + 24px + 300px);
+  }
+  .public-record-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    align-items: start;
+  }
+  .public-record-main {
+    min-width: 0;
+  }
+  .public-record-aside {
+    order: 2;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid var(--border);
+  }
+  .public-record-aside .public-properties > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .public-record-aside .public-properties dt {
+    width: auto;
+  }
+}
 .settings-section > .file-label {
   margin-right: 8px;
   margin-bottom: 8px;
@@ -14571,40 +14610,104 @@ img.inline-comment-mark {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
+/* The properties right of the text (#1070, "Rechts neben dem Text"): a
+   column of fixed width that stays in view while the text scrolls, with a
+   scroll of its own when it is longer than the window. Its button folds it
+   to a narrow strip (components/record-side-column.tsx, kept per device);
+   the text keeps its own width rules. */
 .row-columns.properties-side {
+  --record-side-column: 300px;
+  --record-side-top: 0px;
+  --record-side-room: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  grid-template-columns: minmax(0, 1fr) var(--record-side-column);
   gap: 24px;
   align-items: start;
+}
+.row-columns.properties-side.side-folded {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .row-columns.properties-side .row-properties {
   order: 2;
   position: sticky;
-  top: 0;
+  top: var(--record-side-top);
+  max-height: calc(var(--record-side-room) - var(--record-side-top) - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--border);
 }
 .row-columns.properties-side .row-main {
   min-width: 0;
 }
-/* A narrow record (up to 640 px) shows the properties above the text.
+.record-side-toggle {
+  display: flex;
+  margin: 0 0 6px auto;
+}
+/* Folded: only the button, as a narrow strip – while the column stands
+   beside the text (not in a narrow record, not printed). */
+@media screen {
+  body:not(.print-view) .row-detail:not([data-narrow]) .row-columns.side-folded .row-properties {
+    padding-inline-start: 6px;
+  }
+  body:not(.print-view) .row-detail:not([data-narrow]) .row-columns.side-folded .row-properties > :not(.record-side-toggle) {
+    display: none;
+  }
+}
+.row-columns.side-folded .record-side-toggle {
+  flex-direction: column;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  padding: 8px 4px;
+  margin: 0;
+}
+.record-side-toggle-label {
+  writing-mode: vertical-rl;
+  font-size: var(--text-sm-plus);
+  color: var(--muted);
+}
+/* A record as a page keeps its sticky bar above the column. */
+.record-page .row-columns.properties-side {
+  --record-side-top: 52px;
+}
+/* A narrow record (below 960 px, RECORD_SIDE_MIN_WIDTH in
+   lib/record-layout.ts) shows the properties above the text, folded or
+   not, without the column's button – and so does every printed copy.
    Measured in components/database-view.tsx (data-narrow), not with a
    container query: a size container is the containing block of its fixed
    children, the "/" menu, text menu and outline of the record's text
-   (#75). The printed copy has no such children and keeps the query. */
+   (#75). The printed copy has no such children and stays a container. */
 .print-view .row-detail {
   container-type: inline-size;
 }
-body:not(.print-view) .row-detail[data-narrow] .row-columns.properties-side {
+:is(.print-view, .row-detail[data-narrow]) .row-columns.properties-side {
   display: block;
 }
-body:not(.print-view) .row-detail[data-narrow] .row-columns.properties-side .row-properties {
+:is(.print-view, .row-detail[data-narrow]) .row-columns.properties-side .row-properties {
   position: static;
+  max-height: none;
+  overflow: visible;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
-@container (max-width: 640px) {
+:is(.print-view, .row-detail[data-narrow]) .record-side-toggle {
+  display: none;
+}
+@media print {
   .row-columns.properties-side {
     display: block;
   }
   .row-columns.properties-side .row-properties {
     position: static;
+    max-height: none;
+    overflow: visible;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .record-side-toggle {
+    display: none;
   }
 }
 .filter-values {
@@ -46395,6 +46498,11 @@ sup.meeting-cite:hover,
 }
 .record-page.record-page-wide {
   max-width: none;
+}
+/* Properties right of the text (#1070): the page grows by the column, so
+   the text keeps its width. */
+.record-page.record-page-side:not(.record-page-wide) {
+  max-width: calc(900px + 24px + 300px);
 }
 .record-page-wide .row-columns:not(.properties-side) .row-properties {
   max-width: 860px;
