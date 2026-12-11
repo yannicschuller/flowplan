@@ -274,6 +274,12 @@ export function Modal({
             event.preventDefault();
             content.current?.focus({ preventScroll: true });
           }}
+          onInteractOutside={(event) => {
+            // The toast's action ("Rückgängig" after starting a timer in a
+            // record, #1030) sits above the dialog and takes clicks
+            // (app/globals.css .toast): pressing it keeps the dialog open.
+            if (event.target instanceof Element && event.target.closest(".toast")) event.preventDefault();
+          }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);
             // A menu or popover inside the dialog closes first (#232).
@@ -317,7 +323,8 @@ export function Modal({
 // inline alert at the dialog's top; otherwise an error toast of the shell.
 //   showNotice(text)                    – a confirmation, the same way: a neutral
 //                                         notice in the dialog, else an info toast
-// (a toast above a modal takes no clicks: they would reach the dialog).
+// (an alert inside the dialog is read where the reader works; a toast's
+// action above a modal still takes clicks, see the Modal's onInteractOutside).
 export type ShownError = ErrorText & { kind: ErrorKind; retry?: () => void };
 type DialogSink = { el: () => HTMLElement | null; show: (e: ShownError) => void; notice: (text: string) => void };
 const dialogSinks: DialogSink[] = [];

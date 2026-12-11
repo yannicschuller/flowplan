@@ -32,6 +32,8 @@ async function setUp(page: Page, tag: string) {
   // Text for the previews, as if written in the editor.
   const { htmlState } = await import("../../lib/document-server");
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  // The server may be writing at the same moment: wait for it, as the other specs do.
+  db.exec("PRAGMA busy_timeout=5000;");
   const write = (id: string, html: string) =>
     db.prepare("UPDATE documents SET state=?,html=?,generation=? WHERE page_id=?").run(htmlState(html), html, crypto.randomUUID(), id);
   write(js, "<h2>Grundlagen</h2><p>Variablen, Funktionen und Scopes.</p>");

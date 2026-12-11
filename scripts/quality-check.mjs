@@ -138,6 +138,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // (from 1061.5); the other pages grew about 14 KB and stay within budget.
 // The phone parts are a candidate for loading only on phones.
 // 2026-12-09, 0.14.1: settings and monitoring tabs, the document list (#1010), numbered favourites and digit chords, discovery panels per account (#1015), phone databases (#1013), large databases' windows and deltas (#383), the wizards' entry points (each wizard itself loads when it opens) – no library slipped in, the growth is spread over these features: measured login/register 260.3, document 1446.9, workflow 1176.4, home 918.4, settings 952.5, settings section 1041.6, instance 952.0, push status 961.0 KB.
+// 2026-12-11: the checklist view (#1050: its settings, ticking and bulk actions in the database view; the list itself loads when opened, components/database-checklist.tsx), nested tag paths (#1045, lib/tag-paths.ts), calendar sync's location and attendees (#1035) and the usage card's largest tables – no library slipped in, the expand viewer (#1046) loads when it opens: measured database 1120.0 (1110.9 before these), monitoring 982.2 KB (978.0 before).
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -185,7 +186,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1090.7 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1120.0 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -207,7 +208,7 @@ const PAGES = [
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 952.0, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 963.6, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 982.2, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
   { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 961.0, ready: "#relay" },
 ];

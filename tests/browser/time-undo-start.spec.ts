@@ -68,8 +68,10 @@ test("#1030: undo a started timer", async ({ page }, info) => {
   // In the record's timer: "Start" shows the notice as well; once it is gone
   // the timer stays.
   await table.getByText("Rechnung", { exact: true }).click();
-  const record = page.getByRole("dialog", { name: /Rechnung/ });
+  // The record's dialog is named "Eintrag"; its title is the heading inside.
+  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(record).toBeVisible();
+  await expect(record.getByRole("textbox", { name: "Titel des Eintrags" })).toHaveText("Rechnung");
   await record.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator(".toast", { hasText: "Timer gestartet: Rechnung" })).toBeVisible();
   await expect(record.getByRole("button", { name: /Stopp/ })).toBeVisible();

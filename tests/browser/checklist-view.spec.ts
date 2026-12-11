@@ -65,8 +65,10 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   // Filtered on "Hütte": the record at home is not on this list.
   await expect(list.getByText("Brot")).toHaveCount(0);
 
-  // Ticking folds the record into "Erledigt (1)" of its group.
-  await list.getByRole("checkbox", { name: "Äpfel abhaken" }).check();
+  // Ticking folds the record into "Erledigt (1)" of its group. A click, not
+  // check(): the ticked box is renamed ("… wieder öffnen") and folded away,
+  // so check() would wait for the old name to read as ticked.
+  await list.getByRole("checkbox", { name: "Äpfel abhaken" }).click();
   const done = list.getByRole("button", { name: "Erledigt (1)" });
   await expect(done).toHaveAttribute("aria-expanded", "false");
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toHaveCount(0);
@@ -79,7 +81,7 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toBeVisible();
 
   // Unticking moves it back up.
-  await list.getByRole("checkbox", { name: "Äpfel wieder öffnen" }).uncheck();
+  await list.getByRole("checkbox", { name: "Äpfel wieder öffnen" }).click();
   await expect(list.getByRole("checkbox", { name: "Äpfel abhaken" })).not.toBeChecked();
 
   // "+ Hinzufügen" in "Milch": the aisle of the group and the location of the filter.
@@ -97,15 +99,15 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
     .toEqual(["Milch", "Hütte"]);
 
   // "Alle wieder öffnen" after asking.
-  await list.getByRole("checkbox", { name: "Butter abhaken" }).check();
-  await list.getByRole("checkbox", { name: "Joghurt abhaken" }).check();
+  await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
+  await list.getByRole("checkbox", { name: "Joghurt abhaken" }).click();
   await list.getByRole("button", { name: "Alle wieder öffnen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Wieder öffnen" }).click();
   await expect(list.getByRole("checkbox", { name: "Butter abhaken" })).not.toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Joghurt abhaken" })).not.toBeChecked();
 
   // "Erledigte löschen" moves the done records to the trash.
-  await list.getByRole("checkbox", { name: "Butter abhaken" }).check();
+  await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
   await list.getByRole("button", { name: "Erledigte löschen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
   await expect(list.getByText("Butter")).toHaveCount(0);

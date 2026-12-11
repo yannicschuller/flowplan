@@ -109,11 +109,14 @@ test("images and diagrams open in the viewer, with zoom, previous and next", asy
   await page.keyboard.up("Control");
   await expect.poll(width).toBeGreaterThan(fittedWidth);
   await page.keyboard.press("0");
-  // Next: the diagram, drawn as a vector picture, with its own actions.
+  // Next: the diagram, drawn as a vector picture, with its own actions. The
+  // dialog is named after the item it shows, so from here on it is found by
+  // its class.
   await page.keyboard.press("ArrowRight");
-  await expect(viewer.locator(".expand-viewer-count")).toHaveText("2 / 2");
+  const shown = page.locator(".expand-viewer");
+  await expect(shown.locator(".expand-viewer-count")).toHaveText("2 / 2");
   await expect(page.getByRole("dialog", { name: "Ablauf" })).toBeVisible();
-  await expect(img).toHaveAttribute("src", /^data:image\/svg\+xml/);
+  await expect(shown.locator("img.expand-viewer-content")).toHaveAttribute("src", /^data:image\/svg\+xml/);
   for (const name of ["Als SVG herunterladen", "Als PNG herunterladen", "Quelltext kopieren"])
     await expect(page.locator(".expand-viewer").getByRole("button", { name })).toBeVisible();
   await page.screenshot({ path: `test-results/expand-viewer-${info.project.name}.png` });

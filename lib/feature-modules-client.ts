@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
 import { resolveLevels } from "./feature-levels";
 import { listDelta } from "./list-delta";
@@ -117,8 +117,16 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
   };
 }
-export function useFeatureModules(): State {
-  return useSyncExternalStore(subscribe, featureModules, () => EMPTY);
+// `boot`: the bootstrap's modules where the caller has them (the workspace
+// shell). The server renders with them, and hydration starts from the same
+// state: otherwise the server's HTML shows every entry point (nothing hidden)
+// and the switched-off ones – "Meetings" until the owners switch it on –
+// vanish once the app has hydrated, moving the sidebar below them up under
+// the pointer (a click on a space's "⋯" then landed on its menu's first
+// item). Without it, nothing hidden until hydrated, as before.
+export function useFeatureModules(boot?: Partial<FeatureModulesBoot> | null): State {
+  const server = useMemo(() => (boot ? stateOf(boot) : EMPTY), [boot]);
+  return useSyncExternalStore(subscribe, featureModules, () => server);
 }
 export function useHiddenModules(): FeatureModule[] {
   return useFeatureModules().effective;

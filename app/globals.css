@@ -42466,6 +42466,12 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .toast-live {
   display: contents;
 }
+/* An open modal dialog turns off pointer events on <body> (Radix); the toast
+   above it keeps them, so its action ("Rückgängig", #1030) can be clicked
+   while a record is open (components/ui.tsx keeps the dialog open then). */
+.toast {
+  pointer-events: auto;
+}
 .toast-message {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -917,7 +917,7 @@ export default function WorkspaceApp({
   // the interface (the AI settings still see it in `boot`).
   primeFeatureModules(boot.modules);
   useEffect(() => setFeatureModulesFromServer(boot.modules), [boot.modules]);
-  const { effective: hiddenModules, off: offModules } = useFeatureModules();
+  const { effective: hiddenModules, off: offModules } = useFeatureModules(boot.modules);
   const featureShown = (module: FeatureModule | undefined) => moduleShownIn(hiddenModules, module);
   // Comments hidden (#794): no button, panel, shortcut or command for them.
   const commentsShown = featureShown("comments");

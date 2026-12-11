@@ -43,7 +43,11 @@ const running = async (uid: string) =>
 const count = async (where = "1=1", ...args: string[]) => (await one<{ n: number }>(`SELECT count(*) n FROM time_entries WHERE ${where}`, ...args))!.n;
 const reset = async () => {
   await run("DELETE FROM time_entries");
-  for (const r of [a, b]) await run(`UPDATE rows SET cells=json_set(cells,'$.spent',0) WHERE id=?`, r);
+  // Read, change and write the cells in JS: json_set is SQLite-only.
+  for (const r of [a, b]) {
+    const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", r))!.cells);
+    await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...cells, spent: 0 }), r);
+  }
 };
 const start = async (rowId: string, who = owner) => await act({ action: "time.start", pageId, rowId, fieldId: "spent" }, who);
 const undo = async (entryId: string, who = owner) => await act({ action: "time.undoStart", pageId, entryId }, who);
