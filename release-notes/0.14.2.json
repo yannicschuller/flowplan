@@ -125,6 +125,13 @@
       "issues": [
         1053
       ]
+    },
+    {
+      "de": "App-Widgets für Administratoren: Die Übersicht der Instanz lädt auch bei großen Datenbanken in Millisekunden statt Sekunden. Der Speicher pro Arbeitsbereich wird einmal pro Minute im Hintergrund gezählt, und die Suche nach neuen Versionen hält die Antwort nicht mehr auf.",
+      "en": "Admin widgets in the app: the instance overview now loads in milliseconds instead of seconds, even with large databases. Storage per workspace is counted once a minute in the background, and the check for new versions no longer holds up the answer.",
+      "issues": [
+        1055
+      ]
     }
   ]
 }

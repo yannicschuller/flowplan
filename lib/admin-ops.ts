@@ -351,11 +351,16 @@ export async function saveAlertSettings(actorId: string, input: unknown) {
 }
 
 // The conditions that hold right now, with a short description each.
-export async function activeAlerts(now = Date.now()): Promise<{ event: AlertEvent; detail: string }[]> {
+// `storage`: the workspaces' usage when the caller already has it (the
+// apps' admin widgets keep it for a minute, lib/mobile-admin.ts, #1055).
+export async function activeAlerts(
+  now = Date.now(),
+  storage?: { id: string; name: string; bytes: number; quotaMb: number }[],
+): Promise<{ event: AlertEvent; detail: string }[]> {
   const result: { event: AlertEvent; detail: string }[] = [];
   const backup = await scheduledBackupStatus();
   if (backup.enabled && backup.last?.error) result.push({ event: "backup_failed", detail: backup.last.error });
-  const full = (await storageByWorkspace()).filter((w) => w.quotaMb > 0 && w.bytes >= w.quotaMb * 1024 * 1024 * STORAGE_ALERT_SHARE);
+  const full = (storage ?? (await storageByWorkspace())).filter((w) => w.quotaMb > 0 && w.bytes >= w.quotaMb * 1024 * 1024 * STORAGE_ALERT_SHARE);
   if (full.length)
     result.push({
       event: "storage_high",

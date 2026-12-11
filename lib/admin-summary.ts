@@ -142,7 +142,7 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
     },
     monitoring: {
       failingWorkers: workers.map((w) => w.key),
-      alerts: (await activeAlerts(now)).map((a) => a.event),
+      alerts: (await activeAlerts(now, usage.map((w) => ({ id: w.id, name: names.get(w.id)?.name || "", bytes: w.bytes, quotaMb: w.effectiveQuotaMb })))).map((a) => a.event),
       loginFailures: events.totals.login_failure.day,
       rateLimited: events.totals.rate_limited.day,
       errorsHour: live.errorsHour,
@@ -180,7 +180,7 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
 export type AdminSummary = Awaited<ReturnType<typeof adminSummary>>;
 
 // 5-minute buckets of a day, summed per hour (null while nothing was collected).
-function hourly(values: (number | null)[]) {
+export function hourly(values: (number | null)[]) {
   const out: (number | null)[] = [];
   for (let i = 0; i < values.length; i += 12) {
     const part = values.slice(i, i + 12);
