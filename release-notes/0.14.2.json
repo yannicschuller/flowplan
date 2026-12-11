@@ -109,6 +109,15 @@
       "issues": [
         1052
       ]
+    },
+    {
+      "de": "Einstellungen → Instanz → Benutzer: Statt „Gerade da“ gibt es die Filter „Live“ (Flowplan gerade offen und in Benutzung), „Heute aktiv“ (seit Mitternacht) und „Aktiv (30 Tage)“, dazu DAU, WAU und MAU neben der Zahl der Konten. Einen grünen Punkt hat nur, wer live ist.",
+      "en": "Settings → Instance → Users: instead of “Here now”, the filters are “Live” (Flowplan open and in use right now), “Active today” (since midnight) and “Active (30 days)”, with DAU, WAU and MAU next to the number of accounts. Only people who are live get a green dot.",
+      "fr": "Paramètres → Instance → Utilisateurs : au lieu de « En ce moment », les filtres sont « En direct » (Flowplan ouvert et utilisé), « Actifs aujourd’hui » (depuis minuit) et « Actifs (30 jours) », avec DAU, WAU et MAU à côté du nombre de comptes. Seules les personnes en direct ont un point vert.",
+      "zh": "设置 → 实例 → 用户：“正在这里”换成了筛选项“实时”（Flowplan 正打开并在使用中）、“今日活跃”（自午夜起）和“活跃（30 天）”，账户数旁边还显示 DAU、WAU 和 MAU。只有在线的人才显示绿点。",
+      "issues": [
+        1056
+      ]
     }
   ],
   "fixes": [

@@ -57,6 +57,7 @@ import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
+import { activeSince, activityCounts, isLive, midnightIn } from "@/lib/user-activity-counts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { explainStorage } from "@/lib/limit-explain";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
@@ -73,7 +74,9 @@ type Local = {
 };
 type Usage = NonNullable<AdminData["userUsage"]>[number];
 type Activity = Pick<UserActivity, "openAt" | "activeAt">;
-type Filter = "all" | "here" | "active" | "inactive" | "disabled" | "admins" | "unconfirmed";
+// live: open and in use now; today: used since midnight (the viewer's time
+// zone); active: signed in within INACTIVE_DAYS (#1056).
+type Filter = "all" | "live" | "today" | "active" | "inactive" | "disabled" | "admins" | "unconfirmed";
 type SortKey = "name" | "status" | "workspaces" | "storage" | "last" | "created";
 type Sort = { key: SortKey; dir: "asc" | "desc" };
 // The direction a column starts with: names A–Z, the rest largest or newest first.
@@ -148,11 +151,19 @@ export default function UsersSection() {
   const unconfirmedIds = new Set(unconfirmed?.ids || []);
   const markable = new Set(unconfirmed?.available ? unconfirmed.markable : []);
   const marks = unconfirmed?.marks || {};
+  // Live, today, DAU / WAU / MAU (#1056) over the accounts that can sign in.
+  const midnight = midnightIn(liveNow);
+  const usage = activityCounts(
+    data.users.filter((u) => !u.disabled).map(activityOf),
+    liveNow,
+    midnight,
+  );
   const count = (f: Filter) => data.users.filter((u) => matches(u, f)).length;
   function matches(u: User, f: Filter) {
     const s = states.get(u.id)!.key;
     if (f === "unconfirmed") return unconfirmedIds.has(u.id);
-    if (f === "here") return ["active", "idle"].includes(activityState(activityOf(u), liveNow));
+    if (f === "live") return !u.disabled && isLive(activityOf(u), liveNow);
+    if (f === "today") return !u.disabled && activeSince(activityOf(u), midnight);
     return f === "all" || (f === "admins" ? isAdmin(u.id) : s === f);
   }
   // What a column sorts by; ties by name.
@@ -221,18 +232,26 @@ export default function UsersSection() {
     if ((await act({ action: "admin.unconfirmedCancel", userId: u.id })) !== undefined) showNotice(t(`Löschung von ${u.name} abgebrochen.`, `Deletion of ${u.name} cancelled.`));
   };
   const inactive = count("inactive"),
-    disabled = count("disabled"),
-    here = count("here");
+    disabled = count("disabled");
   const items: StatusItem[] = [
     {
       tone: "ok",
       label: data.users.length === 1 ? t("1 Konto", "1 account") : t(`${data.users.length} Konten`, `${data.users.length} accounts`),
     },
+    {
+      tone: "info",
+      label: `DAU ${usage.dau.toLocaleString(LOCALE_TAG)} · WAU ${usage.wau.toLocaleString(LOCALE_TAG)} · MAU ${usage.mau.toLocaleString(LOCALE_TAG)}`,
+      title: t(
+        "Konten, die in den letzten 24 Std. / 7 / 30 Tagen aktiv waren (nach ihrer letzten Aktivität)",
+        "Accounts active in the last 24 h / 7 / 30 days (by their last activity)",
+      ),
+    },
+    {
+      tone: usage.live ? "ok" : "off",
+      label: t(`${usage.live} live`, `${usage.live} live`),
+      title: t("Flowplan gerade geöffnet und in Benutzung", "Flowplan open and in use right now"),
+    },
   ];
-  items.push({
-    tone: here ? "ok" : "off",
-    label: here === 1 ? t("1 gerade da", "1 here now") : t(`${here} gerade da`, `${here} here now`),
-  });
   if (inactive)
     items.push({
       tone: "warn",
@@ -305,8 +324,9 @@ export default function UsersSection() {
             {(
               [
                 ["all", t("Alle", "All"), data.users.length],
-                ["here", t("Gerade da", "Here now"), here],
-                ["active", t("Aktiv", "Active"), count("active")],
+                ["live", t("Live", "Live"), usage.live],
+                ["today", t("Heute aktiv", "Active today"), usage.today],
+                ["active", t(`Aktiv (${INACTIVE_DAYS} Tage)`, `Active (${INACTIVE_DAYS} days)`), count("active")],
                 ["inactive", t("Inaktiv", "Inactive"), inactive],
                 ["disabled", t("Deaktiviert", "Disabled"), disabled],
                 ["admins", t("Admins", "Admins"), count("admins")],
@@ -314,7 +334,7 @@ export default function UsersSection() {
               ] as [Filter, string, number][]
             ).map(([key, label, n]) => (
               <button key={key} type="button" className={`admin-user-filter${filter === key ? " on" : ""}`} aria-pressed={filter === key} onClick={() => changeFilter(key)}>
-                {key === "here" && <i className="presence-dot" aria-hidden="true" />}
+                {key === "live" && <i className="presence-dot" aria-hidden="true" />}
                 {label}
                 <span>{n}</span>
               </button>
@@ -711,6 +731,7 @@ function useLiveActivity() {
 
 // Here and in use, open but idle (and for how long), or when last here.
 // Short (in the table): an idle account shows when it was last in use.
+// Only live (here and in use) has a coloured dot (#1056).
 function Presence({ activity, now, long }: { activity: Activity; now: number; long?: boolean }) {
   const t = useT();
   const state = activityState(activity, now);
