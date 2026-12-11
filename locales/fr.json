@@ -15570,6 +15570,7 @@
   "The directory refuses the search account (invalidCredentials) – check LDAP_BIND_DN and LDAP_BIND_PASSWORD.": "L’annuaire refuse le compte de recherche (invalidCredentials) – vérifiez LDAP_BIND_DN et LDAP_BIND_PASSWORD.",
   "The directory requires an encrypted connection ({0}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.": "L’annuaire exige une connexion chiffrée ({0}) – utilisez ldaps:// dans LDAP_URL ou LDAP_STARTTLS=true.",
   "The directory service (LDAP) cannot be reached right now.": "Le service d’annuaire (LDAP) est injoignable pour le moment.",
+  "The display “icon” needs the format “link” for formulas.": "",
   "The DNS lookup failed – usually right after creating the record or during an outage at the provider. Try again in a few minutes.": "La requête DNS a échoué – généralement juste après la création de l’enregistrement ou lors d’une panne chez le fournisseur. Réessayez dans quelques minutes.",
   "The document (without text: the properties)": "Le document (sans texte : les propriétés)",
   "The document cannot be changed this way.": "Le document ne peut pas être modifié de cette façon.",

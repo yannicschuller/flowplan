@@ -15570,6 +15570,7 @@
   "The directory refuses the search account (invalidCredentials) – check LDAP_BIND_DN and LDAP_BIND_PASSWORD.": "Katalog odrzuca konto wyszukiwania (invalidCredentials) – sprawdź LDAP_BIND_DN i LDAP_BIND_PASSWORD.",
   "The directory requires an encrypted connection ({0}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.": "Katalog wymaga szyfrowanego połączenia ({0}) – użyj ldaps:// w LDAP_URL lub LDAP_STARTTLS=true.",
   "The directory service (LDAP) cannot be reached right now.": "Usługa katalogowa (LDAP) jest w tej chwili nieosiągalna.",
+  "The display “icon” needs the format “link” for formulas.": "",
   "The DNS lookup failed – usually right after creating the record or during an outage at the provider. Try again in a few minutes.": "Zapytanie DNS nie powiodło się – zwykle tuż po utworzeniu rekordu lub podczas awarii u dostawcy. Spróbuj ponownie za kilka minut.",
   "The document (without text: the properties)": "Dokument (bez tekstu: właściwości)",
   "The document cannot be changed this way.": "Nie można zmienić dokumentu w ten sposób.",

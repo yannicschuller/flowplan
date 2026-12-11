@@ -15570,6 +15570,7 @@
   "The directory refuses the search account (invalidCredentials) – check LDAP_BIND_DN and LDAP_BIND_PASSWORD.": "Каталог отклоняет учётную запись поиска (invalidCredentials) – проверьте LDAP_BIND_DN и LDAP_BIND_PASSWORD.",
   "The directory requires an encrypted connection ({0}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.": "Каталог требует зашифрованного соединения ({0}) – используйте ldaps:// в LDAP_URL или LDAP_STARTTLS=true.",
   "The directory service (LDAP) cannot be reached right now.": "Служба каталогов (LDAP) сейчас недоступна.",
+  "The display “icon” needs the format “link” for formulas.": "",
   "The DNS lookup failed – usually right after creating the record or during an outage at the provider. Try again in a few minutes.": "Запрос DNS не удался – обычно сразу после создания записи или при сбое у провайдера. Повторите через несколько минут.",
   "The document (without text: the properties)": "Документ (без текста — свойства)",
   "The document cannot be changed this way.": "Документ нельзя изменить таким образом.",
