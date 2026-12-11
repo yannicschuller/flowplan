@@ -72,9 +72,14 @@ export function isFormattedText(field: Pick<Field, "id" | "type"> | undefined, f
 export function escapeInline(text: string, options: InlineOptions = {}): string {
   // U+0001/U+0002 are the serializer's italic placeholders, U+E000/U+E001
   // the markers of slots.
+  // An underscore between two letters or digits never opens or closes
+  // emphasis (parseRange), so it stays as typed: "apple_red" is stored as is,
+  // not "apple\\_red" (#1051), and IDs and slugs read back unchanged.
   return normalizeBreaks(text)
     .replace(/[\u0001-\u0004\uE000\uE001]/g, "")
-    .replace(options.math ? SPECIAL_MATH : SPECIAL, (c) => `\\${c}`);
+    .replace(options.math ? SPECIAL_MATH : SPECIAL, (c, at: number, all: string) =>
+      c === "_" && isWord(all[at - 1]) && isWord(all[at + 1]) ? c : `\\${c}`,
+    );
 }
 
 function normalizeBreaks(text: string) {

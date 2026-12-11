@@ -102,5 +102,13 @@
       ]
     }
   ],
-  "fixes": []
+  "fixes": [
+    {
+      "de": "Formatierte Textfelder: Ein Unterstrich mitten im Wort wird nicht mehr mit einem Backslash davor gespeichert. API und MCP lesen IDs und Slugs wieder unverändert; bereits gespeicherte Werte werden einmalig bereinigt.",
+      "en": "Formatted text properties: an underscore inside a word is no longer stored with a backslash in front of it, so the API and MCP read IDs and slugs back unchanged; values already stored are cleaned up once.",
+      "issues": [
+        1051
+      ]
+    }
+  ]
 }

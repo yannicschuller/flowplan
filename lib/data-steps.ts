@@ -44,6 +44,8 @@ export const OPTION_COLORS_STEP = "option-colors-163";
 export const TAG_COLORS_STEP = "tag-colors-166";
 export const CALL_GUEST_LINKS_STEP = "call-guest-links-184";
 export const TASK_DUE_KIND_STEP = "task-due-kind-197";
+// #1051: "apple\\_red" in formatted text cells becomes "apple_red".
+export const INTRAWORD_UNDERSCORE_STEP = "intraword-underscore-1051";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -71,7 +73,52 @@ export const dataSteps = (): DataStep[] => [
   { name: TAG_COLORS_STEP, run: tagColorsFromNames },
   { name: CALL_GUEST_LINKS_STEP, run: guestsWithoutMeeting },
   { name: TASK_DUE_KIND_STEP, run: taskDueKind },
+  { name: INTRAWORD_UNDERSCORE_STEP, run: intrawordUnderscores },
 ];
+
+// #1051: editing a formatted text cell stored every underscore escaped, also
+// inside a word ("apple\\_red"), so the API and MCP read IDs and slugs back
+// with backslashes. Such an underscore never starts or ends emphasis, so
+// dropping its backslash shows the same text; values with code (`…`), where
+// a backslash is literal, stay as they are. Records and record templates.
+export function unescapeIntrawordUnderscores(value: string): string {
+  if (value.includes("`")) return value;
+  return value.replace(/(?<=[\p{L}\p{N}])\\_(?=[\p{L}\p{N}])/gu, "_");
+}
+async function intrawordUnderscores() {
+  for (const db of await all<{ page_id: string; fields: string }>("SELECT page_id,fields FROM databases")) {
+    let fields: Field[];
+    try {
+      fields = JSON.parse(db.fields);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(fields)) continue;
+    const ids = fields.filter((f) => isFormattedText(f, fields)).map((f) => f.id);
+    if (!ids.length) continue;
+    for (const table of ["rows", "row_templates"] as const)
+      for (const row of await all<{ id: string; cells: string }>(`SELECT id,cells FROM ${table} WHERE page_id=?`, db.page_id)) {
+        if (!row.cells.includes("\\\\_")) continue;
+        let cells: Cells;
+        try {
+          cells = JSON.parse(row.cells);
+        } catch {
+          continue;
+        }
+        let changed = false;
+        for (const id of ids) {
+          const v = cells[id];
+          if (typeof v !== "string" || !v.includes("\\_")) continue;
+          const next = unescapeIntrawordUnderscores(v);
+          if (next !== v) {
+            cells[id] = next;
+            changed = true;
+          }
+        }
+        if (changed) await run(`UPDATE ${table} SET cells=? WHERE id=?`, JSON.stringify(cells), row.id);
+      }
+  }
+}
 
 // Schema 163 (#868): options of selects and multi-selects get their colour
 // when they are created; the options from before get one now – the colour
