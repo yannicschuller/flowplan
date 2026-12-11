@@ -73,6 +73,7 @@ import {
   Check,
   Square,
   CheckSquareOffset,
+  ListChecks,
 } from "@phosphor-icons/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CellSelection } from "@tiptap/pm/tables";
@@ -85,6 +86,9 @@ import { latexToFormulas } from "@/lib/latex-convert";
 import { reactionBlockAt, setReactions, parseReactions } from "@/lib/block-reactions";
 import { pickTaskDue, taskAtSelection } from "@/lib/task-due-plugin";
 import { bulkTasks, canBulkTasks, selectionTasks, type BulkTaskAction } from "@/lib/task-bulk";
+import { canDeleteChecked, checkedRemoval, deleteCheckedQuestion, deleteCheckedTasks, sameTasks } from "@/lib/task-delete-checked";
+import { applyBlockChange } from "@/lib/block-shortcuts";
+import { confirmDanger } from "./confirm-dialog";
 import { mathActionResult } from "@/lib/math-action";
 import type { MathAction } from "@/lib/math-solve";
 import { showToast } from "./toast";
@@ -534,6 +538,22 @@ export function TextMenu({
     const tr = bulkTasks(editor.state, bulk, action);
     if (tr) editor.view.dispatch(tr);
   };
+  // The checked ones out (#1052), after a question with the count; nothing
+  // goes when someone changed these tasks while it was open.
+  const deleteChecked = async () => {
+    const tasks = bulk;
+    const removal = checkedRemoval(editor.state.doc, tasks);
+    if (!removal.removed) return;
+    const before = editor.state.doc;
+    const question = deleteCheckedQuestion(t, removal);
+    if (!(await confirmDanger(question.text, question.confirm))) return;
+    if (editor.isDestroyed || !editor.isEditable) return;
+    if (!sameTasks(before, editor.state.doc, tasks))
+      return void showToast({ text: t("Die Checkliste wurde inzwischen geändert. Bitte versuch es noch einmal.", "The checklist was changed meanwhile. Please try again."), tone: "error" });
+    const tr = deleteCheckedTasks(editor.state, tasks);
+    if (tr) applyBlockChange(editor, tr);
+    editor.commands.focus();
+  };
   // Underline, strikethrough and highlight only where the toolbar is not
   // shown (#210): it has them, and they keep their shortcuts. Without the
   // toolbar (focus mode, or hidden in the settings, #235) the menu is the
@@ -969,6 +989,10 @@ export function TextMenu({
           <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "done")} onClick={run(() => setAllTasks("done"))}>
             <CheckSquareOffset size={15} />
             <span>{t("Alle abhaken", "Check all")}</span>
+          </button>
+          <button type="button" role="menuitem" className="danger" disabled={!canDeleteChecked(editor.state.doc, bulk)} onClick={run(() => void deleteChecked())}>
+            <ListChecks size={15} />
+            <span>{t("Erledigte löschen", "Delete checked items")}</span>
           </button>
         </div>
       )}

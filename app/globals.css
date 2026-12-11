@@ -24778,6 +24778,10 @@ h3 .block-reactions {
   background: none;
   color: var(--secondary);
 }
+/* "Erledigte löschen" (#1052) deletes: in the danger colour. */
+.text-menu-tasks button.danger:not(:disabled) {
+  color: var(--danger);
+}
 /* The desktop app's spelling suggestions, first in the right-click menu. */
 .text-menu-spelling {
   border-top: 0;

@@ -18,6 +18,7 @@ import {
   CheckCircle,
   CheckSquare,
   CheckSquareOffset,
+  ListChecks,
   Code,
   Columns,
   Tabs as TabsIcon,
@@ -94,6 +95,8 @@ import { applyBlockChange } from "@/lib/block-shortcuts";
 import { nestBlocks } from "@/lib/toggle-nesting";
 import { canShiftBlocks, followBlocks, pressTab, textSelectionOver } from "@/lib/block-indent";
 import { blockMenuTasks, bulkTasks, canBulkTasks, type BulkTaskAction } from "@/lib/task-bulk";
+import { canDeleteChecked, checkedRemoval, deleteCheckedQuestion, deleteCheckedTasks, sameTasks } from "@/lib/task-delete-checked";
+import { confirmDanger } from "./confirm-dialog";
 import { isToggleClosed, markToggleScope, toggleKey } from "@/lib/toggle-view";
 import { foldedBlockPositions } from "@/lib/heading-folds-plugin";
 import { dropContainer } from "@/lib/drop-container";
@@ -1990,6 +1993,15 @@ export function DocumentBlockControls({
         disabled: !canBulkTasks(editor.state.doc, taskPositions, "done"),
         run: () => setAllTasks(taskPositions, "done"),
       });
+      // The checked ones out (#1052), after a question with the count.
+      items.push({
+        icon: <ListChecks />,
+        label: t("Erledigte löschen", "Delete checked items"),
+        keywords: "delete remove clear checked done completed tasks erledigte löschen entfernen aufgaben",
+        danger: true,
+        disabled: !canDeleteChecked(editor.state.doc, taskPositions),
+        run: () => void deleteChecked(taskPositions),
+      });
     }
     // Block colours (#238): text and background, for the blocks that take one.
     if (chosenBlocks.length && chosenBlocks.every((b) => colorable(b.node))) {
@@ -2381,6 +2393,24 @@ export function DocumentBlockControls({
     if (!tr) return;
     editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
     setTick((t) => t + 1);
+  }
+  async function deleteChecked(positions: number[]) {
+    if (!editor?.isEditable) return;
+    const removal = checkedRemoval(editor.state.doc, positions);
+    if (!removal.removed) return;
+    const before = editor.state.doc;
+    const question = deleteCheckedQuestion(t, removal);
+    if (!(await confirmDanger(question.text, question.confirm))) return;
+    if (editor.isDestroyed || !editor.isEditable) return;
+    // Someone changed these tasks while the question was open: nothing
+    // goes rather than the wrong ones.
+    if (!sameTasks(before, editor.state.doc, positions))
+      return setError(t("Die Checkliste wurde inzwischen geändert. Bitte versuch es noch einmal.", "The checklist was changed meanwhile. Please try again."));
+    const tr = deleteCheckedTasks(editor.state, positions);
+    if (!tr) return;
+    applyBlockChange(editor, tr.setMeta(BLOCK_SELECTION_META, []));
+    setTick((t) => t + 1);
+    focusEditor();
   }
   function setDirection(turnable: DocumentBlock[], direction: BlockDirection | null) {
     if (!editor?.isEditable) return;

@@ -100,6 +100,15 @@
       "issues": [
         1035
       ]
+    },
+    {
+      "de": "Checklisten in Dokumenten: „Erledigte löschen“ im Blockmenü und im Rechtsklick-Menü nimmt die abgehakten Aufgaben einer Liste in einem Schritt heraus – nach einer Rückfrage mit der Anzahl, rückgängig mit ⌘Z / Strg+Z. Offene Unteraufgaben bleiben und rücken eine Ebene hoch.",
+      "en": "Checklists in documents: “Delete checked items” in the block menu and the right-click menu removes the ticked tasks of one list in one step – after a question with the count, undone with ⌘Z / Ctrl+Z. Open subtasks stay and move up one level.",
+      "fr": "Listes de contrôle dans les documents : « Supprimer les éléments cochés » dans le menu du bloc et le menu contextuel retire d’un coup les tâches cochées d’une liste – après confirmation avec leur nombre, annulable avec ⌘Z / Ctrl+Z. Les sous-tâches ouvertes restent et remontent d’un niveau.",
+      "zh": "文档中的清单：在块菜单和右键菜单中选择“删除已勾选项”，即可一步移除该清单中已勾选的任务——会先显示数量并请你确认，可用 ⌘Z / Ctrl+Z 撤销。未完成的子任务会保留并上移一级。",
+      "issues": [
+        1052
+      ]
     }
   ],
   "fixes": [
