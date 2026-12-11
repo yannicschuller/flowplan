@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { PLAIN_VIEW } from "./image-view";
 import { drawImageView, turnedJpeg } from "./image-view-render";
+import { workerDir } from "./pdf-text";
 
 // Text recognition for scanned PDFs and images. The language data ships
 // with the app and is never downloaded at runtime: German, English, French
@@ -69,10 +70,14 @@ async function worker() {
     const { createWorker } = await import("tesseract.js");
     const languages = ocrLanguages();
     const dir = languageDir(languages);
+    const workerScript = join(workerDir(), "tesseract-worker.mjs");
     const ocr = await createWorker(languages, 1, {
       langPath: dir,
       cachePath: dir,
       gzip: true,
+      // Its worker thread loads the LSTM core: tesseract.js's own loads the
+      // legacy one, missing in the standalone build (tesseract-worker.mjs).
+      ...(existsSync(workerScript) ? { workerPath: workerScript } : {}),
       logger: () => undefined,
       errorHandler: () => undefined,
     });

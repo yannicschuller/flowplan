@@ -37,7 +37,9 @@ async function setup(page: Page) {
   const b = add({ type: "shape", shape: "rectangle", x: 400, y: 0, w: 120, h: 300, z: 2, fill: "#ffffff", stroke: "#1f2937" });
   const c = add({ type: "shape", shape: "rectangle", x: 400, y: 450, w: 120, h: 80, z: 3, fill: "#ffffff", stroke: "#1f2937" });
   add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 4, from: { id: a }, to: { id: b }, text: "Wird gelesen von" });
-  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 5, route: "elbow", from: { id: a }, to: { id: c }, text: "ja" });
+  // The elbow leaves the left box at the bottom: out of its right side it
+  // would run along the straight arrow and draw over that arrow's label.
+  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 5, route: "elbow", from: { id: a, anchor: { x: 0.5, y: 1, side: "bottom" } }, to: { id: c }, text: "ja" });
   add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 6, route: "curved", from: { id: c }, to: { id: a }, text: "zurück\nzur Prüfung" });
   await command({
     action: "whiteboard.sync",
@@ -143,14 +145,22 @@ test("connector labels keep clear of their lines: light, dark, zoomed, editing, 
     await checkLabels(wb, "light");
 
     // Editing: the field lies where the label is drawn.
+    // (`has` takes a locator relative to the connector: one that starts
+    // from the board matched nothing inside it, and boundingBox waited for
+    // the rest of the test's time.)
+    const pill = page.locator(".wb-connector-pill", { hasText: "Wird gelesen von" });
     const label = wb.locator(".wb-connector-pill", { hasText: "Wird gelesen von" });
-    const frame = (await wb.locator("g.wb-item.wb-connector", { has: label }).locator("foreignObject").boundingBox())!;
+    const frame = (await wb.locator("g.wb-item.wb-connector", { has: pill }).locator("foreignObject").boundingBox())!;
     await label.dblclick();
     const field = wb.locator("textarea.wb-editor-connector");
     await expect(field).toBeVisible();
     const edit = (await field.boundingBox())!;
     expect(Math.abs(edit.x - frame.x)).toBeLessThan(2);
-    expect(Math.abs(edit.y + edit.height / 2 - (frame.y + frame.height / 2))).toBeLessThan(2);
+    // It starts where the label's box starts: a textarea is at least 100 px
+    // high (app/globals.css, room for more lines while typing), so it can
+    // reach below the box, and its first line lies where the label's is.
+    expect(Math.abs(edit.y - frame.y)).toBeLessThan(2);
+    expect(edit.height).toBeGreaterThanOrEqual(frame.height - 2);
     expect(Math.abs(edit.width - frame.width)).toBeLessThan(2);
     await page.keyboard.press("Escape");
 

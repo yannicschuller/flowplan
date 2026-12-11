@@ -37,3 +37,21 @@ test("French scans are recognised with their accents", async () => {
   assert.match(text, /réglée/);
   assert.match(text, /Genève/);
 });
+
+// #1054: tesseract.js's own Node.js worker loads a core with the legacy
+// engine whatever the OEM; Flowplan's worker script (lib/workers/
+// tesseract-worker.mjs) loads the LSTM core, the only one the standalone
+// build ships (next.config.ts).
+test("Tesseract's worker loads the LSTM core the build ships", async () => {
+  const script = "../lib/workers/tesseract-worker.mjs";
+  const { coreName } = (await import(script)) as { coreName: (lstmOnly: boolean) => Promise<string> };
+  const lstm: string = await coreName(true);
+  assert.match(lstm, /^tesseract\.js-core\/tesseract-core(-relaxedsimd|-simd)?-lstm$/);
+  assert.doesNotMatch(await coreName(false), /-lstm$/);
+  const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
+  const shipped = lstm.replace(/^tesseract\.js-core\//, "");
+  assert.ok(config.includes(`./node_modules/tesseract.js-core/${shipped}.{js,wasm}`), `${shipped} is in the build`);
+  // Both places that start a Tesseract worker use it.
+  for (const file of ["lib/ocr.ts", "lib/workers/file-text-child.mjs"])
+    assert.match(readFileSync(join(process.cwd(), file), "utf8"), /"(\.\/)?tesseract-worker\.mjs"/, file);
+});

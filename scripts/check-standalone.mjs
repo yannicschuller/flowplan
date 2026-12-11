@@ -27,8 +27,12 @@ if (!existsSync(join(root, ".next/standalone/server.js"))) {
 }
 const work = mkdtempSync(join(tmpdir(), "flowplan-standalone-"));
 const app = join(work, "app");
-// Same layout as the runtime stage of the Dockerfile.
-cpSync(join(root, ".next/standalone"), app, { recursive: true });
+// Same layout as the runtime stage of the Dockerfile. The links stay as they
+// are (relative, as COPY keeps them): cpSync would point them at the
+// checkout's .next/standalone, and a package loaded through one (the
+// externals in .next/node_modules) then found what the build left out in
+// the checkout's node_modules – OCR passed here without its core (#1054).
+cpSync(join(root, ".next/standalone"), app, { recursive: true, verbatimSymlinks: true });
 cpSync(join(root, ".next/static"), join(app, ".next/static"), {
   recursive: true,
 });
