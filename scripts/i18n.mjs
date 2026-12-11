@@ -111,8 +111,9 @@ const sorted = [...keys.keys()].sort((a, b) => a.localeCompare(b, "en"));
 const args = process.argv.slice(2);
 const check = args.includes("--check");
 const added = args.includes("--add") ? args[args.indexOf("--add") + 1] : null;
-if (added && !/^[a-z]{2}(-[A-Z]{2})?$/.test(added)) {
-  console.error(`Language code like "it" or "pt-BR" expected, got "${added}".`);
+// A language, a regional variant ("pt-BR") or a script variant ("zh-Hant").
+if (added && !/^[a-z]{2}(-[A-Z]{2}|-[A-Z][a-z]{3})?$/.test(added)) {
+  console.error(`Language code like "it", "pt-BR" or "zh-Hant" expected, got "${added}".`);
   process.exit(1);
 }
 const write = (path, data) => writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);

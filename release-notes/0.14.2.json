@@ -26,6 +26,15 @@
       "issues": [
         1050
       ]
+    },
+    {
+      "de": "Traditionelles Chinesisch (繁體中文) als eigene Oberflächensprache: Browser mit zh-TW, zh-HK oder zh-MO bekommen es automatisch, vereinfachtes Chinesisch bleibt für zh-CN. Die Übersetzung ist noch in Arbeit – bis dahin erscheinen fehlende Texte auf Englisch. Mithelfen auf translate.flowplan.org.",
+      "en": "Traditional Chinese (繁體中文) as an interface language of its own: browsers set to zh-TW, zh-HK or zh-MO get it automatically, Simplified Chinese stays for zh-CN. The translation is still in progress – until then, missing texts show in English. Help out at translate.flowplan.org.",
+      "fr": "Chinois traditionnel (繁體中文) comme langue d’interface à part entière : les navigateurs en zh-TW, zh-HK ou zh-MO l’obtiennent automatiquement, le chinois simplifié reste pour zh-CN. La traduction est en cours – d’ici là, les textes manquants s’affichent en anglais. Aide sur translate.flowplan.org.",
+      "zh": "新增繁体中文（繁體中文）界面语言：浏览器语言为 zh-TW、zh-HK 或 zh-MO 时自动使用，zh-CN 仍为简体中文。翻译仍在进行中，尚未翻译的文本暂以英文显示。欢迎在 translate.flowplan.org 参与翻译。",
+      "issues": [
+        1057
+      ]
     }
   ],
   "improvements": [

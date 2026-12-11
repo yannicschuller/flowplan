@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { textLanguage } from "./i18n";
 
 // "Neuigkeiten nach Updates" (#223, Settings → Appearance & language): after
 // the server was updated, the "Neu in Flowplan" dialog lists what changed
@@ -33,9 +34,10 @@ export type ReleaseNotes = { version: string; date?: string } & Partial<Record<R
 // and, once after an update, the versions to show.
 export type UpdateNotesBoot = { level: UpdateNotesLevel; pending?: ReleaseNotes[]; changelog?: string };
 
-// The item's text in the reader's language (fr, zh fall back to English).
+// The item's text in the reader's language (fr, zh fall back to English;
+// so does Traditional Chinese, never to the Simplified text).
 export function noteText(item: ReleaseNoteItem, locale: string): string {
-  const lang = locale.split("-")[0];
+  const lang = textLanguage(locale);
   if (lang === "de") return item.de;
   if (lang === "fr" && item.fr) return item.fr;
   if (lang === "zh" && item.zh) return item.zh;

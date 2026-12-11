@@ -112,7 +112,8 @@ export async function generateMetadata(): Promise<Metadata> {
     siteName: "Flowplan",
     title,
     description,
-    locale: localeTag(locale).replace("-", "_"),
+    // Open Graph wants language_REGION: "zh-Hant-TW" → "zh_TW".
+    locale: localeTag(locale).replace(/-(?:[A-Za-z]{4}-)?/, "_"),
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Flowplan" }],
   },
   twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },

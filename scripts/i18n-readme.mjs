@@ -15,13 +15,13 @@ const root = new URL("..", import.meta.url).pathname;
 const check = execFileSync(process.execPath, [join(root, "scripts/i18n.mjs"), "--check"], { encoding: "utf8" });
 const total = Number(check.match(/^(\d+) texts in the code\./m)?.[1]);
 if (!total) throw new Error("Unexpected output from scripts/i18n.mjs:\n" + check);
-const coverage = new Map([...check.matchAll(/^([a-z]{2}(?:-[A-Z]{2})?): (\d+)\/(\d+) translated/gm)].map((m) => [m[1], Number(m[2])]));
+const coverage = new Map([...check.matchAll(/^([a-z]{2}(?:-[A-Z]{2}|-[A-Z][a-z]{3})?): (\d+)\/(\d+) translated/gm)].map((m) => [m[1], Number(m[2])]));
 
 // LANGUAGES = { de: { name: "Deutsch", tag: "de-DE", flag: "🇩🇪" }, … }
 const source = readFileSync(join(root, "lib/i18n.ts"), "utf8");
 const block = source.match(/export const LANGUAGES = \{([\s\S]*?)\n\} as const;/)?.[1];
 if (!block) throw new Error("LANGUAGES not found in lib/i18n.ts");
-const languages = [...block.matchAll(/^\s*"?([a-z]{2}(?:-[A-Z]{2})?)"?: \{ name: "([^"]+)", tag: "[^"]+", flag: "([^"]+)" \}/gm)].map(([, code, name, flag]) => ({ code, name, flag }));
+const languages = [...block.matchAll(/^\s*"?([a-z]{2}(?:-[A-Z]{2}|-[A-Z][a-z]{3})?)"?: \{ name: "([^"]+)", tag: "[^"]+", flag: "([^"]+)" \}/gm)].map(([, code, name, flag]) => ({ code, name, flag }));
 // Catalogues that exist but are not offered in the app yet (IN_TRANSLATION
 // in lib/i18n.ts), with their own name and flag.
 const DRAFTS = {};

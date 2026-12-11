@@ -14,6 +14,7 @@
 // synchronous text that comes first shows in English, logs once and loads
 // the catalogue for the next one.
 import { createHash } from "node:crypto";
+import { textLanguage } from "./i18n";
 import { registerCatalog, registeredCatalog, setCatalogMissingHandler, type Catalog } from "./i18n-catalogs";
 
 const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
@@ -22,6 +23,7 @@ const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
   pt: () => import("../locales/pt.json", { with: { type: "json" } }),
   zh: () => import("../locales/zh.json", { with: { type: "json" } }),
   ru: () => import("../locales/ru.json", { with: { type: "json" } }),
+  "zh-Hant": () => import("../locales/zh-Hant.json", { with: { type: "json" } }),
 };
 export const SERVER_CATALOGS: readonly string[] = Object.keys(loaders);
 
@@ -29,10 +31,11 @@ export const SERVER_CATALOGS: readonly string[] = Object.keys(loaders);
 const holder = globalThis as unknown as { flowplanCatalogLoads?: { loading: Map<string, Promise<Catalog | null>>; warned: Set<string> } };
 const state = (holder.flowplanCatalogLoads ??= { loading: new Map(), warned: new Set() });
 
-// The catalogue of a language ("fr", or "fr-FR" for its texts), loaded and
-// registered once; null for German, English and unknown languages.
+// The catalogue of a language ("fr", or "fr-FR" for its texts; "zh-Hant" is
+// a language of its own), loaded and registered once; null for German,
+// English and unknown languages.
 export function ensureCatalog(locale: string): Promise<Catalog | null> {
-  const lang = locale.split("-")[0];
+  const lang = textLanguage(locale);
   const loader = Object.hasOwn(loaders, lang) ? loaders[lang] : undefined;
   if (!loader) return Promise.resolve(null);
   let pending = state.loading.get(lang);
