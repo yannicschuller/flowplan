@@ -638,6 +638,7 @@
   {"name":"call_history_rings_user","table":"call_history_rings","sql":"CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id)"},
   {"name":"rows_page_position","table":"rows","sql":"CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)"},
   {"name":"row_changes_seq","table":"row_changes","sql":"CREATE INDEX IF NOT EXISTS row_changes_seq ON row_changes(page_id,seq)"},
+  {"name":"files_page","table":"files","sql":"CREATE INDEX IF NOT EXISTS files_page ON files(page_id)"},
   {"name":"search_index_key","table":"search_index","sql":"CREATE INDEX IF NOT EXISTS search_index_key ON search_index(page_id,row_id)"}
  ],
  "triggers": [
@@ -1669,6 +1670,7 @@
   {"type":"trigger","name":"row_changes_grant_insert","table":"row_grants","sql":"CREATE TRIGGER row_changes_grant_insert AFTER INSERT ON row_grants BEGIN INSERT INTO row_seq(page_id,seq) SELECT page_id,1 FROM rows WHERE id=NEW.row_id ON CONFLICT(page_id) DO UPDATE SET seq=row_seq.seq+1;\n     INSERT INTO row_changes(page_id,row_id,seq,open_seq,creator) SELECT r.page_id,r.id,s.seq,CASE WHEN COALESCE(r.access,'inherit')<>'private' THEN s.seq ELSE 0 END,r.created_by FROM rows r JOIN row_seq s ON s.page_id=r.page_id WHERE r.id=NEW.row_id\n       ON CONFLICT(page_id,row_id) DO UPDATE SET seq=excluded.seq,open_seq=CASE WHEN excluded.open_seq>row_changes.open_seq THEN excluded.open_seq ELSE row_changes.open_seq END,creator=excluded.creator; END"},
   {"type":"trigger","name":"row_changes_grant_delete","table":"row_grants","sql":"CREATE TRIGGER row_changes_grant_delete AFTER DELETE ON row_grants BEGIN INSERT INTO row_seq(page_id,seq) SELECT page_id,1 FROM rows WHERE id=OLD.row_id ON CONFLICT(page_id) DO UPDATE SET seq=row_seq.seq+1;\n     INSERT INTO row_changes(page_id,row_id,seq,open_seq,creator) SELECT r.page_id,r.id,s.seq,CASE WHEN COALESCE(r.access,'inherit')<>'private' THEN s.seq ELSE 0 END,r.created_by FROM rows r JOIN row_seq s ON s.page_id=r.page_id WHERE r.id=OLD.row_id\n       ON CONFLICT(page_id,row_id) DO UPDATE SET seq=excluded.seq,open_seq=CASE WHEN excluded.open_seq>row_changes.open_seq THEN excluded.open_seq ELSE row_changes.open_seq END,creator=excluded.creator; END"},
   {"type":"trigger","name":"row_changes_page_delete","table":"pages","sql":"CREATE TRIGGER row_changes_page_delete AFTER DELETE ON pages BEGIN DELETE FROM row_changes WHERE page_id=OLD.id; DELETE FROM row_seq WHERE page_id=OLD.id; END"},
-  {"type":"table","name":"task_reminders","table":"task_reminders","sql":"CREATE TABLE \"task_reminders\"(user_id TEXT NOT NULL,page_id TEXT NOT NULL,row_id TEXT NOT NULL DEFAULT '',text TEXT NOT NULL,due TEXT NOT NULL,PRIMARY KEY(user_id,page_id,row_id,text,due))"}
+  {"type":"table","name":"task_reminders","table":"task_reminders","sql":"CREATE TABLE \"task_reminders\"(user_id TEXT NOT NULL,page_id TEXT NOT NULL,row_id TEXT NOT NULL DEFAULT '',text TEXT NOT NULL,due TEXT NOT NULL,PRIMARY KEY(user_id,page_id,row_id,text,due))"},
+  {"type":"index","name":"files_page","table":"files","sql":"CREATE INDEX files_page ON files(page_id)"}
  ]
 }

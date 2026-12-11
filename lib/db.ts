@@ -1919,6 +1919,9 @@ function migrate(d: DatabaseSync) {
   // Schema 198 – the postpone options of My tasks per person (#1031,
   // lib/postpone-options.ts): users.postpone_options.
   migratePostponeOptions(d);
+  // Also schema 198 (unreleased with it) – an index files(page_id) for the
+  // storage of a workspace, upload quotas and deleting pages (#1055).
+  migrateFilesPageIndex(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3485,6 +3488,12 @@ export function migratePageOpenPref(d: DatabaseSync) {
 export function migratePageReminderPaused(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_reminders)").all() as { name: string }[]).some((c) => c.name === "paused_at"))
     d.exec("ALTER TABLE page_reminders ADD COLUMN paused_at INTEGER");
+}
+// Schema 198 – files(page_id) (#1055): workspaceBytes() (every upload's quota
+// check), workspaceUsage() and deleting a page (its files cascade) read the
+// files of some pages; without an index each read the whole table.
+export function migrateFilesPageIndex(d: DatabaseSync) {
+  d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }
 // Schema 198 – users.postpone_options (#1031, lib/postpone-options.ts): the
 // options of "Verschieben nach …" in My tasks, each on or off with its
