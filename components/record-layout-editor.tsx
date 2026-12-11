@@ -76,10 +76,19 @@ export function RecordLayoutEditor({
             })
           }
         >
-          <option value="top">{t("Über dem Inhalt", "Above the content")}</option>
-          <option value="side">{t("Neben dem Inhalt", "Beside the content")}</option>
+          <option value="top">{t("Über dem Text", "Above the text")}</option>
+          <option value="side">{t("Rechts neben dem Text", "Right of the text")}</option>
         </Select>
       </label>
+      {draft.properties === "side" && (
+        // #1070: where the column has no room, the properties stay above.
+        <p className="muted">
+          {t(
+            "Auf breiten Bildschirmen als Spalte, die du einklappen kannst; in schmalen Fenstern, auf dem Handy, in der Seitenleiste und beim Drucken über dem Text.",
+            "On wide screens as a column you can collapse; in narrow windows, on phones, in the side panel and when printing above the text.",
+          )}
+        </p>
+      )}
       <label>
         {t("Position der Unterseiten", "Position of sub-pages")}
         <Select

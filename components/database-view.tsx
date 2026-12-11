@@ -58,6 +58,7 @@ import { SprintContext } from "./sprint-context";
 import { RecordLayoutEditor } from "./record-layout-editor";
 import { RecordPropertyList } from "./record-property-order";
 import { RecordPropertiesFold, useRecordDevice } from "./record-properties-fold";
+import { RecordSideColumnToggle, useSideColumnFolded } from "./record-side-column";
 import { recordDateExtras, reminderRowLabel, summaryFields, SUMMARY_VALUES, SUMMARY_VALUES_NARROW } from "@/lib/record-properties";
 import { doneRule, isDone } from "@/lib/database-settings-schema";
 import type { RecordPropertiesChoice } from "@/lib/page-view-prefs";
@@ -65,8 +66,10 @@ import {
   defaultRecordLayout,
   emptyCell,
   orderRecordFields,
+  propertiesBeside,
   recordOpenLabels,
   recordOpenModes,
+  recordTooNarrowForSide,
   type RecordOpenMode,
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
@@ -1114,6 +1117,10 @@ function DatabaseViewBody({
   const pageRecord = routeNavigation && !record && !!rowId && (fullFromUrl || openMode === "full") && data.rows.some((r) => r.id === rowId);
   const recordMode: RecordOpenMode = pageRecord ? "full" : openMode;
   const docked = docking && dockRoom && !record && !pageRecord && !!rowId;
+  // The properties in a column right of the text (#1070): as the record
+  // layout says, never on phones or in the side panel; the record's width
+  // decides the rest (watchRecordWidth, app/globals.css).
+  const [sideFolded, setSideFolded] = useSideColumnFolded(page.id);
   // The first column (and the selection cell before it) stays in place while
   // the table scrolls sideways.
   // Next to the selection column (wider on touch screens: --selection-column);
@@ -1952,6 +1959,7 @@ function DatabaseViewBody({
     setPhoneRecordEl(el);
   }, []);
   const phoneRecord = phoneCards && !!selected && !record;
+  const besideText = propertiesBeside(recordLayout.properties, { phone: phoneRecord || recordDevice === "phone", panel: docked || recordMode === "side" });
   const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
   const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
   useRecordSwipe(phoneRecord ? phoneRecordEl : null, phoneGo(phonePosition?.previous), phoneGo(phonePosition?.next));
@@ -8515,9 +8523,10 @@ function DatabaseViewBody({
               <ContactCard row={selected} fields={fields} pageId={page.id} contacts={data.contacts} onError={onError} />
             )}
             <div
-              className={`row-columns${recordLayout.properties === "side" ? " properties-side" : ""}`}
+              className={`row-columns${besideText ? ` properties-side${sideFolded ? " side-folded" : ""}` : ""}`}
             >
               <div className="row-properties">
+                {besideText && <RecordSideColumnToggle folded={sideFolded} onToggle={() => setSideFolded(!sideFolded)} />}
                 <RecordPropertiesFold
                   databaseId={page.id}
                   rowId={selected.id}
@@ -8770,7 +8779,7 @@ function DatabaseViewBody({
           );
         if (pageRecord && selected)
           return (
-            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}`} aria-label={t("Eintrag", "Record")}>
+            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={t("Eintrag", "Record")}>
               <div className="record-page-bar">
                 <div className="modal-heading-actions">{recordActions(selected)}</div>
               </div>
@@ -8807,7 +8816,7 @@ function DatabaseViewBody({
             ? `modal-full${recordFullWidth ? " modal-full-wide" : ""}`
             : recordMode === "side"
               ? "modal-side"
-              : recordLayout.properties === "side"
+              : besideText
                 ? "modal-record-wide"
                 : ""
         }`}
@@ -9291,16 +9300,16 @@ function TypedTitle({
   );
 }
 
-// Marks a narrow record (up to 640 px) with data-narrow: its side
-// properties move above the text (app/globals.css, "A narrow record"). A
-// container query would make the record the containing block of the fixed
-// menus in its text (#75). The first measurement lands before the first
-// paint.
+// Marks a narrow record (below RECORD_SIDE_MIN_WIDTH, #1070) with
+// data-narrow: its side properties move above the text (app/globals.css,
+// "A narrow record"). A container query would make the record the
+// containing block of the fixed menus in its text (#75). The first
+// measurement lands before the first paint.
 function watchRecordWidth(el: HTMLDivElement | null) {
   if (!el || typeof ResizeObserver === "undefined") return;
   const observer = new ResizeObserver(([entry]) => {
     const width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-    el.toggleAttribute("data-narrow", width <= 640);
+    el.toggleAttribute("data-narrow", recordTooNarrowForSide(width));
   });
   observer.observe(el);
   return () => observer.disconnect();
