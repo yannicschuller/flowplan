@@ -269,3 +269,32 @@
     min-height: 44px;
   }
 }
+
+/* Mentions of records coloured by an option (#1066, lib/mention-colors.ts):
+   the page-link chip in documents (editor and reading), the @ mention in
+   comments and the chat's page links take the option's fill and text
+   colour (`mention-colored opt-<colour>`, data-mention-color) – the same
+   palette and contrast as the option chips, a hover keeps it. */
+.mention-colored,
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel) a.mention-colored:is([href*="#page="], [href^="/share/"]),
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel) a.mention-colored:is([href*="#page="], [href^="/share/"]):hover,
+.comment-rich-body a.comment-page-mention.mention-colored,
+.chat-page-link.mention-colored {
+  background: var(--opt-bg);
+  border-color: color-mix(in srgb, var(--opt-fg) 22%, transparent);
+  color: var(--opt-fg);
+}
+.chat-page-link.mention-colored {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 500;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.chat-page-link.mention-colored:hover {
+  text-decoration: underline;
+}
+[data-theme="dark"] .mention-colored {
+  --opt-fg: #f4f4f6;
+}

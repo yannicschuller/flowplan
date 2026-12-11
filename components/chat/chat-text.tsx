@@ -9,6 +9,7 @@ import { AiMarkdown } from "../ai-markdown";
 import { useT } from "../i18n";
 import { pageLocationHash } from "@/lib/page-location";
 import { protectTokens, restoreTokens } from "@/lib/chat-client";
+import { MentionLink } from "../page-link-icons-store";
 
 export type ChatRefs = { users: Record<string, string | null>; pages: Record<string, { title: string; icon: string; kind: string } | null> };
 export const NO_REFS: ChatRefs = { users: {}, pages: {} };
@@ -50,9 +51,10 @@ export function ChatText({
       }
       const title = refs.pages[p.id]?.title ?? pages.get(p.id)?.title;
       return title !== undefined ? (
-        <a key={k} className="chat-page-link" href={pageLocationHash({ pageId: p.id, rowId: p.rowId ?? undefined })}>
+        // A record's mention in its option's colour (#1066).
+        <MentionLink key={k} className="chat-page-link" href={pageLocationHash({ pageId: p.id, rowId: p.rowId ?? undefined })}>
           {title || t("Ohne Titel", "Untitled")}
-        </a>
+        </MentionLink>
       ) : (
         <span key={k} className="chat-page-link locked">
           {t("Kein Zugriff", "No access")}

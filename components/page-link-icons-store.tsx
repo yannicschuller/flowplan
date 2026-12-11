@@ -9,17 +9,25 @@
 //   - published pages hand it the pages of the publication and ask nothing.
 // Targets the person may not read stay unknown: the link keeps the plain
 // link symbol of app/globals.css, with no hint of the target.
+// Records of a database whose mentions are coloured (#1066,
+// lib/mention-colors.ts) come with the colour of their option: page-link
+// chips, comment and chat mentions show it (linkColorFor, useLinkColor).
+// When the workspace's live signal names a database (a record or its
+// settings changed, components/use-workspace-signals.ts), its records are
+// asked for again, so a changed status shows within a second or two.
 // Drawn by the editor (PageLinkIcons, widget decorations inside the link),
 // read-only documents (decorateLinkIcons) and React links (LinkTargetIcon).
 // The store without the editor's extension (components/page-link-icons.tsx),
 // so the workspace can feed it without loading the editor.
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type AnchorHTMLAttributes } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { hasOwnIcon, iconType, linkLocation, shownPageIcon, targetKey } from "@/lib/page-link-icons";
+import { applyMentionColor, mentionColorClass } from "@/lib/mention-colors";
+import type { OptionColor } from "@/lib/option-colors";
 import type { PageLocation } from "@/lib/page-location";
 import { PageIcon } from "./ui";
 
-type Info = { icon: string; kind: string };
+type Info = { icon: string; kind: string; color?: OptionColor };
 type TargetPage = { id: string; icon: string; kind: string; deleted_at?: string | null };
 const REFETCH_AFTER = 60_000;
 
@@ -87,6 +95,34 @@ export function linkTargetInfo(location: Pick<PageLocation, "pageId" | "rowId">)
   return known ? known.info : undefined;
 }
 
+// The live signal named pages whose content changed (records, settings):
+// the records of those databases count as old and are asked for again the
+// next time they are drawn – redrawn after a short pause, so a busy
+// database asks at most about once a second. An empty list (a reconnect,
+// the tree) only marks every record as old, without asking at once.
+const REDRAW_AFTER = 800;
+let redraw: ReturnType<typeof setTimeout> | null = null;
+export function staleLinkTargets(pageIds: readonly string[]) {
+  const pages = new Set(pageIds);
+  let hit = false;
+  for (const [key, known] of fetched) {
+    const pageId = key.split(":")[0];
+    if (pages.size && !pages.has(pageId)) continue;
+    known.at = 0;
+    if (key.includes(":")) hit = true;
+  }
+  if (hit && pages.size && !redraw)
+    redraw = setTimeout(() => {
+      redraw = null;
+      notify();
+    }, REDRAW_AFTER);
+}
+if (typeof window !== "undefined")
+  window.addEventListener("flowplan:workspace-changed", (event) => {
+    const detail = (event as CustomEvent<unknown>).detail;
+    staleLinkTargets(Array.isArray(detail) ? detail.filter((p): p is string => typeof p === "string") : []);
+  });
+
 export function subscribeLinkTargets(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -108,6 +144,26 @@ export function linkIconFor(href: string | null | undefined): string | null {
   // A block link keeps its paragraph mark unless the page has its own icon.
   if (target.blockId && !hasOwnIcon(info.icon)) return null;
   return shownPageIcon(info.icon, target.rowId ? "record" : info.kind);
+}
+
+// The colour a mention of a record shows (#1066), or null: a page, a block
+// of a record, a record of a database without coloured mentions, or one
+// the reader may not read (or not its property).
+export function linkColorFor(href: string | null | undefined): OptionColor | null {
+  const target = linkLocation(href, typeof window === "undefined" ? undefined : window.location.origin);
+  if (!target?.rowId || target.blockId) return null;
+  return linkTargetInfo(target)?.color ?? null;
+}
+// For React mentions: the colour, redrawn when the store learns more.
+export function useLinkColor(href: string | null | undefined): OptionColor | null {
+  useLinkTargetsVersion();
+  return linkColorFor(href);
+}
+
+// A mention as a React link (comments, chat): with its record's colour.
+export function MentionLink({ href, className = "", ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  const color = useLinkColor(href);
+  return <a {...rest} href={href} className={className + mentionColorClass(color)} data-mention-color={color || undefined} />;
 }
 
 // The icon as a DOM element (editor widgets, read-only HTML).
@@ -167,6 +223,8 @@ export function decorateLinkIcons(root: HTMLElement): () => void {
   const draw = () => {
     for (const a of root.querySelectorAll<HTMLAnchorElement>("a[href]")) {
       if (!a.closest(TEXT) || a.closest(NOT_TEXT)) continue;
+      // Page-link chips of records: their option's colour (#1066).
+      if (a.hasAttribute("data-page-link")) applyMentionColor(a, linkColorFor(a.getAttribute("href")));
       const name = linkIconFor(a.getAttribute("href"));
       const current = a.querySelector<HTMLElement>(":scope > .page-link-icon");
       if ((current?.dataset.linkIcon || null) === name) continue;
@@ -185,5 +243,6 @@ export function decorateLinkIcons(root: HTMLElement): () => void {
       destroyLinkIcon(icon);
       icon.remove();
     }
+    for (const chip of root.querySelectorAll("a[data-mention-color]")) applyMentionColor(chip, null);
   };
 }

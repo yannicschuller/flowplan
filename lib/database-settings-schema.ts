@@ -139,6 +139,9 @@ export const settingsSchema = z.object({
   sprints: z.array(sprintSchema).max(200).optional(),
   // A number property with story points or hours; empty counts records.
   pointsField: fid.optional(),
+  // "Erwähnungen färben nach …" (#1066, lib/mention-colors.ts): a select
+  // property whose option colour every mention of a record shows.
+  mentionColor: fid.optional(),
   // Flashcards (docs/specs/flashcards.md §3.1): how records become cards.
   // Changed through study.settings only (it checks the properties).
   study: studySettingsSchema.optional(),

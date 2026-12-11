@@ -936,6 +936,7 @@ const exact: Record<string, string> = {
   "Das Ende liegt vor dem Start.": "The end is before the start.",
   "Es läuft schon ein Sprint. Schließe ihn zuerst ab.": "A sprint is already running. Complete it first.",
   "Story Points brauchen eine Zahl-Eigenschaft.": "Story points need a number property.",
+  "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.": "Mentions can only be coloured by a select property.",
   "Unbekannte Aktion.": "Unknown action.",
   "Keine Eigenschaft für Zeiterfassung.": "No time tracking property.",
   "Zeiteintrag nicht gefunden.": "Time entry not found.",

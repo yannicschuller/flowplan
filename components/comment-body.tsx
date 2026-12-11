@@ -13,7 +13,7 @@
 // - Links in plain comments (older ones, the API) become links as well.
 import { createElement, useState, type ReactNode } from "react";
 import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@phosphor-icons/react";
-import { LinkTargetIcon } from "./page-link-icons-store";
+import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
 import { ImageViewer } from "./image-viewer";
 import { openPdf, PdfThumbnail } from "./pdf-viewer";
 import { useT } from "./i18n";
@@ -98,10 +98,10 @@ export function CommentBody({
           {t("Kein Zugriff", "No access")}
         </span>
       ) : (
-        <a className="comment-page-mention" href={href} data-comment-page={node.attrs.pageId}>
+        <MentionLink className="comment-page-mention" href={href} data-comment-page={node.attrs.pageId}>
           <LinkTargetIcon href={href} />
           {node.attrs.label || t("Ohne Titel", "Untitled")}
-        </a>
+        </MentionLink>
       );
     }
     if (node.type === "hardBreak") child = <br />;

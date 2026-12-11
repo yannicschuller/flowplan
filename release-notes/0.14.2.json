@@ -118,6 +118,15 @@
       "issues": [
         1056
       ]
+    },
+    {
+      "de": "Erwähnungen in Farbe: Im ⋯-Menü einer Datenbank wählst du unter „Erwähnungen färben nach …“ eine Auswahl-Eigenschaft, etwa einen Status. Erwähnungen ihrer Einträge in Dokumenten, Kommentaren und im Chat zeigen dann die Farbe der Option und folgen jeder Änderung sofort.",
+      "en": "Coloured mentions: in a database’s ⋯ menu, “Colour mentions by …” picks a select property, such as a status. Mentions of its records in documents, comments and the chat then show the colour of the record’s option and follow every change at once.",
+      "fr": "Mentions en couleur : dans le menu ⋯ d’une base, « Colorer les mentions selon … » choisit une propriété de sélection, comme un statut. Les mentions de ses fiches (documents, commentaires, chat) prennent la couleur de l’option et suivent chaque changement.",
+      "zh": "彩色提及：在数据库的 ⋯ 菜单中，通过“提及颜色依据 …”选择一个单选属性，例如状态或角色。此后在文档、评论和聊天中对其任一记录的提及都会显示该记录选项的颜色，并随每次更改立即更新。",
+      "issues": [
+        1066
+      ]
     }
   ],
   "fixes": [
