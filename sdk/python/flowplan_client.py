@@ -2047,7 +2047,7 @@ CommandRowRepeatResult = TypedDict("CommandRowRepeatResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Change the settings of a database (done rule, due date, workflow, automations, sprints). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server.
+# Change the settings of a database (done rule, due date, workflow, automations, sprints). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server.
 CommandDatabaseSettings = TypedDict("CommandDatabaseSettings", {
     "action": Required[Literal["database.settings"]],
     "pageId": Required[str],
@@ -4771,7 +4771,7 @@ class FlowplanClient:
         return self._json("GET", "/api/page-excerpts", query=dict(query) if query else None, headers=headers)
 
     def link_targets(self, query: "LinkTargetsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""
+        """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""
         return self._json("GET", "/api/link-targets", query=dict(query) if query else None, headers=headers)
 
     def notebook_recordings(self, page_id: str, query: Optional["NotebookRecordingsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -6,6 +6,7 @@ import { settingsSchema, type Automation, type DatabaseSettings, type TaskAction
 import { requirePage } from "./permissions";
 import { validZone } from "./date-values";
 import { validateCellPatch } from "./database-operations";
+import { mentionColorField } from "./mention-colors";
 import type { Field, Identity, Page } from "./types";
 
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
@@ -43,6 +44,13 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
     throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
   check(next.workflow?.field);
   check(next.pointsField);
+  // Mentions coloured by (#1066): a select property of this database. A
+  // stored choice whose property is gone or changed type is dropped when
+  // other settings are saved; choosing one that is not a select fails.
+  if (next.mentionColor && !mentionColorField(fields, next)) {
+    if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
+    delete next.mentionColor;
+  }
   // Rules replaced by a workflow stay as they were (only removing them is
   // possible); nobody marks a rule as replaced but the server.
   next.automations = next.automations?.map((a) => {

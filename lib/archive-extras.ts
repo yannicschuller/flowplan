@@ -160,6 +160,7 @@ export async function importDatabaseSettings(
   if (settings.due && "field" in settings.due && !known.has(settings.due.field)) delete settings.due;
   if (settings.workflow && !known.has(settings.workflow.field)) delete settings.workflow;
   if (settings.pointsField && !known.has(settings.pointsField)) delete settings.pointsField;
+  if (settings.mentionColor && !known.has(settings.mentionColor)) delete settings.mentionColor;
   // Flashcards: a mapping whose properties are missing is no deck.
   if (settings.study && studyFieldIds(settings.study).some((id) => !known.has(id))) delete settings.study;
   settings.automations = settings.automations?.map((a) => ({
