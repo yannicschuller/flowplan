@@ -245,7 +245,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   // when it has none), and the block's own one.
   const workspaceLanguages = settings?.languages;
   const offeredLanguages = workspaceLanguages?.length ? MEETING_LANGUAGES.filter((l) => workspaceLanguages.includes(l) || l === language) : MEETING_LANGUAGES;
-  const spoken = language || textLocale(locale);
+  // The spoken language: Traditional Chinese (zh-Hant, #1057) speaks "zh".
+  const spoken = language || textLocale(locale).split("-")[0];
   const position = () => (typeof getPos === "function" ? getPos() : undefined);
 
   // A block without id (old paste) or a copy of another block: its own id.
@@ -502,7 +503,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const playConsent = () => {
     if (typeof speechSynthesis === "undefined") return;
     const utterance = new SpeechSynthesisUtterance(consentText);
-    utterance.lang = locale === "de" ? "de-DE" : locale === "pl" ? "pl-PL" : locale === "pt" ? "pt-PT" : locale === "fr" ? "fr-FR" : locale === "zh" ? "zh-CN" : locale === "ru" ? "ru-RU" : "en-US";
+    utterance.lang = locale === "de" ? "de-DE" : locale === "pl" ? "pl-PL" : locale === "pt" ? "pt-PT" : locale === "fr" ? "fr-FR" : locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : locale === "ru" ? "ru-RU" : "en-US";
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
   };

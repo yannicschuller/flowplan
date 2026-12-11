@@ -20,6 +20,7 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
+import { aiLocale } from "@/lib/i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import type { Field } from "@/lib/types";
@@ -448,7 +449,7 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
             onClick={async () => {
               setBusy(true);
               try {
-                setResult(await api<AiResult>("/api/ai/workflow/draft", { pageId, prompt: prompt.trim(), locale }));
+                setResult(await api<AiResult>("/api/ai/workflow/draft", { pageId, prompt: prompt.trim(), locale: aiLocale(locale) }));
               } catch (e) {
                 onError(e);
               } finally {

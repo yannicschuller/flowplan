@@ -3,13 +3,12 @@
 // without the app's styles and language provider, so the text follows the
 // browser's language and the look stays plain.
 import { useEffect } from "react";
-import { LOCALES, translate, type Locale } from "@/lib/i18n";
+import { pickLocale, translate, type Locale } from "@/lib/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/lib/stale-copy";
 
 function browserLocale(): Locale {
   if (typeof navigator === "undefined") return "en";
-  const tag = (navigator.language || "en").slice(0, 2).toLowerCase();
-  return (LOCALES as string[]).includes(tag) ? (tag as Locale) : "en";
+  return pickLocale(null, (navigator.languages?.length ? navigator.languages : [navigator.language || "en"]).join(","));
 }
 
 export default function GlobalError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {

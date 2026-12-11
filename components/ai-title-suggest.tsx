@@ -12,7 +12,7 @@ import { suggestTitlesAi } from "@/lib/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted, type AiRoute } from "@/lib/ai/device";
 import { cleanTitle, parseTitles, TITLE_LIMITS } from "@/lib/ai/title-shared";
 import { flushOpenDocuments } from "@/lib/document-flush";
-import { textLocale } from "@/lib/i18n";
+import { aiLocale } from "@/lib/i18n";
 import { AiProviderFooter, DeviceAiChip } from "./ai-context";
 import { useLocale, useT } from "./i18n";
 
@@ -34,7 +34,7 @@ export function AiTitleSuggest({
   onClose: () => void;
 }) {
   const t = useT();
-  const locale = textLocale(useLocale());
+  const locale = aiLocale(useLocale());
   const [phase, setPhase] = useState<Phase>({ step: "working" });
   const [value, setValue] = useState("");
   const [ranOn, setRanOn] = useState<"device" | "server" | null>(null);
