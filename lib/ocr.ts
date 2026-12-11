@@ -30,7 +30,15 @@ export function ocrLanguages(setting = process.env.FLOWPLAN_OCR_LANGS): Language
 type Worker = Awaited<ReturnType<typeof import("tesseract.js").createWorker>>;
 const runtime = globalThis as typeof globalThis & {
   flowplanOcr?: Promise<Worker>;
+  flowplanOcrIdle?: ReturnType<typeof setTimeout>;
+  flowplanOcrBusy?: number;
 };
+// Tesseract's WebAssembly memory grows to the largest picture it read and
+// never shrinks (#1054: +600 MB after a 37-megapixel photo, for as long as
+// the worker lived). The file texts recognise in a child process
+// (lib/file-text-child.ts); here, where the worker runs in the server
+// process, it ends this long after its last recognition.
+export const OCR_IDLE_MS = 30_000;
 function languageDir(languages: Language[]) {
   const dir = resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data", "ocr");
   mkdirSync(dir, { recursive: true });
@@ -90,14 +98,40 @@ export async function uprightImage(image: Buffer) {
   return (await drawImageView(image, "image/jpeg", PLAIN_VIEW))?.bytes ?? image;
 }
 export async function ocrImage(image: Buffer) {
-  const { data } = await (await worker()).recognize(await uprightImage(image));
-  return data.text
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  if (runtime.flowplanOcrIdle) clearTimeout(runtime.flowplanOcrIdle);
+  runtime.flowplanOcrBusy = (runtime.flowplanOcrBusy ?? 0) + 1;
+  try {
+    const { data } = await (await worker()).recognize(await uprightImage(image));
+    return data.text
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  } finally {
+    runtime.flowplanOcrBusy = (runtime.flowplanOcrBusy ?? 1) - 1;
+    if (!runtime.flowplanOcrBusy) {
+      runtime.flowplanOcrIdle = setTimeout(() => {
+        if (!runtime.flowplanOcrBusy) void stopOcrWorker().catch(() => {});
+      }, OCR_IDLE_MS);
+      runtime.flowplanOcrIdle.unref?.();
+    }
+  }
 }
-export async function stopOcr() {
+// Whether a Tesseract worker runs in this process (tests).
+export const ocrWorkerRunning = () => !!runtime.flowplanOcr;
+async function stopOcrWorker() {
+  if (runtime.flowplanOcrIdle) clearTimeout(runtime.flowplanOcrIdle);
   const current = runtime.flowplanOcr;
   runtime.flowplanOcr = undefined;
   if (current) await (await current).terminate();
+}
+// Ends the recognition here and in the file texts' child process.
+export async function stopOcr() {
+  (await import("./file-text-child")).stopFileTextChild();
+  await stopOcrWorker();
+}
+// What the child process needs to recognise as this process would: the
+// languages and the folder of their data (copied there on first use).
+export function ocrSetup(): { languages: string[]; dir: string } {
+  const languages = ocrLanguages();
+  return { languages, dir: languageDir(languages) };
 }

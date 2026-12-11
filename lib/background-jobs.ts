@@ -29,6 +29,7 @@ import { enterArea, shiftArea } from "./server-metrics";
 import { instanceId } from "./cluster/config";
 import { hasPeers } from "./cluster/processes";
 import { captureJobError } from "./error-details";
+import { measureNative } from "./native-memory";
 
 export const jobKinds = ["import", "export", "archive", "git"] as const;
 export type JobKind = (typeof jobKinds)[number];
@@ -139,7 +140,11 @@ export async function jobProgress(share: number, step?: JobStep) {
 
 // Runs `work` as a job of the person: recorded while it runs, done or
 // failed afterwards. The result (or error) of `work` passes through.
-export async function trackJob<T>(user: Pick<Identity, "id">, kind: JobKind, label: string, work: () => T | Promise<T>): Promise<T> {
+// `what`: a fixed code naming the work more closely than its kind (e.g.
+// "zip") for the native-memory figures (#1054, lib/native-memory.ts) –
+// never the label, which may be a file name.
+export async function trackJob<T>(user: Pick<Identity, "id">, kind: JobKind, label: string, job: () => T | Promise<T>, what?: string): Promise<T> {
+  const work = () => measureNative(what ? `job.${kind}.${what}` : `job.${kind}`, job);
   let jobId: string | null = null;
   try {
     jobId = await startJob(user, kind, label);
@@ -180,7 +185,7 @@ export async function launchJob<T>(
   schedule(async () => {
     const area = enterArea("jobs");
     try {
-      const value = await current.run({ id: jobId, reported: 0 }, work);
+      const value = await current.run({ id: jobId, reported: 0 }, () => measureNative(`job.${kind}`, work));
       await finishJob(jobId, undefined, JSON.stringify({ value: value === undefined ? null : value }));
     } catch (error) {
       // After its request: only the error details of the monitoring see it.

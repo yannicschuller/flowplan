@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       Readable.fromWeb(req.body.pipeThrough(limit) as never),
       createWriteStream(file, { flags: "wx" }),
     );
-    return Response.json(await trackJob(user, "archive", "Flowplan", () => importArchive(user, wid, file)));
+    return Response.json(await trackJob(user, "archive", "Flowplan", () => importArchive(user, wid, file), "import"));
   } catch (e) {
     return error(e);
   } finally {

@@ -21,6 +21,7 @@ import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { requirePlaintext } from "./e2ee-server";
 import type { Identity, Page } from "./types";
+import { sharpModule } from "./sharp-module";
 
 export const PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 export const PICTURE_TIMEOUT_MS = 6000;
@@ -29,18 +30,6 @@ export const PICTURE_EDGE = 640;
 export const ICON_EDGE = 64;
 // Larger sources are not decoded at all.
 const MAX_INPUT_PIXELS = 40_000_000;
-
-type Sharp = (typeof import("sharp"))["default"];
-let loaded: Promise<Sharp | null> | null = null;
-// sharp is loaded on first use; without it (a build that left it out) cards
-// keep their text only.
-function sharpModule(): Promise<Sharp | null> {
-  loaded ??= import("sharp").then(
-    (m) => m.default ?? (m as unknown as Sharp),
-    () => null,
-  );
-  return loaded;
-}
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const startsWith = (data: Uint8Array, bytes: number[], at = 0) => bytes.every((b, i) => data[at + i] === b);

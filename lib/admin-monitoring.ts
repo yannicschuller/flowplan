@@ -43,6 +43,7 @@ import {
 } from "./metrics";
 import { pushSummary } from "./push-status";
 import { cpuByArea, serverNow, serverSeries } from "./server-metrics";
+import { nativeGrowthTop } from "./native-memory";
 import { aiDaily } from "./ai-statistics";
 import { recommendations } from "./recommendations-data";
 import type { UpdateStatus } from "./update-check";
@@ -185,8 +186,8 @@ export async function monitoringLive(now = Date.now(), range: RequestRange = "24
 
 const RANGE_HOURS: Record<RequestRange, number> = { "1h": 1, "24h": 24, "7d": 168 };
 // Administration → Überwachung → Server: CPU, memory and disk over the
-// range, what uses the memory now, the CPU per area and the routes that
-// take the most time.
+// range, what uses the memory now, the CPU per area, the routes that take
+// the most time and the work that grew native memory.
 export async function monitoringServer(now = Date.now(), range: RequestRange = "24h") {
   const hours = RANGE_HOURS[range];
   return {
@@ -194,6 +195,9 @@ export async function monitoringServer(now = Date.now(), range: RequestRange = "
     now: await serverNow(now),
     areas: await cpuByArea(now - hours * HOUR),
     routes: await routeStats(now, hours, 12),
+    // The work that grew native memory most in the last day, of every
+    // process of this host (#1054, lib/native-memory.ts).
+    nativeGrowth: await nativeGrowthTop(now),
   };
 }
 export type MonitoringServer = Awaited<ReturnType<typeof monitoringServer>>;

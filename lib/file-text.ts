@@ -1,11 +1,13 @@
 import { ensureLocal } from "./storage";
 import { isPagesName } from "./office-files";
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, run } from "./db";
 import { MAX_PDF_TEXT, pdfScanImages, pdfText } from "./pdf-text";
 import { OFFICE_TYPES, officeKind, officeText } from "./office-text";
-import { ocrImage } from "./ocr";
+import { ocrImage, ocrSetup } from "./ocr";
+import { fileTextInChild } from "./file-text-child";
+import { turnedJpeg } from "./image-view-render";
 import { leaderDuty } from "./cluster/leader";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024,
@@ -23,6 +25,17 @@ function withTimeout<T>(promise: Promise<T>, ms = TIMEOUT) {
       timer = setTimeout(() => reject(new Error("timeout")), ms);
     }),
   ]).finally(() => clearTimeout(timer));
+}
+
+// The first bytes of a file (a JPEG's orientation is in its header).
+function readHead(path: string, bytes = 256 * 1024) {
+  const fd = openSync(path, "r");
+  try {
+    const head = Buffer.alloc(bytes);
+    return head.subarray(0, readSync(fd, head, 0, bytes, 0));
+  } finally {
+    closeSync(fd);
+  }
 }
 
 const OCR_TIMEOUT = 180000,
@@ -66,12 +79,22 @@ async function extract(file: { id: string; name: string; mime: string }) {
   if (IMAGE_TYPES.includes(file.mime)) {
     if (!ocrEnabled()) return { text: "", status: "skipped" };
     if (size > MAX_IMAGE_BYTES) return { text: "", status: "too-large" };
+    // In the child process (#1054); here only when none starts.
+    const text = await fileTextInChild<string>({ kind: "image", path, turned: turnedJpeg(readHead(path)), ocr: ocrSetup() }, OCR_TIMEOUT);
+    if (text !== null) return { text, status: "ocr" };
     return {
       text: await withTimeout(ocrImage(readFileSync(path)), OCR_TIMEOUT),
       status: "ocr",
     };
   }
   if (size > MAX_PDF_BYTES) return { text: "", status: "too-large" };
+  // The text layer and, for scans, the recognition of the pages in the
+  // child process (#1054); here only when none starts.
+  const done = await fileTextInChild<{ text: string; status: string }>(
+    { kind: "pdf", path, ocr: ocrEnabled() ? ocrSetup() : null, maxPages: 20, ms: OCR_TIMEOUT },
+    TIMEOUT + OCR_TIMEOUT + 10_000,
+  );
+  if (done) return done;
   const data = readFileSync(path);
   const text = await withTimeout(pdfText(data));
   if (text.trim().length >= 20 || !ocrEnabled()) return { text, status: "ok" };
