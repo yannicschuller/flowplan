@@ -13,7 +13,7 @@ import { command, database } from "./api";
 import { databaseSnapshot } from "./database-operations";
 import { readableDatabase } from "./field-access";
 import { dateFormats, formulaFormats, numberFormats } from "./field-format";
-import { LINK_FORMAT } from "./cell-links";
+import { LINK_FORMAT, linkIconOffered } from "./cell-links";
 import { FORMULA_MAX_LENGTH, rewriteFormulaReferences, validateFormula } from "./formula";
 import { OPTION_COLORS } from "./option-colors";
 import { cleanOptions, type OptionRename } from "./option-renames";
@@ -60,6 +60,7 @@ const SETTING_TYPES: Record<string, readonly FieldType[]> = {
   format: ["number", "formula", "date", "created_at", "updated_at"],
   decimals: ["number", "formula", "rollup"],
   unit: ["number", "formula"],
+  linkDisplay: ["url", "formula"],
   noTime: ["date"],
   timeFormat: ["date", "created_at", "updated_at"],
   multiple: ["person"],
@@ -89,6 +90,12 @@ export const propertySettings = {
     ),
   decimals: z.number().int().min(0).max(10).optional().describe("number/formula/rollup: fixed number of decimal places"),
   unit: z.string().trim().max(12).optional().describe("number/formula: own unit such as kg (not for currencies and percent); empty removes it"),
+  linkDisplay: z
+    .enum(["text", "icon"])
+    .optional()
+    .describe(
+      'url, or formula with format link: "icon" shows each http(s) address as a small clickable icon chosen by its file extension (pdf, image, document, spreadsheet, presentation, archive, audio, video, else a link icon), the full address as tooltip; "text" (default) shows the address. Values, exports and the API keep the address',
+    ),
   noTime: z.boolean().optional().describe("date: only a day, no time of day"),
   timeFormat: z.enum(["24", "12"]).optional().describe("date/created_at/updated_at: 24- or 12-hour clock"),
   multiple: z.boolean().optional().describe("person: several people per record"),
@@ -151,6 +158,13 @@ function applySettings(field: Field, change: PropertyChange) {
   if (change.format !== undefined) field.format = change.format || undefined;
   if (change.decimals !== undefined) field.decimals = change.decimals;
   if (change.unit !== undefined) field.unit = change.unit || undefined;
+  // "Als Symbol" (#1079): URL properties and formulas with "Link" only; it
+  // goes when the format or the type no longer fits.
+  if (change.linkDisplay !== undefined) field.linkDisplay = change.linkDisplay === "icon" ? "icon" : undefined;
+  if (field.linkDisplay && !linkIconOffered(field)) {
+    if (change.linkDisplay === "icon") throw new HttpError(400, "Die Darstellung „icon“ braucht bei Formeln das Format „link“.");
+    delete field.linkDisplay;
+  }
   if (change.noTime !== undefined) field.noTime = change.noTime || undefined;
   if (change.timeFormat !== undefined) field.timeFormat = change.timeFormat;
   if (change.multiple !== undefined) field.multiPerson = change.multiple || undefined;

@@ -2182,6 +2182,8 @@ const patterns: [RegExp, string][] = [
   [/^Die Einstellung „(.+)“ passt nicht zum Typ „(.+)“\.$/, "The setting “$1” does not fit the type “$2”."],
   [/^Unbekanntes Format „(.*)“ für den Typ „(.+)“\.$/, "Unknown format “$1” for the type “$2”."],
   [/^„(.+)“ ist keine Relation\.$/, "“$1” is not a relation."],
+  // "Als Symbol" (#1079).
+  [/^Die Darstellung „icon“ braucht bei Formeln das Format „link“\.$/, "The display “icon” needs the format “link” for formulas."],
   [/^Die Option „(.+)“ gibt es in „(.+)“ nicht\.$/, "The option “$1” does not exist in “$2”."],
   // The MCP feature tools (#839, lib/feature-assistant/mcp-tools.ts).
   [/^„([\w-]+)“ ist immer an und lässt sich nicht ausblenden\.$/, "“$1” is always on and cannot be hidden."],

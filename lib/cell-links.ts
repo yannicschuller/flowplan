@@ -80,3 +80,66 @@ function safeDecode(path: string) {
     return path;
   }
 }
+
+// "Als Symbol" (#1079): URL properties and formulas with the format "Link"
+// can show a small icon instead of the address – chosen from the file type
+// in the address, clickable, the full address as tooltip and label. Stored
+// on the property as `linkDisplay: "icon"`; values, exports and the API
+// keep the address. Nothing is fetched: the type comes from the address
+// alone (no request to foreign servers – privacy, SSRF, load).
+export const LINK_DISPLAYS = ["icon"] as const;
+export type LinkDisplay = (typeof LINK_DISPLAYS)[number];
+type LinkDisplayField = { type: string; format?: string; linkDisplay?: string };
+// Properties that offer the option: URL properties, formulas with "Link".
+export const linkIconOffered = (field: { type: string; format?: string }) =>
+  field.type === "url" || (field.type === "formula" && field.format === LINK_FORMAT);
+// The property shows its addresses as icons.
+export const showsLinkIcon = (field: LinkDisplayField) => field.linkDisplay === "icon" && linkIconOffered(field);
+// Where an icon of this property links to: an http(s) address only (a
+// mailto: of a URL property stays a link as today); else null.
+export function linkIconHref(field: LinkDisplayField, value: unknown): string | null {
+  if (!showsLinkIcon(field)) return null;
+  const href = field.type === "url" ? cellHref("url", value) : formulaLinkHref(value);
+  return href && /^https?:/i.test(href) ? href : null;
+}
+
+export type LinkIconKind =
+  | "pdf"
+  | "image"
+  | "document"
+  | "spreadsheet"
+  | "presentation"
+  | "archive"
+  | "audio"
+  | "video"
+  | "link";
+const EXTENSIONS: Record<Exclude<LinkIconKind, "link">, string[]> = {
+  pdf: ["pdf"],
+  image: ["png", "jpg", "jpeg", "jfif", "gif", "webp", "avif", "svg", "bmp", "tif", "tiff", "heic", "heif", "ico"],
+  document: ["doc", "docx", "docm", "dot", "dotx", "odt", "ott", "rtf", "txt", "md", "pages"],
+  spreadsheet: ["xls", "xlsx", "xlsm", "xlsb", "xlt", "xltx", "ods", "ots", "csv", "tsv", "numbers"],
+  presentation: ["ppt", "pptx", "pptm", "pps", "ppsx", "pot", "potx", "odp", "otp", "key"],
+  archive: ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst"],
+  audio: ["mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "wma", "aif", "aiff"],
+  video: ["mp4", "m4v", "mov", "webm", "mkv", "avi", "wmv", "ogv", "mpg", "mpeg", "3gp"],
+};
+const KIND_OF = new Map<string, LinkIconKind>(
+  Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map((ext) => [ext, kind as LinkIconKind] as const)),
+);
+// The file extension of an address's last path segment, in lower case –
+// without query string and fragment; "" when it has none.
+export function linkExtension(href: string): string {
+  let path: string;
+  try {
+    path = new URL(href).pathname;
+  } catch {
+    return "";
+  }
+  const name = safeDecode(path.slice(path.lastIndexOf("/") + 1));
+  const match = /\.([a-z0-9]{1,8})$/i.exec(name);
+  return match && match.index > 0 ? match[1].toLowerCase() : "";
+}
+// Which icon an address gets: by its file extension, else a plain link.
+export function linkIconKind(href: string): LinkIconKind {
+  return KIND_OF.get(linkExtension(href)) ?? "link";
+}

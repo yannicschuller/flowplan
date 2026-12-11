@@ -391,6 +391,7 @@ Field = TypedDict("Field", {
     "access": dict[str, Any],
     "defaultValue": dict[str, Any],
     "required": bool,
+    "linkDisplay": Literal["icon"],
 }, total=False)
 
 # A view of a database (table, board, calendar, …).

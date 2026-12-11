@@ -3,17 +3,77 @@
 // edit them (issue #67). Only http(s), mailto and tel become links
 // (lib/cell-links.ts); anything else is shown as plain text.
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { PencilSimple } from "@phosphor-icons/react";
+import {
+  FileAudio,
+  FileDoc,
+  FileImage,
+  FilePdf,
+  FilePpt,
+  FileVideo,
+  FileXls,
+  FileZip,
+  LinkSimple,
+  PencilSimple,
+  type Icon,
+} from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { cellHref, linkLabel, type LinkFieldType } from "@/lib/cell-links";
+import { cellHref, linkIconKind, linkLabel, type LinkFieldType, type LinkIconKind } from "@/lib/cell-links";
+
+const LINK_ICONS: Record<LinkIconKind, Icon> = {
+  pdf: FilePdf,
+  image: FileImage,
+  document: FileDoc,
+  spreadsheet: FileXls,
+  presentation: FilePpt,
+  archive: FileZip,
+  audio: FileAudio,
+  video: FileVideo,
+  link: LinkSimple,
+};
+const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+// "Als Symbol" (#1079): an http(s) address as a small icon by its file
+// type, opening in a new tab; the full address as tooltip and label. With
+// `link` false (inside a card that is itself a link) only the icon.
+export function LinkFileIcon({ href, text, link = true }: { href: string; text?: string; link?: boolean }) {
+  const kind = linkIconKind(href);
+  const Glyph = LINK_ICONS[kind];
+  const label = text?.trim() || href;
+  if (!link)
+    return (
+      <span className="cell-link-icon" data-kind={kind} role="img" aria-label={label} title={label}>
+        <Glyph size={16} aria-hidden="true" />
+      </span>
+    );
+  return (
+    <a
+      className="cell-link-icon"
+      data-kind={kind}
+      href={href}
+      title={label}
+      aria-label={label}
+      target="_blank"
+      rel="noopener noreferrer"
+      draggable={false}
+      onClick={stop}
+      onKeyDown={stop}
+      onPointerDown={stop}
+    >
+      <Glyph size={16} aria-hidden="true" />
+    </a>
+  );
+}
 
 // The value as a link (or plain text), shortened, the full value as title.
 // Clicks on the link open it and go no further (a row or card around it
 // would open the record instead).
-export function LinkValue({ type, value }: { type: LinkFieldType; value: unknown }) {
+// With `icon` ("Als Symbol", #1079) a web address of a URL property shows
+// as an icon; anything else as without it.
+export function LinkValue({ type, value, icon = false }: { type: LinkFieldType; value: unknown; icon?: boolean }) {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) return null;
   const href = cellHref(type, text);
+  if (icon && type === "url" && href && /^https?:/i.test(href)) return <LinkFileIcon href={href} text={text} />;
   if (!href)
     return (
       <span className="cell-link-text" title={text}>
@@ -44,11 +104,14 @@ export function LinkCellDisplay({
   type,
   value,
   name,
+  icon = false,
   onEdit,
 }: {
   type: LinkFieldType;
   value: unknown;
   name: string;
+  // "Als Symbol" (#1079).
+  icon?: boolean;
   onEdit?: () => void;
 }) {
   const t = useT();
@@ -56,7 +119,7 @@ export function LinkCellDisplay({
   if (empty) return <span className="muted">—</span>;
   return (
     <span className="link-cell">
-      <LinkValue type={type} value={value} />
+      <LinkValue type={type} value={value} icon={icon} />
       {onEdit && (
         <button
           type="button"

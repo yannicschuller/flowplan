@@ -4,6 +4,8 @@
 // record itself; links inside its document to other pages and records are
 // removed (publishedHtml with the share's pages, none yet).
 import { coloredChoices } from "./option-chips";
+import { LinkFileIcon } from "./link-cell";
+import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
@@ -205,6 +207,13 @@ export async function renderPublicRecord(scope: RecordScope) {
 function propertyValue(f: Field, value: unknown, fields: Field[]) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
+  // "Als Symbol" (#1079): a web address as an icon (a formula's other
+  // results show nothing; a URL property's other values stay text).
+  if (showsLinkIcon(f)) {
+    const href = linkIconHref(f, value);
+    if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} />;
+    if (f.type === "formula") return "";
+  }
   if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links oneLine={false} />;

@@ -243,6 +243,10 @@ export type Field = {
   // "Pflichtfeld" (#443, lib/field-required.ts): new records get a value
   // where one can be found, and the value cannot be cleared.
   required?: boolean;
+  // "url" and formulas with the format "Link": "Als Symbol" (#1079,
+  // lib/cell-links.ts showsLinkIcon) – a small icon by the file type instead
+  // of the address. Unset: the address as a link.
+  linkDisplay?: import("./cell-links").LinkDisplay;
 };
 export type Row = {
   id: string;
