@@ -3152,6 +3152,113 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .scroll-fade > .database-tabs::-webkit-scrollbar {
   display: none;
 }
+/* "Kompakter Kopf" (#1078, lib/compact-header.ts): a database page's title,
+   small and on one line, in the row of the view tabs, the toolbar beside
+   them where the row has room (otherwise on the next line); no icon, cover
+   or properties above. Less room above the page too. */
+.page-content.database-page.compact-header {
+  padding-top: 18px;
+}
+.database-compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.database-compact-head > .scroll-fade {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.database-compact-head .database-tabs {
+  border-bottom: 0;
+}
+.database-compact-head > .database-toolbar {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  padding: 6px 0;
+}
+.database-compact-head > .database-toolbar > .toolbar-left {
+  margin-right: auto;
+}
+.compact-page-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(48ch, 45%);
+}
+.compact-page-title {
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none !important;
+  font-size: 17px !important;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  field-sizing: content;
+}
+.compact-page-title:not([readonly]):hover,
+.compact-page-title:not([readonly]):focus {
+  background: var(--hover);
+  outline: none;
+}
+.font-serif .compact-page-title {
+  font-family: var(--font-page-serif);
+}
+.compact-page-note {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+/* Phones: the title on a line of its own, the tabs and the toolbar below
+   as they are without the switch. */
+@media (max-width: 767.98px) {
+  .page-content.database-page.compact-header {
+    padding-top: 12px;
+  }
+  .database-compact-head > .compact-page-head {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .database-compact-head > .scroll-fade,
+  .database-compact-head > .database-toolbar {
+    flex-basis: 100%;
+  }
+  .database-compact-head-phone {
+    border-bottom: 0;
+  }
+}
+/* Published (components/public-page.tsx): the title and the views in one row. */
+.public-compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 20px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.public-page .public-compact-head h1 {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.public-compact-head .public-views {
+  margin: 0;
+  border-bottom: 0;
+}
 .data-table {
   width: 100%;
   border-collapse: collapse;

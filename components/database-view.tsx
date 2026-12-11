@@ -548,6 +548,13 @@ const computedTypes = [
   "created_by",
   "updated_by",
 ];
+// "Kompakter Kopf" (#1078): with a title, the title, the view tabs and the
+// toolbar share one wrapping row (app/globals.css, .database-compact-head);
+// without one, nothing around them.
+function CompactHead({ title, children }: { title?: ReactNode; children: ReactNode }) {
+  if (!title) return <>{children}</>;
+  return <div className="database-compact-head">{title}{children}</div>;
+}
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
 export default function DatabaseView(props: DatabaseViewProps) {
@@ -582,7 +589,13 @@ function DatabaseViewBody({
   onFilesPick,
   onSortInbox,
   onRows,
+  headTitle,
 }: {
+  // "Kompakter Kopf" (#1078, lib/compact-header.ts): the page's title, small,
+  // at the start of the row with the view tabs and the toolbar, which wraps
+  // where the row is too narrow. Only from the database opened as a page
+  // (main frame and split view); without it the view looks as before.
+  headTitle?: ReactNode;
   // Where a large database's records go that the view loads itself
   // (components/row-window.ts); without it the page has all of them.
   onRows?: (update: RowsUpdate) => void;
@@ -5093,8 +5106,9 @@ function DatabaseViewBody({
       )}
       {/* Phones (#992, #1013): the same view chips and tools for the cards
           and the real table. */}
+      {phoneTableView && headTitle && <div className="database-compact-head database-compact-head-phone">{headTitle}</div>}
       {phoneTableView && phoneTools()}
-      {!compact && !phoneTableView && (<>
+      {!compact && !phoneTableView && (<CompactHead title={headTitle}>
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
@@ -5231,7 +5245,7 @@ function DatabaseViewBody({
           {toolbarRightItems()}
         </div>
       </div>
-      </>)}
+      </CompactHead>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
           className="bulk-toolbar"

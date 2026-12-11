@@ -142,6 +142,9 @@ export const settingsSchema = z.object({
   // Flashcards (docs/specs/flashcards.md §3.1): how records become cards.
   // Changed through study.settings only (it checks the properties).
   study: studySettingsSchema.optional(),
+  // "Kompakter Kopf" (#1078, lib/compact-header.ts): the title small in the
+  // row of the view tabs; cover, icon and properties hidden. Off: absent.
+  compactHeader: z.boolean().optional(),
   // Sealed (lib/sealed-values.ts): token and secret empty, both in
   // `sealed`, the token's hash in `tokenHash`; older ones in plain text.
   git: z

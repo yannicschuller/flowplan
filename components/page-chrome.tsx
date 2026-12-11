@@ -196,6 +196,68 @@ export function PageHeader({
   );
 }
 
+// "Kompakter Kopf" (#1078, lib/compact-header.ts): the title of a database
+// page small, on one line, at the start of the view tabs' row
+// (components/database-view.tsx, `headTitle`). Still editable; a lock or
+// the instance's switch-off shows as a small mark with its reason.
+export function CompactPageTitle({
+  page,
+  readOnly,
+  kindOff,
+  onTitle,
+  title,
+}: {
+  page: Page;
+  readOnly: boolean;
+  kindOff: boolean;
+  onTitle: (title: string) => void;
+  // Instead of the title field (an encrypted title, components/e2ee.tsx).
+  title?: ReactNode;
+}) {
+  const t = useT();
+  const note =
+    kindOff
+      ? t("Auf dieser Instanz ausgeschaltet – die Seite bleibt erhalten und lässt sich nur lesen.", "Switched off on this instance – the page is kept and can only be read.")
+      : page.locked === 1
+        ? t("Diese Seite ist gesperrt.", "This page is locked.")
+        : "";
+  return (
+    <div className="compact-page-head">
+      {title ?? (
+        <input
+          key={`${page.id}-${page.title}`}
+          className="compact-page-title"
+          aria-label={t("Seitentitel", "Page title")}
+          defaultValue={page.title}
+          title={page.title}
+          // As wide as the title (no `field-sizing` everywhere yet), the
+          // row's share at most (app/globals.css).
+          size={Math.min(Math.max(page.title.length + 1, 6), 48)}
+          readOnly={readOnly}
+          maxLength={500}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.currentTarget.value = page.title;
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={(e) => {
+            const next = e.target.value.trim();
+            if (next && next !== page.title) onTitle(next);
+            else e.target.value = page.title;
+          }}
+        />
+      )}
+      {note && (
+        <span className="compact-page-note" role="note" title={note} aria-label={note}>
+          <Lock size={13} aria-hidden />
+        </span>
+      )}
+    </div>
+  );
+}
+
 // The review reminder and the tags and properties (#70).
 export function PageMetaBar(props: {
   page: Page;
