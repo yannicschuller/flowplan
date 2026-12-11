@@ -148,6 +148,13 @@
       "issues": [
         1054
       ]
+    },
+    {
+      "de": "Chat: In der Seitenleiste zeigen Direktnachrichten das Bild oder die Initialen der Person wieder als ganzen Kreis, mit dem vollständigen Statuspunkt unten rechts. Lange Namen werden mit … gekürzt, hell und dunkel, bei jeder Breite der Seitenleiste.",
+      "en": "Chat: direct messages in the sidebar show the person’s picture or initials as a whole circle again, with the full status dot at its bottom right. Long names are shortened with …, light and dark, at any sidebar width.",
+      "issues": [
+        1081
+      ]
     }
   ]
 }

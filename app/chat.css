@@ -26,6 +26,30 @@
   flex: 1;
   min-width: 0;
 }
+/* A direct message's person (#1081): the icon box as wide as the small
+   avatar (23 px, globals.css .avatar.small), so the avatar stays a whole
+   circle and the names of the direct messages start in one line. The
+   sidebar's rows cut off what overflows their spans (globals.css
+   .favorite-nav span) – not here: the presence dot sits on the avatar's
+   bottom right edge, partly outside it; the name shortens itself. */
+.chat-nav-icon.direct {
+  width: 23px;
+}
+.favorite-nav.chat-nav-row span:is(.chat-nav-icon, .chat-avatar-presence) {
+  overflow: visible;
+}
+/* The dot's ring in the colour behind it (app/presence.css). */
+.chat-nav-row {
+  --presence-ring: var(--sidebar);
+}
+.chat-nav-row.selected {
+  --presence-ring: var(--hover);
+}
+@media (hover: hover) {
+  .chat-nav-row:hover {
+    --presence-ring: var(--hover);
+  }
+}
 .chat-nav-count {
   margin-left: auto;
   flex: none;

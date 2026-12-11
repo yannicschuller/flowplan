@@ -25,18 +25,24 @@
   border-color: var(--danger);
   background: var(--danger);
 }
+/* The ring around the dot: the colour behind it, --bg unless a place sets
+   --presence-ring (the sidebar's rows, app/chat.css, #1081). */
 .chat-presence.dnd {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--danger);
+  box-shadow: 0 0 0 2px var(--presence-ring, var(--bg)), 0 0 0 3.5px var(--danger);
 }
 .chat-avatar-presence {
   position: relative;
   display: inline-flex;
+  flex: none;
 }
 .chat-avatar-presence > .chat-presence {
   position: absolute;
   inset-inline-end: -2px;
   inset-block-end: -2px;
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--presence-ring, var(--bg));
+}
+.chat-avatar-presence > .chat-presence.dnd {
+  box-shadow: 0 0 0 2px var(--presence-ring, var(--bg)), 0 0 0 3.5px var(--danger);
 }
 .chat-status-emoji {
   flex: none;

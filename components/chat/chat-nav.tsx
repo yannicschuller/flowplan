@@ -117,7 +117,7 @@ export default function ChatNav({
           onOpen(chatHash(c.id), e);
         }}
       >
-        <span className="chat-nav-icon" aria-hidden="true">
+        <span className={`chat-nav-icon${c.kind === "direct" ? " direct" : ""}`} aria-hidden="true">
           {c.kind === "direct" ? (
             others.length === 1 ? (
               <span className="chat-avatar-presence">

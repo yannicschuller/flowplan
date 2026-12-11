@@ -66,7 +66,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
     return (
       <li key={c.id}>
         <a href={`#${chatHash(c.id)}`} className={`chat-overview-row${badge.count || badge.dot ? " unread" : ""}`}>
-          <span className="chat-nav-icon" aria-hidden="true">
+          <span className={`chat-nav-icon${c.kind === "direct" ? " direct" : ""}`} aria-hidden="true">
             {c.kind === "direct" ? (
               others.length === 1 ? (
                 <span className="chat-avatar-presence">
