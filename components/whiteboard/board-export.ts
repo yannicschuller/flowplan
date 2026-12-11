@@ -32,6 +32,9 @@ export const EXPORT_CSS =
   ".wb-pagecard-doc p{margin:0 0 8px}.wb-pagecard-doc h1,.wb-pagecard-doc h2,.wb-pagecard-doc h3{margin:12px 0 6px;line-height:1.3}.wb-pagecard-doc ul,.wb-pagecard-doc ol{margin:0 0 8px;padding-left:1.4em}.wb-pagecard-doc img{max-width:100%;height:auto}" +
   ".wb-pagecard-doc pre{white-space:pre-wrap;background:#f1f3f5;border-radius:6px;padding:8px;font:12px ui-monospace,monospace}.wb-pagecard-doc table{border-collapse:collapse}.wb-pagecard-doc td,.wb-pagecard-doc th{border:1px solid #dee2e6;padding:3px 6px}.wb-pagecard-note{display:flex;gap:6px;font-size:12px;color:#868e96}" +
   ".wb-connector-label{display:flex;align-items:center;justify-content:center;height:100%;font:13px system-ui,sans-serif;color:#1f2937}" +
+  // A connector's label on a pill that covers the line behind it (#1053),
+  // white like the export's sheet.
+  ".wb-connector-label-box{overflow:visible}.wb-connector-pill{display:inline-block;box-sizing:border-box;max-width:100%;padding:2px 4px;border-radius:4px;background:#ffffff;line-height:1.3;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}" +
   ".wb-table-grid{display:grid;width:100%;height:100%;font-family:system-ui,sans-serif;color:#1f2937}.wb-cell{border:1px solid #dee2e6;padding:4px 6px;overflow:hidden;white-space:pre-wrap}.wb-cell.head{font-weight:600;background:#f1f3f5}" +
   ".wb-emoji-glyph{display:flex;align-items:center;justify-content:center;height:100%}" +
   ".wb-tags{display:flex;gap:4px;overflow:hidden}.wb-tag{border-radius:9px;padding:1px 7px;font:600 11px system-ui,sans-serif;white-space:nowrap}" +

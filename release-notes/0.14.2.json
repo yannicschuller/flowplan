@@ -118,6 +118,13 @@
       "issues": [
         1051
       ]
+    },
+    {
+      "de": "Whiteboard: Die Beschriftung einer Verbindungslinie liegt jetzt mittig auf der Linie, auf einem Hintergrund in der Farbe der Fläche – Linie und Text berühren sich nicht mehr. Für gerade, gewinkelte und gebogene Linien, hell und dunkel, in jedem Zoom und in den Exporten.",
+      "en": "Whiteboard: a connector’s label now sits centred on its line, on a background in the board’s colour, so line and text no longer touch. For straight, elbow and curved connectors, light and dark, at any zoom and in the exports.",
+      "issues": [
+        1053
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@
 // the drawing).
 import { pressureOutline } from "./whiteboard-tools";
 import { safeImageSource, type WhiteboardItem } from "./whiteboard-model";
-import { connectorGeometry, contentBounds, shapePath } from "./whiteboard-geometry";
+import { connectorGeometry, connectorLabelBox, contentBounds, shapePath } from "./whiteboard-geometry";
 // Diagrams: library shapes, connector ends, timelines.
 import { cleanDiagramFields, publicTimeline } from "./whiteboard-diagram-model";
 import { connectorEnds, markerSvg } from "./whiteboard-connector-markers";
@@ -57,6 +57,8 @@ const STYLE =
   ".wb-card-body{display:flex;flex-direction:column;justify-content:center;height:100%;font:14px system-ui,sans-serif;color:#1f2937;overflow:hidden}" +
   ".wb-card-body small{color:#868e96;font-size:12px}" +
   ".wb-connector-label{display:flex;align-items:center;justify-content:center;height:100%;font:13px system-ui,sans-serif;color:#1f2937}.wb-connector-label span{background:#fff;padding:0 4px;border-radius:4px}" +
+  // A connector's label (#1053): one pill around all its lines.
+  ".wb-connector-label .wb-connector-pill{display:inline-block;box-sizing:border-box;max-width:100%;padding:2px 4px;line-height:1.3;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}" +
   ".wb-table-grid{display:grid;width:100%;height:100%;font-family:system-ui,sans-serif;color:#1f2937}" +
   ".wb-cell{border:1px solid #dee2e6;padding:4px 6px;overflow:hidden;white-space:pre-wrap}.wb-cell.head{font-weight:600;background:#f1f3f5}.wb-cell a{color:#1c7ed6}" +
   ".wb-emoji-glyph{display:flex;align-items:center;justify-content:center;height:100%}" +
@@ -158,7 +160,13 @@ function shape(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ctx: Wh
       return `<g><path d="${d}" fill="none" stroke="${attr(stroke)}" stroke-width="${width}"${item.dashed ? ' stroke-dasharray="8 6"' : ""} stroke-linecap="round"/>${
         markerSvg(connectorEnds(item).end, b, endDir, width, stroke) + markerSvg(connectorEnds(item).start, a, startDir, width, stroke)
       }${
-        item.text ? html(160, 28, `<div class="wb-connector-label"><span>${text(item.text)}</span></div>`, (a.x + b.x) / 2 - 80, (a.y + b.y) / 2 - 14) : ""
+        item.text
+          ? (() => {
+              // Centred on the route, as on the board (#1053).
+              const box = connectorLabelBox({ a, b, d }, item.text);
+              return html(box.w, box.h, `<div class="wb-connector-label"><span class="wb-connector-pill">${text(item.text)}</span></div>`, box.x, box.y);
+            })()
+          : ""
       }</g>`;
     }
     case "image": {

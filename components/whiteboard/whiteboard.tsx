@@ -112,6 +112,7 @@ import {
   type PageRef,
   type RowCard,
 } from "./render";
+import { connectorLabelBox } from "@/lib/whiteboard-geometry";
 import {
   fillColors,
   shapeKinds,
@@ -3462,8 +3463,9 @@ export default function Whiteboard({
   // Where the text field of an item in editing lies on the board (world).
   function editorBox(it: WhiteboardItem): { x: number; y: number; w: number; h: number } {
     if (it.type === "connector") {
-      const { a, b } = connectorGeometry(it, byId);
-      return { x: (a.x + b.x) / 2 - 80, y: (a.y + b.y) / 2 - 14, w: 160, h: 28 };
+      // Where its label is drawn (#1053): the same box, centred on the route.
+      const { x, y, w, h } = connectorLabelBox(connectorGeometry(it, byId), it.text || "");
+      return { x, y, w, h };
     }
     if (it.type === "frame") return { x: it.x, y: it.y - 28, w: it.w, h: 26 };
     return it;

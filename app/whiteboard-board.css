@@ -1105,6 +1105,10 @@ p.wb-frame-notes {
 .wb-dark-canvas .wb-connector-label {
   color: var(--text);
 }
+/* The label's pill has the dark canvas's colour (#1053). */
+.wb-dark-canvas .wb-connector-pill {
+  background: var(--bg);
+}
 .wb-dark-canvas .wb-card-body {
   color: var(--text);
 }

@@ -234,3 +234,155 @@ export function contentBounds(
     ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
     : null;
 }
+
+// ---------- Connector labels (#1053) ----------
+// A connector's text sits centred on its line, half way along the route, on
+// a pill of the canvas colour (components/whiteboard/render.tsx,
+// app/whiteboard-board.css; white in the exports, whose sheet is white):
+// the pill covers the line behind the text, with room around the letters,
+// so line and text never touch – straight, elbow or curved, at any zoom
+// (the pill is part of the drawing and scales with it). Before, the label's
+// box hung from the line's middle with its text at the top of the box, so
+// the line ran through the bottom of the letters.
+export const CONNECTOR_LABEL = {
+  // The board's font size of a connector's text, its line height and the
+  // width the text wraps at.
+  fontSize: 13,
+  lineHeight: 1.3,
+  width: 160,
+  // The pill's room around the text, left/right and top/bottom.
+  padX: 4,
+  padY: 2,
+  // The box is never lower than before (one line).
+  minHeight: 28,
+} as const;
+
+// A point half way along an SVG path of the connectors' own commands
+// (absolute M, L, H, V, C, Q, Z – what connectorGeometry, elbowRoute and
+// cableRoute write); null for anything else or an empty path.
+export function pathMidpoint(d: string): Point | null {
+  const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi);
+  if (!tokens?.length) return null;
+  const points: Point[] = [];
+  let cmd = "",
+    i = 0,
+    cur: Point = { x: 0, y: 0 },
+    start: Point = { x: 0, y: 0 };
+  const num = () => {
+    const v = Number(tokens[i++]);
+    if (!Number.isFinite(v)) throw new Error("path");
+    return v;
+  };
+  // Curves become short straight pieces: plenty for the middle of a label.
+  const STEPS = 24;
+  try {
+    while (i < tokens.length) {
+      if (/[A-Za-z]/.test(tokens[i])) cmd = tokens[i++];
+      switch (cmd) {
+        case "M":
+          cur = { x: num(), y: num() };
+          start = cur;
+          points.push(cur);
+          // Further pairs after M are lines.
+          cmd = "L";
+          break;
+        case "L":
+          cur = { x: num(), y: num() };
+          points.push(cur);
+          break;
+        case "H":
+          cur = { x: num(), y: cur.y };
+          points.push(cur);
+          break;
+        case "V":
+          cur = { x: cur.x, y: num() };
+          points.push(cur);
+          break;
+        case "C": {
+          const p0 = cur,
+            p1 = { x: num(), y: num() },
+            p2 = { x: num(), y: num() },
+            p3 = { x: num(), y: num() };
+          for (let s = 1; s <= STEPS; s++) {
+            const t = s / STEPS,
+              u = 1 - t;
+            points.push({
+              x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+              y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+            });
+          }
+          cur = p3;
+          break;
+        }
+        case "Q": {
+          const p0 = cur,
+            p1 = { x: num(), y: num() },
+            p2 = { x: num(), y: num() };
+          for (let s = 1; s <= STEPS; s++) {
+            const t = s / STEPS,
+              u = 1 - t;
+            points.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y });
+          }
+          cur = p2;
+          break;
+        }
+        case "Z":
+        case "z":
+          cur = start;
+          points.push(cur);
+          break;
+        default:
+          // Relative or other commands: not ours.
+          return null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  if (!points.length) return null;
+  let total = 0;
+  for (let k = 1; k < points.length; k++) total += Math.hypot(points[k].x - points[k - 1].x, points[k].y - points[k - 1].y);
+  if (!(total > 0)) return { ...points[0] };
+  let half = total / 2;
+  for (let k = 1; k < points.length; k++) {
+    const p = points[k - 1],
+      q = points[k];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (len >= half && len > 0) {
+      const t = half / len;
+      return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+    }
+    half -= len;
+  }
+  return { ...points[points.length - 1] };
+}
+
+// How many lines a label takes in `width` (an estimate on the safe side:
+// a wide average letter, CJK and emoji a full em), at least one.
+export function connectorLabelLines(text: string, width: number = CONNECTOR_LABEL.width): number {
+  const room = Math.max(1, width - CONNECTOR_LABEL.padX * 2);
+  let lines = 0;
+  for (const paragraph of text.split("\n")) {
+    let em = 0;
+    for (const ch of paragraph) em += (ch.codePointAt(0) ?? 0) >= 0x2e80 ? 1 : 0.62;
+    lines += Math.max(1, Math.ceil((em * CONNECTOR_LABEL.fontSize) / room));
+  }
+  return Math.max(1, lines);
+}
+
+// The box (world coordinates) a connector's label is drawn in and edited
+// in: centred on the middle of the route, as high as its lines plus the
+// pill's room. The pill itself is as small as its text and centred in the
+// box (CSS), so a generous estimate costs nothing.
+export function connectorLabelBox(
+  geometry: { a: Point; b: Point; d: string },
+  text: string,
+): { x: number; y: number; w: number; h: number; cx: number; cy: number } {
+  const mid = pathMidpoint(geometry.d) ?? { x: (geometry.a.x + geometry.b.x) / 2, y: (geometry.a.y + geometry.b.y) / 2 };
+  const w = CONNECTOR_LABEL.width;
+  const h = Math.max(
+    CONNECTOR_LABEL.minHeight,
+    Math.ceil(connectorLabelLines(text, w) * CONNECTOR_LABEL.fontSize * CONNECTOR_LABEL.lineHeight + CONNECTOR_LABEL.padY * 2 + 6),
+  );
+  return { x: mid.x - w / 2, y: mid.y - h / 2, w, h, cx: mid.x, cy: mid.y };
+}
