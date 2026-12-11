@@ -11,12 +11,12 @@
 // kept backup may refer to them (lib/deleted-uploads.ts).
 // One run at a time, across a cluster too (lib/run-lock.ts): "Back up now"
 // while one is going on is refused (409), the worker skips its round.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { moveFile } from "./move-file";
 import { resolve } from "node:path";
 import { one, run } from "./db";
 import { instanceSettings } from "./instance-settings";
-import { bucketFetch, storageConfig } from "./storage";
+import { bucketFetch, putObject, storageConfig } from "./storage";
 import { lastMarkdownExport, runMarkdownExports } from "./scheduled-markdown-export";
 import { encryptionEnabled } from "./encryption";
 import { backupName, beyondKeep, copyPath, databaseCopy } from "./backup-copy";
@@ -135,12 +135,15 @@ async function backupOnce(now: number): Promise<BackupRun> {
     name = made.name;
     const { encrypted, bytes } = made;
     if (config) {
-      const response = await bucketFetch(`backups/${name}`, {
-        method: "PUT",
-        body: new Uint8Array(readFileSync(copy)),
-        headers: { "Content-Type": encrypted || made.format === "pg_dump" ? "application/octet-stream" : "application/vnd.sqlite3" },
+      // In parts from the file (#1054): a database of some gigabytes went
+      // up read into memory whole before.
+      await putObject(config, name, copy, undefined, {
+        folder: "backups",
+        sealed: false,
+        contentType: encrypted || made.format === "pg_dump" ? "application/octet-stream" : "application/vnd.sqlite3",
+      }).catch((error) => {
+        throw new Error(`Hochladen: ${(error as Error)?.message || error}`);
       });
-      if (!response.ok) throw new Error(`Hochladen: HTTP ${response.status}`);
       const prefix = config.prefix ? `${config.prefix}/` : "";
       const keys = (await listBucket(`${prefix}backups/`)).filter((k) => BACKUP_NAME.test(k));
       const old = beyondKeep(keys, keep);

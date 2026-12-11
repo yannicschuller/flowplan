@@ -457,17 +457,29 @@ async function withLargeSlot<T>(fn: () => Promise<T>): Promise<T> {
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Puts the file at `path` as the object of `key`, sealed with the current
-// key. `progress` runs after every part of a multipart upload.
-export async function putObject(config: StorageConfig, key: string, path: string, progress?: () => Promise<void>): Promise<void> {
+// key. `progress` runs after every part of a multipart upload. `options`:
+// another folder than uploads/ and no sealing – the scheduled backups
+// (lib/scheduled-backup.ts), whose copy is sealed already (#1054: it went
+// up read into memory whole).
+export async function putObject(
+  config: StorageConfig,
+  key: string,
+  path: string,
+  progress?: () => Promise<void>,
+  options: { folder?: string; sealed?: boolean; contentType?: string } = {},
+): Promise<void> {
   const size = statSync(path).size;
-  const url = objectUrl(config, key);
+  const url = objectUrl(config, key, options.folder);
+  const sealing = options.sealed === false ? null : sealer();
+  const headers = options.contentType ? { "Content-Type": options.contentType } : undefined;
   if (size <= SINGLE_PUT_BYTES) {
-    const response = await aws(config).fetch(url, { method: "PUT", body: new Uint8Array(seal(readFileSync(path))) });
+    const bytes = readFileSync(path);
+    const response = await aws(config).fetch(url, { method: "PUT", body: new Uint8Array(options.sealed === false ? bytes : seal(bytes)), headers });
     if (!response.ok) throw new Error(`PUT ${response.status}`);
     return;
   }
   await withLargeSlot(async () => {
-    const created = await aws(config).fetch(`${url}?uploads`, { method: "POST" });
+    const created = await aws(config).fetch(`${url}?uploads`, { method: "POST", headers });
     if (!created.ok) throw new Error(`POST uploads ${created.status}`);
     const uploadId = (await created.text()).match(/<UploadId>([^<]+)<\/UploadId>/)?.[1];
     if (!uploadId) throw new Error("Multipart-Upload ohne UploadId.");
@@ -494,7 +506,6 @@ export async function putObject(config: StorageConfig, key: string, path: string
       throw last;
     };
     try {
-      const sealing = sealer();
       let pending: Buffer[] = sealing ? [sealing.head] : [];
       let pendingSize = sealing ? sealing.head.length : 0;
       const add = async (piece: Buffer) => {

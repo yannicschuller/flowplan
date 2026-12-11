@@ -7,16 +7,8 @@
 // original.
 import { isPlainView, pixelCrop, type ImageView } from "./image-view";
 import { jpegInfo } from "./image-decode";
+import { sharpModule } from "./sharp-module";
 
-type Sharp = (typeof import("sharp"))["default"];
-let loaded: Promise<Sharp | null> | null = null;
-function sharpModule(): Promise<Sharp | null> {
-  loaded ??= import("sharp").then(
-    (m) => m.default ?? (m as unknown as Sharp),
-    () => null,
-  );
-  return loaded;
-}
 // Larger pictures are not decoded (about 100 megapixels).
 const MAX_INPUT_PIXELS = 100_000_000;
 const RASTER = /^image\/(png|jpeg|gif|webp|avif)$/;

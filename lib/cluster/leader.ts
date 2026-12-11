@@ -27,6 +27,7 @@ import { clusterMode, instanceId } from "./config";
 import { postgresSchema } from "../db-driver/context";
 import { dutySessionGeneration, dutySessionQuery, sessionGeneration, sessionQuery } from "./pg-session";
 import { primaryProcess } from "./processes";
+import { measureNative } from "../native-memory";
 
 type State = {
   leader: boolean;
@@ -137,8 +138,10 @@ export async function electionRound() {
 // top of this file). Returns fn's result, or undefined when the round was
 // left out. Outside cluster mode fn runs as before (and counts for the
 // shutdown's wait) – in process 1 only when the host runs several.
-export async function leaderDuty<T>(name: string, fn: () => Promise<T>): Promise<T | undefined> {
+export async function leaderDuty<T>(name: string, work: () => Promise<T>): Promise<T | undefined> {
   const s = state();
+  // Its native memory before and after (#1054, lib/native-memory.ts).
+  const fn = () => measureNative(`duty.${name}`, work);
   if (s.stopped) return undefined;
   if (!clusterMode()) return primaryProcess() ? await track(s, fn) : undefined;
   if (!s.leader || s.term === null) return undefined;

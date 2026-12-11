@@ -433,6 +433,7 @@ const exact: Record<string, string> = {
     "This deck reads a side of its cards from the records' document; AI cards need properties for front and back.",
   // The PDF worker thread (lib/pdf-text.ts).
   "Der PDF-Worker wurde beendet.": "The PDF worker was stopped.",
+  "Der Prozess für die Dateitexte wurde beendet.": "The process for the file texts was stopped.",
   "Zeitüberschreitung beim Lesen der PDF-Datei.": "Reading the PDF file timed out.",
   // Telling the people the AI meeting summary gave a task to (lib/meetings.ts).
   "Das kann nur eine Person in Flowplan bestätigen.": "Only a person in Flowplan can confirm this.",

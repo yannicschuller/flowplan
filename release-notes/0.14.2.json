@@ -125,6 +125,13 @@
       "issues": [
         1053
       ]
+    },
+    {
+      "de": "Arbeitsspeicher: Texterkennung und das Lesen von PDFs für die Suche laufen jetzt in einem kurzlebigen eigenen Prozess, der seinen Speicher beim Beenden zurückgibt; vorher behielt der Hauptprozess nach großen Fotos dauerhaft Hunderte MB. Die Überwachung zeigt, was den nativen Speicher wachsen ließ.",
+      "en": "Memory: text recognition and reading PDFs for the search now run in a short-lived process of their own that gives its memory back when it ends; before, the main process kept hundreds of MB for good after large photos. The monitoring shows what grew native memory.",
+      "issues": [
+        1054
+      ]
     }
   ]
 }

@@ -9,10 +9,11 @@
 import { snapshotDatabase } from "./db-snapshot";
 import { dumpDatabase, pgDumpAvailable } from "./pg-backup";
 import { sql } from "./db";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
 import { id, run } from "./db";
-import { encryptionEnabled, seal } from "./encryption";
+import { encryptionEnabled, sealStream } from "./encryption";
 
 const dataDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
 // A backup file of its own (flowplan-2026-11-06-03-00.sqlite[.enc], on
@@ -49,6 +50,16 @@ export async function databaseCopy(now: number, copy: string) {
   const format = await backupFormat();
   if (format === "pg_dump") await dumpDatabase(copy);
   else await snapshotDatabase(copy);
-  if (encrypted) writeFileSync(copy, seal(readFileSync(copy)));
+  // Sealed as a stream (#1054): the copy is the whole database – read
+  // into memory and sealed there it took twice its size for a moment.
+  if (encrypted) {
+    const sealed = `${copy}.enc`;
+    try {
+      await pipeline(createReadStream(copy), sealStream(), createWriteStream(sealed, { mode: 0o600 }));
+      renameSync(sealed, copy);
+    } finally {
+      rmSync(sealed, { force: true });
+    }
+  }
   return { copy, name: backupName(now, encrypted, format), encrypted, format, bytes: statSync(copy).size };
 }

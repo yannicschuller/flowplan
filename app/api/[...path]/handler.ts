@@ -2589,7 +2589,7 @@ async function handlePOST(
           file = form.file;
         }
         await requirePlaintextSpace({ id: spaceId });
-        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }));
+        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
         // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
         await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
         return NextResponse.json(result);
