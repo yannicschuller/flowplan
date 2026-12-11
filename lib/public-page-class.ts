@@ -13,17 +13,21 @@ export function publicPageClass({
   wide,
   externalLinkIcon,
   database = false,
+  compactHeader = false,
   appearance,
 }: {
   wide: boolean;
   externalLinkIcon: boolean;
   database?: boolean;
+  // "Kompakter Kopf" (#1078, lib/compact-header.ts): title and views in one row.
+  compactHeader?: boolean;
   appearance?: PublicAppearance;
 }) {
   return [
     "public-page",
     (wide || database) && "public-wide",
     database && "public-database",
+    database && compactHeader && "public-compact-header",
     !externalLinkIcon && HIDE_EXTERNAL_LINK_ICON_CLASS,
     ...(appearance ? publicAppearanceClasses(appearance) : []),
   ]

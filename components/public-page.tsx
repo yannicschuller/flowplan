@@ -81,6 +81,7 @@ import { activeUser } from "@/lib/auth";
 import { appOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 import { pageRole } from "@/lib/permissions";
+import { compactHeaderOn } from "@/lib/compact-header";
 
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
@@ -245,6 +246,8 @@ async function renderPublishedPage({
   };
   const record = rowId && d ? allRecords.find((r) => r.id === rowId) : null;
   if (rowId && !record) notFound();
+  // "Kompakter Kopf" (#1078): a published database follows the setting.
+  const compactHead = !!d && !record && compactHeaderOn(page, d.settings);
   const html = record
     ? String(
         (await one("SELECT html FROM row_documents WHERE row_id=?", record.id))?.html ||
@@ -334,7 +337,7 @@ async function renderPublishedPage({
     );
   return (
     <main
-      className={publicPageClass({ wide: !!page.full_width, database: page.kind === "database", externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}
+      className={publicPageClass({ wide: !!page.full_width, database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}
     >
       {/* The look of the workspace (#196) with the publication's own accent
           over it – its palette derived for light and dark (#732). */}
@@ -393,7 +396,7 @@ async function renderPublishedPage({
           )}
         </nav>
       )}
-      {page.cover && (
+      {page.cover && !compactHead && (
         <div
           className="public-cover"
           style={{
@@ -416,7 +419,26 @@ async function renderPublishedPage({
           {coverCredit && <CoverCreditLine credit={coverCredit} t={t} />}
         </div>
       )}
-      {!record && look.pageIcon === "inline" ? (
+      {compactHead ? (
+        // "Kompakter Kopf" (#1078): the title and the views in one row,
+        // without icon and cover.
+        <div className="public-compact-head">
+          <h1>{page.title}</h1>
+          {publicViews.length > 1 && (
+            <nav className="public-views" aria-label={t("Ansichten", "Views")}>
+              {publicViews.map((v) => (
+                <a
+                  key={v.id}
+                  href={`${href(page.id)}?view=${encodeURIComponent(v.id)}`}
+                  aria-current={v.id === activeView?.id ? "page" : undefined}
+                >
+                  {v.name}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
+      ) : !record && look.pageIcon === "inline" ? (
         // "Neben dem Titel" (#214, #526, app/page-icon-inline.css).
         <div className="public-title">
           <span className="public-title-icon">
@@ -430,7 +452,7 @@ async function renderPublishedPage({
           <h1>{record ? cellText(record.cells["title"]) : page.title}</h1>
         </>
       )}
-      {d && !record && publicViews.length > 1 && (
+      {d && !record && !compactHead && publicViews.length > 1 && (
         <nav className="public-views" aria-label={t("Ansichten", "Views")}>
           {publicViews.map((v) => (
             <a

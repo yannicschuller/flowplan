@@ -27,7 +27,8 @@ import { ViewSkeleton } from "./skeleton";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
-import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { COMPACT_HEADER_CLASS, compactHeaderOn } from "@/lib/compact-header";
 import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { boardFillsPage } from "@/lib/whiteboard-title-card";
 import { PageIconPicker } from "./page-icon-picker";
@@ -328,6 +329,8 @@ export function SplitPane({
   };
   // A whiteboard fills the frame, its head in a card over the board (#994).
   const boardFull = !!data && boardFillsPage(data.page, data);
+  // "Kompakter Kopf" (#1078, lib/compact-header.ts): as in the main frame.
+  const compactHead = !!data && !data.locked && compactHeaderOn(data.page, data.database?.settings);
   // The page's head, tags and properties, and the panels and sub-pages
   // below it: around the page's view, on a whiteboard in its title card.
   // The same actions as in the main frame: with "Cover hinzufügen" the
@@ -403,6 +406,16 @@ export function SplitPane({
           ai={ai}
           mutate={mutate}
           onError={onError}
+          headTitle={
+            compactHead ? (
+              <CompactPageTitle
+                page={data.page}
+                readOnly={!editable}
+                kindOff={kindOff}
+                onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
+              />
+            ) : undefined
+          }
         />
       </>
     );
@@ -489,10 +502,10 @@ export function SplitPane({
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>
           ) : (
-            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom, extra: boardFull ? "board-full" : "" })}>
-              {!boardFull && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
-              {!boardFull && pageHead}
-              {!boardFull && pageMeta}
+            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom, extra: `${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}>
+              {!boardFull && !compactHead && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
+              {!boardFull && !compactHead && pageHead}
+              {!boardFull && !compactHead && pageMeta}
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
               {!boardFull && pageFoot}
               {/* A whiteboard's head floats over the board (#994). */}

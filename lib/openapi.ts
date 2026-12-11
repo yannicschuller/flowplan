@@ -1327,9 +1327,9 @@ export const commandActions: ActionDoc[] = [
   },
   {
     action: "database.settings",
-    summary: "Change the settings of a database (done rule, due date, workflow, automations, sprints)",
+    summary: "Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header)",
     description:
-      "Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server.",
+      "Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected.",
     input: z.object({
       action: z.literal("database.settings"),
       pageId: uuid,
@@ -1341,6 +1341,7 @@ export const commandActions: ActionDoc[] = [
         sprints: settingsSchema.shape.sprints.nullable(),
         pointsField: settingsSchema.shape.pointsField.nullable(),
         mentionColor: settingsSchema.shape.mentionColor.nullable(),
+        compactHeader: settingsSchema.shape.compactHeader.nullable(),
       }).partial(),
     }),
   },

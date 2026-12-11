@@ -136,6 +136,15 @@
       "issues": [
         1079
       ]
+    },
+    {
+      "de": "Datenbanken: „Kompakter Kopf“ (Seitenmenü → Darstellung) zeigt den Titel klein in der Zeile der Ansichten, die Werkzeugleiste daneben, wo Platz ist. Cover, Icon und Eigenschaften sind nur ausgeblendet. Gilt für alle, auch in der geteilten Ansicht und veröffentlicht.",
+      "en": "Databases: “Compact header” (page menu → Appearance) shows the title small in the row of the views, with the toolbar beside it where there is room. Cover, icon and properties are only hidden. For everyone, also in the split view and when published.",
+      "fr": "Bases de données : « En-tête compact » (menu de la page → Apparence) affiche le titre en petit dans la ligne des vues, la barre d’outils à côté s’il y a la place. Couverture, icône et propriétés sont seulement masquées. Pour tous, aussi en vue partagée et publiée.",
+      "zh": "数据库：“紧凑页头”（页面菜单 → 外观）会把标题缩小，放在视图标签那一行，空间足够时工具栏也在同一行。封面、图标和属性只是隐藏。对所有人生效，分屏视图和发布页面中同样如此。",
+      "issues": [
+        1078
+      ]
     }
   ],
   "fixes": [
