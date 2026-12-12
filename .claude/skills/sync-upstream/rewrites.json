@@ -37846,6 +37846,14 @@
         "PagesToRecords"
       ],
       "note": "Save the selected documents before converting pages to records. Refuse conversion while offline, with uploads pending or after a failed save."
+    },
+    {
+      "from": "tests/browser/database-drop.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-drop.spec.ts"
+      ],
+      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view."
     }
   ]
 }

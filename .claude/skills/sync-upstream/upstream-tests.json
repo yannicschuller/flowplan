@@ -2140,6 +2140,10 @@
       "upstream": "f95bad39ea7295170abf38b8fd05bd7e8901f8ff",
       "fork": "cfd9bb4493bb2546c3171b7efbdde9a5364c91c7"
     },
+    "tests/browser/database-drop.spec.ts": {
+      "upstream": "652f881d448a2d3cd0ce2d5857e0d7373f1f43ff",
+      "fork": "39cc75f32b0ba8d8c120d187547dd75c379f6c92"
+    },
     "tests/browser/database-phone-view-menu.spec.ts": {
       "upstream": "989c0398ef3a5c6110a0abcd1c426c180e67842a",
       "fork": "a19c3cfd5c3b688b292633096648a4e153eb36be"

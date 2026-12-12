@@ -88,8 +88,10 @@ test.describe("desktop", () => {
     const { database } = await setup(page);
     const db = await database(`Galerie ${Date.now()}`, "documents");
     await page.goto(`/#page=${db}`);
-    await page.locator(`.database-tabs [data-view-id="gallery"]`).click();
-    await expect(page.locator(".database")).toBeVisible({ timeout: 20_000 });
+    const gallery = page.locator('.database-tabs [data-view-id="gallery"]');
+    await gallery.click();
+    // The previous view also matches .database while React switches tabs.
+    await expect(gallery).toHaveAttribute("aria-current", "true");
     await hydrated(page);
     const files = [
       { name: "Hafen.png", type: "image/png", data: png },
