@@ -36,10 +36,17 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   const welcome = page.getByRole("dialog", { name: /Willkommen bei Flowplan/ });
   if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-  // In the submenu "Darstellung" (a section of the sheet on phones).
-  const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
-  if (await appearance.count()) await appearance.click();
-  await page.getByRole("menuitem", { name: /Kompakter Kopf/ }).click();
+  // In the submenu "Darstellung"; on phones a section of the sheet
+  // (components/page-menu.tsx Sub), no item to open.
+  if (!phone) await page.getByRole("menuitem", { name: "Darstellung", exact: true }).click();
+  const compact = page.getByRole("menuitem", { name: /Kompakter Kopf/ });
+  if (!phone) {
+    // Over to the submenu the way a hand moves: a jump leaves the
+    // submenu's pointer grace area and closes it.
+    const box = (await compact.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  }
+  await compact.click();
 
   await expect(page.locator("article.compact-header")).toBeVisible();
   await expect(page.locator(".page-cover")).toHaveCount(0);

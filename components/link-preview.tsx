@@ -82,6 +82,11 @@ export function LinkPreview({
   const contacts = useRef(new Map<string, ContactCardData | null>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const current = useRef<Element | null>(null);
+  // Read when a card opens, so a new member list (a refreshed bootstrap)
+  // does not set the listeners up again: that dropped a card about to open
+  // and kept its link as the current one, so hovering it showed nothing.
+  const membersRef = useRef(members);
+  membersRef.current = members;
   useEffect(() => {
     const clear = () => {
       if (timer.current) clearTimeout(timer.current);
@@ -98,7 +103,7 @@ export function LinkPreview({
         const rect = target.getBoundingClientRect();
         const person = target.getAttribute("data-mention");
         if (person) {
-          const member = members.find((m) => m.id === person);
+          const member = membersRef.current.find((m) => m.id === person);
           if (member)
             setCard({
               kind: "person",
@@ -274,8 +279,9 @@ export function LinkPreview({
       document.removeEventListener("focusout", out);
       window.removeEventListener("scroll", clear, true);
       if (timer.current) clearTimeout(timer.current);
+      current.current = null;
     };
-  }, [members]);
+  }, []);
   // Issue links in view: their status (#654).
   useEffect(() => enableIssueLinks(), []);
   if (!card) return null;

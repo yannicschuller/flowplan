@@ -17,7 +17,9 @@ async function setup(page: Page) {
   };
   await command({ action: "profile.onboarded", workspaceId: boot.workspace.id });
   const space = boot.spaces[0].id;
-  const people = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title: `Familie ${Date.now()}`, kind: "database" });
+  // page.create answers with the id only; the title is the one sent.
+  const title = `Familie ${Date.now()}`;
+  const people = { ...((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title, kind: "database" })) as { id: string }), title };
   const database = async () => (await (await page.request.get(`/api/pages/${people.id}`)).json()).database;
   let d = await database();
   await command({
@@ -75,16 +77,27 @@ test("relations as diagram: a family tree of live record cards, refreshed from i
   for (const name of ["Oma", "Opa", "Anna", "Ben"]) await expect(wb.locator(".wb-card", { hasText: name })).toHaveCount(1);
   await expect(wb.locator(".wb-connector")).toHaveCount(4);
   await expect(page.getByText(/Diagramm eingefügt: 4 Einträge, 4 Verbindungen/)).toBeVisible();
-  // Parents above the start record, its child below.
-  const y = async (name: string) => (await wb.locator(".wb-card", { hasText: name }).boundingBox())!.y;
-  expect(await y("Oma")).toBeLessThan(await y("Anna"));
-  expect(await y("Anna")).toBeLessThan(await y("Ben"));
-  expect(Math.abs((await y("Oma")) - (await y("Opa")))).toBeLessThan(2);
+  // Parents above the start record, its child below. All tops read at
+  // once: the view may still be moving to fit the new frame in.
+  const tops: Record<string, number> = await wb.evaluate((board) =>
+    Object.fromEntries(
+      [...board.querySelectorAll(".wb-card")].map((card) => [
+        ["Oma", "Opa", "Anna", "Ben"].find((name) => card.textContent?.includes(name)) ?? "",
+        card.getBoundingClientRect().top,
+      ]),
+    ),
+  );
+  expect(tops.Oma).toBeLessThan(tops.Anna);
+  expect(tops.Anna).toBeLessThan(tops.Ben);
+  expect(Math.abs(tops.Oma - tops.Opa)).toBeLessThan(2);
   // A child added afterwards …
   await row({ title: "Clara", parents: [anna] });
 
   // The frame, named after the start record, re-runs the graph.
-  await wb.locator(".wb-frame", { hasText: "Anna" }).first().click({ position: { x: 12, y: 12 } });
+  // The inserted diagram is still selected as a whole: Escape, then the
+  // frame alone by its title bar (the caret at its start folds the frame).
+  await page.keyboard.press("Escape");
+  await wb.locator(".wb-frame-title", { hasText: "Anna" }).first().click();
   await wb.getByRole("button", { name: "Aktualisieren" }).click();
   await expect(wb.locator(".wb-card", { hasText: "Clara" })).toHaveCount(1);
   await expect(wb.locator(".wb-card")).toHaveCount(5);
