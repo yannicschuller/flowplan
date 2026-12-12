@@ -85,9 +85,11 @@ test("the storage figures are measured once a minute, then refreshed in the back
   const later = now + STORAGE_MAX_AGE_MS + 1000;
   const third = await mobileAdminSummary(later);
   assert.equal(third.storage.bytes, first.storage.bytes);
+  // The new measurement runs behind the answer; on a slower database it
+  // can already be done when the answer arrives. Either way the next call
+  // must show it (checked below).
   const refresh = storageRefresh();
-  assert.ok(refresh);
-  await refresh;
+  if (refresh) await refresh;
   const fourth = await mobileAdminSummary(later + 1000);
   assert.equal(fourth.storage.measuredAt, later);
   assert.equal(fourth.storage.bytes, first.storage.bytes + 123_456);
