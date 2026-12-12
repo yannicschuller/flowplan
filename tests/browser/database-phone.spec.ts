@@ -203,7 +203,9 @@ test("the date sheet: quick choices as chips, the time and the reminder in one s
   await expect(chips.getByRole("button", { name: "Morgen" })).toHaveAttribute("aria-pressed", "true");
   // The time of day: a switch, then hour and minute.
   await sheet.getByRole("switch", { name: "Uhrzeit" }).tap();
-  await expect.poll(async () => String((await cells(db.id, db.rows[0]))?.due)).toContain(`${tomorrow}T09:00`);
+  // The sheet selects 09:00 in the browser's zone. Timed cells store an instant.
+  const expectedTime = await page.evaluate((day) => new Date(day + "T09:00:00").getTime(), tomorrow);
+  await expect.poll(async () => Date.parse(String((await cells(db.id, db.rows[0]))?.due))).toBe(expectedTime);
   await expect(sheet.getByRole("combobox", { name: "Fällig: Stunde" }).or(sheet.getByRole("button", { name: /Fällig: Stunde/ })).first()).toBeVisible();
   await expect(sheet.getByRole("combobox", { name: "Erinnerung für Fällig" }).or(sheet.getByRole("button", { name: /Erinnerung für Fällig/ })).first()).toBeVisible();
   // A day of the month, then no date at all.

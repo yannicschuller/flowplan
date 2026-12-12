@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // #641: offline, the app's page comes from the service worker's copy of "/"
-// – stored on the last navigation online, rendered with the layout cookie
+// – stored on the last offline refresh, rendered with the layout cookie
 // of that time. A sidebar hidden (or resized) after that came back on every
 // start offline, and the app then wrote the copy's layout back over the
 // device's choice. Now the device's own layout (localStorage, else its
@@ -38,26 +38,23 @@ test("a sidebar hidden and resized online stays so after a restart offline (#641
   });
   const firstShell = () => page.evaluate(() => (window as unknown as { __firstShell?: { className: string; width: string } }).__firstShell);
 
+  const handle = page.getByRole("separator", { name: "Breite der Seitenleiste" });
+  const widen = async () => {
+    await expect(page.locator("html")).toHaveAttribute("data-flowplan-ready", "1");
+    await expect(handle).toBeVisible();
+    const width = await sidebar(page).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    await handle.press("Shift+ArrowRight");
+    await expect(handle).toHaveAttribute("aria-valuenow", String(width + 48));
+    return width + 48;
+  };
+  await page.goto("/?start=0#home");
+  const before = await widen();
+  await expect.poll(() => layoutCookie(page)).toBe(`${before}.0.0.0`);
+  // Only a complete offline refresh stores "/". Make the copy while the
+  // sidebar is visible at its first resized width.
   await page.goto("/#settings/devices");
   await page.getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" }).click();
   await expect(page.getByText(/offline verfügbar\./)).toBeVisible({ timeout: 180_000 });
-  // Arrow keys move the sidebar's edge in steps of 16 px (Shift: 48 px);
-  // pressed again until the app listens.
-  const handle = page.getByRole("separator", { name: "Breite der Seitenleiste" });
-  const widen = async (above: number) => {
-    await expect(async () => {
-      await handle.focus();
-      await page.keyboard.press("Shift+ArrowRight");
-      expect(Number(await handle.getAttribute("aria-valuenow"))).toBeGreaterThan(above);
-    }).toPass();
-    return Number(await handle.getAttribute("aria-valuenow"));
-  };
-  // A device that has a layout cookie already (here: a dragged width) …
-  await page.goto("/?start=0#home");
-  const before = await widen(260);
-  await expect.poll(() => layoutCookie(page)).toBe(`${before}.0.0.0`);
-  // … started online with the sidebar shown: the service worker keeps this
-  // page, rendered with that cookie, as its copy of "/".
   await page.goto("/?start=1#home");
   await expect(sidebar(page)).toBeVisible();
   const storedPage = () =>
@@ -65,7 +62,8 @@ test("a sidebar hidden and resized online stays so after a restart offline (#641
   await expect.poll(async () => await storedPage()).toContain(`--sidebar-width:${before}px`);
 
   // Then resized again and hidden.
-  const width = await widen(before + 40);
+  const width = await widen();
+  expect(width).toBe(before + 48);
   await page.locator(".sidebar-hide").click();
   await expect(shell(page)).toHaveClass(/\bdesktop-collapsed\b/);
   await expect.poll(() => layoutCookie(page)).toBe(`${width}.0.0.1`);

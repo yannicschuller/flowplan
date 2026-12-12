@@ -121,6 +121,7 @@ export function TemplateInput({
   const [open, setOpen] = useState(false);
   // Longer texts show their placeholders as chips until one types in them.
   const [editing, setEditing] = useState(false);
+  const [chipMinHeight, setChipMinHeight] = useState<number>();
   const focused = useRef(false);
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // From outside (another person, undo): shown again unless typing here.
@@ -172,7 +173,11 @@ export function TemplateInput({
       focused.current = false;
       if (!error) setText(shown);
       // Back to chips unless the picker next to it took the focus.
-      if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".wf-template")) setEditing(false);
+      if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".wf-template")) {
+        // Keep the next control under the pointer when the textarea becomes chips on blur.
+        if (multiline) setChipMinHeight(field.current?.offsetHeight);
+        setEditing(false);
+      }
     },
     onChange: (e: { target: { value: string; selectionStart: number | null } }) => {
       const next = e.target.value;
@@ -181,13 +186,14 @@ export function TemplateInput({
       if (picker && next.slice(at - 2, at) === "{{" && text.slice(at - 3, at - 1) !== "{{") setOpen(true);
     },
   };
+  const showChips = multiline && picker && !editing && !open && !error && /(^|[^\\])\{\{/.test(value);
   return (
     <div className={TEMPLATE}>
       <label className={FIELD_LABEL} htmlFor={inputId}>
         {label}
       </label>
-      <div className={TEMPLATE_ROW}>
-        {multiline && picker && !editing && !open && !error && /(^|[^\\])\{\{/.test(value) ? (
+      <div className={TEMPLATE_ROW} style={showChips ? { minHeight: chipMinHeight } : undefined}>
+        {showChips ? (
           <ChipText
             value={value}
             picker={picker}

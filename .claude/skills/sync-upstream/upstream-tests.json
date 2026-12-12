@@ -2146,7 +2146,7 @@
     },
     "tests/browser/database-phone.spec.ts": {
       "upstream": "eb277599f53bef050809eca0f34e88464800f2a3",
-      "fork": "8a02d6e84dfe2af21dfa0251eec538112eac9ef2"
+      "fork": "cb851d7a1c373b2f4e7fc9077f04ae1b1031f322"
     },
     "tests/browser/date-chip.spec.ts": {
       "upstream": "d1f0acea8b501ea57f35e39d084dead2199233a8",
@@ -2190,7 +2190,7 @@
     },
     "tests/browser/error-details.spec.ts": {
       "upstream": "af913d564745fbb36c5c7688efa66bb6bcf8f102",
-      "fork": "0246e22ba3d22b699ca183a1d18cc443252dcc5a"
+      "fork": "bc2e51f190ef44091d5df3f5bae11e460d9f50ca"
     },
     "tests/browser/expand-viewer.spec.ts": {
       "upstream": "dbdc960ea151a7a15dfa7eb35a22dba79da8e5c5",
@@ -2214,7 +2214,7 @@
     },
     "tests/browser/feedback.spec.ts": {
       "upstream": "6d312645638da11228e382479b9f06df70d9df73",
-      "fork": "b6103eda5fa3d2352b7de33fa2873f83fda4cc05"
+      "fork": "29653896fca9281593ea2be9614b2a50baa05ca3"
     },
     "tests/browser/field-formats.spec.ts": {
       "upstream": "fa2cb7df7df7aef9010096348d6a4e0757b25fdf",
@@ -2559,6 +2559,10 @@
     "tests/browser/sidebar-nav-fold.spec.ts": {
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
       "fork": "0f6b5f0b1eeb45e4a25fe05851de2cbdbe139212"
+    },
+    "tests/browser/sidebar-offline-restart.spec.ts": {
+      "upstream": "61a33af0acbda3f1bd516826f88b3cc9e67edf75",
+      "fork": "c93b5a5c79e2a601c1b3d1f5f0742a989f3fb444"
     },
     "tests/browser/sidebar-tools.ts": {
       "upstream": "e3d82b4c33ff11f163039ca0dd0fa52a68c67db1",

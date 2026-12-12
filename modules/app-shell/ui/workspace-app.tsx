@@ -1,5 +1,6 @@
 "use client";
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
+import { useHydrated } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { displayDateTime, setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
@@ -712,6 +713,7 @@ export default function WorkspaceApp({
   const sequenceHint = useRef<number | null>(null);
   const printOpenPageRef = useRef(() => {});
   const printOpenPage = () => printOpenPageRef.current();
+  const hydrated = useHydrated();
   const t = useT();
   // The browser specs' build only (modules/platform/e2e-build.ts): how often the
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
@@ -5759,7 +5761,7 @@ export default function WorkspaceApp({
         aria-label={t("Navigation schließen", "Close navigation")}
         onClick={() => setMobile(false)}
       />
-      <aside className="sidebar" tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
+      <aside className="sidebar" inert={!hydrated} tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
         <div className="sidebar-toolbar flex items-center flex-[none] gap-[var(--action-gap)]">
           <button
             ref={filterToggle}
@@ -6615,7 +6617,7 @@ export default function WorkspaceApp({
             </a>
           </div>
         )}
-        <header className="topbar relative" ref={guardChromeTouches}>
+        <header className="topbar relative" inert={!hydrated} ref={guardChromeTouches}>
           <div className="breadcrumb">
             <button
               className="icon-button mobile-menu"

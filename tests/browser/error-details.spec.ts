@@ -23,7 +23,7 @@ async function signInAdmin(page: Page) {
 
 test("a 5xx shows up in the error details with its stack frames and request id", async ({ page }, testInfo) => {
   const origin = await signInAdmin(page);
-  // A caught 500 (a route handler's catch) and one Next.js answered itself.
+  // A caught 500 (a route handler's catch) and one handled by the HTTP adapter.
   const caught = await page.request.get(`${origin}/api/e2e/fail?kind=caught`);
   expect(caught.status()).toBe(500);
   const id = caught.headers()["x-request-id"];
@@ -56,14 +56,14 @@ test("a 5xx shows up in the error details with its stack frames and request id",
   // The GitHub issue: a preview of exactly the public report – the
   // signature, never the request ids – and a link that opens it on GitHub.
   await expect(group).toContainText(/fp-err-v1-[0-9a-f]{16}/);
-  await expect(group.getByRole("link", { name: "Schon gemeldet?" })).toHaveAttribute("href", /^https:\/\/github\.com\/anhdd-kuro\/flowplan\/issues\?q=%22fp-err-v1-[0-9a-f]{16}%22$/);
+  await expect(group.getByRole("link", { name: "Schon gemeldet?" })).toHaveAttribute("href", /^https:\/\/github\.com\/anhdd-kuro\/knote\/issues\?q=%22fp-err-v1-[0-9a-f]{16}%22$/);
   await group.getByRole("button", { name: "GitHub-Issue öffnen" }).click();
   const preview = page.getByRole("dialog", { name: "GitHub-Issue: Vorschau" });
   await expect(preview).toContainText(/Error signature: fp-err-v1-[0-9a-f]{16}/);
   await expect(preview).not.toContainText(id);
   await expect(preview).not.toContainText(uncaughtId);
   const href = (await preview.getByRole("link", { name: "Auf GitHub öffnen" }).getAttribute("href")) || "";
-  expect(href).toMatch(/^https:\/\/github\.com\/anhdd-kuro\/flowplan\/issues\/new\?template=bug_report\.yml&title=/);
+  expect(href).toMatch(/^https:\/\/github\.com\/anhdd-kuro\/knote\/issues\/new\?template=bug_report\.yml&title=/);
   expect(href).not.toContain(id);
   expect(href.length).toBeLessThanOrEqual(6000);
   await page.keyboard.press("Escape");

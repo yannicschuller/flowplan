@@ -111,7 +111,7 @@ test("phones have Feedback in the Mehr sheet", async ({ browser }, info) => {
     const sheet = me.page.getByRole("dialog", { name: "Mehr" });
     const part = sheet.getByRole("region", { name: "Feedback" });
     await expect(part.getByRole("link")).toHaveText(["Fehler melden", "Idee vorschlagen", "Im Discord fragen"]);
-    await expect(part.getByRole("link", { name: "Fehler melden" })).toHaveAttribute("href", /^https:\/\/github\.com\/anhdd-kuro\/flowplan\/issues\/new\?template=bug_report\.yml&diagnostics=/);
+    await expect(part.getByRole("link", { name: "Fehler melden" })).toHaveAttribute("href", /^https:\/\/github\.com\/anhdd-kuro\/knote\/issues\/new\?template=bug_report\.yml&diagnostics=/);
     await expect(part.getByRole("link", { name: "Im Discord fragen" })).toHaveAttribute("href", DISCORD);
     // The places above stay as they were.
     await expect(sheet.locator(".sidebar-more-list button")).not.toHaveText([/Fehler melden/]);

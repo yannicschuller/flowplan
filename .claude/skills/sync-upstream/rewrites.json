@@ -878,7 +878,7 @@
       "to": [
         "tests/browser/error-details.spec.ts"
       ],
-      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Verify issue links against the fork’s current repository, preserving the template and privacy checks."
     },
     {
       "from": "tests/browser/feature-media.spec.ts",
@@ -894,7 +894,7 @@
       "to": [
         "tests/browser/feedback.spec.ts"
       ],
-      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Verify issue links against the fork’s current repository, preserving the template and privacy checks."
     },
     {
       "from": "tests/browser/language-loop.spec.ts",
@@ -20849,7 +20849,7 @@
       "to": [
         "tests/browser/database-phone.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Only import paths and grouping differ. Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC."
     },
     {
       "from": "tests/browser/device-ai.spec.ts",
@@ -37805,6 +37805,14 @@
         "scripts/package-start.mjs"
       ],
       "note": "Use Vite for SSR and browser builds, and trace production assets in the Node packager."
+    },
+    {
+      "from": "tests/browser/sidebar-offline-restart.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-offline-restart.spec.ts"
+      ],
+      "note": "Create the verified offline copy after a real resize and test the device layout against that older cached shell after restart."
     }
   ]
 }
