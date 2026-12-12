@@ -23,12 +23,15 @@ export function MediaSearch({
   onClose,
   onImage,
   onIcon,
+  title,
 }: {
   open: boolean;
   canSearchImages: boolean;
   onClose: () => void;
   onImage: (result: Result) => Promise<void>;
-  onIcon: (value: string) => void;
+  // Without it only pictures are offered (a sticky note's cover, #1084).
+  onIcon?: (value: string) => void;
+  title?: string;
 }) {
   const t = useT();
   const [tab, setTab] = useState<"images" | "gifs" | "icons">(canSearchImages ? "images" : "icons");
@@ -68,7 +71,7 @@ export function MediaSearch({
     ([name, words]) => !needle || name.toLowerCase().includes(needle) || words.includes(needle),
   );
   return (
-    <Modal open={open} onClose={onClose} title={t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
+    <Modal open={open} onClose={onClose} title={title || t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
       <div className="journal-layout" role="tablist" aria-label={t("Art", "Kind")}>
         {canSearchImages && (
           <button type="button" role="tab" aria-selected={tab === "images"} className={tab === "images" ? "active" : ""} onClick={() => {
@@ -86,9 +89,11 @@ export function MediaSearch({
             {t("GIFs", "GIFs")}
           </button>
         )}
-        <button type="button" role="tab" aria-selected={tab === "icons"} className={tab === "icons" ? "active" : ""} onClick={() => setTab("icons")}>
-          {t("Symbole", "Icons")}
-        </button>
+        {onIcon && (
+          <button type="button" role="tab" aria-selected={tab === "icons"} className={tab === "icons" ? "active" : ""} onClick={() => setTab("icons")}>
+            {t("Symbole", "Icons")}
+          </button>
+        )}
       </div>
       {tab === "images" || tab === "gifs" ? (
         <>
@@ -168,7 +173,7 @@ export function MediaSearch({
           </div>
           <div className="wb-icon-grid">
             {icons.map(([name]) => (
-              <button key={name} type="button" aria-label={t(`Symbol ${name}`, `Icon ${name}`)} title={name} onClick={() => onIcon(libraryIconValue(name, color))}>
+              <button key={name} type="button" aria-label={t(`Symbol ${name}`, `Icon ${name}`)} title={name} onClick={() => onIcon?.(libraryIconValue(name, color))}>
                 <LibraryIcon value={libraryIconValue(name, color)} size={26} />
               </button>
             ))}

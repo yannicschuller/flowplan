@@ -67,6 +67,15 @@
         1075,
         1076
       ]
+    },
+    {
+      "de": "Whiteboard-Zettel, Texte und Formen: Überschriftzeilen („# “), unter „Mehr“ Textgrößen von klein bis sehr groß, Emojis und Symbole im Text und vier Schriften (Standard, Serif, Mono, Handschrift). Zettel bekommen auf Wunsch ein Titelbild oben. Export, Suche und Kopieren behalten alles.",
+      "en": "Whiteboard notes, texts and shapes: heading lines (“# ”), and under “More” text sizes from small to extra large, emojis and icons in the text and four fonts (standard, serif, mono, handwriting). Sticky notes can have a cover picture on top. Export, search and copying keep it all.",
+      "fr": "Notes, textes et formes du tableau blanc : lignes de titre (« # »), et sous « Plus » tailles de texte, emojis et icônes dans le texte et quatre polices (standard, serif, mono, manuscrite). Les notes peuvent avoir une couverture en haut. Export, recherche et copie conservent tout.",
+      "zh": "白板便签、文本和形状：标题行（“# ”），在“更多”中可设置从小到特大的文字大小、在文字中插入表情和图标，以及四种字体（标准、衬线、等宽、手写）。便签顶部可添加封面图片。导出、搜索和复制都会保留这些内容。",
+      "issues": [
+        1084
+      ]
     }
   ],
   "improvements": [

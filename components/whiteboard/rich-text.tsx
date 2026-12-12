@@ -7,16 +7,25 @@
 // element links fly to the element.
 import type { ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
+import { LibraryIcon } from "../library-icons";
 import { parseRichText, type Span } from "@/lib/whiteboard-richtext";
 import { mentionHref, parseElementLink, parseMention, safeHref } from "@/lib/whiteboard-links";
 import { itemTags, tagColor } from "@/lib/whiteboard-tags";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 
 function SpanView({ span }: { span: Span }) {
-  let node: ReactNode = span.text;
+  // A library symbol (#1084): drawn at the size of the text around it.
+  let node: ReactNode = span.icon ? (
+    <span className="wb-inline-icon" role="img" aria-label={span.text}>
+      <LibraryIcon value={span.icon} size="1em" />
+    </span>
+  ) : (
+    span.text
+  );
   if (span.bold) node = <strong>{node}</strong>;
   if (span.italic) node = <em>{node}</em>;
   if (span.underline) node = <u>{node}</u>;
+  if (span.size) node = <span className={`wb-size-${span.size}`}>{node}</span>;
   if (!span.href) return <>{node}</>;
   // Mentions (#567): a page, whiteboard, journal day or record opens in
   // Flowplan (the same address as a page link in a document); a person is
@@ -51,7 +60,9 @@ export function RichText({ text }: { text: string }) {
     <div className="wb-rich">
       {parseRichText(text).map((block, i) =>
         block.kind === "p" ? (
-          <p key={i}>{block.spans.length ? spans(block.spans, `p${i}`) : <br />}</p>
+          <p key={i} className={block.heading ? "wb-heading" : undefined}>
+            {block.spans.length ? spans(block.spans, `p${i}`) : <br />}
+          </p>
         ) : block.kind === "ul" ? (
           <ul key={i}>
             {block.items.map((item, j) => (

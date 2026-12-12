@@ -197,7 +197,8 @@ export function LibraryIcon({
   className,
 }: {
   value: string;
-  size?: number;
+  // Pixels, or a CSS length ("1em": as large as the text around it).
+  size?: number | string;
   className?: string;
 }) {
   const parsed = parseLibraryIcon(value);

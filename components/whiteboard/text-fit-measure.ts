@@ -7,9 +7,19 @@
 import { hasRichText, parseRichText, type Span } from "@/lib/whiteboard-richtext";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import type { TextMeasure } from "@/lib/whiteboard-text-fit";
+import { boardFontClass } from "@/lib/whiteboard-text-style";
 
 function spanNode(span: Span): Node {
   let node: Node = document.createTextNode(span.text);
+  // A library symbol takes 1em, as the board draws it (rich-text.tsx).
+  if (span.icon) {
+    const icon = document.createElement("span");
+    icon.className = "wb-inline-icon";
+    const box = document.createElement("span");
+    box.className = "wb-inline-icon-box";
+    icon.append(box);
+    node = icon;
+  }
   for (const [on, tag] of [
     [span.bold, "strong"],
     [span.italic, "em"],
@@ -19,6 +29,12 @@ function spanNode(span: Span): Node {
     const el = document.createElement(tag);
     el.append(node);
     node = el;
+  }
+  if (span.size) {
+    const sized = document.createElement("span");
+    sized.className = `wb-size-${span.size}`;
+    sized.append(node);
+    node = sized;
   }
   if (!span.href) return node;
   const link = document.createElement("span");
@@ -32,6 +48,7 @@ function fillRich(box: HTMLElement, text: string) {
   for (const block of parseRichText(text)) {
     if (block.kind === "p") {
       const p = document.createElement("p");
+      if (block.heading) p.className = "wb-heading";
       if (block.spans.length) p.append(...block.spans.map(spanNode));
       else p.append(document.createElement("br"));
       rich.append(p);
@@ -51,7 +68,7 @@ function fillRich(box: HTMLElement, text: string) {
 
 // A measure for one element's text, inside `host` (the board's element).
 // The hidden box stays in the board for the next measurement.
-export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem, "text" | "bold" | "italic" | "underline">): TextMeasure | null {
+export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem, "type" | "text" | "bold" | "italic" | "underline" | "font">): TextMeasure | null {
   if (!host) return null;
   let wrap = host.querySelector<HTMLElement>(":scope > .wb-fit-measure");
   if (!wrap) {
@@ -61,7 +78,7 @@ export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem,
     host.append(wrap);
   }
   const box = document.createElement("div");
-  box.className = "wb-text";
+  box.className = `wb-text${boardFontClass(item)}`;
   box.style.fontWeight = item.bold ? "700" : "400";
   box.style.fontStyle = item.italic ? "italic" : "";
   box.style.textDecoration = item.underline ? "underline" : "";

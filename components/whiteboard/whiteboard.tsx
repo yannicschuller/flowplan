@@ -244,6 +244,7 @@ import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas
 // Text that fits its element (#1017).
 import { NEW_TEXT_FIT, fitProps, fontSizes, hasTextFit, shownFontSize, textFitOf, type TextFit } from "@/lib/whiteboard-text-fit";
 import { textMeasure } from "./text-fit-measure";
+import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -317,7 +318,7 @@ const TOOL_MENUS: ReadonlySet<Tool> = new Set<Tool>(["shape", "sticky", "stamp",
 const TAP_MS = 500,
   TAP_PX = 8;
 // Changes after which a text is fitted to its element again (#1017).
-const FIT_KEYS: ReadonlySet<string> = new Set(["w", "h", "text", "fontSize", "textFit", "bold", "italic", "underline", "type", "lib"]);
+const FIT_KEYS: ReadonlySet<string> = new Set(["w", "h", "text", "fontSize", "textFit", "bold", "italic", "underline", "type", "lib", "font"]);
 type View = { x: number; y: number; zoom: number };
 type Gesture =
   // `tap`: a pan of the select tool from the empty board – lifted again
@@ -3469,6 +3470,8 @@ export default function Whiteboard({
       return { x, y, w, h };
     }
     if (it.type === "frame") return { x: it.x, y: it.y - 28, w: it.w, h: 26 };
+    // Below a sticky note's cover picture (#1084).
+    if (it.type === "sticky") return textArea(it);
     return it;
   }
   const screenRect = (box: { x: number; y: number; w: number; h: number }, pad = 0): ScreenRect => {
@@ -3930,7 +3933,7 @@ export default function Whiteboard({
       const s = toScreen(box);
       return (
         <textarea
-          className={`wb-editor wb-editor-${it.type}`}
+          className={`wb-editor wb-editor-${it.type}${boardFontClass(it)}`}
           aria-label={t("Text bearbeiten", "Edit text")}
           ref={(el) => {
             if (!el || el.dataset.ready) return;
@@ -3975,8 +3978,8 @@ export default function Whiteboard({
             );
           }}
           onBlur={(e) => {
-            // The mention dialog took the focus: still editing.
-            if (mention.holds()) return;
+            // The mention dialog or the symbol picker took the focus: still editing.
+            if (mention.holds() || extras.holdsEditing()) return;
             // Scribble next to the field (lib/stylus.ts): still writing.
             if (stillWriting()) {
               const field = e.currentTarget;

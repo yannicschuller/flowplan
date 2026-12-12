@@ -23,6 +23,47 @@
 .wb-rich li {
   margin: 0.1em 0;
 }
+/* A heading line (#1084): larger and bold, in the element's own size, so
+   it scales with the note's font size and its text fit. Same values as
+   HEADING_STYLE in lib/whiteboard-richtext.ts (SVG export). */
+.wb-rich .wb-heading {
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* Sizes of parts of a line (#1084), relative to the element's font size;
+   the same factors as SIZE_SCALE in lib/whiteboard-richtext.ts. */
+.wb-size-s {
+  font-size: 0.8em;
+}
+.wb-size-l {
+  font-size: 1.35em;
+}
+.wb-size-xl {
+  font-size: 1.7em;
+}
+/* A symbol of the icon library in the text, as large as the text. */
+.wb-inline-icon svg,
+.wb-inline-icon-box {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+/* The element's typeface (#1084, lib/whiteboard-text-style.ts): Flowplan's
+   own faces (public/fonts.css), as text on notebook pages has them. */
+.wb-text.wb-font-serif,
+.wb-editor.wb-font-serif {
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+}
+.wb-text.wb-font-mono,
+.wb-editor.wb-font-mono {
+  font-family: "JetBrains Mono", Menlo, Consolas, monospace;
+}
+.wb-text.wb-font-patrick,
+.wb-editor.wb-font-patrick {
+  font-family: "Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive;
+}
 .wb-link {
   color: inherit;
   text-decoration: underline;
@@ -1384,4 +1425,39 @@ p.wb-frame-notes {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* "Mehr" in the style bar's text formats (#1084, item-tools.tsx). */
+.wb-more-menu {
+  min-width: 250px;
+  gap: 2px;
+}
+.wb-more-menu .wb-arrange-row button {
+  flex: 1;
+  font-size: 12px;
+  text-align: center;
+}
+.wb-more-menu .wb-arrange-row button.active {
+  background: var(--hover);
+  font-weight: 650;
+}
+.wb-more-menu .wb-size-choice-s {
+  font-size: 10.5px;
+}
+.wb-more-menu .wb-size-choice-l {
+  font-size: 14px;
+}
+.wb-more-menu .wb-size-choice-xl {
+  font-size: 16px;
+}
+.wb-more-menu .wb-font-serif {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 14px;
+}
+.wb-more-menu .wb-font-mono {
+  font-family: "JetBrains Mono", Menlo, monospace;
+}
+.wb-more-menu .wb-font-patrick {
+  font-family: "Patrick Hand", "Comic Sans MS", cursive;
+  font-size: 14px;
 }
