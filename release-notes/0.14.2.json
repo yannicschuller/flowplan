@@ -26,6 +26,17 @@
       "issues": [
         1050
       ]
+    },
+    {
+      "de": "Relationen als Diagramm auf Whiteboards: Eintrag wählen, Relationen wie Eltern, Partner oder Berichtet an und bis zu 5 Ebenen nach oben und unten – die Einträge kommen als aktuelle Karten mit Linien als Baum in einen Rahmen. Etwa für Stammbäume und Organigramme; „Aktualisieren“ holt Neues dazu.",
+      "en": "Relations as diagram on whiteboards: pick a record, relations such as Parents, Partner or Reports to and up to 5 levels up and down – the records arrive as cards that stay up to date, joined by lines as a tree in a frame. For family trees and org charts, say; “Refresh” adds what is new.",
+      "fr": "Relations en diagramme sur les tableaux blancs : choisissez un enregistrement, des relations (Parents, Partenaire…) et jusqu’à 5 niveaux – les enregistrements arrivent en cartes à jour, reliées en arbre dans un cadre. Pour arbres généalogiques et organigrammes ; « Actualiser » ajoute le nouveau.",
+      "zh": "白板上的“关系图表”：选择一条记录、要沿着的关系（如父母、伴侣、汇报给）以及向上和向下最多 5 层——记录会以始终保持最新的卡片形式，用连线排成树状放入一个框架中。适用于家谱和组织结构图；“刷新”会添加新增的内容。",
+      "issues": [
+        1073,
+        1075,
+        1076
+      ]
     }
   ],
   "improvements": [
