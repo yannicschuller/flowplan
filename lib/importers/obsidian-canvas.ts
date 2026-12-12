@@ -4,8 +4,8 @@
 // is left out and named in `problems` – a bad element never fails the
 // canvas. Mapping:
 // - text nodes → notes; their Markdown becomes the board's rich-text markup
-//   (lib/whiteboard-richtext.ts: bold, italic, lists, http(s) links), the
-//   rest plain text,
+//   (lib/whiteboard-richtext.ts: headings, bold, italic, lists, http(s)
+//   links), the rest plain text,
 // - file nodes → a card of the page when the file is a note or canvas of
 //   the vault, an image (PNG, JPEG, GIF, WebP) carried along, else a note
 //   with the file's name,
@@ -71,9 +71,10 @@ const webLink = (value: unknown) => {
 };
 const shortName = (value: string) => value.replace(/^.*\//, "").slice(0, 200);
 
-// Obsidian Markdown as the board's rich-text markup: headings bold,
-// wikilinks and links to anything but the web as their text, images as
-// their description, tasks with a box, HTML as text.
+// Obsidian Markdown as the board's rich-text markup: headings of every
+// level as heading lines (#1084), wikilinks and links to anything but the
+// web as their text, images as their description, tasks with a box, HTML
+// as text.
 export function canvasText(markdown: string) {
   let fence = false;
   const lines = importText(markdown.slice(0, BOARD_IMPORT_LIMITS.text * 4), true).split("\n");
@@ -94,7 +95,7 @@ export function canvasText(markdown: string) {
       .replace(/^(\s*)[-*+]\s+\[[xX]\]\s+/, "$1- ☑ ")
       .replace(/^(\s*)[-*+]\s+\[ \]\s+/, "$1- ☐ ");
     const heading = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (heading) line = heading[1] ? `**${heading[1]}**` : "";
+    if (heading) line = heading[1] ? `# ${heading[1]}` : "";
     line = line
       .replace(/!?\[\[([^\]\n|]*?)(?:\|([^\]\n]*))?\]\]/g, (_, target: string, label?: string) =>
         label && !/^\d+(x\d+)?$/.test(label) ? label : shortName(target.replace(/[#^].*$/, "")) || target.replace(/^[#^]+/, ""),

@@ -23,6 +23,14 @@
 .wb-rich li {
   margin: 0.1em 0;
 }
+/* A heading line (#1084): larger and bold, in the element's own size, so
+   it scales with the note's font size and its text fit. Same values as
+   HEADING_STYLE in lib/whiteboard-richtext.ts (SVG export). */
+.wb-rich .wb-heading {
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.25;
+}
 .wb-link {
   color: inherit;
   text-decoration: underline;

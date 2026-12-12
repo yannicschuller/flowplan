@@ -67,6 +67,15 @@
         1075,
         1076
       ]
+    },
+    {
+      "de": "Überschriften auf Whiteboard-Zetteln: Eine Zeile, die mit „# “ beginnt, wird größer und fett – etwa als Titel in der ersten Zeile. Der Knopf „Überschrift“ in der Leiste schaltet sie für die Zeile um (auch bei Formen und Texten); in Export, Suche und beim Kopieren bleibt die Zeile erhalten.",
+      "en": "Headings on whiteboard sticky notes: a line starting with “# ” becomes larger and bold – say, as a title on the first line. The “Heading” button in the bar toggles it for the line (on shapes and texts too); export, search and copying keep the line.",
+      "fr": "Titres sur les notes du tableau blanc : une ligne qui commence par « # » devient plus grande et en gras – par exemple comme titre sur la première ligne. Le bouton « Titre » de la barre l’active ou la désactive pour la ligne (aussi pour les formes et les textes) ; l’export, la recherche et la copie conservent la ligne.",
+      "zh": "白板便签支持标题：以“# ”开头的行会变大并加粗——例如作为第一行的标题。工具栏中的“标题”按钮可为该行切换标题（形状和文本同样适用）；导出、搜索和复制都会保留这一行。",
+      "issues": [
+        1084
+      ]
     }
   ],
   "improvements": [

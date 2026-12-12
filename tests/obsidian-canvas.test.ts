@@ -67,8 +67,8 @@ test("a .canvas file becomes a whiteboard in its folder, with every node type ma
   assert.equal(frame.fill, "#b2f2bb", "preset 4 is green");
   assert.equal(items[0].type, "frame", "frames first (below)");
 
-  const text = byType("sticky").find((i) => i.text?.startsWith("**Plan**"))!;
-  assert.ok(text, "the heading turns bold");
+  const text = byType("sticky").find((i) => i.text?.startsWith("# Plan\n"))!;
+  assert.ok(text, "the heading stays a heading line (#1084)");
   assert.equal(text.fill, "#ffc9c9", "preset 1 is red");
   assert.match(text.text!, /\*\*bold\*\* and the note x/);
   assert.match(text.text!, /- ☐ open/);

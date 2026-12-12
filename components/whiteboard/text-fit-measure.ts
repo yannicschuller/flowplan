@@ -32,6 +32,7 @@ function fillRich(box: HTMLElement, text: string) {
   for (const block of parseRichText(text)) {
     if (block.kind === "p") {
       const p = document.createElement("p");
+      if (block.heading) p.className = "wb-heading";
       if (block.spans.length) p.append(...block.spans.map(spanNode));
       else p.append(document.createElement("br"));
       rich.append(p);

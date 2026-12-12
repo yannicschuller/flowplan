@@ -51,7 +51,9 @@ export function RichText({ text }: { text: string }) {
     <div className="wb-rich">
       {parseRichText(text).map((block, i) =>
         block.kind === "p" ? (
-          <p key={i}>{block.spans.length ? spans(block.spans, `p${i}`) : <br />}</p>
+          <p key={i} className={block.heading ? "wb-heading" : undefined}>
+            {block.spans.length ? spans(block.spans, `p${i}`) : <br />}
+          </p>
         ) : block.kind === "ul" ? (
           <ul key={i}>
             {block.items.map((item, j) => (

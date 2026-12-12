@@ -55,7 +55,7 @@ import { frameMembers, frameSequence, moveFrame } from "@/lib/whiteboard-frames"
 import { searchBoard } from "@/lib/whiteboard-search";
 import { boardTags, hasTag } from "@/lib/whiteboard-tags";
 import { elementLink, linkTarget } from "@/lib/whiteboard-links";
-import { continueList, insertLink, toggleList, toggleMark, type Edit } from "@/lib/whiteboard-richtext";
+import { continueList, insertLink, removeHeading, toggleHeading, toggleList, toggleMark, type Edit } from "@/lib/whiteboard-richtext";
 import { boardEmbed, cleanCrop, type PlayerEmbed } from "@/lib/whiteboard-embeds";
 import { parsePageLocation } from "@/lib/page-location";
 import type { Draft } from "@/lib/whiteboard-template-gallery";
@@ -429,6 +429,14 @@ export function useBoardExtras(api: BoardApi) {
       applyEdit(field, id, toggleMark(field.value, field.selectionStart, field.selectionEnd, mark));
       return true;
     }
+    // Backspace right after the "# " of a heading line: text again (#1084).
+    if (e.key === "Backspace" && !e.shiftKey && !isMod(e) && !e.altKey) {
+      const edit = removeHeading(field.value, field.selectionStart, field.selectionEnd);
+      if (!edit) return false;
+      e.preventDefault();
+      applyEdit(field, id, edit);
+      return true;
+    }
     if (e.key === "Enter" && !e.shiftKey && !isMod(e) && !e.altKey && field.selectionStart === field.selectionEnd) {
       const edit = continueList(field.value, field.selectionStart);
       if (!edit) return false;
@@ -447,6 +455,16 @@ export function useBoardExtras(api: BoardApi) {
           const text = item.text || "";
           api.setProps(item.id, { text: toggleList(text, 0, text.length, kind).text });
         }
+    });
+  };
+  // A heading (#1084): while writing on the lines of the caret or the
+  // selection, else on the first line of each selected element.
+  const onHeading = () => {
+    const field = editor();
+    if (field && api.editing) return applyEdit(field, api.editing, toggleHeading(field.value, field.selectionStart, field.selectionEnd));
+    api.change(() => {
+      for (const item of selected)
+        if (!item.locked && ["sticky", "text", "shape"].includes(item.type)) api.setProps(item.id, { text: toggleHeading(item.text || "", 0, 0).text });
     });
   };
   const onTextLink = (href: string) => {
@@ -799,6 +817,7 @@ export function useBoardExtras(api: BoardApi) {
       onUngroupAll={ungroupAll}
       set={set}
       onList={onList}
+      onHeading={onHeading}
       onTextLink={onTextLink}
       onTags={(id, list) => api.change(() => api.setProps(id, { tags: list.length ? list : undefined }))}
       onCopyLink={copyLink}

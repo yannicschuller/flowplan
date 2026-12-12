@@ -1,10 +1,11 @@
 "use client";
 // More buttons in the board's style bar: group, ungroup (one level or all
-// levels at once, #985), italic and underline, bullet and numbered lists,
-// a link (web address or an element of this board), tags on notes, "Link
-// zu diesem Element kopieren", cropping pictures, exporting the selection
+// levels at once, #985), italic and underline, a heading line (#1084),
+// bullet and numbered lists, a link (web address or an element of this
+// board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
 // and saving it as a template.
-// While a text is being edited, lists and links go into the text itself.
+// While a text is being edited, headings, lists and links go into the text
+// itself.
 import { useState } from "react";
 import {
   Crop,
@@ -16,12 +17,14 @@ import {
   SelectionSlash,
   SquaresFour,
   Tag,
+  TextH,
   TextItalic,
   TextUnderline,
   Copy,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { safeHref } from "@/lib/whiteboard-links";
+import { startsWithHeading } from "@/lib/whiteboard-richtext";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
 import { frameSequence } from "@/lib/whiteboard-frames";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
@@ -38,6 +41,7 @@ type Props = {
   onUngroupAll: () => void;
   set: (props: Partial<WhiteboardItem>) => void;
   onList: (kind: "ul" | "ol") => void;
+  onHeading: () => void;
   onTextLink: (href: string) => boolean;
   onTags: (id: string, tags: string[]) => void;
   onCopyLink: (id: string) => void;
@@ -148,6 +152,20 @@ export function ItemTools(props: Props) {
             onClick={() => props.set({ underline: !first.underline })}
           >
             <TextUnderline size={16} />
+          </button>
+          <button
+            {...keep}
+            className={!props.editingText && startsWithHeading(first.text) ? "active" : ""}
+            aria-pressed={props.editingText ? undefined : startsWithHeading(first.text)}
+            aria-label={t("Überschrift", "Heading")}
+            title={
+              props.editingText
+                ? t("Überschrift für diese Zeile (oder „# “ am Zeilenanfang)", "Heading for this line (or “# ” at the start of a line)")
+                : t("Erste Zeile als Überschrift", "First line as heading")
+            }
+            onClick={props.onHeading}
+          >
+            <TextH size={16} />
           </button>
           <button {...keep} aria-label={t("Aufzählung", "Bulleted list")} title={t("Aufzählung", "Bulleted list")} onClick={() => props.onList("ul")}>
             <ListBullets size={16} />

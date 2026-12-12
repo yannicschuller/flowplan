@@ -1,23 +1,30 @@
 // Rich text on stickies, shapes and text: the text stays a plain string
 // (it merges and searches like before) with a small Markdown-like markup.
 //   - item / * item      bullet list        1. item     numbered list
+//   # Title              a heading line (#1084): larger and bold
 //   **bold**  *italic* or _italic_  __underline__  [label](https://…)
 // Bare http(s) addresses become links. The parser gives spans, never HTML:
 // the board renders them as React elements, the SVG export escapes them
 // (richTextHtml), so nothing from the board ever runs as markup. Links pass
 // lib/whiteboard-links.ts safeHref (http, https, mailto, element links,
 // mentions of pages, records and people, #567).
+// A heading line stays a paragraph with `heading` set, so code that only
+// knows paragraphs and lists treats it as a line of text; an older client
+// shows it as plain text with its "# ".
 import { mentionHref, parseMention, safeHref, type Mention } from "./whiteboard-links";
 
 export type Span = { text: string; bold?: boolean; italic?: boolean; underline?: boolean; href?: string };
 export type Block =
-  | { kind: "p"; spans: Span[] }
+  | { kind: "p"; spans: Span[]; heading?: true }
   | { kind: "ul"; items: Span[][] }
   | { kind: "ol"; start: number; items: Span[][] };
 
 type Marks = Omit<Span, "text">;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBER = /^\s*(\d{1,4})[.)]\s+(.*)$/;
+// "# " at the start of a line (one level only: "#tag" and "## x" stay text).
+const HEADING = /^ {0,3}#[ \t]+/;
+const LIST_PREFIX = /^\s*([-*•]|\d{1,4}[.)])\s+/;
 // Inline patterns, tried at the earliest position (ties: in this order).
 const PATTERNS: { re: RegExp; mark: (m: RegExpExecArray) => { marks: Marks; inner: string } | null }[] = [
   {
@@ -90,6 +97,11 @@ export function parseRichText(raw: string): Block[] {
   const text = String(raw ?? "").slice(0, 20000);
   const blocks: Block[] = [];
   for (const line of text.split("\n")) {
+    const heading = HEADING.exec(line);
+    if (heading) {
+      blocks.push({ kind: "p", spans: inlineSpans(line.slice(heading[0].length)), heading: true });
+      continue;
+    }
     const bullet = BULLET.exec(line),
       number = bullet ? null : NUMBER.exec(line);
     const last = blocks[blocks.length - 1];
@@ -106,7 +118,7 @@ export function parseRichText(raw: string): Block[] {
 // Whether the text uses any of the markup (plain texts render as before).
 export function hasRichText(text: string | undefined) {
   if (!text) return false;
-  return /(^|\n)\s*([-*•]|\d{1,4}[.)])\s|\*|__|_\S|\]\(|https?:\/\//.test(text);
+  return /(^|\n)\s*([-*•]|\d{1,4}[.)])\s|(^|\n) {0,3}#[ \t]|\*|__|_\S|\]\(|https?:\/\//.test(text);
 }
 
 // The text without markup: for search, previews and the summary.
@@ -135,13 +147,15 @@ function spansHtml(spans: Span[]) {
     })
     .join("");
 }
+// A heading line, as .wb-rich .wb-heading in app/whiteboard-board.css.
+export const HEADING_STYLE = "font-size:1.35em;font-weight:700;line-height:1.25";
 // XHTML for the SVG export: every text escaped, links only from safeHref.
 export function richTextHtml(raw: string) {
   const list = "margin:0;padding-left:1.3em;text-align:left";
   return parseRichText(raw)
     .map((block) =>
       block.kind === "p"
-        ? `<div>${spansHtml(block.spans) || "<br/>"}</div>`
+        ? `<div${block.heading ? ` style="${HEADING_STYLE}"` : ""}>${spansHtml(block.spans) || "<br/>"}</div>`
         : block.kind === "ul"
           ? `<ul style="${list}">${block.items.map((i) => `<li>${spansHtml(i)}</li>`).join("")}</ul>`
           : `<ol start="${block.start}" style="${list}">${block.items.map((i) => `<li>${spansHtml(i)}</li>`).join("")}</ol>`,
@@ -215,12 +229,51 @@ export function toggleList(text: string, start: number, end: number, kind: "ul" 
   const { from, to } = lineRange(text, start, end);
   const lines = text.slice(from, to).split("\n");
   const has = (line: string) => (kind === "ul" ? BULLET.test(line) : NUMBER.test(line));
-  const strip = (line: string) => line.replace(/^\s*([-*•]|\d{1,4}[.)])\s+/, "");
+  const strip = (line: string) => line.replace(LIST_PREFIX, "");
   const off = lines.every(has);
   const next = lines.map((line, i) => (off ? strip(line) : `${kind === "ul" ? "- " : `${i + 1}. `}${strip(line)}`)).join("\n");
   const result = text.slice(0, from) + next + text.slice(to);
   return { text: result, start: from, end: from + next.length };
 }
+// A heading on the lines of the caret or selection, or off when all of
+// them are headings (#1084). A list item becomes a heading line; empty
+// lines of a longer selection stay empty. The caret keeps its place in
+// the text.
+export function toggleHeading(text: string, start: number, end: number): Edit {
+  const { from, to } = lineRange(text, start, end);
+  const lines = text.slice(from, to).split("\n");
+  const filled = lines.filter((line) => line.trim());
+  const off = (filled.length ? filled : lines).every((line) => HEADING.test(line));
+  const out: string[] = [];
+  let oldAt = from,
+    newAt = from,
+    nextStart = start,
+    nextEnd = end;
+  for (const line of lines) {
+    const keep = !off && (HEADING.test(line) || (!line.trim() && lines.length > 1));
+    const removed = off ? (HEADING.exec(line)?.[0].length ?? 0) : keep ? 0 : (LIST_PREFIX.exec(line)?.[0].length ?? 0);
+    const added = off || keep ? "" : "# ";
+    const next = added + line.slice(removed);
+    const map = (pos: number) => newAt + Math.max(0, pos - oldAt - removed) + added.length;
+    if (start >= oldAt && start <= oldAt + line.length) nextStart = map(start);
+    if (end >= oldAt && end <= oldAt + line.length) nextEnd = map(end);
+    out.push(next);
+    oldAt += line.length + 1;
+    newAt += next.length + 1;
+  }
+  const next = out.join("\n");
+  return { text: text.slice(0, from) + next + text.slice(to), start: nextStart, end: nextEnd };
+}
+// Backspace right after the "# " of a heading line: the line is text again.
+export function removeHeading(text: string, start: number, end: number): Edit | null {
+  if (start !== end) return null;
+  const { from } = lineRange(text, start, start);
+  const prefix = HEADING.exec(text.slice(from, start));
+  if (!prefix || start !== from + prefix[0].length) return null;
+  return { text: text.slice(0, from) + text.slice(start), start: from, end: from };
+}
+// Whether the first line of a text is a heading (the toolbar's state).
+export const startsWithHeading = (text: string | undefined) => HEADING.test(text || "");
 // Enter in a list: the next item; Enter on an empty item ends the list.
 export function continueList(text: string, caret: number): Edit | null {
   const { from, to } = lineRange(text, caret, caret);
