@@ -2004,9 +2004,15 @@ const exact: Record<string, string> = {
   "Die AFFiNE-Datei enthält keinen Arbeitsbereich.": "The AFFiNE file contains no workspace.",
   "Bitte die AFFiNE-Arbeitsbereichsdatei (.affine) oder einen Snapshot-Export (ZIP) hochladen.": "Please upload the AFFiNE workspace file (.affine) or a snapshot export (ZIP).",
   "Die AFFiNE-Datei ist schon geschlossen.": "The AFFiNE file is already closed.",
+  // Anytype space exports (lib/importers/anytype.ts, #1063).
+  "Diese Anytype-Exportdatei ist im Protobuf-Format. Bitte exportiere den Bereich in Anytype noch einmal als „Any-Block“ im Format JSON.": "This Anytype export is in the Protobuf format. Please export the space in Anytype again as “Any-Block” in the JSON format.",
+  "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann Flowplan noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.": "Flowplan cannot read Anytype's AnyBlock 2.0 format (*.anyblock.json) yet. Please export the space in Anytype as “Any-Block” in the JSON format.",
+  "Im Anytype-Export wurden keine Objekte gefunden.": "No objects were found in the Anytype export.",
+  "Bitte den Anytype-Export (Any-Block, JSON) als ZIP hochladen.": "Please upload the Anytype export (Any-Block, JSON) as a ZIP.",
+  "Ein Anytype-Set ohne Quelle wird eine leere Datenbank.": "An Anytype set without a source becomes an empty database.",
   // Large imports (lib/importers/upload.ts).
   "Als Formular darf die Datei höchstens 100 MB groß sein; größere Dateien als Anfragekörper senden.": "As a form the file may be at most 100 MB; send larger files as the request body.",
-  "Exporte dürfen höchstens 100 MB groß sein; größer dürfen die AFFiNE-Arbeitsbereichsdatei (.affine) und ZIPs von Obsidian und Confluence sein.": "Exports may be at most 100 MB; the AFFiNE workspace file (.affine) and Obsidian and Confluence ZIPs may be larger.",
+  "Exporte dürfen höchstens 100 MB groß sein; größer dürfen die AFFiNE-Arbeitsbereichsdatei (.affine) und ZIPs von Obsidian, Confluence und Anytype sein.": "Exports may be at most 100 MB; the AFFiNE workspace file (.affine) and Obsidian, Confluence and Anytype ZIPs may be larger.",
   "Die Datei konnte nicht hochgeladen werden.": "The file could not be uploaded.",
   "Die hochgeladene Datei ist nicht mehr vorhanden. Bitte wähle sie erneut aus.": "The uploaded file is no longer there. Please choose it again.",
   // Cluster mode: files only count as stored once they are in the bucket (lib/storage.ts, lib/importers/upload.ts).
@@ -2525,6 +2531,11 @@ const patterns: [RegExp, string][] = [
   [/^Datenbank-Spalte vom Typ „(.+)“ als Text übernommen\.$/, "Database column of type “$1” imported as text."],
   [/^(\d+) Dokumente im Papierkorb werden nicht übernommen\.$/, "$1 documents in the trash are not imported."],
   [/^(\d+) Elemente auf Whiteboards konnten nicht übernommen werden\.$/, "$1 elements on whiteboards could not be imported."],
+  [/^(\d+) Anytype-Objekte konnten nicht gelesen werden\.$/, "$1 Anytype objects could not be read."],
+  [/^(\d+) archivierte Anytype-Objekte werden nicht übernommen\.$/, "$1 archived Anytype objects are not imported."],
+  [/^(\d+) Bilder als Symbole von Anytype-Objekten werden nicht übernommen \(nur Emojis\)\.$/, "$1 images used as icons of Anytype objects are not imported (emojis only)."],
+  [/^(\d+) Ansichten haben in Anytype Filter; sie werden ohne Filter übernommen\.$/, "$1 views have filters in Anytype; they are imported without filters."],
+  [/^(\d+) Graph-Ansichten werden Tabellen\.$/, "$1 graph views become tables."],
   [/^(\d+) Bilder oder Anhänge fehlen in der Datei\.$/, "$1 images or attachments are missing from the file."],
   [/^(\d+) Dokumente in Datenbankeinträgen haben Tags, die Datenbank aber keine Spalte „Tags“; diese Tags werden nicht übernommen\.$/, "$1 documents in database records have tags, but the database has no “Tags” column; these tags are not imported."],
   [/^(\d+) Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte und werden nicht übernommen\.$/, "$1 properties of documents in database records have no matching column and are not imported."],

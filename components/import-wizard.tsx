@@ -36,6 +36,7 @@ import {
   Books,
   Cards,
   ChatsCircle,
+  Cube,
   CheckCircle,
   Circle,
   Database,
@@ -141,6 +142,7 @@ const ICONS: Record<ImportSourceId, Icon> = {
   files: FileText,
   obsidian: Notebook,
   affine: PresentationChart,
+  anytype: Cube,
   confluence: Books,
   evernote: NotePencil,
   gdocs: FileHtml,
@@ -164,6 +166,7 @@ function sourceTexts(t: T): Record<ImportSourceId, { label: string; hint: string
     files: { label: t("Markdown-, Text- oder HTML-Dateien", "Markdown, text or HTML files"), hint: t("Jede Datei wird eine Seite", "Every file becomes a page") },
     obsidian: { label: "Obsidian", hint: t("Der Tresor als ZIP", "The vault as a ZIP") },
     affine: { label: "AFFiNE", hint: t(".affine oder Snapshot-ZIP", ".affine or snapshot ZIP") },
+    anytype: { label: "Anytype", hint: t("Any-Block-Export als JSON (ZIP)", "Any-Block export as JSON (ZIP)") },
     confluence: { label: "Confluence", hint: t("Bereichsexport als HTML oder XML (ZIP)", "Space export as HTML or XML (ZIP)") },
     evernote: { label: "Evernote", hint: t("ENEX-Datei oder ZIP", "ENEX file or ZIP") },
     gdocs: { label: "Google Docs", hint: t("Takeout-ZIP, HTML oder Word", "Takeout ZIP, HTML or Word") },
@@ -963,6 +966,11 @@ function sourceNote(t: T, source: ImportSourceId) {
       return t(
         "Markdown wird zu Seiten, CSV zu Datenbanken, Excalidraw- und draw.io-Zeichnungen zu Whiteboards, Ordner zu Unterseiten. Bilder und Dateien, auf die Markdown verweist, werden hochgeladen; Datensatzseiten aus Notion werden den Einträgen zugeordnet. Notions HTML-Export (Exportieren → HTML) behält auch Toggles, Callouts und Farben sowie die Eigenschaftstypen; Verknüpfungen zwischen Datenbanken des Exports bleiben erhalten, Formeln und Rollups kommen als Werte. Was nicht übernommen werden kann, listet ein Importbericht. So groß wie die größte Datei beim Hochladen (100 bis 1024 MB), 10.000 Seiten (vom Betreiber einstellbar) und 5.000 Einträge je Tabelle.",
         "Markdown becomes pages, CSV databases, Excalidraw and draw.io drawings whiteboards, folders sub-pages. Images and files referenced in Markdown are uploaded; Notion record pages are matched to their records. Notion's HTML export (Export → HTML) also keeps toggles, callouts and colours as well as the property types; relations between databases of the export are kept, formulas and rollups come as values. What cannot be carried over is listed in an import report. As large as the largest upload (100 to 1024 MB), 10,000 pages (adjustable by the operator) and 5,000 records per table.",
+      );
+    case "anytype":
+      return t(
+        "In Anytype: Einstellungen des Bereichs → Exportieren → „Any-Block“, Format JSON, mit „Zip“ und „Dateien einschließen“. Seiten, Notizen und Aufgaben werden Seiten mit ihren Blöcken, Relationen ihre Eigenschaften und Tags; Sets und Sammlungen werden Datenbanken mit ihren Ansichten, Objekte anderer Typen eine Datenbank je Typ. Links zwischen Objekten, Bilder und Dateien bleiben erhalten. Was nicht übernommen werden kann, listet ein Importbericht.",
+        "In Anytype: space settings → Export → “Any-Block”, format JSON, with “Zip” and “Include files”. Pages, notes and tasks become pages with their blocks, relations their properties and tags; sets and collections become databases with their views, objects of other types one database per type. Links between objects, images and files are kept. What cannot be carried over is listed in an import report.",
       );
     case "files":
       return t("Jede Datei wird eine neue Seite im Zielbereich, höchstens 2 MB je Datei.", "Every file becomes a new page in the target space, at most 2 MB per file.");

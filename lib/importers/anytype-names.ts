@@ -1,0 +1,14 @@
+// Recognising an Anytype space export by the names in its ZIP (#1063);
+// client-safe, so the import assistant (lib/import-wizard.ts) and the
+// importer (lib/importers/anytype.ts) share it. "Any-Block" writes one
+// snapshot per object into objects/, types/, relations/, relationsOptions/,
+// templates/ and filesObjects/ (anytype-heart core/block/export/export.go):
+// `<id>.pb.json` in its JSON form, `<id>.pb` in its protobuf form. The newer
+// AnyBlock 2.0 bundle has an index.json beside `<id>.anyblock.json` files.
+const SNAPSHOT_DIRS = "objects|types|relations|relationsOptions|templates|filesObjects";
+export const ANYTYPE_JSON_SNAPSHOT = new RegExp(`(^|/)(${SNAPSHOT_DIRS})/[^/]+\\.pb\\.json$`);
+export const ANYTYPE_PB_SNAPSHOT = new RegExp(`(^|/)(${SNAPSHOT_DIRS})/[^/]+\\.pb$`);
+export const ANYBLOCK_V2 = /\.anyblock\.json$/i;
+export const isAnytypeNames = (names: readonly string[]) =>
+  names.some((n) => ANYTYPE_JSON_SNAPSHOT.test(n) || ANYTYPE_PB_SNAPSHOT.test(n)) ||
+  (names.some((n) => ANYBLOCK_V2.test(n)) && names.some((n) => /(^|\/)index\.json$/.test(n)));

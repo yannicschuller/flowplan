@@ -91,6 +91,7 @@ export async function writeImportReport(
 const SOURCE_NAMES: Record<string, string> = {
   affine: "AFFiNE",
   anki: "Anki",
+  anytype: "Anytype",
   bookstack: "BookStack",
   confluence: "Confluence",
   evernote: "Evernote",

@@ -35,6 +35,15 @@
       "issues": [
         1057
       ]
+    },
+    {
+      "de": "Import aus Anytype: Den Bereichsexport „Any-Block“ (JSON als ZIP) in den Import-Assistenten ziehen – Seiten kommen mit ihren Blöcken, Relationen als Eigenschaften, Tags mit Farben, Sets und Sammlungen als Datenbanken mit ihren Ansichten. Links, Bilder und Dateien bleiben erhalten.",
+      "en": "Import from Anytype: drop the space export “Any-Block” (JSON as a ZIP) into the import assistant – pages come with their blocks, relations as properties, tags with their colours, sets and collections as databases with their views. Links, images and files are kept.",
+      "fr": "Import depuis Anytype : dépose l’export d’espace « Any-Block » (JSON en ZIP) dans l’assistant d’import – les pages arrivent avec leurs blocs, les relations en propriétés, les étiquettes en couleur, sets et collections en bases avec leurs vues. Liens, images et fichiers sont conservés.",
+      "zh": "从 Anytype 导入：把空间导出“Any-Block”（JSON，ZIP 格式）拖入导入助手——页面连同其块一起导入，关系成为属性，标签保留颜色，Set 和集合成为带视图的数据库。链接、图片和文件都会保留。",
+      "issues": [
+        1063
+      ]
     }
   ],
   "improvements": [
