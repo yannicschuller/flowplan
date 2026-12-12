@@ -52,6 +52,17 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   await expect(page.locator(".whiteboard").first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate((id) => (location.hash = `page=${id}`), warm.notebook);
   await expect(page.locator(".notebook-bar").first()).toBeVisible({ timeout: 30_000 });
+  // The template gallery once (the template catalog loads on demand,
+  // lib/template-catalog-client.ts).
+  await openNavigation(page, info);
+  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click();
+  await page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Aus Vorlage" }).click();
+  await expect(page.getByRole("dialog", { name: "Vorlagen" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Neue Seite" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Neue Seite" })).toHaveCount(0);
+  await closeNavigation(page, info);
 
   const offlineIcon = page.locator(".topbar .offline-status-button");
   await context.setOffline(true);

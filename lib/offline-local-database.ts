@@ -3,7 +3,7 @@
 import type { OfflinePageChange } from "./offline-queue";
 import type { Field, Row, View } from "./types";
 import type { CatalogTemplate } from "./template-catalog";
-import { resolveCatalogDates } from "./template-catalog";
+import { resolveCatalogDates } from "./catalog-dates";
 import { databaseKinds, databaseSetup, type DatabaseKind, type Translate } from "./database-setup";
 
 // What a database made offline shows: the fields and views the server

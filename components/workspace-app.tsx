@@ -355,7 +355,7 @@ import {
 } from "./journal-parts";
 import { JournalCompleted } from "./journal-completed";
 import type { ShareLink } from "@/lib/share-links";
-import { catalogFor } from "@/lib/template-catalogs";
+import { loadCatalog, loadedCatalog } from "@/lib/template-catalog-client";
 import { templateCategories, templateKindLabel } from "@/lib/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
@@ -442,6 +442,11 @@ const loadEditor = () => import("./editor");
 const loadDatabaseView = () => import("./database-view");
 const loadWhiteboard = () => import("./whiteboard/whiteboard");
 const loadNotebookView = () => import("./notebook/notebook-view");
+// The template catalog loads on demand (lib/template-catalog-client.ts):
+// the gallery and the template flows await it; code that runs after a
+// template was chosen reads it with catalogNow().
+const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
+const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
 const DocumentEditor = dynamic(() => loadView(loadEditor), {
   ssr: false,
   loading: () => <Loading what="document" />,
@@ -1363,6 +1368,14 @@ export default function WorkspaceApp({
     (error: unknown, retry?: () => void) => reportError(error, { retry }),
     [],
   );
+  // The template gallery opens once the catalog is there (no empty grid).
+  const openTemplates = useCallback(() => {
+    void loadCatalog(CATALOG_LOCALE).then(() => setTemplates(true), notifyError);
+  }, [notifyError]);
+  // The "New page" dialog fetches it ahead, for "From template".
+  useEffect(() => {
+    if (create) void loadCatalog(CATALOG_LOCALE).catch(() => {});
+  }, [create]);
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
@@ -2167,7 +2180,8 @@ export default function WorkspaceApp({
   const openedLocal = useRef(new Set<string>());
   const localPageData = useCallback(async (change: import("@/lib/offline-queue").OfflinePageChange, state: LocalState): Promise<PageData> => {
     const b = bootRef.current;
-    const template = change.starterTemplate ? catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[change.starterTemplate] : undefined;
+    // The catalog is loaded on demand (lib/template-catalog-client.ts).
+    const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
     return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as unknown as PageData;
   }, []);
   // For "Retry" on a page that failed to open.
@@ -2743,7 +2757,7 @@ export default function WorkspaceApp({
         // A template that comes with Flowplan (public gallery).
         if (useTemplate.startsWith("starter:")) {
           const key = useTemplate.slice(8);
-          const builtIn = catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[key];
+          const builtIn = (await loadCatalog(CATALOG_LOCALE))[key];
           if (!builtIn) throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
           newPageFromTemplate({ starter: key, name: builtIn.name, kind: builtIn.kind }, sid, null, false);
           return;
@@ -3832,7 +3846,7 @@ export default function WorkspaceApp({
     typed: boolean,
   ) {
     // Offline only built-in templates whose content comes with the app (#370).
-    if ((!("starter" in template) || !offlineTemplate(template.starter, catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[template.starter])) && needsConnection()) return;
+    if ((!("starter" in template) || !offlineTemplate(template.starter, catalogNow()[template.starter])) && needsConnection()) return;
     if (!typed || !newTitle.trim() || newTitle === suggestedTitle) {
       setNewTitle(template.name);
       setSuggestedTitle(template.name);
@@ -5357,7 +5371,7 @@ export default function WorkspaceApp({
       ...(boot.user.isAdmin
         ? [{ label: t("Instanz einrichten", "Set up the instance"), keywords: t("admin status ampel mail sso sicherung backup ki https", "admin status ampel mail sso sicherung backup ki https traffic light setup backup ai"), icon: Compass, run: () => { setOnboardingStep("setup"); setOnboarding(true); } }]
         : []),
-      { label: t("Vorlagen öffnen", "Open templates"), keywords: "template galerie", icon: SquaresFour, run: () => setTemplates(true) },
+      { label: t("Vorlagen öffnen", "Open templates"), keywords: "template galerie", icon: SquaresFour, run: openTemplates },
       ...(boot.workspace.role !== "viewer" && !boot.workspace.guest
         ? [
             {
@@ -5594,7 +5608,7 @@ export default function WorkspaceApp({
   // The less used places at the sidebar's bottom: a row of symbols, on
   // phones behind "Mehr" (components/sidebar-tools.tsx).
   const sidebarTools: SidebarTool[] = [
-    { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: () => setTemplates(true) },
+    { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
     { id: "media", label: t("Medien", "Media"), icon: Images, selected: screen === "media", onSelect: () => go("media") },
     ...((featureShown("flashcards") && placeShown("study")) || screen === "study"
       ? [{ id: "study", label: t("Lernen", "Study"), title: t("Lernkarten: fällige Karten", "Flashcards: due cards") + hint("study"), icon: Cards, selected: screen === "study", onSelect: () => go("study") }]
@@ -5709,8 +5723,11 @@ export default function WorkspaceApp({
         // The deck of the template "Flowplan-Tastenkürzel".
         else if (item === "shortcuts") {
           const first = boot.spaces.find((sp) => !sp.deleted_at);
-          const name = catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en").shortcuts?.name ?? "";
-          if (first) newPageFromTemplate({ starter: "shortcuts", name, kind: "database" }, first.id, null, false);
+          if (first)
+            void loadCatalog(CATALOG_LOCALE).then(
+              (catalog) => newPageFromTemplate({ starter: "shortcuts", name: catalog.shortcuts?.name ?? "", kind: "database" }, first.id, null, false),
+              notifyError,
+            );
         }
         // "Importieren": the import assistant.
         else if (item === "import") setImportWizard(true);
@@ -8442,7 +8459,7 @@ export default function WorkspaceApp({
           savedTemplate
             ? { name: savedTemplate.name }
             : starterTemplate
-              ? { name: catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[starterTemplate]?.name ?? "" }
+              ? { name: catalogNow()[starterTemplate]?.name ?? "" }
               : null
         }
         titleFromTemplate={suggestedTitle !== null && newTitle === suggestedTitle}
@@ -8461,11 +8478,14 @@ export default function WorkspaceApp({
               }
             : null
         }
-        onTemplates={() => {
-          setTemplatesFor({ spaceId, parent });
-          setCreate(false);
-          setTemplates(true);
-        }}
+        onTemplates={() =>
+          // The gallery opens once the catalog is there (no empty grid).
+          void loadCatalog(CATALOG_LOCALE).then(() => {
+            setTemplatesFor({ spaceId, parent });
+            setCreate(false);
+            setTemplates(true);
+          }, notifyError)
+        }
         databaseChoice={databaseChoice}
         onDatabaseChoice={setDatabaseChoice}
         aiCreate={aiCreate}
@@ -8501,7 +8521,7 @@ export default function WorkspaceApp({
           // of encrypted spaces: they need the server, the note says so.
           const space = boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined;
           if (deviceOffline() || (parent && isPendingPage(parent))) {
-            const catalog = catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en");
+            const catalog = catalogNow();
             const starter = starterTemplate ? catalog[starterTemplate] : undefined;
             const kind = starter?.kind ?? newKind;
             const local =
@@ -8553,7 +8573,7 @@ export default function WorkspaceApp({
             spaceId,
             parentId: parent,
             ...(parent && parentRow ? { parentRowId: parentRow } : {}),
-            title: titleEncrypted ? ENCRYPTED_TITLE : newTitle.trim() || savedTemplate?.name || (starterTemplate && catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[starterTemplate]?.name) || t("Ohne Titel", "Untitled"),
+            title: titleEncrypted ? ENCRYPTED_TITLE : newTitle.trim() || savedTemplate?.name || (starterTemplate && catalogNow()[starterTemplate]?.name) || t("Ohne Titel", "Untitled"),
             kind: newKind,
             // A workflow's schedule and "today" in the creator's time zone,
             // as the {{Heute}} of a page template (#653).
@@ -8585,7 +8605,7 @@ export default function WorkspaceApp({
           if (result?.id) {
             if (newKind === "notebook" && notebookPdf && !savedTemplate) queueNotebookImport(String(result.id), notebookPdf);
             // "Diagramm-Seite": draw.io opens for the new page's diagram.
-            if (starterTemplate && catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en")[starterTemplate]?.openDiagram)
+            if (starterTemplate && catalogNow()[starterTemplate]?.openDiagram)
               queueDrawioOpen(String(result.id));
             setNotebookPdf(null);
             if (newKind === "database" && !starterTemplate && !savedTemplate && !aiCreate) rememberDatabaseKind(databaseChoice);
@@ -9027,7 +9047,7 @@ export default function WorkspaceApp({
         </nav>
         {shownCategory !== "mine" && (
           <div className="template-grid">
-            {Object.entries(catalogFor(LOCALE_TAG === "de-DE" ? "de" : "en"))
+            {Object.entries(catalogNow())
               .filter(([, template]) => shownCategory === "all" || template.category === shownCategory)
               .map(([templateKey, template]) => (
                 <button
