@@ -37813,6 +37813,39 @@
         "tests/browser/sidebar-offline-restart.spec.ts"
       ],
       "note": "Create the verified offline copy after a real resize and test the device layout against that older cached shell after restart."
+    },
+    {
+      "from": "modules/document-model/document-flush.ts",
+      "to": [
+        "modules/document-model/document-flush.ts"
+      ],
+      "names": [
+        "flushers",
+        "registerDocumentFlush",
+        "flushOpenDocuments"
+      ],
+      "note": "Track each open document by page so a move waits for just the selected editors while exports still flush all open editors."
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "to": [
+        "modules/screens/ui/editor.tsx"
+      ],
+      "names": [
+        "DocumentEditor"
+      ],
+      "note": "Register each document flush under its page ID so converting a page also saves edits from other open panes."
+    },
+    {
+      "from": "modules/databases/ui/page-to-record.tsx",
+      "to": [
+        "modules/databases/ui/page-to-record.tsx"
+      ],
+      "names": [
+        "PageToRecord",
+        "PagesToRecords"
+      ],
+      "note": "Save the selected documents before converting pages to records. Refuse conversion while offline, with uploads pending or after a failed save."
     }
   ]
 }
