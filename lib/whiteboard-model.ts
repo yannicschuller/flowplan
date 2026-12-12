@@ -200,6 +200,10 @@ export type WhiteboardItem = {
   // properties followed, levels and layout, so "Aktualisieren" can run it
   // again. Read through frameGraphSpec() (lib/whiteboard-relation-graph.ts).
   relationGraph?: RelationGraphSpec;
+  // Stickies, text and shapes (#1084, lib/whiteboard-text-style.ts): the
+  // typeface of the text (absent: the board's). A sticky's `src` is its
+  // cover picture.
+  font?: "serif" | "mono" | "patrick";
 };
 export type WhiteboardMessage = {
   id: string;

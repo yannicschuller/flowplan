@@ -92,6 +92,7 @@
     "components/whiteboard/pdf-pages-dialog.tsx",
     "components/whiteboard/prototype-player.tsx",
     "components/whiteboard/rack-card.tsx",
+    "components/whiteboard/text-style-tools.tsx",
     "components/whiteboard/timeline-item.tsx",
     "components/workflow/chips.tsx",
     "components/workflow/config-form.tsx",

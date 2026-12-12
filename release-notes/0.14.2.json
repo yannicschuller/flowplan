@@ -69,10 +69,10 @@
       ]
     },
     {
-      "de": "Überschriften auf Whiteboard-Zetteln: Eine Zeile, die mit „# “ beginnt, wird größer und fett – etwa als Titel in der ersten Zeile. Der Knopf „Überschrift“ in der Leiste schaltet sie für die Zeile um (auch bei Formen und Texten); in Export, Suche und beim Kopieren bleibt die Zeile erhalten.",
-      "en": "Headings on whiteboard sticky notes: a line starting with “# ” becomes larger and bold – say, as a title on the first line. The “Heading” button in the bar toggles it for the line (on shapes and texts too); export, search and copying keep the line.",
-      "fr": "Titres sur les notes du tableau blanc : une ligne qui commence par « # » devient plus grande et en gras – par exemple comme titre sur la première ligne. Le bouton « Titre » de la barre l’active ou la désactive pour la ligne (aussi pour les formes et les textes) ; l’export, la recherche et la copie conservent la ligne.",
-      "zh": "白板便签支持标题：以“# ”开头的行会变大并加粗——例如作为第一行的标题。工具栏中的“标题”按钮可为该行切换标题（形状和文本同样适用）；导出、搜索和复制都会保留这一行。",
+      "de": "Whiteboard-Zettel, Texte und Formen: Überschriftzeilen („# “), unter „Mehr“ Textgrößen von klein bis sehr groß, Emojis und Symbole im Text und vier Schriften (Standard, Serif, Mono, Handschrift). Zettel bekommen auf Wunsch ein Titelbild oben. Export, Suche und Kopieren behalten alles.",
+      "en": "Whiteboard notes, texts and shapes: heading lines (“# ”), and under “More” text sizes from small to extra large, emojis and icons in the text and four fonts (standard, serif, mono, handwriting). Sticky notes can have a cover picture on top. Export, search and copying keep it all.",
+      "fr": "Notes, textes et formes du tableau blanc : lignes de titre (« # »), et sous « Plus » tailles de texte, emojis et icônes dans le texte et quatre polices (standard, serif, mono, manuscrite). Les notes peuvent avoir une couverture en haut. Export, recherche et copie conservent tout.",
+      "zh": "白板便签、文本和形状：标题行（“# ”），在“更多”中可设置从小到特大的文字大小、在文字中插入表情和图标，以及四种字体（标准、衬线、等宽、手写）。便签顶部可添加封面图片。导出、搜索和复制都会保留这些内容。",
       "issues": [
         1084
       ]

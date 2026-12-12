@@ -11,6 +11,7 @@ import { isGuest, requireMember, requirePage } from "./permissions";
 import type { LinkPreview } from "./whiteboard-tables";
 import { safeImageSource, whiteboardItemTypes, shapeKinds, type WhiteboardItem } from "./whiteboard-model";
 import { boardEmbed, cropSchema, withValidExtras } from "./whiteboard-embeds";
+import { BOARD_FONTS } from "./whiteboard-text-style";
 import { cleanRackFields, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
 import { textFitModes } from "./whiteboard-text-fit";
 import type { Identity } from "./types";
@@ -85,6 +86,8 @@ export const templateDraftSchema = z
     // Text that fits its element (#1017), checked by withValidExtras.
     textFit: z.enum(textFitModes).optional().catch(undefined),
     fitSize: z.number().optional(),
+    // The typeface of a text (#1084), checked by withValidExtras.
+    font: z.enum(BOARD_FONTS).optional().catch(undefined),
   })
   .strip();
 export type TemplateDraft = z.infer<typeof templateDraftSchema>;
@@ -99,6 +102,8 @@ export function cleanTemplateItems(raw: unknown): TemplateDraft[] {
     if (!parsed.success) continue;
     const item = cleanRackFields(withValidExtras(parsed.data as Partial<WhiteboardItem>)) as TemplateDraft;
     if (item.type === "image" && !safeImageSource(item.src)) continue;
+    // A sticky note's cover (#1084) only from where images may come.
+    if (item.type === "sticky" && item.src !== undefined && !safeImageSource(item.src)) delete item.src;
     if (item.type === "embed" && !boardEmbed(item as WhiteboardItem)) continue;
     out.push(item);
   }
@@ -189,6 +194,8 @@ export function portableTemplateItems(items: TemplateDraft[]) {
       continue;
     }
     const copy: TemplateDraft = { ...item };
+    // A sticky note's cover from this workspace stays here (#1084).
+    if (copy.type === "sticky" && copy.src && !/^https:\/\//i.test(copy.src)) delete copy.src;
     delete copy.pageId;
     delete copy.rowId;
     // Pictures of link cards and table previews are files here (#455).

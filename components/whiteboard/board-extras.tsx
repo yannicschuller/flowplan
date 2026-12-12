@@ -30,6 +30,7 @@ import { CropDialog, type Crop } from "./crop-dialog";
 import { ExportDialog, type ExportScope } from "./export-dialog";
 import { TemplateGallery } from "./template-gallery";
 import { ItemTools } from "./item-tools";
+import { useTextStyle } from "./text-style-tools";
 import { pdfPageCount, setEmbedLoaded } from "./embed-item";
 import { useBoardLinks } from "./board-links";
 import { boardDeck, useBoardPresenter } from "./board-presenter";
@@ -467,6 +468,8 @@ export function useBoardExtras(api: BoardApi) {
         if (!item.locked && ["sticky", "text", "shape"].includes(item.type)) api.setProps(item.id, { text: toggleHeading(item.text || "", 0, 0).text });
     });
   };
+  // Sizes, symbols, typeface and a note's cover (#1084, text-style-tools.tsx).
+  const textStyle = useTextStyle({ ref, selected, editor, applyEdit });
   const onTextLink = (href: string) => {
     const field = editor();
     if (!field || !api.editing) return false;
@@ -768,6 +771,7 @@ export function useBoardExtras(api: BoardApi) {
         />
       )}
       {links.overlay}
+      {textStyle.overlay}
       {cropId && byId.get(cropId)?.src && (
         <CropDialog open src={byId.get(cropId)!.src!} crop={cleanCrop(byId.get(cropId)!.crop)} onClose={() => setCropId(null)} onApply={applyCrop} />
       )}
@@ -818,6 +822,7 @@ export function useBoardExtras(api: BoardApi) {
       set={set}
       onList={onList}
       onHeading={onHeading}
+      textStyle={textStyle}
       onTextLink={onTextLink}
       onTags={(id, list) => api.change(() => api.setProps(id, { tags: list.length ? list : undefined }))}
       onCopyLink={copyLink}
@@ -902,6 +907,7 @@ export function useBoardExtras(api: BoardApi) {
   return {
     onKeyDown,
     onEditorKey,
+    holdsEditing: textStyle.holds,
     onPointerDownCapture,
     onDoubleClickItem,
     onMove,

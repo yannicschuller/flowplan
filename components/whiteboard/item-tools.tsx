@@ -1,14 +1,16 @@
 "use client";
 // More buttons in the board's style bar: group, ungroup (one level or all
 // levels at once, #985), italic and underline, a heading line (#1084),
-// bullet and numbered lists, a link (web address or an element of this
-// board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
+// bullet and numbered lists, "Mehr" (sizes, an emoji or symbol, the
+// typeface and a sticky note's cover, #1084, text-style-tools.tsx), a link
+// (web address or an element of this board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
 // and saving it as a template.
 // While a text is being edited, headings, lists and links go into the text
 // itself.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Crop,
+  DotsThree,
   DownloadSimple,
   LinkSimple,
   ListBullets,
@@ -24,7 +26,9 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { safeHref } from "@/lib/whiteboard-links";
-import { startsWithHeading } from "@/lib/whiteboard-richtext";
+import { startsWithHeading, type TextSize } from "@/lib/whiteboard-richtext";
+import { boardFont, stickyCover, type BoardFont } from "@/lib/whiteboard-text-style";
+import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
 import { frameSequence } from "@/lib/whiteboard-frames";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
@@ -42,6 +46,7 @@ type Props = {
   set: (props: Partial<WhiteboardItem>) => void;
   onList: (kind: "ul" | "ol") => void;
   onHeading: () => void;
+  textStyle: ReturnType<typeof useTextStyle>;
   onTextLink: (href: string) => boolean;
   onTags: (id: string, tags: string[]) => void;
   onCopyLink: (id: string) => void;
@@ -87,7 +92,7 @@ const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 export function ItemTools(props: Props) {
   const t = useT();
   const { selected, items } = props;
-  const [open, setOpen] = useState<"link" | "tags" | null>(null);
+  const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
   const [link, setLink] = useState("");
   const [tag, setTag] = useState("");
   const first = selected[0];
@@ -173,6 +178,18 @@ export function ItemTools(props: Props) {
           <button {...keep} aria-label={t("Nummerierte Liste", "Numbered list")} title={t("Nummerierte Liste", "Numbered list")} onClick={() => props.onList("ol")}>
             <ListNumbers size={16} />
           </button>
+          <span className="wb-arrange">
+            <button
+              {...keep}
+              aria-label={t("Mehr", "More")}
+              title={t("Mehr Textformate", "More text formats")}
+              aria-expanded={open === "more"}
+              onClick={() => setOpen(open === "more" ? null : "more")}
+            >
+              <DotsThree size={16} weight="bold" />
+            </button>
+            {open === "more" && <MoreMenu {...props} close={() => setOpen(null)} />}
+          </span>
         </>
       )}
       {single && single.type !== "comment" && (
@@ -311,5 +328,103 @@ export function ItemTools(props: Props) {
         <SquaresFour size={16} weight="duotone" />
       </button>
     </>
+  );
+}
+
+// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover.
+function MoreMenu(props: Props & { close: () => void }) {
+  const t = useT();
+  const { textStyle, selected } = props;
+  const first = selected[0];
+  const single = selected.length === 1 ? first : null;
+  const font = boardFont(first);
+  const sizes: [TextSize | null, string][] = [
+    ["s", t("Klein", "Small")],
+    [null, t("Normal", "Normal")],
+    ["l", t("Groß", "Large")],
+    ["xl", t("Sehr groß", "Extra large")],
+  ];
+  const fonts: [BoardFont | null, string][] = [
+    [null, t("Standard", "Standard")],
+    ["serif", t("Serif", "Serif")],
+    ["mono", t("Mono", "Mono")],
+    ["patrick", t("Handschrift", "Handwriting")],
+  ];
+  const cover = single?.type === "sticky" && !single.locked ? single : null;
+  const fileInput = useRef<HTMLInputElement>(null);
+  return (
+    <span ref={fitBarMenu} className="wb-arrange-menu wb-more-menu" role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
+      <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
+      <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
+        {sizes.map(([size, label]) => (
+          <button key={size || "m"} {...keep} className={`wb-size-choice wb-size-choice-${size || "m"}`} onClick={() => textStyle.onSize(size)}>
+            {label}
+          </button>
+        ))}
+      </span>
+      <small>{t("Schrift", "Font")}</small>
+      <span className="wb-arrange-row" role="group" aria-label={t("Schrift", "Font")}>
+        {fonts.map(([value, label]) => (
+          <button
+            key={value || "standard"}
+            {...keep}
+            className={`wb-font-choice${value ? ` wb-font-${value}` : ""}${font === value ? " active" : ""}`}
+            aria-pressed={font === value}
+            onClick={() => textStyle.onFont(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+      <button
+        {...keep}
+        onClick={() => {
+          props.close();
+          textStyle.openSymbols();
+        }}
+      >
+        {t("Emoji oder Symbol einfügen …", "Insert emoji or icon …")}
+      </button>
+      {cover && (
+        <>
+          <small>{t("Titelbild", "Cover")}</small>
+          <button onClick={() => fileInput.current?.click()}>
+            {stickyCover(cover) ? t("Titelbild ersetzen …", "Replace cover …") : t("Titelbild hochladen …", "Upload cover …")}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void textStyle.uploadCover(cover.id, file);
+              props.close();
+            }}
+          />
+          <button
+            onClick={() => {
+              props.close();
+              textStyle.searchCover(cover.id);
+            }}
+          >
+            {t("Titelbild suchen …", "Search a cover …")}
+          </button>
+          {stickyCover(cover) && (
+            <button
+              onClick={() => {
+                textStyle.removeCover(cover.id);
+                props.close();
+              }}
+            >
+              {t("Titelbild entfernen", "Remove cover")}
+            </button>
+          )}
+        </>
+      )}
+    </span>
   );
 }

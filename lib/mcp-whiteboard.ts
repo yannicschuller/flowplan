@@ -98,7 +98,7 @@ const end = z.union([
   z.object({ x: coord, y: coord }).describe("A free point"),
 ]);
 const itemFields = {
-  text: z.string().max(TEXT_MAX).optional().describe("Text (sticky, text, shape, frame title, connector label). Markup: **bold**, *italic*, __underline__, [label](https://…), lines starting with - or 1., a line starting with \"# \" is a heading."),
+  text: z.string().max(TEXT_MAX).optional().describe("Text (sticky, text, shape, frame title, connector label). Markup: **bold**, *italic*, __underline__, [label](https://…), lines starting with - or 1., a line starting with \"# \" is a heading, [text](size:s|l|xl) a smaller or larger part."),
   x: coord.optional(),
   y: coord.optional(),
   w: size.optional(),
