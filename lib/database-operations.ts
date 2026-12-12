@@ -108,9 +108,20 @@ export function addImportedOptions(fields: Field[], rows: Record<string, unknown
 // (lib/import-mapping.ts) proposes them – a new id, a name no property has
 // (letter case and spaces aside), and a type the import can fill. The
 // caller checks that the person may change the database's properties.
-const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const;
+// A ticket number property (#1087) may have a prefix; its column's values
+// become the records' numbers (rows.import `ticketFloor`).
+const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url", "id"] as const;
 const newFieldsSchema = z
-  .array(z.object({ id: z.uuid(), name: z.string().trim().min(1).max(200), type: z.enum(NEW_FIELD_TYPES) }).strict())
+  .array(
+    z
+      .object({
+        id: z.uuid(),
+        name: z.string().trim().min(1).max(200),
+        type: z.enum(NEW_FIELD_TYPES),
+        prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional(),
+      })
+      .strict(),
+  )
   .max(80);
 const foldField = (name: string) => name.replace(/\s+/g, " ").trim().toLocaleLowerCase();
 export function importNewFields(fields: Field[], input: unknown): Field[] {
@@ -125,7 +136,13 @@ export function importNewFields(fields: Field[], input: unknown): Field[] {
     names.add(foldField(f.name));
   }
   if (fields.length + added.length > 80) throw new HttpError(400, "Zu viele Eigenschaften.");
-  return added.map((f) => ({ id: f.id, name: f.name.replace(/\s+/g, " "), type: f.type }));
+  if ([...fields, ...added].filter((f) => f.type === "id").length > 1) throw new HttpError(400, "Eine Datenbank hat höchstens eine ID-Eigenschaft.");
+  return added.map((f) => ({
+    id: f.id,
+    name: f.name.replace(/\s+/g, " "),
+    type: f.type,
+    ...(f.type === "id" && f.prefix ? { prefix: f.prefix } : {}),
+  }));
 }
 
 // Imported records (rows.import): numbers, checkboxes and dates must fit

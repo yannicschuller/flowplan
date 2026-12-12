@@ -1,5 +1,11 @@
 {
-  "features": [],
+  "features": [
+    {
+      "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
+      "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
+      "issues": [1087]
+    }
+  ],
   "improvements": [
     {
       "de": "Monitoring und Startseite: Die Kennzahl-Kacheln verteilen sich nach dem verfügbaren Platz auf mehrere Reihen, Mini-Diagramme rutschen unter den Text, und der Link der Kachel „Instanz-Status“ steht unter dem Titel – nichts liegt mehr übereinander.",

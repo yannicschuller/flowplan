@@ -81,6 +81,8 @@ import { exportSettingsFile, importSettingsFile } from "./settings-file";
 import { instanceSettingsChanged } from "./instance-settings-events";
 import { fixedLanguage, setFixedLanguage } from "./user-locale";
 import { validateTicketPrefix } from "./ticket-refs";
+import { conversionPreview, freePrefix, importPreview, importTicketNumbers, raiseTicketCounter, setNextTicketNumber, TAKEOVER_TYPES, takeOverTicketNumbers, ticketCounter } from "./ticket-numbers";
+import { TICKET_MAX } from "./ticket-takeover";
 import { prepareSubtaskFields } from "./subtasks-server";
 import { timeCommand } from "./time-tracking";
 import { sprintCommand } from "./sprints";
@@ -3226,9 +3228,25 @@ async function runCommand(
           if (Array.isArray(data.comments))
             await run("DELETE FROM comments WHERE page_id=?", p.id);
           await run("DELETE FROM rows WHERE page_id=?", p.id);
+          // The records keep the ticket numbers of the version (#1087): a
+          // version from before numbers were taken over brings the old ones
+          // back. New records continue after the highest.
+          const restoredNumbers = new Map<string, number>(),
+            restoredUsed = new Set<number>();
+          let restoredHighest = 0;
+          for (const r of data.rows as { id: string; number?: unknown }[])
+            if (
+              typeof r.number === "number" && Number.isInteger(r.number) && r.number >= 1 && r.number <= TICKET_MAX &&
+              !restoredNumbers.has(r.id) && !restoredUsed.has(r.number)
+            ) {
+              restoredNumbers.set(r.id, r.number);
+              restoredUsed.add(r.number);
+              restoredHighest = Math.max(restoredHighest, r.number);
+            }
+          await raiseTicketCounter(p.id, restoredHighest);
           for (const r of data.rows)
             await run(
-              "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access,repeat) VALUES(?,?,?,?,COALESCE((SELECT id FROM users WHERE id=?),?),?,?,?,?,?,?,?)",
+              "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access,repeat,number) VALUES(?,?,?,?,COALESCE((SELECT id FROM users WHERE id=?),?),?,?,?,?,?,?,?,?)",
               r.id,
               p.id,
               JSON.stringify(r.cells),
@@ -3242,6 +3260,7 @@ async function runCommand(
               typeof r.recurrence === "string" ? r.recurrence : "",
               ["readonly", "private"].includes(r.access) ? r.access : "inherit",
               typeof r.repeat === "string" && parseRepeat(r.repeat) ? r.repeat : "",
+              restoredNumbers.get(r.id) ?? null,
             );
           for (const r of data.rows)
             for (const g of Array.isArray(r.grants) ? r.grants : [])
@@ -3518,6 +3537,30 @@ async function runCommand(
         await convertFormattedValues(pid(), d.fields, fields);
         // "Mehrere Personen" switched on or off (#535): lists or the first person.
         await convertPersonValues(pid(), d.fields, fields);
+        // "Vorhandene Nummern übernehmen" (#1087): a text or number property
+        // that becomes the ticket number gives the records its values as
+        // their numbers; `copyName` keeps the old values in a new text
+        // property. The database as it was stays a version.
+        if (b.ticketTakeover !== undefined && b.ticketTakeover !== null) {
+          const takeover = z
+            .object({ fieldId: z.string().max(100), copyName: z.string().trim().min(1).max(200).optional() })
+            .parse(b.ticketTakeover);
+          const before = d.fields.find((f) => f.id === takeover.fieldId),
+            after = fields.find((f) => f.id === takeover.fieldId);
+          if (!before || !after || after.type !== "id" || !TAKEOVER_TYPES.includes(before.type))
+            throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
+          let copy: Field | undefined;
+          if (takeover.copyName) {
+            if (fields.length >= 80) throw new HttpError(400, "Zu viele Eigenschaften.");
+            const taken = new Set(fields.map((f) => f.name.trim().toLocaleLowerCase()));
+            let name = takeover.copyName.replace(/\s+/g, " ");
+            for (let n = 2; taken.has(name.toLocaleLowerCase()); n++) name = `${takeover.copyName.slice(0, 190)} ${n}`;
+            copy = { id: crypto.randomUUID(), name, type: "text" };
+            fields.splice(fields.indexOf(after) + 1, 0, copy);
+          }
+          await databaseSnapshot(user, await write());
+          result = { ticketNumbers: await takeOverTicketNumbers(pid(), before, d.fields, copy), ...(copy ? { copyField: copy.id } : {}) };
+        }
         await run(
           "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
           JSON.stringify(fields),
@@ -3797,6 +3840,17 @@ async function runCommand(
           (await database(pid())).fields,
           new Set(imported.flatMap((cells) => Object.keys(cells))),
         );
+        // Ticket numbers from the file (#1087): the cells of the ticket
+        // number property hold them; with `ticketFloor` (the file's highest
+        // number) they become the records' numbers, else they are dropped.
+        const ticketField = (await database(pid())).fields.find((f) => f.type === "id");
+        if (newFields.some((f) => f.type === "id")) await validateTicketPrefix(await write(), (await database(pid())).fields);
+        const ticketValues = ticketField ? imported.map((cells) => cells[ticketField.id]) : [];
+        if (ticketField) for (const cells of imported) delete cells[ticketField.id];
+        const ticketNumbers =
+          ticketField && b.ticketFloor !== undefined && b.ticketFloor !== null
+            ? await importTicketNumbers(pid(), ticketValues, z.number().int().min(0).max(TICKET_MAX).parse(b.ticketFloor))
+            : null;
         // Values missing from select properties become options (and a
         // different letter case takes the option's spelling).
         const options = addImportedOptions((await database(pid())).fields, imported);
@@ -3827,7 +3881,7 @@ async function runCommand(
           const rid = id();
           const html = documents?.[i] ? cleanHtml(documents[i]) : "";
           await run(
-            "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,number) VALUES(?,?,?,?,?,?,?,?)",
             rid,
             pid(),
             // Tag-backed properties create missing tags where allowed (#79);
@@ -3845,6 +3899,8 @@ async function runCommand(
             user.id,
             user.id,
             html,
+            // A number of the file, or the next one (the insert trigger).
+            ticketNumbers?.[i] ?? null,
           );
           if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
         });
@@ -4526,6 +4582,42 @@ async function runCommand(
       case "time.undoStart":
         result = await timeCommand(user, await requirePage(user, pid()), action, b);
         break;
+      // Ticket numbers (#1087): the next number and the preview of taking
+      // over existing numbers – of a property (`fieldId`) or of an import
+      // (`numbers`). Only for whoever may change the properties.
+      case "ticket.numbers": {
+        const p = await write();
+        const d = await database(pid());
+        const counter = await ticketCounter(pid());
+        let preview: Awaited<ReturnType<typeof conversionPreview>> | undefined;
+        if (b.fieldId !== undefined) {
+          const f = d.fields.find((x) => x.id === b.fieldId);
+          if (!f || !TAKEOVER_TYPES.includes(f.type)) throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
+          preview = await conversionPreview(pid(), f, d.fields);
+        } else if (b.numbers !== undefined)
+          preview = await importPreview(pid(), z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100_000).parse(b.numbers));
+        result = {
+          ...counter,
+          ...(preview
+            ? {
+                preview: {
+                  taken: preview.taken,
+                  invalid: preview.invalid,
+                  duplicates: preview.duplicates,
+                  highest: preview.highest,
+                  prefix: await freePrefix(p.workspace_id, p.id, preview),
+                },
+              }
+            : {}),
+        };
+        break;
+      }
+      case "ticket.next": {
+        await write();
+        if (!(await database(pid())).fields.some((f) => f.type === "id")) throw new HttpError(400, "Die Datenbank hat keine Ticketnummer.");
+        result = await setNextTicketNumber(pid(), b.next);
+        break;
+      }
       case "ticket.reply":
         // A team answer to a customer request; e-mailed to the customer.
         await write();
