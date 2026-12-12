@@ -4056,6 +4056,15 @@ WhiteboardCardsQuery = TypedDict("WhiteboardCardsQuery", {
     "rows": Required[str],  # Comma-separated `pageId:rowId` pairs, at most 200
 }, total=False)
 
+WhiteboardRelationGraphQuery = TypedDict("WhiteboardRelationGraphQuery", {
+    "page": Required[str],  # Database of the start record
+    "row": Required[str],  # Start record
+    "follow": str,  # JSON array of `{pageId, fieldId, role}` (role `up`, `down` or `beside`), at most 20
+    "up": int,  # Levels up, 0–5
+    "down": int,  # Levels down, 0–5
+    "limit": int,  # Most records, 1–200 (default 200)
+}, total=False)
+
 CreateMeetingForm = TypedDict("CreateMeetingForm", {
     "pageId": str,
     "databaseId": str,
@@ -4914,6 +4923,10 @@ class FlowplanClient:
     def whiteboard_cards(self, page_id: str, query: "WhiteboardCardsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Live data of records shown as cards on a whiteboard (GET /api/whiteboards/{pageId}/cards)"""
         return self._json("GET", "/api/whiteboards/" + _p(page_id) + "/cards", query=dict(query) if query else None, headers=headers)
+
+    def whiteboard_relation_graph(self, page_id: str, query: "WhiteboardRelationGraphQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Records along relation properties, for a diagram on a whiteboard — Since 0.14.2 ("Relations as diagram"). Without `follow`: the start record (`start` with `title` and `database`) and the relation `properties` to offer – those of the start record's database and of the databases they lead to, each with `pageId`, `database`, `fieldId`, `name`, `targetPageId` and, for a two-way relation, `inverse` ({pageId, fieldId}). With `follow`: `start`, `nodes` ({pageId, rowId, key, layer, title}; layer 0 is the start record, negative above, positive below), `edges` ({from, to, pageId, fieldId, role}; from is the record holding the property) and `truncated` (more records than `limit`). From the start record the walk goes `up` and `down` (0–5 levels each): a property with role `up` (e.g. Parents) leads a level up, `down` a level down – followed backwards it leads the other way, so one-way relations work in both directions – and `beside` (e.g. Partner) stays on the level; those records are not followed further. Each record appears once; a link of a two-way pair whose both sides are followed counts once. Only databases, records and properties the caller may read: a hidden property is not followed, a hidden record not shown. (GET /api/whiteboards/{pageId}/relation-graph)"""
+        return self._json("GET", "/api/whiteboards/" + _p(page_id) + "/relation-graph", query=dict(query) if query else None, headers=headers)
 
     def create_meeting(self, form: "CreateMeetingForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Create a meeting note from audio or a transcript — Creates a meeting block (title, date, attendees, summary, agenda, transcript) at the end of the document `pageId`, or a new record in the database `databaseId` with the block as its document (its date, attendees (person), duration (number, minutes) and status properties are filled when present). `audio` is one file with everyone; `me` and `others` are the microphone and the call as separate tracks (with loudspeakers, echoes of the call in `me` are dropped). M4A, MP3, WAV, AAC, OGG and WebM; each track at most WHISPER_MAX_MB (default 200 MB). Alternatively `transcript` as text (one passage per line, optionally `Name: text`). Transcription (the instance's Whisper service) and the summary (the instance's AI: action items with owner and due date as tasks – owners who are members become mentions and see them in My tasks –, topics and open points, each with numbered citations of transcript segments; at least one minute of audio) run in the background: answers 202 with the meeting's id; poll `statusUrl`. Needs a write token with the permission “AI and transcription”; `consent: true` when the workspace requires consent (428 otherwise). The audio is deleted after the transcript unless the workspace keeps it. The audio counts against your transcription minutes per calendar month (UTC) and your longest recording (GET /api/transcribe/quota): 429 when the minutes are used up, 413 when a recording is longer than allowed. (POST /api/meetings)"""

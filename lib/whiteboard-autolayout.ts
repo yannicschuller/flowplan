@@ -14,7 +14,10 @@
 import { connectorPoint, type WhiteboardItem } from "./whiteboard-model";
 
 export type LayoutDirection = "TB" | "LR" | "BT" | "RL";
-export type LayoutNode = { id: string; w: number; h: number; group?: string };
+// layer: a fixed layer (0 first). When every node has one, steps 1 and 2
+// are skipped, edges run from the lower layer to the higher one, and edges
+// inside a layer are left out of the layout (relation graphs, #1073).
+export type LayoutNode = { id: string; w: number; h: number; group?: string; layer?: number };
 export type LayoutEdge = { from: string; to: string };
 export type LayoutOptions = { direction?: LayoutDirection; rankGap?: number; nodeGap?: number };
 
@@ -29,13 +32,15 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
   if (!nodes.length) return out;
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   // "size" runs along a layer, "depth" across it.
+  const fixed = nodes.every((n) => typeof n.layer === "number" && Number.isFinite(n.layer));
+  const lowest = fixed ? Math.min(...nodes.map((n) => Math.round(n.layer!))) : 0;
   const inner: Inner[] = nodes.map((n) => ({
     id: n.id,
     size: vertical ? n.w : n.h,
     depth: vertical ? n.h : n.w,
     dummy: false,
     group: n.group,
-    layer: 0,
+    layer: fixed ? Math.round(n.layer!) - lowest : 0,
     pos: 0,
   }));
   const valid = edges.filter((e) => index.has(e.from) && index.has(e.to) && e.from !== e.to);
@@ -50,10 +55,10 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
 
   // 1. Cycles: back edges of a DFS in input order are turned around.
   const succ = new Map<number, number[]>();
-  for (const e of list) succ.set(index.get(e.from)!, [...(succ.get(index.get(e.from)!) || []), index.get(e.to)!]);
+  if (!fixed) for (const e of list) succ.set(index.get(e.from)!, [...(succ.get(index.get(e.from)!) || []), index.get(e.to)!]);
   const state = new Uint8Array(nodes.length);
   const back = new Set<string>();
-  for (let root = 0; root < nodes.length; root++) {
+  for (let root = 0; root < nodes.length && !fixed; root++) {
     if (state[root]) continue;
     const stack: { v: number; i: number }[] = [{ v: root, i: 0 }];
     state[root] = 1;
@@ -73,11 +78,18 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
       }
     }
   }
-  const dag: [number, number][] = list.map((e) => {
-    const a = index.get(e.from)!,
-      b = index.get(e.to)!;
-    return back.has(`${a}:${b}`) ? [b, a] : [a, b];
-  });
+  const dag: [number, number][] = fixed
+    ? list.flatMap((e): [number, number][] => {
+        const a = index.get(e.from)!,
+          b = index.get(e.to)!;
+        if (inner[a].layer === inner[b].layer) return [];
+        return inner[a].layer < inner[b].layer ? [[a, b]] : [[b, a]];
+      })
+    : list.map((e) => {
+        const a = index.get(e.from)!,
+          b = index.get(e.to)!;
+        return back.has(`${a}:${b}`) ? [b, a] : [a, b];
+      });
 
   // 2. Layers: longest path from the sources (Kahn's order).
   const outs = new Map<number, number[]>(),
@@ -87,7 +99,7 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
     ins.set(b, [...(ins.get(b) || []), a]);
   }
   const indegree = inner.map((_, i) => ins.get(i)?.length || 0);
-  const queue = inner.map((_, i) => i).filter((i) => !indegree[i]);
+  const queue = fixed ? [] : inner.map((_, i) => i).filter((i) => !indegree[i]);
   const order: number[] = [];
   while (queue.length) {
     const v = queue.shift()!;
@@ -99,7 +111,7 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
   }
   // Sources sit right above their nearest successor.
   for (const v of [...order].reverse()) {
-    if (ins.get(v)?.length) continue;
+    if (fixed || ins.get(v)?.length) continue;
     const next = outs.get(v) || [];
     if (next.length) inner[v].layer = Math.max(0, Math.min(...next.map((w) => inner[w].layer)) - 1);
   }

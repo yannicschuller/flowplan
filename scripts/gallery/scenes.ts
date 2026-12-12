@@ -2282,6 +2282,7 @@ const whiteboardScenes: Scene[] = [
       ["embed", "Embed", "Embed", "components/whiteboard/embed-dialog.tsx"],
       ["mermaid", "Import Mermaid/PlantUML …", "Import Mermaid/PlantUML", "components/whiteboard/diagram-panels.tsx"],
       ["racks", "Racks", "Racks and devices", "components/whiteboard/rack-panels.tsx"],
+      ["relations", "Relations as diagram …", "Relations as diagram", "components/whiteboard/relation-graph.tsx"],
       ["emoji", "Emoji", "Emoji", ""],
       ["stamp", "Stamp", "Stamps", ""],
     ] as const

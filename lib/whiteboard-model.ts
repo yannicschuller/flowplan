@@ -6,6 +6,7 @@ import * as Y from "yjs";
 import { diagramText, type MarkerKind, type TimelineData } from "./whiteboard-diagram-model";
 import { plainText } from "./whiteboard-richtext";
 import type { LinkPreview } from "./whiteboard-tables";
+import type { RelationGraphSpec } from "./whiteboard-relation-graph";
 // Rack planning (#90): racks, devices and cables between their ports.
 import { portAnchor, rackItemText, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
 export const whiteboardItemTypes = [
@@ -192,6 +193,10 @@ export type WhiteboardItem = {
   // the element (absent: "fixed"), and the font size shown in "shrink".
   textFit?: "grow" | "shrink" | "fixed";
   fitSize?: number;
+  // Frames of "Relationen als Diagramm" (#1073): the start record, the
+  // properties followed, levels and layout, so "Aktualisieren" can run it
+  // again. Read through frameGraphSpec() (lib/whiteboard-relation-graph.ts).
+  relationGraph?: RelationGraphSpec;
 };
 export type WhiteboardMessage = {
   id: string;

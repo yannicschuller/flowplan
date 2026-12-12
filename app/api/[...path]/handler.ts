@@ -166,6 +166,8 @@ import { GIF_MAX_BYTES, gifProvider, searchGifs } from "@/lib/gif-search";
 import { deleteBoardTemplate, listBoardTemplates, saveBoardTemplate } from "@/lib/whiteboard-user-templates";
 import { deleteRackTemplate, listRackTemplates, netboxImport, saveRackTemplate } from "@/lib/whiteboard-rack-server";
 import { whiteboardRowCards } from "@/lib/whiteboard-cards";
+import { relationGraphFor, relationGraphProperties } from "@/lib/whiteboard-relation-graph-server";
+import { RELATION_GRAPH_MAX_DEPTH, RELATION_GRAPH_MAX_NODES, relationGraphSpecSchema } from "@/lib/whiteboard-relation-graph";
 import { transcribe } from "@/lib/transcribe";
 import { requireTokenAi } from "@/lib/ai/token-access";
 import { journalDate } from "@/lib/journal";
@@ -635,6 +637,28 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           return { pageId: z.uuid().parse(pageId), rowId: z.uuid().parse(rowId) };
         });
       return NextResponse.json({ cards: await whiteboardRowCards(user, refs) }, { headers: { "Cache-Control": "no-store" } });
+    }
+    // "Relationen als Diagramm" (#1073): without `follow` the relation
+    // properties the start record offers, with it the records and links
+    // along them – only what the caller may read.
+    if (path.length === 3 && path[0] === "whiteboards" && path[2] === "relation-graph") {
+      await requirePage(user, z.uuid().parse(path[1]));
+      const start = { pageId: z.uuid().parse(url.searchParams.get("page")), rowId: z.uuid().parse(url.searchParams.get("row")) };
+      const raw = url.searchParams.get("follow");
+      if (!raw) return NextResponse.json(await relationGraphProperties(user, start), { headers: { "Cache-Control": "no-store" } });
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new HttpError(400, "Ungültige Eingabe.");
+      }
+      const follow = relationGraphSpecSchema.shape.follow.parse(parsed);
+      const depth = (name: string) => z.coerce.number().int().min(0).max(RELATION_GRAPH_MAX_DEPTH).parse(url.searchParams.get(name) ?? "0");
+      const limit = z.coerce.number().int().min(1).max(RELATION_GRAPH_MAX_NODES).parse(url.searchParams.get("limit") ?? String(RELATION_GRAPH_MAX_NODES));
+      return NextResponse.json(
+        { ...(await relationGraphFor(user, start, follow, { up: depth("up"), down: depth("down"), limit })), limit },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     // Links between pages as a graph; texts naming a page without a link.
     if (path.length === 1 && path[0] === "graph") {

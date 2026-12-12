@@ -245,6 +245,64 @@
   gap: 8px;
 }
 
+/* ---- relations as diagram (#1073) ---- */
+.wb-relations {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wb-relations > p {
+  margin: 0;
+  font-size: 13px;
+}
+.wb-relations-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-relations-start small,
+.wb-relations-prop small {
+  color: var(--muted);
+}
+.wb-relations-props {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.wb-relations-props legend {
+  padding: 0 4px;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.wb-relations-prop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.wb-relations-prop label,
+.wb-import-row label.wb-relations-check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.wb-import-row label.wb-relations-check > span {
+  color: var(--text);
+  font-weight: 400;
+}
+
 /* ---- style bar additions ---- */
 .wb-arrange {
   position: relative;

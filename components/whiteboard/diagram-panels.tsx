@@ -35,6 +35,7 @@ import { ShapeLibrary } from "./shape-library";
 import { PrototypeLinkSelect, PrototypePlayer } from "./prototype-player";
 import { TimelineEditor } from "./timeline-item";
 import { NetboxDialog, PortsAndCables, RackInspector, RackLibrary } from "./rack-panels";
+import { RelationGraphControls, RelationGraphDialog } from "./relation-graph";
 
 type T = (de: string, en: string) => string;
 export const DIAGRAM_FILE = /\.(mmd|mermaid|puml|plantuml|pu|iuml|wsd)$/i;
@@ -263,6 +264,7 @@ export function DiagramPanels({ board, panel }: { board: BoardApi; panel: Diagra
   if (panel.kind === "library") return <ShapeLibrary board={board} onClose={board.close} />;
   if (panel.kind === "import") return <ImportDialog key={panel.text || ""} board={board} panel={panel} onClose={board.close} />;
   if (panel.kind === "timeline") return <TimelineEditor id={panel.id} onClose={board.close} />;
+  if (panel.kind === "relations") return <RelationGraphDialog board={board} frameId={panel.frameId} onClose={board.close} />;
   // Rack planning (#90).
   const title = board.pages.find((p) => p.id === board.pageId)?.title || "Whiteboard";
   if (panel.kind === "racks") return <RackLibrary board={board} onClose={board.close} title={title} />;
@@ -380,6 +382,7 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
           </button>
         </>
       )}
+      <RelationGraphControls board={board} selected={selected} />
     </>
   );
 }
