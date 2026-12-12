@@ -6,6 +6,7 @@
 // "flowplan-lang" cookie (the reader's or the profile's choice) or the
 // browser; English for languages Flowplan does not speak.
 import { translateCatalog } from "./i18n-catalogs";
+import { zhHantAutoDetect } from "./zh-hant-auto";
 
 // To add a language: its catalogue in locales/, an entry here and a loader
 // in lib/i18n-catalogs-server.ts. `tag` formats dates and numbers; `flag` stands for
@@ -70,7 +71,10 @@ export const weekStart = (locale: Locale): "monday" | "sunday" => (localeTag(loc
 
 // Chinese in Traditional script (#1057): an explicit "zh-Hant…", or Taiwan,
 // Hong Kong and Macau without a script. "zh", "zh-CN", "zh-SG" and
-// "zh-Hans…" stay Simplified ("zh").
+// "zh-Hans…" stay Simplified ("zh"). Until the zh-Hant catalogue is
+// translated these browsers get Simplified Chinese too, and zh-Hant only as
+// an explicit choice (cookie or profile); the detection switches itself on
+// once it is complete (lib/zh-hant-auto.ts).
 const TRADITIONAL_CHINESE = /^zh-(hant|tw|hk|mo)(-|$)/;
 
 // The first supported language of an Accept-Language header, by weight: a
@@ -88,7 +92,7 @@ export function pickLocale(cookie?: string | null, acceptLanguage?: string | nul
     .sort((a, b) => b.q - a.q || a.index - b.index);
   for (const { tag: raw } of wanted) {
     const tag = raw.replaceAll("_", "-");
-    if (TRADITIONAL_CHINESE.test(tag)) return "zh-Hant";
+    if (TRADITIONAL_CHINESE.test(tag)) return zhHantAutoDetect() ? "zh-Hant" : "zh";
     const variant = LOCALES.find((l) => l.includes("-") && l.toLowerCase() === tag);
     if (variant) return variant;
     const lang = tag.slice(0, 2);
