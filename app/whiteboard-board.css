@@ -351,6 +351,26 @@ a.wb-mention:hover {
     transition: none;
   }
 }
+/* An element opened from its address – "Auf Whiteboards" of a page or
+   record (#1072) – lights up for a moment. */
+.wb-item.wb-flash > * {
+  animation: wb-flash 0.8s ease-in-out 3;
+}
+@keyframes wb-flash {
+  50% {
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--blue) 85%, transparent));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-item.wb-flash > * {
+    animation: none;
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--blue) 85%, transparent));
+  }
+}
+/* Cards drawn as map pins (#1071, lib/whiteboard-pins.ts). */
+.wb-pin {
+  user-select: none;
+}
 
 /* ---------- Minimap ---------- */
 .wb-minimap {

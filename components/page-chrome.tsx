@@ -32,6 +32,7 @@ import type { AiRoute } from "@/lib/ai/device";
 import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
 import type { Page } from "@/lib/types";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
+import { OnWhiteboards } from "./on-whiteboards";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
@@ -315,6 +316,8 @@ export function PageDiscovery({
     <div className="backlinks">
       {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} />}
       {!closed && shown.mentions && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
+      {/* "Auf Whiteboards" (#1072): boards with a card or pin of the page. */}
+      {!closed && shown.backlinks && <OnWhiteboards key={`boards-${page.id}`} pageId={page.id} />}
       {shown.backlinks && !!backlinks?.length && (
         <>
           <h3>{t("Verlinkt von", "Linked from")}</h3>

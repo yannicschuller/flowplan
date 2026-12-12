@@ -25,13 +25,15 @@ import { strokeLook } from "./whiteboard-pen";
 import { foldView, isCollapsed } from "./whiteboard-collapse";
 // Text that fits its element (#1017): the size shown in "shrink".
 import { hasTextFit, shownFontSize, textFitOf } from "./whiteboard-text-fit";
+// Cards drawn as map pins (#1071).
+import { cardStyleOf, pinSvg } from "./whiteboard-pins";
 
 export type WhiteboardSvgContext = {
   // A file or image source as used in the export (relative path, https URL),
   // or null to leave the image out.
   image: (src: string) => string | null;
-  page: (pageId: string) => { title: string; kind: string } | null;
-  record: (pageId: string, rowId: string) => { title: string; database: string } | null;
+  page: (pageId: string) => { title: string; kind: string; icon?: string | null } | null;
+  record: (pageId: string, rowId: string) => { title: string; database: string; icon?: string | null; color?: string } | null;
   label: (de: string, en: string) => string;
 };
 
@@ -214,6 +216,15 @@ function shape(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ctx: Wh
     }
     case "card": {
       const page = item.pageId ? ctx.page(item.pageId) : null;
+      if (cardStyleOf(item) === "pin") {
+        const record = item.rowId && item.pageId ? ctx.record(item.pageId, item.rowId) : null;
+        const title = item.rowId
+          ? record
+            ? record.title || ctx.label("Ohne Titel", "Untitled")
+            : ctx.label("Eintrag nicht verfügbar", "Record not available")
+          : page?.title || ctx.label("Seite nicht verfügbar", "Page not available");
+        return g(pinSvg(item, { title, icon: item.rowId ? record?.icon : page?.icon, color: record?.color, image: ctx.image }));
+      }
       const card = (accent: string, small: string, strong: string) =>
         g(
           `<rect width="${item.w}" height="${item.h}" rx="10" fill="#ffffff" stroke="#dee2e6" filter="url(#wb-shadow)"/><rect width="6" height="${item.h}" rx="3" fill="${attr(color(item.fill, accent))}"/>` +

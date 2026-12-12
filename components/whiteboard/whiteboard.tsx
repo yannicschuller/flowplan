@@ -23,6 +23,7 @@ import { loadView } from "@/components/view-fallback";
 import { requestOpen } from "@/lib/open-place";
 import { subPageCreator } from "../sub-page-create";
 import { newPageCard, wheelScrollsCard, type CardView } from "@/lib/whiteboard-page-cards";
+import { cardStyleOf, cardStylePatch, isCardStyle } from "@/lib/whiteboard-pins";
 import {
   Eraser,
   ArrowCounterClockwise,
@@ -3744,6 +3745,40 @@ export default function Whiteboard({
               </button>
             </>
           )}
+          {/* Page and record cards as card or map pin (#1071, lib/whiteboard-pins.ts). */}
+          {types.has("card") && types.size === 1 && editable && !guest && (() => {
+            const looks = new Set(selected.map(cardStyleOf));
+            const look = looks.size === 1 ? [...looks][0] : "mixed";
+            return (
+              <>
+                <span className="wb-sep" />
+                <Select
+                  aria-label={t("Darstellung der Karte", "Card look")}
+                  title={t("Darstellung: Karte mit Eigenschaften oder kompakter Pin für Karten und Pläne", "Look: a card with properties or a compact pin for maps and plans")}
+                  value={look}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (!isCardStyle(next)) return;
+                    change(() =>
+                      selected.forEach((i) => {
+                        if (i.locked) return;
+                        const title = i.rowId ? rowCards.get(i.rowId)?.title || "" : cardPagesShown.find((p) => p.id === i.pageId)?.title || "";
+                        setProps(i.id, cardStylePatch(i, next, title));
+                      }),
+                    );
+                  }}
+                >
+                  <option value="card">{t("Darstellung: Karte", "Look: Card")}</option>
+                  <option value="pin">{t("Darstellung: Pin", "Look: Pin")}</option>
+                  {look === "mixed" && (
+                    <option value="mixed" disabled>
+                      {t("Darstellung: Gemischt", "Look: Mixed")}
+                    </option>
+                  )}
+                </Select>
+              </>
+            );
+          })()}
           {types.has("table") && types.size === 1 && (
             <TableTools item={first} cell={cellEdit?.id === first.id ? cellEdit : null} set={set} resize={(rows, cols) => resizeTable(first, rows, cols)} />
           )}

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 198;
+export const SCHEMA_VERSION = 199;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1922,6 +1922,10 @@ function migrate(d: DatabaseSync) {
   // Also schema 198 (unreleased with it) – an index files(page_id) for the
   // storage of a workspace, upload quotas and deleting pages (#1055).
   migrateFilesPageIndex(d);
+  // Schema 199 – "Auf Whiteboards" (#1072, lib/whiteboard-backlinks.ts):
+  // whiteboard_cards, the page and record cards of every board, and
+  // whiteboard_card_dirty with its triggers.
+  migrateWhiteboardCards(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3492,6 +3496,22 @@ export function migratePageReminderPaused(d: DatabaseSync) {
 // Schema 198 – files(page_id) (#1055): workspaceBytes() (every upload's quota
 // check), workspaceUsage() and deleting a page (its files cascade) read the
 // files of some pages; without an index each read the whole table.
+// Schema 199 – the cards of whiteboards (#1072, lib/whiteboard-backlinks.ts):
+// whiteboard_cards per board and card element the page and record ('' for
+// a page) it shows, looked up by (page_id,row_id); whiteboard_card_dirty the
+// boards to read again, marked by the triggers whenever a board's state is
+// written and cleared with the board. The data step whiteboard-cards-199
+// (lib/data-steps.ts) marks every board once. An older version would leave
+// the index behind the boards, hence the number.
+export function migrateWhiteboardCards(d: DatabaseSync) {
+  const mark = "INSERT INTO whiteboard_card_dirty(board_id) SELECT NEW.page_id WHERE NOT EXISTS(SELECT 1 FROM whiteboard_card_dirty WHERE board_id=NEW.page_id);";
+  d.exec(`CREATE TABLE IF NOT EXISTS whiteboard_cards(board_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,item_id TEXT NOT NULL,page_id TEXT NOT NULL,row_id TEXT NOT NULL DEFAULT '',PRIMARY KEY(board_id,item_id));
+    CREATE INDEX IF NOT EXISTS whiteboard_cards_target ON whiteboard_cards(page_id,row_id);
+    CREATE TABLE IF NOT EXISTS whiteboard_card_dirty(board_id TEXT PRIMARY KEY);
+    CREATE TRIGGER IF NOT EXISTS whiteboard_cards_insert AFTER INSERT ON whiteboards BEGIN ${mark} END;
+    CREATE TRIGGER IF NOT EXISTS whiteboard_cards_update AFTER UPDATE OF state ON whiteboards BEGIN ${mark} END;
+    CREATE TRIGGER IF NOT EXISTS whiteboard_cards_delete AFTER DELETE ON whiteboards BEGIN DELETE FROM whiteboard_cards WHERE board_id=OLD.page_id; DELETE FROM whiteboard_card_dirty WHERE board_id=OLD.page_id; END;`);
+}
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }

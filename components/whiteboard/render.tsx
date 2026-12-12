@@ -22,6 +22,7 @@ import { TableCellContent } from "./link-card";
 import { cellFill, isHeadCell, tableShape } from "@/lib/whiteboard-tables";
 import { CardExcerpt } from "./card-preview";
 import { fullPageCard, type CardView } from "@/lib/whiteboard-page-cards";
+import { cardStyleOf, pinColor, pinGlyph, pinLayout, PIN_IMAGE } from "@/lib/whiteboard-pins";
 import { loadView } from "../view-fallback";
 // The whole document on large page cards (#549): the read-only renderer
 // loads with the first such card.
@@ -411,6 +412,28 @@ function ShapeBody({
     case "card": {
       const page = pages.find((p) => p.id === item.pageId);
       const row = item.rowId ? cards?.get(item.rowId) : undefined;
+      // A compact map pin (#1071, lib/whiteboard-pins.ts).
+      if (cardStyleOf(item) === "pin") {
+        const title = item.rowId
+          ? row
+            ? row.title || t("Ohne Titel", "Untitled")
+            : t("Eintrag nicht verfügbar", "Record not available")
+          : page
+            ? page.title || t("Ohne Titel", "Untitled")
+            : t("Seite nicht verfügbar", "Page not available");
+        return (
+          <PinShape
+            item={item}
+            transform={transform}
+            title={title}
+            icon={item.rowId ? row?.icon : page?.icon}
+            color={row?.color}
+            // The quick preview of page links (components/link-preview.tsx)
+            // – on the live board only, where it is mounted.
+            preview={cards && item.pageId ? `#page=${item.pageId}${item.rowId ? `&row=${item.rowId}` : ""}` : undefined}
+          />
+        );
+      }
       if (item.rowId)
         return (
           <g transform={transform}>
@@ -605,6 +628,61 @@ function ShapeBody({
   }
 }
 // An element with what every kind can carry: tags on notes, a link badge.
+// A card drawn as a map pin (#1071): the marker in the option colour of
+// the record (#1066) or the card's colour, with the icon or a dot, and the
+// title on a label beside it. Board units throughout: it scales with the
+// board like the map under it. The same drawing as pinSvg() of the export.
+function PinShape({
+  item,
+  transform,
+  title,
+  icon,
+  color,
+  preview,
+}: {
+  item: WhiteboardItem;
+  transform: string;
+  title: string;
+  icon?: string;
+  color?: string;
+  preview?: string;
+}) {
+  const colors = useBoardColors();
+  const l = pinLayout(item, title);
+  const glyph = pinGlyph(icon);
+  const pill = colors.fill("#ffffff");
+  return (
+    <g transform={transform} className="wb-pin" data-page-preview={preview}>
+      <title>{title}</title>
+      <circle cx={l.cx} cy={l.cy} r={Math.max(1, l.r - 1)} fill={pinColor(item, color)} stroke="#ffffff" strokeWidth={Math.max(1, l.r * 0.14)} filter="url(#wb-shadow)" />
+      {glyph.kind === "emoji" ? (
+        <text x={l.cx} y={l.cy} textAnchor="middle" dominantBaseline="central" fontSize={l.r * 1.05}>
+          {glyph.text}
+        </text>
+      ) : glyph.kind === "image" ? (
+        <image href={glyph.src} x={l.cx - l.r * PIN_IMAGE} y={l.cy - l.r * PIN_IMAGE} width={l.r * PIN_IMAGE * 2} height={l.r * PIN_IMAGE * 2} preserveAspectRatio="xMidYMid meet" />
+      ) : (
+        <circle cx={l.cx} cy={l.cy} r={l.r * 0.28} fill="#ffffff" />
+      )}
+      {l.label && (
+        <>
+          <rect x={l.labelX} y={l.labelY} width={l.labelW} height={l.labelH} rx={l.labelH / 2} fill={pill} fillOpacity={0.92} />
+          <text
+            x={l.labelX + l.font * 0.45}
+            y={item.h / 2}
+            dominantBaseline="central"
+            fontFamily="system-ui,-apple-system,'Segoe UI',sans-serif"
+            fontSize={l.font}
+            fontWeight={600}
+            fill={colors.text("#1f2937", pill)}
+          >
+            {l.label}
+          </text>
+        </>
+      )}
+    </g>
+  );
+}
 export function WhiteboardShape(props: Parameters<typeof ShapeBody>[0]) {
   const { item } = props;
   const decorated = !item.covered && (item.link || (item.type === "sticky" && item.tags?.length));

@@ -129,6 +129,9 @@ export type WhiteboardItem = {
   stamps?: Record<string, string>;
   // Cards: a record of a database (pageId is the database) instead of a page.
   rowId?: string;
+  // Cards (#1071, lib/whiteboard-pins.ts): drawn as a compact map pin
+  // ("pin"); absent: the card. Older clients draw the card.
+  cardStyle?: "pin";
   // Pen strokes drawn with a stylus: pressure 0–1 per point.
   pressures?: number[];
   // Images from the image search: author and licence.

@@ -168,6 +168,7 @@ import { deleteRackTemplate, listRackTemplates, netboxImport, saveRackTemplate }
 import { whiteboardRowCards } from "@/lib/whiteboard-cards";
 import { relationGraphFor, relationGraphProperties } from "@/lib/whiteboard-relation-graph-server";
 import { RELATION_GRAPH_MAX_DEPTH, RELATION_GRAPH_MAX_NODES, relationGraphSpecSchema } from "@/lib/whiteboard-relation-graph";
+import { boardBacklinks } from "@/lib/whiteboard-backlinks";
 import { transcribe } from "@/lib/transcribe";
 import { requireTokenAi } from "@/lib/ai/token-access";
 import { journalDate } from "@/lib/journal";
@@ -733,6 +734,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    // "Auf Whiteboards" (#1072): the boards with a card of the page or record.
+    if ((path.length === 3 || path.length === 5) && path[0] === "pages" && path.at(-1) === "whiteboards" && (path.length === 3 || path[2] === "rows"))
+      return NextResponse.json(
+        { boards: await boardBacklinks(user, z.uuid().parse(path[1]), path.length === 5 ? z.uuid().parse(path[3]) : undefined) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     if (path.length === 3 && path[0] === "pages" && path[2] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);

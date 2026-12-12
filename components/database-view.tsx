@@ -354,6 +354,7 @@ import {
   type DateReminder,
 } from "@/lib/date-reminder-options";
 import { recordPart } from "@/lib/record-context-client";
+import { OnWhiteboards } from "./on-whiteboards";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
@@ -8680,6 +8681,8 @@ function DatabaseViewBody({
                   rowId={selected.id}
                 />
                 )}
+                {/* "Auf Whiteboards" (#1072): boards with a card or pin of the record. */}
+                {discoveryPanels.backlinks && <OnWhiteboards key={`boards-${selected.id}`} pageId={page.id} rowId={selected.id} />}
                 {discoveryPanels.mentions && (
                 <UnlinkedMentions
                   key={`unlinked-${selected.id}`}

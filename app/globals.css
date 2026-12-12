@@ -5789,6 +5789,14 @@ td:hover .link-cell-edit,
   align-items: baseline;
   font-size: 13px;
 }
+/* "Auf Whiteboards" of a record (#1072): the board's icon beside its name. */
+.on-whiteboards li {
+  align-items: center;
+}
+.on-whiteboards li > svg {
+  flex: none;
+  color: var(--muted);
+}
 .link-preview {
   position: fixed;
   z-index: 60;
