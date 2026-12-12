@@ -5,8 +5,28 @@
 // always look current. Client-safe: plain data only.
 import type { Field, View } from "./types";
 import type { TemplateCategory } from "./template-categories";
+import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
 
-export type CatalogRow = { cells: Record<string, unknown>; content?: string };
+// `ref`: the name other example records of a template of several pages use
+// for this one in their relation cells (see CatalogPage).
+export type CatalogRow = { cells: Record<string, unknown>; content?: string; ref?: string };
+// A database a template of several pages creates below its start page
+// (#1064, #1065): a relation property names its target as
+// `relationPage: "@<key>"` of another page of the template, a relation cell
+// of an example record the `ref`s of the records it links to. The start
+// page links to these pages as `href="/#page=@<key>"`.
+export type CatalogPage = {
+  key: string;
+  name: string;
+  icon: string;
+  // "contacts": a contacts database (lib/contacts.ts) – its fields keep the
+  // fixed ids of CONTACT_FIELDS.
+  databaseKind?: "contacts";
+  fields: Field[];
+  views: View[];
+  rows?: CatalogRow[];
+  settings?: Record<string, unknown>;
+};
 export type CatalogTemplate = {
   name: string;
   category: Exclude<TemplateCategory, "">;
@@ -27,6 +47,12 @@ export type CatalogTemplate = {
   // Database templates: database settings to start with (the card mapping
   // of a flashcard deck, settings.study – lib/study-schema.ts).
   settings?: Record<string, unknown>;
+  // A template of several pages (a document as the start page): the
+  // databases created below it, and the two-way relations between them as
+  // pairs of "<page key>.<field id>" – the back side of each link of the
+  // example records is filled in from the front side (lib/starter-templates.ts).
+  pages?: CatalogPage[];
+  links?: [string, string][];
 };
 // The card mapping of the flashcard templates: front the title, back and
 // extra properties, the card type from its property, the wrong options of
@@ -174,6 +200,8 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       "<h2>Risiken</h2>" +
       table([["Risiko", "Wahrscheinlichkeit", "Gegenmaßnahme"], ["", "", ""]]),
   },
+  // A book: scenes, chapters, characters, places and sources, linked.
+  novel: novelTemplate((de) => de),
   // ---------------------------------------------------------------- Meetings
   meeting: {
     name: "Meeting-Notizen",
@@ -659,6 +687,8 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       tasks(task("Aufbau"), task("Technik prüfen")) +
       callout("<p>Notfallkontakte und Zugänge für den Veranstaltungsort hier eintragen.</p>"),
   },
+  // Templates of several linked databases below a start page.
+  serviceDesk: serviceDeskTemplate((de) => de),
 };
 
 export type TemplateKey = keyof typeof templateCatalog;

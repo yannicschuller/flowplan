@@ -26,6 +26,18 @@
       "issues": [
         1050
       ]
+    },
+    {
+      "de": "Zwei neue Vorlagen mit verknüpften Datenbanken unter einer Startseite: „Roman / Buchprojekt“ (Szenen, Kapitel, Figuren, Orte & Welt, Quellen; Plot-Matrix aus Kapiteln und Handlungssträngen) und „Service-Desk“ (Tickets, Kontakte, Geräte; Anfragende und Geräte in der Seitenleiste). Mit Beispielen.",
+      "en": "Two new templates of linked databases below a start page: “Novel / book project” (scenes, chapters, characters, places & world, research; a plot matrix of chapters and plotlines) and “Service desk” (tickets, contacts, devices; requester and devices in the side panel). With examples.",
+      "fr": "Deux nouveaux modèles de bases liées sous une page d’introduction : « Roman / projet de livre » (scènes, chapitres, personnages, lieux et monde, sources ; matrice chapitres × intrigues) et « Service desk » (tickets, contacts, appareils ; demandeur et appareils en panneau latéral). Avec exemples.",
+      "zh": "两个由介绍页下多个关联数据库组成的新模板：“小说 / 写书项目”（场景、章节、人物、地点与世界观、资料来源；由章节和故事线组成的情节矩阵）和“服务台”（工单、联系人、设备；侧边栏中显示提交人及其设备）。附带示例。",
+      "issues": [
+        1064,
+        1065,
+        1066,
+        1067
+      ]
     }
   ],
   "improvements": [

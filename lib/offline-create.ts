@@ -32,10 +32,13 @@ export type FailedChange = { change: QueuedChange; reason: string; at: number; c
 
 // Whether a built-in template works offline: its content comes with the
 // app (lib/template-catalog.ts). Not: surveys (their form is the server's),
-// the shortcut cards (written on the server) and draw.io pages (the editor
-// opens for the diagram, which needs the server).
+// the shortcut cards (written on the server), templates of several pages
+// and draw.io pages (the editor opens for the diagram, which needs the
+// server).
 export function offlineTemplate(key: string, template: CatalogTemplate | undefined): boolean {
   if (!template) return false;
+  // Several linked databases (#1064, #1065) are made on the server.
+  if (template.pages) return false;
   if (template.kind === "document") return !template.openDiagram;
   return !template.survey && key !== "shortcuts";
 }

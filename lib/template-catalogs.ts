@@ -8,7 +8,17 @@ import { templateCatalogEn } from "./template-catalog-en";
 
 const colored = new Map<Locale, Record<string, CatalogTemplate>>();
 const withColors = (catalog: Record<string, CatalogTemplate>) =>
-  Object.fromEntries(Object.entries(catalog).map(([key, t]) => [key, t.fields ? { ...t, fields: colorOptions(structuredClone(t.fields)) } : t]));
+  Object.fromEntries(
+    Object.entries(catalog).map(([key, t]) => [
+      key,
+      {
+        ...t,
+        ...(t.fields ? { fields: colorOptions(structuredClone(t.fields)) } : {}),
+        // The databases of a template of several pages too.
+        ...(t.pages ? { pages: t.pages.map((p) => ({ ...p, fields: colorOptions(structuredClone(p.fields)) })) } : {}),
+      },
+    ]),
+  );
 
 export const catalogFor = (locale: Locale): Record<string, CatalogTemplate> => {
   let catalog = colored.get(locale);
