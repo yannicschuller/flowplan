@@ -959,7 +959,7 @@ function SourceStep({
 
 // Where the export is, per source (lib/migration-sources.ts), and what
 // else to know.
-const GUIDES: Partial<Record<ImportSourceId, string>> = { "notion-export": "notion", affine: "affine", obsidian: "obsidian", evernote: "evernote", confluence: "confluence", gdocs: "gdocs" };
+const GUIDES: Partial<Record<ImportSourceId, string>> = { "notion-export": "notion", affine: "affine", anytype: "anytype", obsidian: "obsidian", evernote: "evernote", confluence: "confluence", gdocs: "gdocs" };
 function sourceNote(t: T, source: ImportSourceId) {
   switch (source) {
     case "markdown":
@@ -969,8 +969,8 @@ function sourceNote(t: T, source: ImportSourceId) {
       );
     case "anytype":
       return t(
-        "In Anytype: Einstellungen des Bereichs → Exportieren → „Any-Block“, Format JSON, mit „Zip“ und „Dateien einschließen“. Seiten, Notizen und Aufgaben werden Seiten mit ihren Blöcken, Relationen ihre Eigenschaften und Tags; Sets und Sammlungen werden Datenbanken mit ihren Ansichten, Objekte anderer Typen eine Datenbank je Typ. Links zwischen Objekten, Bilder und Dateien bleiben erhalten. Was nicht übernommen werden kann, listet ein Importbericht.",
-        "In Anytype: space settings → Export → “Any-Block”, format JSON, with “Zip” and “Include files”. Pages, notes and tasks become pages with their blocks, relations their properties and tags; sets and collections become databases with their views, objects of other types one database per type. Links between objects, images and files are kept. What cannot be carried over is listed in an import report.",
+        "Seiten, Notizen und Aufgaben werden Seiten mit ihren Blöcken, Relationen ihre Eigenschaften und Tags; Sets und Sammlungen werden Datenbanken mit ihren Ansichten, Objekte anderer Typen eine Datenbank je Typ. Links zwischen Objekten, Bilder und Dateien bleiben erhalten. Was nicht übernommen werden kann, listet ein Importbericht.",
+        "Pages, notes and tasks become pages with their blocks, relations their properties and tags; sets and collections become databases with their views, objects of other types one database per type. Links between objects, images and files are kept. What cannot be carried over is listed in an import report.",
       );
     case "files":
       return t("Jede Datei wird eine neue Seite im Zielbereich, höchstens 2 MB je Datei.", "Every file becomes a new page in the target space, at most 2 MB per file.");
