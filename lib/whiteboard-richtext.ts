@@ -18,6 +18,7 @@
 //   [Name](icon:Name:#colour)  a symbol of the icon library, as text size
 import { mentionHref, parseMention, safeHref, type Mention } from "./whiteboard-links";
 import { parseLibraryIcon } from "./icon-library";
+import { hasOwnIcon, iconType } from "./page-link-icons";
 
 export const TEXT_SIZES = ["s", "l", "xl"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
@@ -164,22 +165,49 @@ export function plainText(raw: string) {
 
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-function spansHtml(spans: Span[]) {
+// The SVG export of mentions (#1086): the icon of the mentioned page or
+// record, when the reader may read it (`mentionIcon`, the export's own
+// lookups) and it has one of its own – an emoji as text, a library symbol
+// as the ring of its colour, an uploaded picture through `image` (the
+// export's address for it; null leaves it out).
+export type RichTextHtmlOptions = {
+  mentionIcon?: (target: { pageId: string; rowId?: string }) => string | null | undefined;
+  image?: (src: string) => string | null;
+};
+const libraryRing = (color: string) =>
+  `<span style="display:inline-block;width:0.8em;height:0.8em;box-sizing:border-box;border:0.12em solid ${color};border-radius:50%;vertical-align:-0.05em"></span>`;
+export function mentionIconHtml(icon: string | null | undefined, image?: (src: string) => string | null): string {
+  const own = (icon || "").trim();
+  if (!own || !hasOwnIcon(own)) return "";
+  const type = iconType(own);
+  let html = "";
+  if (type === "emoji") html = escape(own);
+  else if (type === "library") {
+    const parsed = parseLibraryIcon(own);
+    html = parsed ? libraryRing(parsed.color) : "";
+  } else if (type === "image") {
+    const src = image ? image(own) : null;
+    html = src ? `<img src="${escape(src)}" alt="" style="width:0.95em;height:0.95em;object-fit:cover;border-radius:3px;vertical-align:-0.12em"/>` : "";
+  }
+  return html ? `<span style="margin-right:0.25em">${html}</span>` : "";
+}
+function spansHtml(spans: Span[], options: RichTextHtmlOptions = {}) {
   return spans
     .map((s) => {
       // A library symbol: the interface draws it; the export shows a ring in
       // its colour (as for symbol elements, lib/whiteboard-svg.ts).
       const icon = s.icon ? parseLibraryIcon(s.icon) : null;
-      let html = icon
-        ? `<span style="display:inline-block;width:0.8em;height:0.8em;box-sizing:border-box;border:0.12em solid ${icon.color};border-radius:50%;vertical-align:-0.05em"></span>`
-        : escape(s.text);
+      let html = icon ? libraryRing(icon.color) : escape(s.text);
       if (s.size) html = `<span style="font-size:${SIZE_SCALE[s.size]}em">${html}</span>`;
       if (s.bold) html = `<b>${html}</b>`;
       if (s.italic) html = `<i>${html}</i>`;
       if (s.underline) html = `<u>${html}</u>`;
       // A mention is its title as text: its address only works inside Flowplan.
-      if (s.href && parseMention(s.href)) html = `<span style="text-decoration:underline">${html}</span>`;
-      else if (s.href) html = `<a href="${escape(s.href)}" style="color:inherit;text-decoration:underline">${html}</a>`;
+      const mention = s.href ? parseMention(s.href) : null;
+      if (mention) {
+        const before = mention.kind === "page" && options.mentionIcon ? mentionIconHtml(options.mentionIcon(mention), options.image) : "";
+        html = `${before}<span style="text-decoration:underline">${html}</span>`;
+      } else if (s.href) html = `<a href="${escape(s.href)}" style="color:inherit;text-decoration:underline">${html}</a>`;
       return html;
     })
     .join("");
@@ -187,15 +215,15 @@ function spansHtml(spans: Span[]) {
 // A heading line, as .wb-rich .wb-heading in app/whiteboard-board.css.
 export const HEADING_STYLE = "font-size:1.35em;font-weight:700;line-height:1.25";
 // XHTML for the SVG export: every text escaped, links only from safeHref.
-export function richTextHtml(raw: string) {
+export function richTextHtml(raw: string, options: RichTextHtmlOptions = {}) {
   const list = "margin:0;padding-left:1.3em;text-align:left";
   return parseRichText(raw)
     .map((block) =>
       block.kind === "p"
-        ? `<div${block.heading ? ` style="${HEADING_STYLE}"` : ""}>${spansHtml(block.spans) || "<br/>"}</div>`
+        ? `<div${block.heading ? ` style="${HEADING_STYLE}"` : ""}>${spansHtml(block.spans, options) || "<br/>"}</div>`
         : block.kind === "ul"
-          ? `<ul style="${list}">${block.items.map((i) => `<li>${spansHtml(i)}</li>`).join("")}</ul>`
-          : `<ol start="${block.start}" style="${list}">${block.items.map((i) => `<li>${spansHtml(i)}</li>`).join("")}</ol>`,
+          ? `<ul style="${list}">${block.items.map((i) => `<li>${spansHtml(i, options)}</li>`).join("")}</ul>`
+          : `<ol start="${block.start}" style="${list}">${block.items.map((i) => `<li>${spansHtml(i, options)}</li>`).join("")}</ol>`,
     )
     .join("");
 }

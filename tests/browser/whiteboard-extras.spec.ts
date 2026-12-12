@@ -116,7 +116,7 @@ test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and reco
   const cards = page.getByRole("dialog", { name: "Seite verknüpfen" });
   // This spec's own database by its full title: other specs on the same
   // server leave databases called "Aufgaben …" too, some without records.
-  await cards.getByLabel("Seiten suchen").fill(dbTitle);
+  await cards.getByLabel("Seiten und Einträge suchen").fill(dbTitle);
   await cards.getByRole("button", { name: new RegExp(`^Eintrag aus „${dbTitle}“`) }).click();
   await cards.locator(".wb-card-list button").nth(1).click();
   await expect(wb.locator(".wb-row-card strong")).not.toHaveText(/nicht verfügbar/, { timeout: 12_000 });

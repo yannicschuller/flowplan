@@ -5,13 +5,47 @@
 // page. Links carry data attributes the board reads on pointer down
 // (components/whiteboard/board-actions.ts): web links open in a new tab,
 // element links fly to the element.
+//
+// Mentions of pages and records show the target's icon before the title
+// (#1086), as page links in documents do: the same store of link icons
+// (components/page-link-icons-store.tsx) – pages of the sidebar tree at
+// once, records and other pages asked for in batches of up to 100 and
+// cached for a minute (GET /api/link-targets, only what the reader may
+// read), the way mention colours (#1066) come. Nothing is asked per render.
 import type { ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import { LibraryIcon } from "../library-icons";
+import { linkIconFor, useLinkTargetsVersion } from "../page-link-icons-store";
+import { PageIcon } from "../ui";
+import { iconType } from "@/lib/page-link-icons";
 import { parseRichText, type Span } from "@/lib/whiteboard-richtext";
 import { mentionHref, parseElementLink, parseMention, safeHref } from "@/lib/whiteboard-links";
 import { itemTags, tagColor } from "@/lib/whiteboard-tags";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
+
+// The icon of a mentioned page or record, at the size of the text:
+// emoji, uploaded picture, library symbol or the kind's default – nothing
+// while unknown or when the reader may not read the target.
+export function MentionIcon({ href }: { href: string }) {
+  useLinkTargetsVersion();
+  const name = linkIconFor(href);
+  if (!name) return null;
+  const type = iconType(name);
+  return (
+    <span className={`page-link-icon wb-mention-icon${type === "emoji" ? " page-link-emoji" : ""}`} aria-hidden="true" data-link-icon={name}>
+      <span className="page-link-glyph">
+        {type === "emoji" ? (
+          name
+        ) : type === "image" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={name} alt="" className="page-image-icon" />
+        ) : (
+          <PageIcon name={name} size={14} />
+        )}
+      </span>
+    </span>
+  );
+}
 
 function SpanView({ span }: { span: Span }) {
   // A library symbol (#1084): drawn at the size of the text around it.
@@ -36,6 +70,7 @@ function SpanView({ span }: { span: Span }) {
     const href = mentionHref(mention);
     return (
       <a className="wb-link wb-mention" href={href} data-wb-href={href} data-wb-mention="page">
+        <MentionIcon href={href} />
         {node}
       </a>
     );

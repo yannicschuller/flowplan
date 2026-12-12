@@ -291,7 +291,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
             },
             page: async (id) => {
               const target = await readable(id);
-              return target ? { title: target.title, kind: target.kind } : null;
+              return target ? { title: target.title, kind: target.kind, icon: target.icon } : null;
             },
             record: async (databaseId, rowId) => {
               const db = await readable(databaseId);
@@ -299,7 +299,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
               const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
               if (!row) return null;
               const fields = (await database(db.id)).fields;
-              return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title };
+              return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
             },
             label: ct,
           },

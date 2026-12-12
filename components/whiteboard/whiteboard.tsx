@@ -91,7 +91,9 @@ import {
   ChalkboardTeacher,
   Moon,
 } from "@phosphor-icons/react";
-import { Modal, api, requireConnection, sessionEnded } from "../ui";
+import { Modal, PageIcon, api, requireConnection, sessionEnded } from "../ui";
+import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
+import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
 import { boardStore, OFFLINE_BOARD_GENERATION } from "../offline-uploads";
 import { shareBoardUrl, type ShareGuest } from "../share-guest";
@@ -599,6 +601,8 @@ export default function Whiteboard({
     [emojiOpen, setEmojiOpen] = useState(false),
     [cardOpen, setCardOpen] = useState(false),
     [cardQuery, setCardQuery] = useState(""),
+    // "Seite verknüpfen" finds records by title too (#1086).
+    [cardRecords, setCardRecords] = useState<BoardRecordHit[]>([]),
     [status, setStatus] = useState("Gespeichert"),
     [space, setSpace] = useState(false),
     // Layout by the room the board has (see the effect below): "dock" puts
@@ -4168,7 +4172,7 @@ export default function Whiteboard({
             action("media", t("Bilder und Symbole suchen", "Search images and icons"), t("Bilder (Openverse) und Symbole", "Images (Openverse) and icons"), <MagnifyingGlass size={18} />, () => setImagesOpen(true)),
             action("emoji", t("Emoji", "Emoji"), t("Emoji oder Sticker", "Emoji or sticker"), <Smiley size={18} />, () => setEmojiOpen(true)),
             toolItem("stamp"),
-            action("card", t("Seite verknüpfen", "Link page"), t("Seite, Datenbank oder Whiteboard verknüpfen", "Link a page, database or whiteboard"), <FileText size={18} />, () => setCardOpen(true)),
+            action("card", t("Seite verknüpfen", "Link page"), t("Seite, Datenbank, Whiteboard oder Eintrag verknüpfen", "Link a page, database, whiteboard or record"), <FileText size={18} />, () => setCardOpen(true)),
             ...(subPageCreator()
               ? [action("new-page", t("Neue Seite", "New page"), t("Neue Seite unter diesem Board anlegen und daneben öffnen", "Create a new page below this board and open it beside it"), <FilePlus size={18} />, () => void addNewPage())]
               : []),
@@ -4561,6 +4565,35 @@ export default function Whiteboard({
     container.current?.focus({ preventScroll: true });
   };
 
+  // Records for "Seite verknüpfen" (#1086): the workspace search, only
+  // what this person may read (lib/board-record-search.ts).
+  const cardRecordUrl = cardOpen && !cardDb && !guest ? boardRecordSearchUrl(workspaceId, cardQuery) : null;
+  useEffect(() => {
+    if (!cardRecordUrl) {
+      setCardRecords([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api<RecordSearchHit[]>(cardRecordUrl)
+        .then((found) => active && setCardRecords(boardRecordHits(found)))
+        .catch(() => active && setCardRecords([]));
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [cardRecordUrl]);
+  const addRecordCard = (databaseId: string, rowId: string) => {
+    const at = center();
+    let id = "";
+    change(() => {
+      id = addItem({ type: "card", pageId: databaseId, rowId, x: at.x - 130, y: at.y - 55, w: 260, h: 110, fill: "#e0782c" });
+    });
+    setSelection(new Set([id]));
+    setCardOpen(false);
+    setCardDb(null);
+  };
   const cardPages = pages
     .filter(
       (p) =>
@@ -5848,8 +5881,12 @@ export default function Whiteboard({
       >
         <input
           autoFocus
-          aria-label={t("Seiten suchen", "Search pages")}
-          placeholder={t("Seite, Datenbank oder Whiteboard suchen …", "Search page, database or whiteboard …")}
+          aria-label={t("Seiten und Einträge suchen", "Search pages and records")}
+          placeholder={
+            cardDb
+              ? t("Einträge suchen …", "Search records …")
+              : t("Seite, Datenbank, Whiteboard oder Eintrag suchen …", "Search page, database, whiteboard or record …")
+          }
           value={cardQuery}
           onChange={(e) => setCardQuery(e.target.value)}
           className="wb-card-search"
@@ -5867,19 +5904,7 @@ export default function Whiteboard({
                 .filter((r) => !cardQuery.trim() || r.title.toLocaleLowerCase("de").includes(cardQuery.trim().toLocaleLowerCase("de")))
                 .slice(0, 100)
                 .map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => {
-                      const at = center();
-                      let id = "";
-                      change(() => {
-                        id = addItem({ type: "card", pageId: cardDb.id, rowId: r.id, x: at.x - 130, y: at.y - 55, w: 260, h: 110, fill: "#e0782c" });
-                      });
-                      setSelection(new Set([id]));
-                      setCardOpen(false);
-                      setCardDb(null);
-                    }}
-                  >
+                  <button key={r.id} onClick={() => addRecordCard(cardDb.id, r.id)}>
                     {r.title || t("Ohne Titel", "Untitled")}
                     <small>{t("Eintrag", "Record")}</small>
                   </button>
@@ -5924,8 +5949,23 @@ export default function Whiteboard({
               </small>
             </button>
           ))}
-          {!cardPages.length && (
-            <p className="muted">{t("Keine passenden Seiten.", "No matching pages.")}</p>
+          {cardRecords.length > 0 && (
+            <div role="group" aria-label={t("Einträge", "Records")} className="wb-card-records">
+              {cardRecords.map((r) => (
+                <button key={r.rowId} className="wb-card-record" onClick={() => addRecordCard(r.pageId, r.rowId)}>
+                  <PageIcon name={shownPageIcon(r.icon, "record")} size={16} />
+                  <span>
+                    {r.title || t("Ohne Titel", "Untitled")}
+                    <small>
+                      {r.database ? t(`Eintrag in „${r.database}“`, `Record in “${r.database}”`) : t("Eintrag", "Record")}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {!cardPages.length && !cardRecords.length && (
+            <p className="muted">{t("Keine passenden Seiten oder Einträge.", "No matching pages or records.")}</p>
           )}
           {cardPages
             .filter((p) => p.kind === "database")

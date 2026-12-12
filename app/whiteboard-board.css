@@ -91,6 +91,18 @@ a.wb-mention::before {
   margin-right: 0.15em;
   opacity: 0.7;
 }
+/* The target's icon (#1086, rich-text.tsx MentionIcon) takes the place of
+   the arrow, at the size of the text; symbols in the text's colour, so
+   they read on every fill and on the dark canvas. */
+a.wb-mention:has(.wb-mention-icon)::before {
+  content: none;
+}
+.wb-mention .wb-mention-icon {
+  color: inherit;
+}
+.wb-mention .wb-mention-icon .page-link-glyph {
+  margin-right: 0.25em;
+}
 a.wb-mention:hover {
   background: color-mix(in srgb, currentColor 20%, transparent);
 }

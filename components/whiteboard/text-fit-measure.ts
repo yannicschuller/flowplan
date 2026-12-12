@@ -8,6 +8,8 @@ import { hasRichText, parseRichText, type Span } from "@/lib/whiteboard-richtext
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import type { TextMeasure } from "@/lib/whiteboard-text-fit";
 import { boardFontClass } from "@/lib/whiteboard-text-style";
+import { mentionHref, parseMention } from "@/lib/whiteboard-links";
+import { linkIconFor } from "../page-link-icons-store";
 
 function spanNode(span: Span): Node {
   let node: Node = document.createTextNode(span.text);
@@ -39,6 +41,18 @@ function spanNode(span: Span): Node {
   if (!span.href) return node;
   const link = document.createElement("span");
   link.className = "wb-link";
+  // A mention of a page or record with its icon (#1086, rich-text.tsx):
+  // the icon's room, as the board draws it.
+  const mention = parseMention(span.href);
+  if (mention?.kind === "page" && linkIconFor(mentionHref(mention))) {
+    link.classList.add("wb-mention");
+    const icon = document.createElement("span");
+    icon.className = "page-link-icon wb-mention-icon";
+    const glyph = document.createElement("span");
+    glyph.className = "page-link-glyph";
+    icon.append(glyph);
+    link.append(icon);
+  }
   link.append(node);
   return link;
 }

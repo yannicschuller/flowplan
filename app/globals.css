@@ -16603,6 +16603,26 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-card-list small {
   color: var(--muted);
 }
+/* Records found by title in "Seite verknüpfen" (#1086): icon, title and
+   their database below it. */
+.wb-card-records {
+  display: grid;
+  gap: 2px;
+}
+.wb-card-list .wb-card-record {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.wb-card-record > span {
+  display: grid;
+  min-width: 0;
+}
+.wb-card-record > span,
+.wb-card-record small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .wb-static {
   display: block;
   width: 100%;
