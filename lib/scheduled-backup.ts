@@ -19,14 +19,14 @@ import { instanceSettings } from "./instance-settings";
 import { bucketFetch, putObject, storageConfig } from "./storage";
 import { lastMarkdownExport, runMarkdownExports } from "./scheduled-markdown-export";
 import { encryptionEnabled } from "./encryption";
-import { backupName, beyondKeep, copyPath, databaseCopy } from "./backup-copy";
+import { backupName, beyondKeep, copyPath, databaseCopy, sweepCopies } from "./backup-copy";
 import { DELETED_UPLOADS, oldestBackup, parseDeleted, purgeable } from "./deleted-uploads";
 import { sendToSftp, sftpBackupActive, sftpBackupStatus } from "./sftp-backup";
 import { runDueSpaceGitExports } from "./space-git-export";
 import { firstAccount } from "./local-auth";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
-import { acquireRun, RunBusyError } from "./run-lock";
+import { acquireRun, isStale, type RunBase, RunBusyError } from "./run-lock";
 
 const dataDir = () => resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
 const DAY_MS = 86400_000;
@@ -126,7 +126,9 @@ export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
 async function backupOnce(now: number): Promise<BackupRun> {
   const keep = Math.max(1, (await instanceSettings()).backupKeep ?? 14);
   let name = backupName(now, false);
-  const copy = copyPath();
+  // This run holds the lock: what an earlier, killed run left goes first.
+  sweepCopies("scheduled");
+  const copy = copyPath("scheduled");
   const config = storageConfig();
   let result: BackupRun;
   let made: Awaited<ReturnType<typeof databaseCopy>> | null = null;
@@ -196,21 +198,44 @@ export async function scheduledBackupStatus() {
   };
 }
 
+// A run whose process was killed before it could record its outcome (the
+// out-of-memory killer, a redeploy) is recorded as failed, at the time it
+// started: the hour's pause after a failure then applies to it too. Before,
+// a backup that killed its process was started again by the restarted
+// process ten minutes later, and again, and again.
+export const ABANDONED = "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.";
+async function recordAbandoned(now: number) {
+  const row = await one<{ value: string }>("SELECT value FROM instance_state WHERE key=?", RUN);
+  let state: RunBase | null = null;
+  try {
+    state = row ? (JSON.parse(row.value) as RunBase) : null;
+  } catch {}
+  if (!state?.running || !isStale(state, now)) return;
+  const last = await lastRun();
+  if (last && last.at >= state.startedAt) return;
+  await remember({ at: state.startedAt, target: storageConfig() ? "s3" : "local", name: "", bytes: 0, error: ABANDONED });
+  console.warn(`Scheduled backup started ${new Date(state.startedAt).toISOString()} ended without an outcome; the next try waits an hour.`);
+}
+
+// Whether the next backup is due now.
+export async function backupDue(now = Date.now()) {
+  const status = await scheduledBackupStatus();
+  if (!status.enabled) return false;
+  // Not before the first account: a new instance pointed at the bucket of
+  // an old one would put its empty copy next to the old backups – as the
+  // newest, the one the setup restore picks – and push one of them out of
+  // the kept ones.
+  if (await firstAccount()) return false;
+  await recordAbandoned(now);
+  const last = await lastRun();
+  if (last && now - last.at < (status.hourly ? HOUR_MS - 5 * 60_000 : DAY_MS) && !last.error) return false;
+  return !(last?.error && now - last.at < 3600_000);
+}
+
 const runtime = globalThis as unknown as { flowplanBackupTimer?: ReturnType<typeof setInterval>; flowplanBackupBusy?: boolean };
 // Checks every 10 minutes whether the next backup is due.
 export function startBackupWorker() {
   if (runtime.flowplanBackupTimer) return;
-  const backupDue = async () => {
-    const status = await scheduledBackupStatus();
-    if (!status.enabled) return false;
-    // Not before the first account: a new instance pointed at the bucket of
-    // an old one would put its empty copy next to the old backups – as the
-    // newest, the one the setup restore picks – and push one of them out of
-    // the kept ones.
-    if (await firstAccount()) return false;
-    if (status.last && Date.now() - status.last.at < (status.hourly ? HOUR_MS - 5 * 60_000 : DAY_MS) && !status.last.error) return false;
-    return !(status.last?.error && Date.now() - status.last.at < 3600_000);
-  };
   const tick = () => leaderDuty("scheduled-backup", round);
   const round = async () => {
     // Cluster mode: the leader only (lib/cluster/leader.ts).

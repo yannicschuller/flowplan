@@ -6,6 +6,9 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // A scheduled backup whose process was killed (lib/scheduled-backup.ts).
+  "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.":
+    "Aborted: the Flowplan process was ended during the backup (often too little memory). Next try in an hour.",
   // Chat (#951, lib/chat.ts).
   "Der Chat ist auf dieser Instanz ausgeschaltet.": "Chat is switched off on this instance.",
   "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.": "Chat is switched off in this workspace.",
@@ -2287,6 +2290,7 @@ const patterns: [RegExp, string][] = [
   [/^Unbekannter Name „(.+)“\.$/, "Unknown name “$1”."],
   // Scheduled backups and the restore while setting up (lib/scheduled-backup.ts, lib/setup-restore.ts).
   [/^Liste der Sicherungen: HTTP (\d+)$/, "List of backups: HTTP $1"],
+  [/^Zu wenig Speicherplatz für die Kopie: (.+) frei, nötig sind etwa (.+)\.$/, "Not enough disk space for the copy: $1 free, about $2 needed."],
   [/^Herunterladen: HTTP (\d+)$/, "Download: HTTP $1"],
   // Scopes (#136).
   [/^Diesen Tag gibt es schon im Bereich „(.+)“\.$/, "This tag already exists in the space “$1”."],

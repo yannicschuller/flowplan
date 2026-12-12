@@ -218,6 +218,10 @@
   ],
   "fixes": [
     {
+      "de": "Sicherungen: Bricht eine geplante Sicherung ab, weil Flowplan beendet wird (etwa bei zu wenig Arbeitsspeicher), bleibt keine Kopie mehr in tmp/ liegen und der nächste Versuch kommt erst nach einer Stunde – vorher konnte das die Festplatte füllen.",
+      "en": "Backups: when a scheduled backup is cut off because Flowplan is ended (for example with too little memory), no copy stays behind in tmp/ and the next try waits an hour; before, this could fill the disk."
+    },
+    {
       "de": "Formatierte Textfelder: Ein Unterstrich mitten im Wort wird nicht mehr mit einem Backslash davor gespeichert. API und MCP lesen IDs und Slugs wieder unverändert; bereits gespeicherte Werte werden einmalig bereinigt.",
       "en": "Formatted text properties: an underscore inside a word is no longer stored with a backslash in front of it, so the API and MCP read IDs and slugs back unchanged; values already stored are cleaned up once.",
       "issues": [

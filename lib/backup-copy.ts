@@ -9,10 +9,10 @@
 import { snapshotDatabase } from "./db-snapshot";
 import { dumpDatabase, pgDumpAvailable } from "./pg-backup";
 import { sql } from "./db";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, mkdirSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
-import { id, run } from "./db";
+import { id, one, run } from "./db";
 import { encryptionEnabled, sealStream } from "./encryption";
 
 const dataDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
@@ -37,17 +37,84 @@ export function beyondKeep(names: string[], keep: number) {
 }
 
 // Where the next copy goes (<data>/tmp); the caller removes it, also when
-// databaseCopy fails halfway.
-export function copyPath() {
-  const tmp = resolve(dataDir(), "tmp");
+// databaseCopy fails halfway. The owner (the run that holds the copy, see
+// lib/run-lock.ts) is part of the name, so that run can sweep what an
+// earlier run of its own left behind.
+export type CopyOwner = "scheduled" | "sftp";
+const tmpDir = () => resolve(dataDir(), "tmp");
+export function copyPath(owner: CopyOwner = "scheduled") {
+  const tmp = tmpDir();
   mkdirSync(tmp, { recursive: true });
-  return resolve(tmp, `backup-${id()}.sqlite`);
+  return resolve(tmp, `backup-${owner}-${id()}.sqlite`);
 }
+
+// Copies a run left behind when its process was killed in the middle (the
+// out-of-memory killer, a redeploy): its own `finally` never ran. Called by
+// the owner while it holds its run, so no copy of a run still going on is
+// touched. Copies named before the owner was part of the name go too once
+// they are an hour old. Each one is as big as the database – a process that
+// was killed again and again filled a disk with them.
+const LEGACY_COPY = /^backup-[0-9a-f-]{36}\.sqlite(\.enc)?$/;
+const LEGACY_AGE_MS = 3600_000;
+export function sweepCopies(owner: CopyOwner, now = Date.now()) {
+  const swept: string[] = [];
+  let names: string[];
+  try {
+    names = readdirSync(tmpDir());
+  } catch {
+    return swept;
+  }
+  for (const name of names) {
+    const path = resolve(tmpDir(), name);
+    try {
+      const mine = name.startsWith(`backup-${owner}-`) && /\.sqlite(\.enc)?$/.test(name);
+      const legacy = LEGACY_COPY.test(name) && now - statSync(path).mtimeMs > LEGACY_AGE_MS;
+      if (!mine && !legacy) continue;
+      rmSync(path, { force: true });
+      swept.push(name);
+    } catch {}
+  }
+  if (swept.length) console.warn(`Backups: removed ${swept.length} copies an interrupted backup left in tmp.`);
+  return swept;
+}
+
+// Room for the copy before it is made: the database's size, twice when the
+// copy is sealed (the plain copy and the sealed one exist for a moment),
+// plus a margin. Unknown sizes (PostgreSQL, an unreadable volume) never
+// refuse.
+const MARGIN = 256 * 1024 * 1024;
+export function roomForCopy(databaseBytes: number | null, encrypted: boolean, free: number | null) {
+  if (databaseBytes == null || free == null) return true;
+  return free >= databaseBytes * (encrypted ? 2 : 1) + MARGIN;
+}
+async function databaseSize(): Promise<number | null> {
+  if (sql.name !== "sqlite") return null;
+  try {
+    const row = await one<{ n: number }>("SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()"); // sqlite-only
+    return row ? Number(row.n) : null;
+  } catch {
+    return null;
+  }
+}
+function freeBytes(): number | null {
+  try {
+    mkdirSync(tmpDir(), { recursive: true });
+    const s = statfsSync(tmpDir());
+    return Number(s.bavail) * Number(s.bsize);
+  } catch {
+    return null;
+  }
+}
+const gb = (n: number) => `${(n / 1024 ** 3).toFixed(1).replace(".", ",")} GB`;
 // A consistent copy of the database, encrypted when a key is set.
 export async function databaseCopy(now: number, copy: string) {
   // Fails before anything is written when the key is wrong.
   const encrypted = encryptionEnabled();
   const format = await backupFormat();
+  const size = await databaseSize();
+  const free = freeBytes();
+  if (!roomForCopy(size, encrypted, free))
+    throw new Error(`Zu wenig Speicherplatz für die Kopie: ${gb(free!)} frei, nötig sind etwa ${gb(size! * (encrypted ? 2 : 1) + MARGIN)}.`);
   if (format === "pg_dump") await dumpDatabase(copy);
   else await snapshotDatabase(copy);
   // Sealed as a stream (#1054): the copy is the whole database – read
