@@ -59,6 +59,7 @@ import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
 import { offThread } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
+import { ticketCounter } from "./ticket-numbers";
 import {
   PROPERTY_TYPES,
   PROPERTY_TYPE_TEXT,
@@ -67,6 +68,7 @@ import {
   propertySettings,
   propertySpec,
   setUpProperties,
+  ticketNumberSettings,
   updateProperty,
   type PropertyChange,
   type PropertySpec,
@@ -278,7 +280,7 @@ async function readPage(user: Identity, args: { pageId: string }) {
   // delete_property name (#912).
   if (page.kind === "database") {
     const schema = await readableDatabase(user, page, await database(page.id));
-    facts.properties = schema.fields.map(fieldInfo);
+    facts.properties = await withNextNumber(page.id, schema.fields.map(fieldInfo));
     // The views with ID, layout and settings: what set_view names (#921).
     facts.views = schema.views.map((v) => viewInfo(v, schema.fields));
   }
@@ -310,6 +312,13 @@ async function databaseOf(user: Identity, databaseId: string) {
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   // Properties hidden from this person are left out (lib/field-access.ts).
   return { page, schema: await readableDatabase(user, page, await database(page.id)) };
+}
+// The ticket number with the number the next new record gets (#1087,
+// update_property nextNumber).
+async function withNextNumber<T extends { type: string }>(pageId: string, infos: T[]) {
+  if (!infos.some((f) => f.type === "id")) return infos;
+  const { next } = await ticketCounter(pageId);
+  return infos.map((f) => (f.type === "id" ? { ...f, nextNumber: next } : f));
 }
 const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   id: f.id,
@@ -374,7 +383,7 @@ export async function queryDatabase(
   const people = new Map((await members(page.workspace_id)).map((m) => [m.id, m.name]));
   return {
     database: { id: page.id, title: page.title, url: pageLink(page.id) },
-    fields: schema.fields.map(fieldInfo),
+    fields: await withNextNumber(page.id, schema.fields.map(fieldInfo)),
     // With layout and settings (#921): what set_view changes.
     views: schema.views.map((v) => viewInfo(v, schema.fields)),
     total: found.total,
@@ -939,7 +948,7 @@ async function createPage(
 // Properties of a database (#912): the same change as in the property
 // dialog, on databases this person may change (not locked, not encrypted).
 async function propertyAnswer(user: Identity, page: Page, propertyId?: string) {
-  const fields = (await readableDatabase(user, page, await database(page.id))).fields.map(fieldInfo);
+  const fields = await withNextNumber(page.id, (await readableDatabase(user, page, await database(page.id))).fields.map(fieldInfo));
   return {
     ok: true,
     databaseId: page.id,
@@ -1455,7 +1464,7 @@ const tools: Tool[] = [
     name: "update_property",
     title: "Change a database property",
     description:
-      `Changes a property of a database as the property dialog in Flowplan does: rename it, change its type, move it, change the settings of its type (as in add_property). Name it by ID or name (read_page or query_database list them). \`options\` replaces the option list; records with an option that is no longer listed keep their value. \`renameOptions\` renames options and takes the records, filters and defaults along. Changing the type keeps the stored values as they are, as in Flowplan (they are not converted) – check the records with query_database and fix values with update_record where needed. ${PROPERTY_TYPE_TEXT} The title property (the first one) can be renamed but stays first and cannot become an ID or an automatic property. Needs edit rights on the database; not for locked or encrypted databases.`,
+      `Changes a property of a database as the property dialog in Flowplan does: rename it, change its type, move it, change the settings of its type (as in add_property). Name it by ID or name (read_page or query_database list them). \`options\` replaces the option list; records with an option that is no longer listed keep their value. \`renameOptions\` renames options and takes the records, filters and defaults along. Changing the type keeps the stored values as they are, as in Flowplan (they are not converted) – check the records with query_database and fix values with update_record where needed. A text or number property that becomes an id can give its values to the records as their ticket numbers instead (\`keepNumbers\`); \`nextNumber\` sets where new records continue. ${PROPERTY_TYPE_TEXT} The title property (the first one) can be renamed but stays first and cannot become an ID or an automatic property. Needs edit rights on the database; not for locked or encrypted databases.`,
     input: z.object({
       databaseId: id("Page ID of the database"),
       property: z.string().min(1).max(500).describe("ID or name of the property"),
@@ -1463,6 +1472,7 @@ const tools: Tool[] = [
       type: z.enum(PROPERTY_TYPES).optional().describe("New type"),
       position: z.number().int().min(1).max(80).optional().describe("New place in the property list: 1 = right after the title"),
       ...propertySettings,
+      ...ticketNumberSettings,
       renameOptions: z
         .array(z.object({ from: z.string().min(1).max(100), to: z.string().trim().min(1).max(100) }))
         .max(100)

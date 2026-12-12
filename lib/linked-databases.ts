@@ -300,7 +300,11 @@ export async function mutateLinkedDatabase(
         );
       // An import here fills the source's properties; new ones are made in
       // the source database (#779).
-      if (mutation.action === "rows.import" && mutation.newFields !== undefined && mutation.newFields !== null)
+      // So are ticket numbers taken from the file (#1087).
+      if (
+        mutation.action === "rows.import" &&
+        ((mutation.newFields !== undefined && mutation.newFields !== null) || (mutation.ticketFloor !== undefined && mutation.ticketFloor !== null))
+      )
         throw new HttpError(400, "Eigenschaften bitte in der Quelldatenbank ändern.");
       result = await command(user, { ...mutation, pageId: context.source.id }, true);
     }

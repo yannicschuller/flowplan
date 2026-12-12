@@ -30618,6 +30618,41 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
+   when values become ticket numbers (components/ticket-numbers.tsx). */
+.ticket-takeover {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ticket-takeover legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.ticket-takeover p {
+  margin: 0;
+}
+.ticket-takeover-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ticket-takeover .button {
+  justify-self: start;
+}
+/* "Nächste Nummer" of a ticket number property. */
+.ticket-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: end;
+}
+.ticket-next small {
+  grid-column: 1 / -1;
+}
 /* A large import's progress (lib/import-batches.ts). */
 .import-progress {
   display: grid;

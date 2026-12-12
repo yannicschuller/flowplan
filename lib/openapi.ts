@@ -152,7 +152,7 @@ export const commandActionNames = [
   // Flashcards (docs/specs/flashcards.md, lib/study.ts).
   "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
-  "time.start", "time.stop", "time.add", "time.delete", "time.undoStart", "ticket.reply",
+  "time.start", "time.stop", "time.add", "time.delete", "time.undoStart", "ticket.reply", "ticket.numbers", "ticket.next",
   "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.channel.join", "chat.channel.admins", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet", "chat.typing", "chat.showTyping",
   "scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.respond", "scheduling.vote", "scheduling.decide", "scheduling.minutes", "scheduling.actions", "scheduling.guestLink", "scheduling.guest", "scheduling.freebusy",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest", "member.changeName",
@@ -335,6 +335,33 @@ export const commandActions: ActionDoc[] = [
     description: "Only the last rating of that card, within 24 hours. The card's state is computed again from the rest of its log; answers the counts and the card to show again (`card`).",
     input: z.object({ action: z.literal("study.undo"), pageId: uuid, reviewId: uuid, zone: z.string().max(100).optional(), viewId: z.string().max(100).optional() }),
     result: z.object({}).passthrough(),
+  },
+  {
+    action: "ticket.numbers",
+    summary: "Next ticket number and preview of taking over existing numbers",
+    description:
+      "#1087: needs the right to change the database's properties. Answers `next` (the number the next new record gets) and `highest` (the highest number a record has). With `fieldId` (a text or number property) or `numbers` (the values of an import, in file order) also `preview`: `taken` numbers kept, `invalid` values without a valid number, `duplicates` (a number taken already), `highest` of the kept ones and `prefix` – the prefix all values share, when no other database of the workspace uses it (else null). Changes nothing.",
+    input: z.object({
+      action: z.literal("ticket.numbers"),
+      pageId: uuid.describe("Page ID of the database"),
+      fieldId: z.string().max(100).optional(),
+      numbers: z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100000).optional(),
+    }),
+    result: z.object({
+      next: z.number().int(),
+      highest: z.number().int(),
+      preview: z
+        .object({ taken: z.number().int(), invalid: z.number().int(), duplicates: z.number().int(), highest: z.number().int(), prefix: z.string().nullable() })
+        .optional(),
+    }),
+  },
+  {
+    action: "ticket.next",
+    summary: "Set the next ticket number",
+    description:
+      "#1087 („Nächste Nummer“ in the ticket number property's settings): the number the next new record gets – at least the highest number a record has plus 1, at most 9999999 (400 otherwise). Needs the right to change the database's properties and a ticket number property.",
+    input: z.object({ action: z.literal("ticket.next"), pageId: uuid.describe("Page ID of the database"), next: z.number().int() }),
+    result: z.object({ next: z.number().int(), highest: z.number().int() }),
   },
   {
     action: "time.undoStart",
@@ -1874,8 +1901,17 @@ export const commandActions: ActionDoc[] = [
       fields: z.array(field).min(1).max(80),
       views: z.array(view).min(1).max(30).optional(),
       optionRenames: optionRenamesSchema.optional(),
+      ticketTakeover: z
+        .object({
+          fieldId: z.string().max(100).describe("The text or number property that becomes the ticket number (`type: \"id\"`) in this call"),
+          copyName: z.string().min(1).max(200).optional().describe("Keep the old values in a new text property of this name (placed after the ticket number; a taken name gets a number)"),
+        })
+        .optional()
+        .describe(
+          "#1087: the property's values become the records' ticket numbers – 17, 0042 or PRJ-17 (any prefix of letters and a dash; the number after it counts) up to 9999999. Empty or unreadable values and the second and later record of a repeated number (by their current number) get new numbers after the highest; new records continue after the highest number. References in text (PRJ-17) point at whichever record has the number now; links of Git commits already made stay with their records. The database before the change is kept as a version. Preview with `ticket.numbers`.",
+        ),
     }),
-    result: okResult,
+    result: z.object({}).passthrough().describe("With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID"),
   },
   {
     action: "row.create",
@@ -2007,7 +2043,19 @@ export const commandActions: ActionDoc[] = [
       rows: z.array(cells).max(5000),
       documents: z.array(z.string().max(200000).nullable()).max(5000).optional(),
       timeZone: z.string().max(100).optional(),
-      newFields: z.array(z.object({ id: uuid, name: z.string().min(1).max(200), type: z.enum(["text", "number", "date", "checkbox", "url"]) })).max(80).optional(),
+      newFields: z
+        .array(z.object({ id: uuid, name: z.string().min(1).max(200), type: z.enum(["text", "number", "date", "checkbox", "url", "id"]), prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional() }))
+        .max(80)
+        .optional(),
+      ticketFloor: z
+        .number()
+        .int()
+        .min(0)
+        .max(9999999)
+        .optional()
+        .describe(
+          "#1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).",
+        ),
     }),
     result: z.object({
       imported: z.number().int(),

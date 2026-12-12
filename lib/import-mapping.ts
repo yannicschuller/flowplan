@@ -12,8 +12,14 @@
 //   property of its name fills the title, so the records are not untitled.
 // - Every column named like a property (a CSV exported from Flowplan): the
 //   step is left out, the import goes ahead as before (mappingNeeded).
+// - A column can go into the ticket number (#1087, "ticket"): the database's
+//   ticket number property, else a new one named after the column. Its
+//   values (17, 0042, PRJ-17) become the records' numbers (rows.import
+//   `ticketFloor`); optionally a new text property "<Spalte> (alt)" keeps
+//   them as written. Only for whoever may change the properties.
 import { foldName } from "./page-properties";
 import { detectColumnType, headerNames } from "./table-database";
+import { parseTicketNumber, planTicketNumbers } from "./ticket-takeover";
 import type { Field, FieldType } from "./types";
 
 // What Flowplan fills in itself: never a column's target.
@@ -22,7 +28,7 @@ const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "crea
 export const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const satisfies readonly FieldType[];
 export type NewFieldType = (typeof NEW_FIELD_TYPES)[number];
 
-export type ColumnTarget = { kind: "field"; fieldId: string } | { kind: "new"; type: NewFieldType } | { kind: "skip" };
+export type ColumnTarget = { kind: "field"; fieldId: string } | { kind: "new"; type: NewFieldType } | { kind: "ticket" } | { kind: "skip" };
 export type ColumnMapping = {
   column: string;
   // The type of the column's values, for a new property.
@@ -81,9 +87,33 @@ export function chooseTarget(mappings: readonly ColumnMapping[], index: number, 
   return mappings.map((m, i) => {
     if (i === index) return { ...m, target };
     if (target.kind === "field" && m.target.kind === "field" && m.target.fieldId === target.fieldId) return { ...m, target: { kind: "skip" } };
+    if (target.kind === "ticket" && m.target.kind === "ticket") return { ...m, target: { kind: "skip" } };
     return m;
   });
 }
+
+// The ticket number property the import fills (the database's own).
+export const ticketField = (fields: readonly Field[]) => fields.find((f) => f.type === "id");
+
+// The values of the column that goes into the ticket number, in file order.
+export function ticketColumnValues(mappings: readonly ColumnMapping[], data: ImportRows) {
+  const column = mappings.find((m) => m.target.kind === "ticket")?.column;
+  return column === undefined ? null : data.rows.map((row) => row[column] ?? "");
+}
+
+// The numbers of the column as rows.import takes them: per record the
+// number or null, and the highest number of the file (`ticketFloor`).
+export function importTicketNumbers(values: readonly string[]) {
+  const numbers = values.map((v) => parseTicketNumber(v)?.number ?? null);
+  return { numbers, floor: planTicketNumbers(values).highest };
+}
+
+export type TicketImportChoice = {
+  // A new text property with the values as written: its name.
+  copyName?: string;
+  // The prefix of a new ticket number property.
+  prefix?: string;
+};
 
 // The import as the database view sends it: the new properties (named
 // after their column, a name a property has already counted on: "Name 2"),
@@ -94,14 +124,33 @@ export function applyMapping(
   data: ImportRows,
   fields: readonly Field[],
   newId: () => string = () => crypto.randomUUID(),
-): ImportRows & { newFields: Field[] } {
+  ticket: TicketImportChoice = {},
+): ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] } } {
   const news = mappings.filter((m) => m.target.kind === "new");
+  const ticketMapping = mappings.find((m) => m.target.kind === "ticket");
+  const ownTicket = ticketField(fields);
+  // A new ticket number property and the copy of the values, after the
+  // other new ones.
+  const extra = ticketMapping ? [...(ownTicket ? [] : [ticketMapping.column]), ...(ticket.copyName ? [ticket.copyName] : [])] : [];
   // Unique names among the properties and each other.
   const names = headerNames(
-    [...fields.map((f) => ({ text: f.name })), ...news.map((m) => ({ text: m.column }))],
-    fields.length + news.length,
+    [...fields.map((f) => ({ text: f.name })), ...news.map((m) => ({ text: m.column })), ...extra.map((text) => ({ text }))],
+    fields.length + news.length + extra.length,
   ).slice(fields.length);
   const newFields: Field[] = news.map((m, i) => ({ id: newId(), name: names[i], type: (m.target as { type: NewFieldType }).type }));
+  let ticketTarget: Field | undefined = ownTicket;
+  let copy: Field | undefined;
+  if (ticketMapping) {
+    let at = news.length;
+    if (!ownTicket) {
+      ticketTarget = { id: newId(), name: names[at++], type: "id", ...(ticket.prefix ? { prefix: ticket.prefix } : {}) };
+      newFields.push(ticketTarget);
+    }
+    if (ticket.copyName) {
+      copy = { id: newId(), name: names[at], type: "text" };
+      newFields.push(copy);
+    }
+  }
   const byColumn = new Map<string, string>();
   mappings.forEach((m) => {
     if (m.target.kind === "field") {
@@ -110,7 +159,16 @@ export function applyMapping(
       if (field) byColumn.set(m.column, field.name);
     } else if (m.target.kind === "new") byColumn.set(m.column, newFields[news.indexOf(m)].name);
   });
-  const columns = [...byColumn.values()];
-  const rows = data.rows.map((row) => Object.fromEntries([...byColumn].map(([column, name]) => [name, row[column] ?? ""])));
-  return { columns, rows, newFields };
+  const columns = [...byColumn.values(), ...(copy ? [copy.name] : [])];
+  const rows = data.rows.map((row) => {
+    const out = Object.fromEntries([...byColumn].map(([column, name]) => [name, row[column] ?? ""]));
+    if (copy && ticketMapping) out[copy.name] = row[ticketMapping.column] ?? "";
+    return out;
+  });
+  return {
+    columns,
+    rows,
+    newFields,
+    ...(ticketMapping && ticketTarget ? { ticket: { fieldId: ticketTarget.id, values: data.rows.map((row) => row[ticketMapping.column] ?? "") } } : {}),
+  };
 }

@@ -23,6 +23,8 @@ import { takeDatabaseImport } from "./pending-database-import";
 import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
 import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboard";
 import { suggestedPrefix } from "@/lib/ticket-ids";
+import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
+import { importTicketNumbers } from "@/lib/import-mapping";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -2042,7 +2044,7 @@ function DatabaseViewBody({
   // reloads once at the end. Refused before anything was imported: throws
   // (the dialog stays open with the message).
   async function importCsvRows(
-    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[] },
+    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] } },
     progress?: (p: ImportProgress) => void,
     signal?: AbortSignal,
   ) {
@@ -2059,6 +2061,10 @@ function DatabaseViewBody({
       signal,
     );
     if (!records) return;
+    // A column for the ticket number (#1087): its numbers go with the
+    // records, the file's highest with every batch.
+    const ticket = result.ticket ? importTicketNumbers(result.ticket.values) : null;
+    if (ticket && result.ticket) records.forEach((cells, i) => (cells[result.ticket!.fieldId] = ticket.numbers[i]));
     // The limit of new options holds for the whole file, not per batch.
     const options = countNewOptions(all, records);
     if (options > IMPORT_NEW_OPTIONS_LIMIT)
@@ -2075,7 +2081,7 @@ function DatabaseViewBody({
       onProgress: progress,
       signal,
       send: async (batch) =>
-        (await rowChange({ action: "rows.import", ...batch, timeZone }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))) as BatchAnswer,
+        (await rowChange({ action: "rows.import", ...batch, timeZone, ...(ticket ? { ticketFloor: ticket.floor } : {}) }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))) as BatchAnswer,
     });
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     if (outcome.failed && !outcome.imported) throw new Error(outcome.failed.message);
@@ -2263,6 +2269,16 @@ function DatabaseViewBody({
       active = false;
     };
   }, [newField, fieldDraft.type, fieldDraft.relationPage]);
+  // "Vorhandene Nummern übernehmen?" (#1087): a text or number property
+  // that becomes the ticket number, with the preview of its values.
+  const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
+  const storedField = fields.find((f) => f.id === fieldDraft.id);
+  const converting =
+    newField && editable && allowFieldChanges && !!storedField && fieldDraft.type === "id" && ["text", "number"].includes(storedField.type) && fields[0]?.id !== storedField.id;
+  const takeoverAnswer = useTicketPreview(page.id, converting ? { fieldId: storedField!.id } : null);
+  useEffect(() => {
+    setTakeover({ keep: true, keepOld: true });
+  }, [newField, fieldDraft.id]);
   const relationReady =
     relationTarget?.id === fieldDraft.relationPage &&
     !!relationTarget?.version &&
@@ -2346,6 +2362,7 @@ function DatabaseViewBody({
     },
     version = data.database.version,
     optionRenames?: OptionRename[],
+    extra?: Record<string, unknown>,
   ) {
     setSchemaBusy(true);
     // Sent: the views shown carry it at once (lib/optimistic-commands.ts),
@@ -2360,6 +2377,7 @@ function DatabaseViewBody({
         views: nextViews,
         relation,
         ...(optionRenames?.length ? { optionRenames } : {}),
+        ...extra,
       });
       if (!result) expectedVersion.current = 0;
       return result;
@@ -6341,6 +6359,7 @@ function DatabaseViewBody({
       {importing && (
         <Suspense fallback={null}>
           <ImportMapping
+            pageId={page.id}
             data={importing}
             fields={fields}
             canCreate={editable && allowFieldChanges}
@@ -7345,6 +7364,9 @@ function DatabaseViewBody({
             const next = fields.some((f) => f.id === fieldDraft.id)
               ? fields.map((f) => (f.id === fieldDraft.id ? draft : f))
               : [...fields, draft];
+            // The values become the ticket numbers (#1087), when asked for.
+            const takenOver = converting && takeover.keep && takeoverAnswer && takeoverAnswer !== "error" && (takeoverAnswer.preview?.taken ?? 0) > 0;
+            const copyName = t(`${draft.name} (alt)`, `${draft.name} (old)`).slice(0, 200);
             const r = await updateSchema(
               next,
               undefined,
@@ -7360,7 +7382,16 @@ function DatabaseViewBody({
                 : undefined,
               fieldVersion,
               carry ? renames : undefined,
+              takenOver ? { ticketTakeover: { fieldId: draft.id, ...(takeover.keepOld ? { copyName } : {}) } } : undefined,
             );
+            const numbers = (r as { ticketNumbers?: { taken: number } } | null)?.ticketNumbers;
+            if (numbers)
+              showToast({
+                text:
+                  numbers.taken === 1
+                    ? t("1 Nummer übernommen.", "1 number kept.")
+                    : t(`${numbers.taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${numbers.taken.toLocaleString(LOCALE_TAG)} numbers kept.`),
+              });
             if (r) setNewField(false);
             else
               setFieldError(
@@ -7469,6 +7500,20 @@ function DatabaseViewBody({
                     )}
               </small>
             </label>
+          )}
+          {converting && (
+            <TicketTakeover
+              answer={takeoverAnswer}
+              choice={takeover}
+              onChoice={setTakeover}
+              copyName={t(`${fieldDraft.name} (alt)`, `${fieldDraft.name} (old)`)}
+              prefix={fieldDraft.prefix}
+              onPrefix={(prefix) => setFieldDraft((f) => ({ ...f, prefix }))}
+              disabled={schemaBusy}
+            />
+          )}
+          {fieldDraft.type === "id" && storedField?.type === "id" && editable && allowFieldChanges && (
+            <NextTicketNumber pageId={page.id} disabled={!editable || !allowFieldChanges} onError={onError} />
           )}
           {fieldDraft.type === "multiselect" && (
             <label>
