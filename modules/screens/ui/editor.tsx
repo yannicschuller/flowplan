@@ -1880,7 +1880,7 @@ export default function DocumentEditor({
   }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn]);
   useEffect(
     () =>
-      registerDocumentFlush(async () => {
+      registerDocumentFlush(pageId, async () => {
         if (!editable || !created.current) return;
         if (!ready.current)
           throw new Error(t("Das Dokument wird noch geladen. Bitte kurz warten.", "The document is still loading. Please wait a moment."));

@@ -11,10 +11,12 @@
 // sidebar onto a database (then with that database chosen). Several
 // selected pages at once (#926): PagesToRecords below.
 import { useEffect, useState } from "react";
+import { flushOpenDocuments } from "@/modules/document-model/document-flush";
+import { hasPendingUploads } from "@/modules/ui/offline-pending";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, Modal, offlineNotice } from "@/modules/ui/ui/ui";
 
 export type FileFieldOptions = { fileFields: { id: string; name: string }[]; canAddFileField: boolean };
 // What the request sends: a property, a new one, or null when the file
@@ -130,6 +132,14 @@ export function DroppedFilesToRecords({
   );
 }
 
+// Conversion copies the server document and trashes its original page.
+async function flushBeforeMove(pageIds: string[], t: ReturnType<typeof useT>) {
+  if (!navigator.onLine) throw new Error(offlineNotice());
+  if (pageIds.some(hasPendingUploads))
+    throw new Error(t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded."));
+  await flushOpenDocuments(pageIds);
+}
+
 export function PageToRecord({
   pageId,
   databaseId,
@@ -178,7 +188,7 @@ export function PageToRecord({
   const refused = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
   const fileBlocked = plan?.mode === "file" && !fileField;
   return (
-    <Modal open onClose={onClose} title={t("In Datenbank verschieben", "Move into database")} sheet>
+    <Modal open onClose={() => !busy && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.databases.length ? (
@@ -188,8 +198,10 @@ export function PageToRecord({
           className="page-to-record"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (busy) return;
             setBusy(true);
             try {
+              await flushBeforeMove([pageId], t);
               const r = await api<{ id: string; rowId: string }>("/api/command", {
                 action: "page.toRecord",
                 pageId,
@@ -231,7 +243,7 @@ export function PageToRecord({
           )}
           <label>
             {t("Datenbank", "Database")}
-            <Select value={target} onChange={(e) => choose(plan, e.target.value)}>
+            <Select disabled={busy} value={target} onChange={(e) => choose(plan, e.target.value)}>
               {plan.databases.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.title || t("Ohne Titel", "Untitled")}
@@ -263,7 +275,7 @@ export function PageToRecord({
               : t("Die Seite selbst kommt in den Papierkorb.", "The page itself goes to the trash.")}
           </p>
           <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
+            <button type="button" className="button" disabled={busy} onClick={onClose}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy || !target || fileBlocked}>
@@ -349,7 +361,7 @@ export function PagesToRecords({
   const refusedTarget = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
   const count = plan?.pages.length ?? 0;
   return (
-    <Modal open onClose={onClose} title={t("In Datenbank verschieben", "Move into database")} sheet>
+    <Modal open onClose={() => !busy && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.databases.length ? (
@@ -359,12 +371,15 @@ export function PagesToRecords({
           className="page-to-record"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (busy) return;
             setBusy(true);
             try {
+              const selected = plan.pages.map((p) => p.id);
+              await flushBeforeMove(selected, t);
               const moved = await api<PagesMoved>("/api/command", {
                 action: "pages.toRecords",
                 workspaceId,
-                pageIds: plan.pages.map((p) => p.id),
+                pageIds: selected,
                 databaseId: target,
                 ...(files && fileField ? fileField : {}),
               });
@@ -427,7 +442,7 @@ export function PagesToRecords({
           )}
           <label>
             {t("Datenbank", "Database")}
-            <Select value={target} onChange={(e) => choose(plan, e.target.value)}>
+            <Select disabled={busy} value={target} onChange={(e) => choose(plan, e.target.value)}>
               {plan.databases.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.title || t("Ohne Titel", "Untitled")}
@@ -460,7 +475,7 @@ export function PagesToRecords({
           )}
           {documents + files > 0 && <p className="muted small">{t("Dokumente und Datei-Seiten kommen danach in den Papierkorb.", "Documents and file pages then go to the trash.")}</p>}
           <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
+            <button type="button" className="button" disabled={busy} onClick={onClose}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy || !target || !count}>

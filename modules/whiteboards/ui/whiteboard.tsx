@@ -689,6 +689,14 @@ export default function Whiteboard({
   useEffect(() => {
     editRef.current = editing;
   }, [editing]);
+  function editNewItem(id: string) {
+    // Mount the textarea with the new item. Otherwise the canvas handles
+    // spaces, Backspace and IME input as shortcuts until the next frame.
+    setItems(read());
+    setSelection(new Set([id]));
+    editRef.current = id;
+    setEditing(id);
+  }
   // Apple Pencil double-tap and squeeze (from the iPad app, modules/notebooks/stylus.ts):
   // what the iPad's settings ask for – eraser, previous tool or the colours.
   const previousTool = useRef<Tool>("select");
@@ -1913,9 +1921,7 @@ export default function Whiteboard({
       });
     });
     layoutMindmap(child);
-    setSelection(new Set([child]));
-    editRef.current = child;
-    setEditing(child);
+    editNewItem(child);
   }
   // A new shape connected to `sourceId` on `side` (#942): of the same kind
   // and size (or the one chosen), next to it past what lies there – or
@@ -1940,9 +1946,7 @@ export default function Whiteboard({
     undo.stopCapturing();
     const made = choiceOf(draft);
     recentChoices.current = [made, ...recentChoices.current.filter((c) => c !== made)].slice(0, 6);
-    setSelection(new Set([id]));
-    editRef.current = id;
-    setEditing(id);
+    editNewItem(id);
   }
   // A connector from a handle of `sourceId` to an element already on the
   // board, both ends fixed (#942).
@@ -2267,10 +2271,10 @@ export default function Whiteboard({
       return;
     }
     if (kind === "sticky" || kind === "text") {
+      // The pointer's default focus would take focus back from the textarea.
+      e.preventDefault();
       setTool("select");
-      setSelection(new Set([id]));
-      editRef.current = id;
-      setEditing(id);
+      editNewItem(id);
       gesture.current = null;
       return;
     }
@@ -2292,7 +2296,6 @@ export default function Whiteboard({
         measured: track.measured,
       };
     } else gesture.current = { kind: "create", id, start: p };
-    void e;
   }
   function onItemDown(e: ReactPointerEvent, item: WhiteboardItem) {
     // A press ends the device's card; a long press with a finger opens it.
@@ -2886,17 +2889,14 @@ export default function Whiteboard({
           text: "",
         });
       });
-      setSelection(new Set([id]));
-      editRef.current = id;
-      setEditing(id);
+      editNewItem(id);
     }
   }
 
   // ---- keyboard, clipboard, files ----
   function onKeyDown(e: React.KeyboardEvent) {
     if (
-      // While the editor is still opening (the new element arrives with the
-      // next frame), keys go on below and land in the element.
+      e.nativeEvent.isComposing ||
       (editing && editingItem) ||
       (e.target as HTMLElement).closest(
         "input, textarea, select, [contenteditable=true]",
@@ -3996,6 +3996,7 @@ export default function Whiteboard({
             setEditing(null);
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return e.stopPropagation();
             // "@": the mention dialog (board-mention.tsx).
             if (!guest && mention.onKeyDown(e, it.id, it.type)) return e.stopPropagation();
             // Lists, bold/italic/underline marks (board-extras.tsx).
