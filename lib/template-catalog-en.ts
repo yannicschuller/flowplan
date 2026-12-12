@@ -1,6 +1,7 @@
 // The templates that come with Flowplan, in English (same keys, ids and
 // structure as lib/template-catalog.ts). Client-safe: plain data only.
 import type { View } from "./types";
+import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
 import {
   callout,
   drawio,
@@ -121,6 +122,8 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       "<h2>Risks</h2>" +
       table([["Risk", "Likelihood", "Mitigation"], ["", "", ""]]),
   },
+  // A book: scenes, chapters, characters, places and sources, linked.
+  novel: novelTemplate((_de, en) => en),
   // ---------------------------------------------------------------- Meetings
   meeting: {
     name: "Meeting notes",
@@ -606,4 +609,6 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       tasks(task("Set up"), task("Check the tech")) +
       callout("<p>Note emergency contacts and access details for the venue here.</p>"),
   },
+  // Templates of several linked databases below a start page.
+  serviceDesk: serviceDeskTemplate((_de, en) => en),
 };

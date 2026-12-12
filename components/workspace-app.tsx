@@ -356,7 +356,7 @@ import {
 import { JournalCompleted } from "./journal-completed";
 import type { ShareLink } from "@/lib/share-links";
 import { catalogFor } from "@/lib/template-catalogs";
-import { templateCategories } from "@/lib/template-categories";
+import { templateCategories, templateKindLabel } from "@/lib/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
@@ -8987,8 +8987,7 @@ export default function WorkspaceApp({
                   <strong>{template.name}</strong>
                   <small>{template.description}</small>
                   <small className="template-meta">
-                    {template.kind === "database" ? t("Datenbank", "Database") : t("Dokument", "Document")} ·{" "}
-                    {t(templateCategories[template.category])}
+                    {templateKindLabel(t, template)} · {t(templateCategories[template.category])}
                   </small>
                 </button>
               ))}

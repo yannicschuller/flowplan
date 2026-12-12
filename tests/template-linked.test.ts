@@ -1,0 +1,173 @@
+// Built-in templates of several linked databases below a start page
+// (lib/template-catalog-linked.ts): "Roman / Buchprojekt" (#1065–#1068,
+// #1077) and "Service-Desk" (#1064).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-linked-tpl-"));
+const { run, one, all, id } = await import("../lib/db");
+const { createWorkspace } = await import("../lib/seed");
+const { identityFromToken } = await import("../lib/auth");
+const { command } = await import("../lib/api");
+const { templateCatalog } = await import("../lib/template-catalog");
+const { templateCatalogEn } = await import("../lib/template-catalog-en");
+const { catalogFor } = await import("../lib/template-catalogs");
+const { withContentLocale } = await import("../lib/content-locale");
+const { computedCells } = await import("../lib/database");
+const { isContactsDatabase } = await import("../lib/contacts");
+const { mentionColorField } = await import("../lib/mention-colors");
+const { offlineTemplate } = await import("../lib/offline-create");
+const { OFFICIAL_SKIPPED } = await import("../lib/marketplace-official");
+const { templateKindLabel } = await import("../lib/template-categories");
+import type { Field, Row, View } from "../lib/types";
+
+const uid = id();
+await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
+const token = randomBytes(16).toString("hex");
+await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
+const ana = (await identityFromToken(token))!;
+const wid = await createWorkspace(uid, "Vorlagen");
+const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
+
+type Made = { start: string; html: string; pages: Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] }> };
+async function make(key: "novel" | "serviceDesk", locale: "de" | "en"): Promise<Made> {
+  const { id: start } = await withContentLocale(locale, () =>
+    command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "", kind: "document", starterTemplate: key }),
+  ) as { id: string };
+  const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start))!.html;
+  const pages = new Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] }>();
+  const children = await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE parent_id=? ORDER BY position", start);
+  const spec = catalogFor(locale)[key].pages!;
+  assert.deepEqual(children.map((c) => c.title), spec.map((p) => p.name), `${key}: the databases below the start page, in order`);
+  for (const [i, child] of children.entries()) {
+    const db = (await one<{ fields: string; views: string; settings: string | null; version: number }>("SELECT fields,views,settings,version FROM databases WHERE page_id=?", child.id))!;
+    const rows = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", child.id)).map((r) => ({ id: r.id, cells: JSON.parse(r.cells) }) as Row);
+    pages.set(spec[i].key, { id: child.id, title: child.title, fields: JSON.parse(db.fields), views: JSON.parse(db.views), settings: JSON.parse(db.settings || "{}"), rows });
+    // The same validation as a change in the app.
+    await command(ana, { action: "database.update", pageId: child.id, version: db.version, fields: JSON.parse(db.fields), views: JSON.parse(db.views) });
+  }
+  return { start, html, pages };
+}
+
+// Every relation points at a database of the template, every two-way pair
+// is registered, and each link of the example records is on both sides.
+async function checkLinks(key: "novel" | "serviceDesk", made: Made) {
+  const template = templateCatalog[key];
+  const byId = new Map([...made.pages.values()].map((p) => [p.id, p]));
+  for (const [name, page] of made.pages) {
+    assert.ok((template.pages!.find((p) => p.key === name)!.rows || []).length >= 2, `${key}.${name}: example records`);
+    assert.equal(page.rows.length, template.pages!.find((p) => p.key === name)!.rows!.length, `${key}.${name}: all example records`);
+    for (const f of page.fields.filter((f) => f.type === "relation")) {
+      const target = byId.get(f.relationPage!);
+      assert.ok(target, `${key}.${name}.${f.id} points at a page of the template`);
+      for (const row of page.rows)
+        for (const linked of (row.cells[f.id] as string[] | undefined) || []) assert.ok(target!.rows.some((r) => r.id === linked), `${key}.${name}.${f.id}: ${linked}`);
+    }
+  }
+  const pairs = await all<{ left_page: string; left_field: string; right_page: string; right_field: string }>(
+    `SELECT * FROM two_way_relations WHERE left_page IN (${[...byId.keys()].map(() => "?").join(",")})`,
+    ...byId.keys(),
+  );
+  assert.equal(pairs.length, template.links!.length, `${key}: two-way relations`);
+  for (const [front, back] of template.links!) {
+    const [a, af] = front.split("."),
+      [b, bf] = back.split(".");
+    const left = made.pages.get(a)!,
+      right = made.pages.get(b)!;
+    assert.ok(pairs.some((p) => p.left_page === left.id && p.left_field === af && p.right_page === right.id && p.right_field === bf), `${front} ↔ ${back}`);
+    let links = 0;
+    for (const row of left.rows)
+      for (const other of (row.cells[af] as string[] | undefined) || []) {
+        links++;
+        assert.ok(((right.rows.find((r) => r.id === other)!.cells[bf] as string[]) || []).includes(row.id), `${back} has ${front}`);
+      }
+    const backLinks = right.rows.reduce((n, r) => n + (((r.cells[bf] as string[] | undefined) || []).length), 0);
+    assert.equal(backLinks, links, `${front} ↔ ${back}: the same links on both sides`);
+  }
+  // The start page links to the new databases, none left as "@key".
+  for (const page of made.pages.values()) assert.ok(made.html.includes(`/#page=${page.id}`), `${key}: link to ${page.title}`);
+  assert.doesNotMatch(made.html, /#page=@/);
+}
+
+test("Roman / Buchprojekt: scenes, chapters, characters, places and sources, linked both ways (#1065–#1068, #1077)", async () => {
+  const made = await make("novel", "de");
+  await checkLinks("novel", made);
+  const scenes = made.pages.get("scenes")!,
+    chapters = made.pages.get("chapters")!,
+    characters = made.pages.get("characters")!;
+  // Board by status with plotlines as swimlanes; the plot matrix: chapters × plotlines.
+  const byStatus = scenes.views.find((v) => v.id === "status")!;
+  assert.deepEqual([byStatus.type, byStatus.groupBy, byStatus.subGroupBy], ["board", "status", "plotline"]);
+  const matrix = scenes.views.find((v) => v.id === "matrix")!;
+  assert.deepEqual([matrix.type, matrix.groupBy, matrix.subGroupBy], ["board", "chapter", "plotline"]);
+  assert.deepEqual(scenes.views.map((v) => v.type), ["board", "board", "table", "list"]);
+  assert.equal(characters.views[0].type, "gallery");
+  assert.equal(made.pages.get("places")!.views[0].type, "gallery");
+  assert.equal(chapters.views[0].type, "list");
+  // Statuses with their colours; mentions coloured by plotline, role and type (#1066).
+  assert.deepEqual(scenes.fields.find((f) => f.id === "status")!.optionColors, { Idee: "gray", Entwurf: "yellow", Überarbeitung: "orange", Fertig: "green" });
+  assert.equal(mentionColorField(scenes.fields, scenes.settings as never)?.id, "plotline");
+  assert.equal(mentionColorField(characters.fields, characters.settings as never)?.id, "role");
+  assert.equal(mentionColorField(made.pages.get("places")!.fields, made.pages.get("places")!.settings as never)?.id, "type");
+  // The pattern of #1077: "Belege" from scenes and characters to the sources.
+  assert.equal(scenes.fields.find((f) => f.id === "sources")!.relationPage, made.pages.get("sources")!.id);
+  assert.equal(characters.fields.find((f) => f.id === "sources")!.relationPage, made.pages.get("sources")!.id);
+  // The chapters add up their scenes' words (a rollup over the relation).
+  const arrival = chapters.rows.find((r) => r.cells.title === "Ankunft")!;
+  assert.equal(computedCells(arrival, chapters.fields, { [scenes.id]: scenes.rows }, { [scenes.id]: scenes.fields }).words, 1800 + 2400);
+  // The relations of the example records: the second scene in chapter 1, at the lighthouse.
+  const light = scenes.rows.find((r) => r.cells.title === "Licht im Leuchtturm")!;
+  assert.deepEqual(light.cells.chapter, [arrival.id]);
+  assert.equal((await one<{ icon: string }>("SELECT icon FROM pages WHERE id=?", scenes.id))!.icon, "🎬");
+});
+
+test("Service-Desk: tickets with requester and devices, contacts as a contacts database (#1064)", async () => {
+  const made = await make("serviceDesk", "de");
+  await checkLinks("serviceDesk", made);
+  const tickets = made.pages.get("tickets")!,
+    contacts = made.pages.get("contacts")!,
+    assets = made.pages.get("assets")!;
+  assert.ok(await isContactsDatabase(contacts.id), "a contacts database with its card");
+  assert.deepEqual(tickets.fields.find((f) => f.id === "status")!.options, ["Neu", "In Arbeit", "Wartet", "Eskaliert", "Gelöst"]);
+  // Board by status and the open tickets – all opening in the side panel.
+  assert.deepEqual([tickets.views[0].type, tickets.views[0].groupBy], ["board", "status"]);
+  const open = tickets.views.find((v) => v.id === "open")!;
+  assert.deepEqual(open.filters.map((f) => [f.field, f.op, f.values]), [["status", "none_of", ["Gelöst"]]]);
+  assert.ok(tickets.views.every((v) => v.recordOpen === "side"));
+  assert.equal(assets.views.find((v) => v.id === "owner")!.groupBy, "owner");
+  // The requester's details next to the ticket (rollups over the relation).
+  const first = tickets.rows.find((r) => r.cells.title === "Laptop startet nicht mehr")!;
+  const cells = computedCells(first, tickets.fields, { [contacts.id]: contacts.rows }, { [contacts.id]: contacts.fields });
+  assert.deepEqual([cells.email, cells.department, cells.location], [["lena@example.com"], ["Buchhaltung"], ["Berlin"]]);
+  // Lena's devices, from the owner side.
+  const lena = contacts.rows.find((r) => r.cells.lastName === "Hoffmann")!;
+  assert.equal((lena.cells.assets as string[]).length, 2);
+  assert.equal((lena.cells.tickets as string[]).length, 2);
+});
+
+test("in English, and kept out of what needs one page", async () => {
+  const made = await make("novel", "en");
+  await checkLinks("novel", made);
+  assert.equal(made.pages.get("scenes")!.title, "Scenes");
+  assert.ok(made.html.includes("How your book is organised"));
+  const desk = await make("serviceDesk", "en");
+  await checkLinks("serviceDesk", desk);
+  assert.deepEqual(desk.pages.get("tickets")!.fields.find((f) => f.id === "status")!.options, ["New", "In progress", "Waiting", "Escalated", "Resolved"]);
+  for (const key of ["novel", "serviceDesk"]) {
+    const de = templateCatalog[key],
+      en = templateCatalogEn[key];
+    // Same structure in both languages.
+    assert.deepEqual(
+      en.pages!.map((p) => [p.key, p.fields.map((f) => [f.id, f.type, f.relationPage]), p.views.map((v) => v.id), (p.rows || []).map((r) => r.ref)]),
+      de.pages!.map((p) => [p.key, p.fields.map((f) => [f.id, f.type, f.relationPage]), p.views.map((v) => v.id), (p.rows || []).map((r) => r.ref)]),
+    );
+    // Made on the server only; no marketplace package (it carries one page).
+    assert.equal(offlineTemplate(key, de), false);
+    assert.ok(OFFICIAL_SKIPPED.includes(key));
+    assert.equal(templateKindLabel((_d, e) => e, de), `Start page and ${de.pages!.length} databases`);
+  }
+});

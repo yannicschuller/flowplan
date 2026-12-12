@@ -23,3 +23,11 @@ export const templateCategoryLabels = (t: T): Record<keyof typeof templateCatego
   personal: t("Persönlich", "Personal"),
   other: t("Sonstiges", "Other"),
 });
+// What a built-in template makes, for its card: a database, a document, or
+// a start page with linked databases below it (#1064, #1065).
+export const templateKindLabel = (t: T, template: { kind: string; pages?: readonly unknown[] }): string =>
+  template.pages?.length
+    ? t(`Startseite und ${template.pages.length} Datenbanken`, `Start page and ${template.pages.length} databases`)
+    : template.kind === "database"
+      ? t("Datenbank", "Database")
+      : t("Dokument", "Document");

@@ -12,7 +12,7 @@ import { catalogRows } from "@/lib/template-rows";
 import { requestLocale } from "@/lib/i18n-server";
 import { computedCells } from "@/lib/database";
 import type { Row } from "@/lib/types";
-import { templateCategories } from "@/lib/template-categories";
+import { templateCategories, templateKindLabel } from "@/lib/template-categories";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -51,13 +51,15 @@ export default async function TemplatePreview({
     const rows = catalogRows(id.slice(8), builtIn, await requestLocale()).map((r) =>
       computedCells({ cells: resolveCatalogDates(r.cells) } as Row, fields),
     );
+    // The example records of a template of several pages by their ref.
+    const titles = new Map((builtIn.pages || []).flatMap((p) => (p.rows || []).flatMap((r) => (r.ref ? [[r.ref, r.cells.title] as const] : []))));
     return (
       <main className="public-page template-preview">
         <a href="/templates" className="public-brand">
           flowplan <span className="muted">/ {t("Vorlagen", "Templates")}</span>
         </a>
         <p className="muted">
-          {builtIn.kind === "database" ? t("Datenbank", "Database") : t("Dokument", "Document")} · {t(templateCategories[builtIn.category])}
+          {templateKindLabel(t, builtIn)} · {t(templateCategories[builtIn.category])}
         </p>
         <h1>
           <span aria-hidden="true">{builtIn.icon}</span> {builtIn.name}
@@ -95,8 +97,47 @@ export default async function TemplatePreview({
             </div>
           </>
         ) : (
-          <ReadOnlyDocument html={builtIn.html || ""} />
+          // Links to the template's own databases lead to their tables below.
+          <ReadOnlyDocument html={(builtIn.html || "").replace(/\/#page=@([\w-]+)/g, "#template-$1")} />
         )}
+        {(builtIn.pages || []).map((page) => (
+          <section key={page.key} id={`template-${page.key}`}>
+            <h2>
+              <span aria-hidden="true">{page.icon}</span> {page.name}
+            </h2>
+            <p className="muted">
+              {t("Ansichten:", "Views:")} {page.views.map((v) => v.name).join(" · ")}
+            </p>
+            <div className="data-table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {page.fields.map((f) => (
+                      <th key={f.id}>{f.name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(page.rows || []).map((row, i) => (
+                    <tr key={i}>
+                      {page.fields.map((f) => (
+                        <td key={f.id}>
+                          {f.type === "relation"
+                            ? [row.cells[f.id] ?? []].flat().map((ref) => cellText(titles.get(String(ref)))).join(", ")
+                            : f.type === "text"
+                              ? cellText(row.cells[f.id])
+                              : f.type === "rollup"
+                                ? ""
+                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC")}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
       </main>
     );
   }
