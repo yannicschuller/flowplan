@@ -166,6 +166,7 @@ import { GIF_MAX_BYTES, gifProvider, searchGifs } from "@/lib/gif-search";
 import { deleteBoardTemplate, listBoardTemplates, saveBoardTemplate } from "@/lib/whiteboard-user-templates";
 import { deleteRackTemplate, listRackTemplates, netboxImport, saveRackTemplate } from "@/lib/whiteboard-rack-server";
 import { whiteboardRowCards } from "@/lib/whiteboard-cards";
+import { boardBacklinks } from "@/lib/whiteboard-backlinks";
 import { transcribe } from "@/lib/transcribe";
 import { requireTokenAi } from "@/lib/ai/token-access";
 import { journalDate } from "@/lib/journal";
@@ -709,6 +710,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    // "Auf Whiteboards" (#1072): the boards with a card of the page or record.
+    if ((path.length === 3 || path.length === 5) && path[0] === "pages" && path.at(-1) === "whiteboards" && (path.length === 3 || path[2] === "rows"))
+      return NextResponse.json(
+        { boards: await boardBacklinks(user, z.uuid().parse(path[1]), path.length === 5 ? z.uuid().parse(path[3]) : undefined) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     if (path.length === 3 && path[0] === "pages" && path[2] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);

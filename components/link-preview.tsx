@@ -108,7 +108,9 @@ export function LinkPreview({
             });
           return;
         }
-        const href = target.getAttribute("href") || "";
+        // Pins on whiteboards (#1071) name their page or record in
+        // data-page-preview: the same card as a link to it.
+        const href = target.getAttribute("href") || target.getAttribute("data-page-preview") || "";
         if (isIssueLink(target) && !href.includes("#page=")) {
           setCard({ kind: "issue", rect, result: issuePreviewOf(href) ?? null });
           const result = await loadIssuePreview(href);
@@ -171,9 +173,9 @@ export function LinkPreview({
         }
       }, 350);
     };
-    // Page links, mentions and links to issues (#654).
+    // Page links, mentions, links to issues (#654) and pins on whiteboards (#1071).
     const previewTarget = (element: Element | null) => {
-      const target = element?.closest?.('a[href*="#page="], span[data-mention], a[href^="https://"]') ?? null;
+      const target = element?.closest?.('a[href*="#page="], span[data-mention], a[href^="https://"], [data-page-preview^="#page="]') ?? null;
       if (target?.matches('a[href^="https://"]') && !target.matches('a[href*="#page="]') && !isIssueLink(target)) return null;
       return target;
     };

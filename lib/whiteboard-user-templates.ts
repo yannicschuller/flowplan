@@ -50,6 +50,8 @@ export const templateDraftSchema = z
     src: z.string().max(2000).optional(),
     pageId: z.string().max(64).optional(),
     rowId: z.string().max(64).optional(),
+    // Cards drawn as a map pin (#1071).
+    cardStyle: z.enum(["pin"]).optional().catch(undefined),
     emoji: z.string().max(200).optional(),
     cells: z.array(z.array(z.string().max(2000)).max(20)).max(50).optional(),
     header: z.boolean().optional(),

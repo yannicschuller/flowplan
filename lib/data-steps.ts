@@ -44,8 +44,16 @@ export const OPTION_COLORS_STEP = "option-colors-163";
 export const TAG_COLORS_STEP = "tag-colors-166";
 export const CALL_GUEST_LINKS_STEP = "call-guest-links-184";
 export const TASK_DUE_KIND_STEP = "task-due-kind-197";
+// #1072 (lib/whiteboard-backlinks.ts): every existing board is marked, so
+// the first lookup of "Auf Whiteboards" reads its cards into the index.
+async function markAllBoardCards() {
+  await run("INSERT INTO whiteboard_card_dirty(board_id) SELECT page_id FROM whiteboards WHERE true ON CONFLICT DO NOTHING");
+}
+
 // #1051: "apple\\_red" in formatted text cells becomes "apple_red".
 export const INTRAWORD_UNDERSCORE_STEP = "intraword-underscore-1051";
+// #1072: the cards of every existing board into whiteboard_cards.
+export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-202";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -74,6 +82,7 @@ export const dataSteps = (): DataStep[] => [
   { name: CALL_GUEST_LINKS_STEP, run: guestsWithoutMeeting },
   { name: TASK_DUE_KIND_STEP, run: taskDueKind },
   { name: INTRAWORD_UNDERSCORE_STEP, run: intrawordUnderscores },
+  { name: WHITEBOARD_CARDS_STEP, run: markAllBoardCards },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also

@@ -158,7 +158,10 @@ export function useBoardExtras(api: BoardApi) {
     [cropId, setCropId] = useState<string | null>(null),
     [exportScope, setExportScope] = useState<ExportScope | null>(null),
     [galleryTab, setGalleryTab] = useState<"gallery" | "own" | "save">("gallery"),
-    [notesShown, setNotesShown] = useState(false);
+    [notesShown, setNotesShown] = useState(false),
+    // An element opened from its address – "Auf Whiteboards" of a page or
+    // record (#1072) – lights up for a moment.
+    [flashed, setFlashed] = useState<string | null>(null);
   const selected = useMemo(() => items.filter((i) => selection.has(i.id)), [items, selection]);
 
   // ---- flying to elements, element links ----
@@ -202,12 +205,20 @@ export function useBoardExtras(api: BoardApi) {
       if (!target?.itemId || target.pageId !== ref.current.pageId) return;
       const id = target.itemId;
       history.replaceState(null, "", `${location.pathname}${location.search}#page=${target.pageId}`);
-      requestAnimationFrame(() => jump(id));
+      requestAnimationFrame(() => {
+        jump(id);
+        setFlashed(id);
+      });
     };
     go();
     window.addEventListener("hashchange", go);
     return () => window.removeEventListener("hashchange", go);
   }, [jump]);
+  useEffect(() => {
+    if (!flashed) return;
+    const timer = setTimeout(() => setFlashed(null), 2400);
+    return () => clearTimeout(timer);
+  }, [flashed]);
   const copyLink = useCallback(
     (itemId: string) => {
       const link = elementLink(location.origin, ref.current.pageId, itemId);
@@ -396,6 +407,7 @@ export function useBoardExtras(api: BoardApi) {
     if (stage && !stage.has(item.id)) out += " wb-offstage";
     if (tag && !(item.type === "sticky" && hasTag(item, tag)) && item.type !== "frame") out += " wb-dim";
     if (tag && item.type === "sticky" && hasTag(item, tag)) out += " wb-tagged";
+    if (flashed === item.id) out += " wb-flash";
     return out;
   }
 

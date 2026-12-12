@@ -154,6 +154,16 @@
       "issues": [
         1070
       ]
+    },
+    {
+      "de": "Whiteboards: Seiten- und Eintragskarten lassen sich als kompakter Pin darstellen (Leiste: „Darstellung: Pin“) – Symbol, Titel und die Farbe aus „Erwähnungen färben nach …“, ideal auf Karten und Plänen. Seiten und Einträge zeigen unter „Auf Whiteboards“, wo sie liegen; ein Klick springt zur Karte.",
+      "en": "Whiteboards: page and record cards can show as a compact pin (toolbar: “Look: Pin”) – icon, title and the colour from “Colour mentions by …”, made for maps and plans. Pages and records list under “On whiteboards” where they appear; a click jumps to the card.",
+      "fr": "Tableaux blancs : les cartes de pages et d’entrées peuvent s’afficher en repère compact (barre : « Apparence : repère ») – icône, titre et couleur de « Colorer les mentions selon … », idéal sur cartes et plans. Pages et entrées listent « Sur des tableaux blancs » ; un clic mène à la carte.",
+      "zh": "白板：页面卡片和记录卡片可显示为紧凑的图钉（工具栏：“外观：图钉”）——图标、标题以及“提及颜色依据 …”的颜色，适合地图和平面图。页面和记录在“所在白板”下列出它们出现的白板；点击即可跳转到该卡片。",
+      "issues": [
+        1071,
+        1072
+      ]
     }
   ],
   "fixes": [
