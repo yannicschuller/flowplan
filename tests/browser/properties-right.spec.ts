@@ -90,7 +90,7 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   // The text keeps about its width as a page.
   expect((await text.boundingBox())!.width).toBeGreaterThan(780);
   const top = (await properties.boundingBox())!.y;
-  await recordPage.locator(".row-document").getByText("Absatz 50", { exact: true }).scrollIntoViewIfNeeded();
+  await recordPage.locator(".row-document").getByText("Absatz 50 der Szene.", { exact: true }).scrollIntoViewIfNeeded();
   await expect.poll(async () => Math.abs((await properties.boundingBox())!.y - top) < 200).toBe(true);
   await expect(properties).toBeInViewport();
 
@@ -133,9 +133,10 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   // The side panel: above the text.
   const now = (await read()).database.recordLayout;
   await command({ action: "database.recordLayout", pageId: db.id, layout: { ...now, open: "side" } });
-  await page.goto(`/#page=${db.id}`);
-  await page.reload();
+  // Loaded afresh with the record in the address: the layout changed on
+  // the server.
   await page.goto(`/#page=${db.id}&row=${record.id}`);
+  await page.reload();
   const panel = page.locator(".record-dock, .modal-side").first();
   await expect(panel.locator(".row-document")).toContainText("Absatz 60");
   await expect(panel.locator(".row-columns")).not.toHaveClass(/properties-side/);

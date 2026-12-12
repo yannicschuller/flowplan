@@ -82,8 +82,11 @@ test("record pages get their own permissions and layout options", async ({
   await entry.getByRole("button", { name: "Layout anpassen" }).click();
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });
   await layout.getByLabel("Position der Eigenschaften").selectOption("side");
-  await expect(entry.locator(".row-columns")).toHaveClass(/properties-side/);
-  if (testInfo.project.name !== "mobile")
+  // Phones keep the properties above the text (#1070, propertiesBeside()).
+  if (testInfo.project.name === "mobile")
+    await expect(entry.locator(".row-columns")).not.toHaveClass(/properties-side/);
+  else {
+    await expect(entry.locator(".row-columns")).toHaveClass(/properties-side/);
     await expect
       .poll(() =>
         entry
@@ -91,6 +94,7 @@ test("record pages get their own permissions and layout options", async ({
           .evaluate((el) => getComputedStyle(el).display),
       )
       .toBe("grid");
+  }
   await layout.getByRole("checkbox", { name: "Intern" }).uncheck();
   await expect(entry.locator(".row-properties")).not.toContainText("Intern");
   await layout

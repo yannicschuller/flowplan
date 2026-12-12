@@ -88,10 +88,11 @@ test("addresses shown as icons by file type", async ({ page }, testInfo) => {
     expect(width).toBeLessThan(140);
     await page.screenshot({ path: `test-results/link-icon-verification/${testInfo.project.name}-table.png` });
 
-    // The record: the icons too.
+    // The record: the icons too – a URL property's beside its value button
+    // (.record-value-wrap), a formula's in its read-only value.
     await page.goto(`/#page=${p.id}&row=${ana.id}`);
-    await expect(page.locator('.record-value a.cell-link-icon[data-kind="pdf"]')).toHaveAttribute("href", pdf);
-    await expect(page.locator('.record-value a.cell-link-icon[data-kind="spreadsheet"]')).toHaveAttribute(
+    await expect(page.locator('.row-properties a.cell-link-icon[data-kind="pdf"]')).toHaveAttribute("href", pdf);
+    await expect(page.locator('.row-properties a.cell-link-icon[data-kind="spreadsheet"]')).toHaveAttribute(
       "href",
       "https://shop.example/gs/Ana.xlsx",
     );

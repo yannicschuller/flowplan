@@ -18,12 +18,14 @@ async function setup(page: Page) {
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
-  const create = (title: string, kind: string) => command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
+  // page.create answers with the id only; the title is the one sent.
+  const create = async (title: string, kind: string) => ({ ...((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })) as { id: string }), title });
   return { command, create };
 }
 
-test("a record card as a pin, and the record's way back to it", async ({ page }) => {
+test("a record card as a pin, and the record's way back to it", async ({ page }, info) => {
   test.setTimeout(180_000);
+  const phone = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, create } = await setup(page);
@@ -70,8 +72,17 @@ test("a record card as a pin, and the record's way back to it", async ({ page })
   await expect(pin).toContainText("Hafenstadt");
   // The mention colour of the record's option (teal).
   await expect(pin.locator("circle").first()).toHaveAttribute("fill", "#0c8599");
+  // Phones show the saving state in the actions menu (closed again after).
+  const actions = wb.getByRole("button", { name: "Ansicht und Aktionen" });
+  if (phone) await actions.click();
   await expect(wb.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 10_000 });
+  if (phone) {
+    await actions.click();
+    await expect(wb.getByRole("dialog", { name: "Ansicht und Aktionen" })).toHaveCount(0);
+  }
+  // Nothing selected: the pin on its own.
   await page.keyboard.press("Escape");
+  await expect(bar).toBeHidden();
   await page.screenshot({ path: `${shots}/pin.png` });
 
   // Hovering shows the quick preview of the record's link.

@@ -42,7 +42,12 @@ test("mentions take the colour of the record's option", async ({ page }, info) =
   await page.goto(`/#page=${db}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
   await page.getByRole("menuitem", { name: /Erwähnungen färben nach/ }).click();
-  await page.getByRole("menuitemradio", { name: "Status" }).click();
+  // Over to the submenu the way a hand moves: a jump leaves the submenu's
+  // pointer grace area and closes it.
+  const choice = page.getByRole("menuitemradio", { name: "Status" });
+  const box = (await choice.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await choice.click();
   await expect
     .poll(async () => (await (await page.request.get(`/api/pages/${db}`)).json()).database.settings?.mentionColor)
     .toBe("status");
