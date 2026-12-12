@@ -358,7 +358,7 @@ test("the owner's reset needs a confirmation, notifies, unprotects and is logged
   const route = readFileSync("app/api/auth/[action]/handler.ts", "utf8");
   const start = route.indexOf('if (action === "protection-reset") {');
   assert.ok(start > 0);
-  const block = route.slice(start, route.indexOf("}", route.indexOf("return NextResponse.json", start)));
+  const block = route.slice(start, route.indexOf("}", route.indexOf("return Response.json", start)));
   assert.ok(block.indexOf("await confirm();") < block.indexOf("stepUp: true"));
 });
 

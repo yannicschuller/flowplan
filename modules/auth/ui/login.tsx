@@ -4,6 +4,7 @@
 // account sets the instance up) and asking for a password reset link.
 //
 // Configured providers come first, followed by the password form when available.
+import { useHydrated } from "@tanstack/react-router";
 import { formReturnPath, loginReturnPath } from "@/modules/ui/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
@@ -120,6 +121,7 @@ export default function Login({
   sourceUrl = GITHUB_URL,
 }: Props) {
   const t = useT();
+  const hydrated = useHydrated();
   // The password form: accounts with e-mail and password, or the LDAP directory.
   const passwordForm = localLogin || ldap;
   const [mode, setMode] = useState<Mode>(initialMode || (firstAccount ? "register" : "signin"));
@@ -481,7 +483,7 @@ export default function Login({
         </p>
       )}
       {passkeyButton && !passkeyTouchId && (
-        <button className={wayClass("passkey")} onClick={passkey} disabled={!!busy} aria-describedby={describedBy("passkey")}>
+        <button className={wayClass("passkey")} onClick={passkey} disabled={!hydrated || !!busy} aria-describedby={describedBy("passkey")}>
           {busy === "passkey" ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
           {t("Mit Passkey anmelden", "Sign in with a passkey")}
         </button>
@@ -490,7 +492,7 @@ export default function Login({
       {passkeyTouchId && (
         <p className="login-browser login-app-passkey">
           {t("Passkey in dieser App angelegt?", "Passkey created in this app?")}{" "}
-          <button type="button" className="text-button" onClick={passkey} disabled={!!busy} data-app-passkey="">
+          <button type="button" className="text-button" onClick={passkey} disabled={!hydrated || !!busy} data-app-passkey="">
             {busy === "passkey" ? <SpinnerGap size={14} className="spin" /> : <Fingerprint size={14} />}
             {t("Mit Touch ID dieser App", "With this app's Touch ID")}
           </button>
@@ -570,6 +572,7 @@ export default function Login({
                 <button
                   type="button"
                   className="text-button login-forgot"
+                  disabled={!hydrated}
                   aria-label={t("Passwort vergessen?", "Forgot password?")}
                   onClick={() => switchTo("forgot")}
                 >
@@ -589,7 +592,7 @@ export default function Login({
           </div>
         )}
         {signingIn && rememberBox && <div className="login-options flex items-center [font-size:var(--text-fixed-md)]">{rememberBox}</div>}
-        <button className="button primary wide" disabled={!!busy} aria-describedby={signingIn ? describedBy("password") : undefined}>
+        <button className="button primary wide" disabled={!hydrated || !!busy} aria-describedby={signingIn ? describedBy("password") : undefined}>
           {busy && busy !== "passkey" && busy !== "demo" ? <SpinnerGap className="spin" /> : null}
           {mode === "register" ? t("Konto erstellen", "Create account") : mode === "forgot" ? t("Link senden", "Send link") : t("Anmelden", "Sign in")}
         </button>
@@ -650,7 +653,7 @@ export default function Login({
                 <button
                   type="button"
                   className="button compact login-request"
-                  disabled={!!busy}
+                  disabled={!hydrated || !!busy}
                   onClick={() =>
                     void run("request", async () => {
                       await post("reactivation-request", { token: request });
@@ -696,7 +699,7 @@ export default function Login({
               <button
                 type="button"
                 className="button wide"
-                disabled={!!busy}
+                disabled={!hydrated || !!busy}
                 onClick={() =>
                   void run("resend", async () => {
                     await post("verify-resend", { email: pendingEmail });
@@ -726,7 +729,7 @@ export default function Login({
                   placeholder={recovery ? "xxxxx-xxxxx" : "123456"}
                 />
               </label>
-              <button className="button primary wide" disabled={!!busy}>
+              <button className="button primary wide" disabled={!hydrated || !!busy}>
                 {busy === "totp" ? <SpinnerGap className="spin" /> : null}
                 {t("Bestätigen", "Confirm")}
               </button>
@@ -734,7 +737,7 @@ export default function Login({
                 <button type="button" className="text-button" onClick={() => setRecovery(!recovery)}>
                   {recovery ? t("Code aus der App verwenden", "Use a code from the app") : t("Wiederherstellungscode verwenden", "Use a recovery code")}
                 </button>
-                <button type="button" className="text-button" onClick={() => switchTo("signin")}>
+                <button type="button" className="text-button" disabled={!hydrated} onClick={() => switchTo("signin")}>
                   {t("Zurück", "Back")}
                 </button>
               </div>
@@ -767,7 +770,7 @@ export default function Login({
                 </div>
               )}
               {demo && (
-                <button className={choice.main ? "button wide login-way login-demo" : "button primary wide login-way"} onClick={devWorkspace} disabled={!!busy}>
+                <button className={choice.main ? "button wide login-way login-demo" : "button primary wide login-way"} onClick={devWorkspace} disabled={!hydrated || !!busy}>
                   {busy === "demo" ? <SpinnerGap className="spin" /> : <ArrowRight />}
                   {t("Lokalen Arbeitsbereich öffnen", "Open local workspace")}
                 </button>
@@ -782,7 +785,7 @@ export default function Login({
         {signingIn ? (
           <p className="login-more flex-wrap justify-center gap-[0_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-18)_0_0] [font-size:var(--text-fixed-base)] text-muted-foreground">
             {localLogin && signupOpen && (
-              <button type="button" className="text-button" onClick={() => switchTo("register")}>
+              <button type="button" className="text-button" disabled={!hydrated} onClick={() => switchTo("register")}>
                 {t("Konto erstellen", "Create account")}
               </button>
             )}
@@ -794,7 +797,7 @@ export default function Login({
             {mode === "register" && firstAccount && !restoring && (
               <p className="login-switch">
                 {t("Umzug oder Neuinstallation?", "Moving or reinstalling?")}{" "}
-                <button type="button" className="text-button" onClick={() => setRestoring(true)}>
+                <button type="button" className="text-button" disabled={!hydrated} onClick={() => setRestoring(true)}>
                   {t("Aus Sicherung wiederherstellen", "Restore from a backup")}
                 </button>
               </p>
@@ -802,7 +805,7 @@ export default function Login({
             {localLogin && !restoring && mode !== "totp" && (!firstAccount || mode === "forgot" || mode === "confirm") && (
               <p className="login-switch">
                 {t("Schon ein Konto?", "Already have an account?")}{" "}
-                <button type="button" className="text-button" onClick={() => switchTo("signin")}>
+                <button type="button" className="text-button" disabled={!hydrated} onClick={() => switchTo("signin")}>
                   {t("Anmelden", "Sign in")}
                 </button>
               </p>

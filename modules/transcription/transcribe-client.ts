@@ -14,9 +14,9 @@ async function json(response: Response) {
 }
 
 // The person's transcription minutes this month (#817); null when unknown.
-export async function transcriptionQuota(): Promise<TranscriptionQuotaInfo | null> {
+export async function transcriptionQuota(signal?: AbortSignal): Promise<TranscriptionQuotaInfo | null> {
   try {
-    const response = await fetch("/api/transcribe/quota", { cache: "no-store" });
+    const response = await fetch("/api/transcribe/quota", { cache: "no-store", signal });
     return response.ok ? ((await response.json()) as TranscriptionQuotaInfo) : null;
   } catch {
     return null;

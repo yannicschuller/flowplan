@@ -5,7 +5,8 @@
 // limits table of Administration → KI → Kontingente – and what they used.
 // Saved at once (admin.aiRule, modules/ai/admin-rule.ts); the server decides,
 // this only shows it.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useSettingsResource } from "../panel-resource";
+import { useEffect, useId, useState } from "react";
 import { ArrowsClockwise, Sparkle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -153,21 +154,14 @@ export function modelSource(policy: ModelPolicy | null, t: T, groupNames: Record
 
 export function AiRulePanel({ scope, target, name, className = "" }: { scope: Scope; target: string; name: string; className?: string }) {
   const t = useT();
-  const [view, setView] = useState<AiRuleView | null>(null);
-  const [error, setError] = useState("");
+  const { query, replace: setView } = useSettingsResource<AiRuleView>(`/api/ai/admin/rule?scope=${scope}&target=${encodeURIComponent(target)}`);
+  const view = query.data;
+  const [modelsError, setError] = useState("");
+  const error = query.error?.message ?? modelsError;
   const [fetched, setFetched] = useState<string[]>([]);
   const [fetching, setFetching] = useState(false);
   const [status, run] = useSaveState();
   const ids = { model: useId(), modelDefault: useId(), quota: useId(), after: useId() };
-  const load = useCallback(async () => {
-    try {
-      setView(await api<AiRuleView>(`/api/ai/admin/rule?scope=${scope}&target=${encodeURIComponent(target)}`));
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [scope, target]);
-  useEffect(() => void load(), [load]);
   const save = (patch: { model?: string | null; choice?: boolean; defaultModel?: ModelDefault; quota?: { exempt: boolean; limits: QuotaLimits; after?: string | null } | null }) =>
     void run(async () => {
       setView(await api<AiRuleView>("/api/command", { action: "admin.aiRule", scope, target, ...patch }));

@@ -30,7 +30,7 @@ import {
 } from "@/modules/database-model/database-chart";
 import { cellText } from "@/modules/shared/cell-text";
 import { flowSvg } from "@/modules/document-model/flow-diagram";
-import type { Field, Row, User, View } from "@/modules/shared/types";
+import type { Field, Row, MemberProfile, View } from "@/modules/shared/types";
 import { Modal, download } from "@/modules/ui/ui/ui";
 const paletteOf = (config: ChartConfig) =>
   chartPalettes[config.palette || "default"];
@@ -1121,7 +1121,7 @@ export default function DatabaseChart({
   fields: Field[];
   rows: Row[];
   related: Record<string, Row[]>;
-  members: User[];
+  members: MemberProfile[];
   editable: boolean;
   onSave: (c: ChartConfig, version: number) => Promise<unknown>;
   onOpenRow: (id: string) => void;

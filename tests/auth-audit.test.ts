@@ -29,7 +29,7 @@ test("the desktop hand-off refuses API-token identities (source guard)", () => {
   }
   assert.match(
     beforeAction("GET", '<form method="post" action="/api/auth/desktop'),
-    /if \(!user \|\| user\.demo \|\| user\.apiScope\) \{[\s\S]*?return NextResponse\.redirect/,
+    /if \(!user \|\| user\.demo \|\| user\.apiScope\) \{[\s\S]*?return httpRedirect/,
     "GET desktop must redirect API tokens before showing the confirmation form",
   );
   assert.match(

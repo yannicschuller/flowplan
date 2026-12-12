@@ -23,7 +23,6 @@
 //   …/guest/call/share-open { call, client }    the unlock of the page shared
 //                                               in the call (Set-Cookie)
 // Limited per address (hashed, in memory only) and per meeting.
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -43,19 +42,16 @@ import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepali
 // A first workspace copies the starter content, workflow pages included (modules/platform/workflow-page-hooks.ts).
 import "@/modules/workflows/store";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } };
 const uuid = z.uuid();
 
 function error(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: localizedMessage(e.issues[0]?.message || "Ungültige Eingabe.", contentLocale()) }, { status: 400 });
-  if (e instanceof SyntaxError) return NextResponse.json({ error: localizedMessage("Ungültige Eingabe.", contentLocale()) }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: localizedMessage(e.issues[0]?.message || "Ungültige Eingabe.", contentLocale()) }, { status: 400 });
+  if (e instanceof SyntaxError) return Response.json({ error: localizedMessage("Ungültige Eingabe.", contentLocale()) }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
   const message = e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.";
-  return NextResponse.json({ error: localizedMessage(message, contentLocale()) }, { status: e instanceof HttpError ? e.status : serverError(e) });
+  return Response.json({ error: localizedMessage(message, contentLocale()) }, { status: e instanceof HttpError ? e.status : serverError(e) });
 }
 // Every request of an address counts (on top of each action's own limit).
 function limited(req: Request) {
@@ -72,11 +68,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const q = (name: string) => url.searchParams.get(name);
     switch (path) {
       case "invite":
-        return NextResponse.json(await publicInvitation(q("t"), address), noStore);
+        return Response.json(await publicInvitation(q("t"), address), noStore);
       case "guest":
-        return NextResponse.json(await guestLanding(q("t")), noStore);
+        return Response.json(await guestLanding(q("t")), noStore);
       case "guest/wait":
-        return NextResponse.json(await guestState(q("t"), q("guest"), q("key")), noStore);
+        return Response.json(await guestState(q("t"), q("guest"), q("key")), noStore);
       case "guest/call/stream": {
         const auth = { t: q("t"), guest: q("guest"), key: q("key") };
         const callId = uuid.parse(q("call"));
@@ -135,61 +131,61 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     const call = () => ({ callId: uuid.parse(body.call), clientId: uuid.parse(body.client) });
     switch (path) {
       case "respond":
-        return NextResponse.json(await publicRespond(body.t, body.response, address), noStore);
+        return Response.json(await publicRespond(body.t, body.response, address), noStore);
       case "vote":
-        return NextResponse.json(await publicVote(body.t, body.votes, address), noStore);
+        return Response.json(await publicVote(body.t, body.votes, address), noStore);
       case "guest/knock":
-        return NextResponse.json(await knock(body.t, body.name, address), noStore);
+        return Response.json(await knock(body.t, body.name, address), noStore);
       case "guest/leave":
-        return NextResponse.json(await guestLeaves(body.t, body.guest, body.key), noStore);
+        return Response.json(await guestLeaves(body.t, body.guest, body.key), noStore);
       case "guest/call/join":
-        return NextResponse.json(await guestJoin(auth, uuid.parse(body.client), Date.now(), { consent: body.consent === true }), noStore);
+        return Response.json(await guestJoin(auth, uuid.parse(body.client), Date.now(), { consent: body.consent === true }), noStore);
       case "guest/call/leave": {
         const c = call();
-        return NextResponse.json(await guestLeaveCall(auth, c.callId, c.clientId), noStore);
+        return Response.json(await guestLeaveCall(auth, c.callId, c.clientId), noStore);
       }
       case "guest/call/signal": {
         const c = call();
         const { t: _t, guest: _g, key: _k, call: _c, client: _cl, ...signal } = body;
-        return NextResponse.json(await guestSignal(auth, c.callId, c.clientId, signal), noStore);
+        return Response.json(await guestSignal(auth, c.callId, c.clientId, signal), noStore);
       }
       case "guest/call/media": {
         const c = call();
-        return NextResponse.json(await guestMedia(auth, c.callId, c.clientId, body.media), noStore);
+        return Response.json(await guestMedia(auth, c.callId, c.clientId, body.media), noStore);
       }
       case "guest/call/consent": {
         const c = call();
-        return NextResponse.json(await guestConsent(auth, c.callId, c.clientId, body.recording, z.boolean().parse(body.agree)), noStore);
+        return Response.json(await guestConsent(auth, c.callId, c.clientId, body.recording, z.boolean().parse(body.agree)), noStore);
       }
       case "guest/call/record-stop": {
         const c = call();
-        return NextResponse.json(await guestStopRecording(auth, c.callId, c.clientId), noStore);
+        return Response.json(await guestStopRecording(auth, c.callId, c.clientId), noStore);
       }
       case "guest/call/poll-vote": {
         const c = call();
-        return NextResponse.json(await guestVote(auth, c.callId, c.clientId, body.poll, body.choices), noStore);
+        return Response.json(await guestVote(auth, c.callId, c.clientId, body.poll, body.choices), noStore);
       }
       case "guest/call/captions": {
         const c = call();
-        return NextResponse.json(await guestCaptions(auth, c.callId, c.clientId, z.boolean().parse(body.on)), noStore);
+        return Response.json(await guestCaptions(auth, c.callId, c.clientId, z.boolean().parse(body.on)), noStore);
       }
       case "guest/call/caption": {
         const c = call();
-        return NextResponse.json(await guestCaptionChunk(auth, c.callId, c.clientId, { audio: body.audio, mime: body.mime }), noStore);
+        return Response.json(await guestCaptionChunk(auth, c.callId, c.clientId, { audio: body.audio, mime: body.mime }), noStore);
       }
       case "guest/call/share-open": {
         const c = call();
         const opened = await guestShareOpen(auth, c.callId, c.clientId);
         const headers = new Headers(noStore.headers);
         for (const cookie of opened.cookies) headers.append("Set-Cookie", cookie);
-        return NextResponse.json({ token: opened.token, rev: opened.rev }, { headers });
+        return Response.json({ token: opened.token, rev: opened.rev }, { headers });
       }
       // Guests speak by being let in; a raised hand and the connection
       // report have nothing to do for them.
       case "guest/call/hand":
       case "guest/call/failed":
         await requireGuest(body.t, body.guest, body.key);
-        return NextResponse.json({ ok: true }, noStore);
+        return Response.json({ ok: true }, noStore);
     }
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {

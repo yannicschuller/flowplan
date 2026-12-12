@@ -6,8 +6,6 @@ import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { maintenanceNotice } from "@/modules/admin/admin-ops";
 import { readOnlyState } from "@/modules/instance/instance-read-only";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {

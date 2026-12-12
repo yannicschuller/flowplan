@@ -9,7 +9,7 @@
 // on or off and its time, saved with study.reminder for all workspaces.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useCallback, useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, api } from "@/modules/ui/ui/ui";

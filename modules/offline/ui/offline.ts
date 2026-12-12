@@ -20,7 +20,6 @@ import {
 } from "@/modules/offline/offline-plan";
 import type { OfflineChanges } from "@/modules/offline/offline-changes";
 import {
-  LEGACY_STATIC_CACHE,
   fitsQuota,
   isStaticCache,
   missingAssets,
@@ -271,11 +270,13 @@ export async function storeApp(
     live,
     onStart,
     onFile,
+    timeoutMs = 30_000,
   }: {
     shell: boolean;
     live: () => Promise<boolean>;
     onStart?: (missing: number) => void;
     onFile?: () => void;
+    timeoutMs?: number;
   },
 ): Promise<OfflineApp> {
   const copies = store();
@@ -297,6 +298,7 @@ export async function storeApp(
   // by the name alone.
   let index: Map<string, { name: string; key: string }> | null = null;
   const reused = async (path: string) => {
+    if (!path.startsWith("/assets/") && !path.startsWith("/_next/static/")) return null;
     if (!index) {
       index = new Map();
       for (const name of others)
@@ -307,6 +309,7 @@ export async function storeApp(
   };
   // Only what is neither stored nor available from an older build counts
   // against the device's room.
+  const sizes = new Map(missing.map(({ path, size }) => [path, size]));
   let needed = 0;
   for (const file of missing) if (!(await reused(file.path))) needed += file.size;
   const estimate = await copies.estimate();
@@ -321,9 +324,12 @@ export async function storeApp(
         else {
           // Past the service worker (it would store the file a second time);
           // the browser's HTTP cache may still answer.
-          const response = await refreshFetch(path);
-          if (!response.ok) throw new Error(String(response.status));
-          await cache.put(path, response);
+          const response = await refreshFetch(path, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+          if (response.status !== 200) return;
+          const bytes = await response.arrayBuffer();
+          if ((path.startsWith("/assets/") || response.headers.has("content-length")) && bytes.byteLength !== sizes.get(path)) return;
+          if (!(await live())) return;
+          await cache.put(path, new Response(bytes, { headers: response.headers }));
         }
         app.stored++;
       } catch {
@@ -334,7 +340,7 @@ export async function storeApp(
     },
   );
   app.complete = app.stored >= app.total;
-  if (app.complete && shell)
+  if (app.complete && shell && (copies.kind === "app" || !browserSupported()))
     for (const name of staleStaticCaches(await copies.names(), assets.build)) await copies.remove(name);
   return app;
 }
@@ -506,36 +512,21 @@ async function refreshNow({
     };
     await inQueue(pages.fetch, fetchInto);
     if (!(await live())) return { ...result, status: "disabled" };
-    // The app itself carries the page tree: stored again when pages changed,
-    // with the scripts it needs. The sign-in page is never stored.
-    let shell = false;
-    // The page was stored again but a catalogue part was not: the old marker
-    // no longer holds, so the next refresh stores it again.
-    let shellLost = false;
-    if (everything || newBuild || pages.fetch.length || pages.drop.length) {
+    // Stage the root in memory. The previous shell remains usable until
+    // every file, including lazy chunks and catalogue parts, is present.
+    let staged: Response | undefined;
+    if (assets?.files?.length && (everything || newBuild || pages.fetch.length || pages.drop.length)) {
       total++;
       try {
-        const response = await refreshFetch("/", { cache: "no-store" });
-        const html = response.ok ? await response.text() : "";
+        const response = await refreshFetch("/", { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
+        const html = response.ok && !noCopy(response) ? await response.text() : "";
         if (html.includes('data-signed-out=""')) throw new SignedOut();
-        if (html && (await live())) {
-          const statics = await copies.open(assets ? staticCacheName(assets.build) : LEGACY_STATIC_CACHE);
-          const found = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
-          for (const asset of found)
-            if (!(await statics.match(asset)))
-              await refreshFetch(asset)
-                .then((answer) => (answer.ok ? statics.put(asset, answer) : undefined))
-                .catch(() => undefined);
-          const parts = await storeCatalogParts(statics, html);
-          await data.put("/", stored(response, html));
-          // The page counts as stored only with every part of its catalogue:
-          // otherwise the next refresh stores it again.
-          if (parts) shell = true;
-          else {
-            shellLost = true;
-            incomplete = true;
-          }
-        } else if (!html) incomplete = true;
+        const build = response.headers.get("X-Flowplan-Build");
+        const statics = await copies.open(staticCacheName(assets.build));
+        const sameBuild = build ? build === assets.build : !assets.files.some(({ path }) => path.startsWith("/assets/"));
+        if (html && sameBuild && (await live()) && (await storeCatalogParts(statics, html))) {
+          staged = stored(response, html);
+        } else incomplete = true;
       } catch (error) {
         if (error instanceof SignedOut) throw error;
         incomplete = true;
@@ -544,11 +535,10 @@ async function refreshNow({
       progress();
     }
 
-    // The app's own files: every file of the build, once per release.
     let app = marker.app;
     if (assets?.files?.length) {
       app = await storeApp(assets, {
-        shell: shell || (!shellLost && marker.app?.build === assets.build && !!marker.app?.shell),
+        shell: marker.app?.build === assets.build && !!marker.app?.shell,
         live,
         onStart: (missing) => {
           total += missing;
@@ -559,9 +549,14 @@ async function refreshNow({
           progress();
         },
       });
+      if (!(await live())) return { ...result, status: "disabled" };
+      if (staged && app.complete) {
+        await data.put("/", staged);
+        app.shell = true;
+      }
+      if (!app.shell) app.complete = false;
       // Too little room is no reason to ask for the pages again and again.
       if (!app.complete && !app.space) incomplete = true;
-      if (!(await live())) return { ...result, status: "disabled" };
     }
 
     // 2. Record documents of the stored databases. Kept items (#417) come
@@ -734,6 +729,10 @@ async function refreshNow({
       // An incomplete run keeps the old position, so nothing is skipped.
       ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
     });
+    if (app?.shell && app.complete && browserSupported()) {
+      const build = document.querySelector<HTMLMetaElement>('meta[name="flowplan-build"]')?.content;
+      if (build === app.build) navigator.serviceWorker.controller?.postMessage({ type: "flowplan-build-ready", build });
+    }
     return { ...result, status: incomplete ? "incomplete" : "done" };
   } catch (error) {
     if (error instanceof SignedOut) return { ...result, status: "signed-out" };

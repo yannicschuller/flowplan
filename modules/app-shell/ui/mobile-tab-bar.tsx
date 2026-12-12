@@ -4,6 +4,7 @@
 // while the on-screen keyboard is open, so the formatting toolbar that docks
 // at the bottom of a document never shares the space with it.
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
+import { useHydrated } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { coveredBelow } from "@/modules/documents/keyboard-caret";
@@ -311,6 +312,7 @@ export function MobileTabBar({
   onMenu: () => void;
 }) {
   const t = useT();
+  const hydrated = useHydrated();
   const unreadLabel =
     unread > 0
       ? t(`Posteingang, ${unread} ungelesen`, `Inbox, ${unread} unread`)
@@ -324,7 +326,7 @@ export function MobileTabBar({
       // of vanishing in one frame; meanwhile and after, nothing in it takes
       // a tap, the focus or the screen reader's attention.
       data-hidden={hidden ? "" : undefined}
-      inert={hidden}
+      inert={hidden || !hydrated}
       aria-hidden={hidden || undefined}
     >
       <button

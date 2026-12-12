@@ -16,8 +16,7 @@ const { setTxtResolver } = await import("../modules/publishing/dns-txt");
 const { customHostRoute, customHostPolicy, CUSTOM_HOST_HEADER } = await import("../modules/publishing/custom-domain-routing");
 // The path of the former verification file (no longer served or checked).
 const VERIFY_PATH = "/.well-known/flowplan-verify.txt";
-const { NextRequest } = await import("next/server");
-const { proxy } = await import("../proxy");
+const { proxy } = await import("./helpers/http-proxy");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -119,7 +118,7 @@ test("a host that already points at the instance cannot verify itself over HTTP"
   await command(owner, { action: "domain.add", pageId: other, host: "other.example.org" });
   const otherValue = (await domains.domainSettings(owner, other)).domain!.record.value;
   // The host's DNS points here: the proxy does not hand out the token …
-  const served = await proxy(new NextRequest(`https://other.example.org${VERIFY_PATH}`, { headers: { host: "other.example.org" } }));
+  const served = await proxy(new Request(`https://other.example.org${VERIFY_PATH}`, { headers: { host: "other.example.org" } }));
   assert.equal(served.status, 404);
   assert.ok(!(await served.text()).includes(otherValue));
   // … and even a file with the token under the host verifies nothing: no
@@ -181,7 +180,7 @@ test("routing under a verified domain: the publication and nothing else", async 
   assert.deepEqual(route(`/share/${t}`), { kind: "redirect", path: "/" });
   assert.deepEqual(route("/sitemap.xml"), { kind: "rewrite", path: "/api/domains/sitemap" });
   assert.deepEqual(route("/robots.txt"), { kind: "rewrite", path: "/api/domains/robots" });
-  assert.deepEqual(route("/_next/static/chunks/app.js"), { kind: "next" });
+  assert.deepEqual(route("/assets/app.js"), { kind: "next" });
   assert.deepEqual(route("/fonts.css"), { kind: "next" });
   assert.deepEqual(route(`/api/share/${t}/files/${child}`), { kind: "next" });
   assert.deepEqual(route(`/api/share/${t}`), { kind: "next" });
@@ -200,7 +199,7 @@ test("routing under a verified domain: the publication and nothing else", async 
     "/manifest.webmanifest",
     "/sw.js",
     "/demo",
-    "/_next/static/../../api/command",
+    "/assets/../../api/command",
   ])
     assert.deepEqual(route(path), { kind: "notFound" }, path);
   // Nothing is written through a custom domain.
@@ -211,29 +210,27 @@ test("routing under a verified domain: the publication and nothing else", async 
 
 test("the proxy: Host spoofing never reaches the app, no cookies or credentials pass", async () => {
   const request = (path: string, headers: Record<string, string> = {}, method = "GET") =>
-    new NextRequest(`https://docs.example.org${path}`, { method, headers: { host: "docs.example.org", ...headers } });
-  for (const path of ["/login", "/api/bootstrap", "/api/command", "/templates"]) {
+    new Request(`https://docs.example.org${path}`, { method, headers: { host: "docs.example.org", ...headers } });
+  for (const path of ["/login", "/api/bootstrap", "/api/command", "/templates", "/_serverFn/test"]) {
     const response = await proxy(request(path, { cookie: "flowplan_session=abc" }));
     assert.equal(response.status, 404, path);
     assert.equal(response.headers.get("set-cookie"), null);
   }
   const page = await proxy(request("/", { cookie: "flowplan_session=abc", authorization: "Bearer fp_x" }));
   assert.equal(page.status, 200);
-  assert.match(page.headers.get("x-middleware-rewrite") || "", new RegExp(`/share/${await token()}$`));
+  assert.match(page.rewrite?.href || "", new RegExp(`/share/${await token()}$`));
   assert.match(page.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
   assert.equal(page.headers.get("X-Frame-Options"), "DENY");
-  const overridden = (page.headers.get("x-middleware-override-headers") || "").split(",");
-  assert.ok(!overridden.includes("cookie") || !page.headers.get("x-middleware-request-cookie"));
-  assert.equal(page.headers.get("x-middleware-request-cookie"), null);
-  assert.equal(page.headers.get("x-middleware-request-authorization"), null);
-  assert.equal(page.headers.get(`x-middleware-request-${CUSTOM_HOST_HEADER}`), "docs.example.org");
+  assert.equal(page.forwarded?.get("cookie"), null);
+  assert.equal(page.forwarded?.get("authorization"), null);
+  assert.equal(page.forwarded?.get(`${CUSTOM_HOST_HEADER}`), "docs.example.org");
   // On the instance's own host the marker cannot be forged.
   const own = await proxy(
-    new NextRequest("https://app.example.org/", { headers: { host: "app.example.org", [CUSTOM_HOST_HEADER]: "docs.example.org" } }),
+    new Request("https://app.example.org/", { headers: { host: "app.example.org", [CUSTOM_HOST_HEADER]: "docs.example.org" } }),
   );
-  assert.equal(own.headers.get(`x-middleware-request-${CUSTOM_HOST_HEADER}`), null);
+  assert.equal(own.forwarded?.get(`${CUSTOM_HOST_HEADER}`), null);
   // Unknown hosts are the app as before (other proxies in front of it).
-  const unknown = await proxy(new NextRequest("https://unknown.example.net/login", { headers: { host: "unknown.example.net" } }));
+  const unknown = await proxy(new Request("https://unknown.example.net/login", { headers: { host: "unknown.example.net" } }));
   assert.notEqual(unknown.status, 404);
 });
 

@@ -6,7 +6,7 @@
 // (modules/comments/ui/inline-comment-thread.tsx): pencil and bin beside the
 // reactions, "· bearbeitet" after an edit, a confirmation before deleting.
 // The composer loads only when an edit starts (modules/comments/ui/page-comment-edit.tsx).
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useState, type ReactNode } from "react";
 import { PencilSimple, Trash } from "@phosphor-icons/react";
 import type { Comment } from "@/modules/shared/types";

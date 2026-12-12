@@ -5,16 +5,11 @@
 // which file uses which text, which file imports which):
 //
 // - "head": parts loaded before the app, as scripts in the page's head
-//   (app/layout.tsx). "base" holds the texts of the root layout and its
-//   error pages, needed on every page; "page-<route>" those of the client
-//   code one route (app/**/page.tsx) loads with the page itself – its static
-//   imports from the "use client" boundary on – and of such code of other
-//   routes that this route reaches through import() (the head parts are not
-//   awaited anywhere).
-// - "lazy": the texts of code that only loads through import() (next/dynamic,
-//   loadView …): the workspace, its screens, dialogs and panels. They are
-//   grouped by module (modules/<m>/; app/ files: "app"), texts such code of
-//   several modules shares go to "shared".
+//   (src/routes/__root.tsx). "base" holds the texts of the document and
+//   error pages. A "page-<route>" part covers each route's static client
+//   imports and the other routes' head files it reaches via import().
+// - "lazy": the texts of code that only loads through import() (lazyView,
+//   loadView …), grouped by module. Texts shared by modules go to "shared".
 // - "files": each file of that code with the lazy parts it needs. A loader
 //   (scripts/i18n-parts-loader.cjs) makes the file await them before it runs
 //   (modules/i18n/catalog-parts-client.ts), so its texts – also those computed
@@ -32,49 +27,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const PARTS_FILE = "modules/i18n/catalog-parts.json";
-// Special files of the app router that render around a page.
-const ROUTE_FILES = ["layout", "template", "error", "loading", "not-found", "global-error", "global-not-found"];
-
-// app/share/[token]/[pageId]/page.tsx → { pattern: "/share/*/*", name: "page-share-token-pageid" }
-function routeOf(page) {
-  const dirs = page.split("/").slice(1, -1).filter((segment) => !/^\(.*\)$/.test(segment));
-  const pattern = `/${dirs.map((s) => (/^\[\[?\.\.\./.test(s) ? "**" : /^\[.*\]$/.test(s) ? "*" : s)).join("/")}`;
-  const name = `page-${dirs.map((s) => s.replace(/[^A-Za-z0-9-]/g, "").toLowerCase()).filter(Boolean).join("-") || "start"}`;
+// createFileRoute("/share/$token/$pageId") → /share/*/*
+function routeOf(route) {
+  const dirs = route.split("/").filter(Boolean);
+  const pattern = "/" + dirs.map((s) => s === "$" ? "**" : s.startsWith("$") ? "*" : s).join("/");
+  const name = "page-" + (dirs.map((s) => s.replace(/[^A-Za-z0-9-]/g, "").toLowerCase()).filter(Boolean).join("-") || "start");
   return { pattern, name, dirs };
 }
-function routeEntries(page, modules) {
-  const dirs = page.split("/").slice(1, -1);
-  const entries = [page];
-  for (let depth = 0; depth <= dirs.length; depth++)
-    for (const special of ROUTE_FILES)
-      for (const ext of ["tsx", "ts"]) {
-        const file = ["app", ...page.split("/").slice(1, 1 + depth), `${special}.${ext}`].join("/");
-        if (modules.has(file)) entries.push(file);
-      }
-  return entries;
-}
-// The client code a route loads with the page: everything a "use client"
-// module imports statically, from the boundaries its server code reaches.
-function staticClient(entries, modules) {
-  const client = new Set();
-  const server = new Set();
-  const stack = entries.map((file) => [file, false]);
-  while (stack.length) {
-    const [file, inClient] = stack.pop();
-    const info = modules.get(file);
-    if (!info) continue;
-    const isClient = inClient || info.client;
-    const seen = isClient ? client : server;
-    if (seen.has(file)) continue;
-    seen.add(file);
-    for (const target of info.imports) stack.push([target, isClient]);
-    // A client component the server code loads with import() renders with the page.
-    if (!isClient) for (const target of info.lazy) if (modules.get(target)?.client) stack.push([target, true]);
-  }
-  return client;
-}
+
 // Everything client code can load from `start`, through imports and import().
-function reachable(start, modules) {
+function reachable(start, modules, includeLazy = true) {
   const seen = new Set();
   const stack = [...start];
   while (stack.length) {
@@ -82,7 +44,7 @@ function reachable(start, modules) {
     if (seen.has(file)) continue;
     seen.add(file);
     const info = modules.get(file);
-    if (info) stack.push(...info.imports, ...info.lazy);
+    if (info) stack.push(...info.imports, ...(includeLazy ? info.lazy : []));
   }
   return seen;
 }
@@ -96,11 +58,15 @@ const lazyPartOf = (file) => (file.startsWith("modules/") ? file.split("/")[1] :
 export const textsVersion = (keys) => createHash("sha256").update([...keys].sort().join("\n")).digest("hex").slice(0, 16);
 
 export function catalogParts({ keys, fileKeys, dataKeys = new Map(), modules }) {
-  const pages = [...modules.keys()].filter((file) => /^app\/(.+\/)?page\.tsx?$/.test(file) && !file.startsWith("app/api/")).sort();
-  const layoutFiles = routeEntries("app/page.tsx", modules).filter((file) => file !== "app/page.tsx");
-  const base = keysOf(staticClient(layoutFiles, modules), fileKeys);
-  // The client code of each route, loaded with the page.
-  const routes = pages.map((page) => ({ page, ...routeOf(page), client: staticClient(routeEntries(page, modules), modules) }));
+  const layout = ["src/routes/__root.tsx", "src/router.tsx"];
+  const base = keysOf(reachable(layout, modules, false), fileKeys);
+  const pages = [...modules].filter(([, info]) => info.route).map(([file]) => file).sort();
+  const home = pages.find((page) => modules.get(page).route === "/");
+  const routes = pages.map((page) => {
+    const route = modules.get(page).route;
+    const entries = home && route.startsWith("/w/") ? [...layout, home, page] : [...layout, page];
+    return { ...routeOf(route), client: reachable(entries, modules, false) };
+  });
   const withPage = new Set(routes.flatMap((route) => [...route.client]));
   const lazyFiles = [...reachable(withPage, modules)].filter((file) => !withPage.has(file) && fileKeys.has(file)).sort();
   // Texts of tables and { de, en } objects in server code only travel to
@@ -122,6 +88,9 @@ export function catalogParts({ keys, fileKeys, dataKeys = new Map(), modules }) 
     if (!same) head.set(name, own);
     routeParts.push([route.pattern, name, route.dirs]);
   }
+  // Workspace deep links render the same shell as the index document.
+  const index = routeParts.find(([pattern]) => pattern === "/");
+  if (index && !routeParts.some(([pattern]) => pattern === "/w/**")) routeParts.push(["/w/**", index[1], ["w", "$"]]);
   // Lazy parts: a text used by lazily loaded code of one module goes to that
   // module's part, one used by such code of several modules to "shared".
   const owners = new Map();
@@ -139,7 +108,7 @@ export function catalogParts({ keys, fileKeys, dataKeys = new Map(), modules }) 
     .map((file) => [file, sortedKeys(new Set([...fileKeys.get(file)].filter((key) => partOfKey.has(key)).map((key) => partOfKey.get(key))))])
     .filter(([, parts]) => parts.length);
   // More specific patterns first: more segments, then fewer wildcards.
-  const wild = (dirs) => dirs.filter((s) => s.startsWith("[")).length;
+  const wild = (dirs) => dirs.filter((s) => s.startsWith("$")).length;
   routeParts.sort((a, b) => b[2].length - a[2].length || wild(a[2]) - wild(b[2]) || (a[0] < b[0] ? -1 : 1));
   return {
     $comment: "Generated by `pnpm run i18n` (scripts/i18n-parts.mjs) – do not edit. Which texts a page loads with which screen.",

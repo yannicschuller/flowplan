@@ -33,6 +33,7 @@ import { indexById, type PathRecordParent } from "@/modules/document-model/page-
 import { openModeOf, type OpenMode } from "@/modules/settings-kit/open-place";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { Modal, PageIcon, api, deviceOffline } from "@/modules/ui/ui/ui";
 import { ago } from "@/modules/ui/ui/format";
 import { Select } from "@/modules/ui/ui/select";
@@ -136,7 +137,7 @@ const normalizeCommand = (value: string) =>
     .trim();
 
 export function CommandPalette(props: CommandPaletteProps) {
-  const { handle, workspaceId, onOpened } = props;
+  const { handle, onOpened } = props;
   const [open, setOpen] = useState(false),
     [split, setSplit] = useState(false),
     [tab, setTab] = useState<number | null>(null),
@@ -146,11 +147,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     [kind, setKind] = useState<SearchKind>("all"),
     [space, setSpace] = useState(""),
     // "Ohne Journaltage": hits on journal days left out (remembered here).
-    [noDays, setNoDays] = useState(false),
-    // Nothing typed (#243): the person's recently visited pages and
-    // records, kept for the next opening.
-    [recentHits, setRecentHits] = useState<RecentVisit[] | null>(null),
-    [decks, setDecks] = useState<PaletteDeck[]>([]);
+    [noDays, setNoDays] = useState(false);
   // The element that opened the quick search gets the focus back when it
   // closes (the search button, a tree item or the editor).
   const opener = useRef<HTMLElement | null>(null),
@@ -192,40 +189,6 @@ export function CommandPalette(props: CommandPaletteProps) {
   useEffect(() => {
     if (open) onOpenedRef.current?.();
   }, [open]);
-  // "Lernen: <Stapel>": the decks of the workspace with cards left today,
-  // once per opening of the palette (the deck list is not in the bootstrap).
-  useEffect(() => {
-    if (!open || deviceOffline()) return;
-    let live = true;
-    void api<{ decks: { pageId: string; title: string; new: number; learning: number; review: number }[] }>(
-      `/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" })}`,
-    )
-      .then((due) => live && setDecks(due.decks.map((d) => ({ pageId: d.pageId, title: d.title, left: d.new + d.learning + d.review })).filter((d) => d.left > 0).slice(0, 30)))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [open, workspaceId]);
-  // Nothing typed: the recently visited list (refreshed with each opening
-  // and filter change).
-  const typed = !!query.trim();
-  useEffect(() => {
-    if (!open || typed) return;
-    const controller = new AbortController();
-    fetch(
-      `/api/search/recent?${new URLSearchParams({
-        workspace: workspaceId,
-        kind,
-        ...(space ? { space } : {}),
-        limit: "20",
-      })}`,
-      { signal: controller.signal },
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .then((list) => list && setRecentHits(list))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [typed, open, workspaceId, kind, space]);
   const close = () => {
     openRef.current = false;
     setOpen(false);
@@ -271,8 +234,6 @@ export function CommandPalette(props: CommandPaletteProps) {
               return !on;
             })
           }
-          recentHits={recentHits}
-          decks={decks}
           close={close}
           hide={() => {
             openRef.current = false;
@@ -315,8 +276,6 @@ function PaletteBody({
   setSort,
   noDays,
   toggleNoDays,
-  recentHits,
-  decks,
   close,
   hide,
 }: CommandPaletteProps & {
@@ -332,35 +291,64 @@ function PaletteBody({
   setSort: (sort: SearchSort) => void;
   noDays: boolean;
   toggleNoDays: () => void;
-  recentHits: RecentVisit[] | null;
-  decks: readonly PaletteDeck[];
   close: () => void;
   hide: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [chatHits, setChatHits] = useState<ChatHit[]>([]);
-  useEffect(() => {
-    if (!chatSearch || !query.trim() || query.startsWith(">") || kind !== "all") {
-      setChatHits([]);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`/api/chat/search?${new URLSearchParams({ workspace: workspaceId, q: query })}`, { signal: controller.signal, cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : { results: [] }))
-        .then((data: { results: ChatHit[] }) => setChatHits((data.results ?? []).slice(0, 8)))
-        .catch(() => {});
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [chatSearch, query, workspaceId, kind]);
+  const commandsOnly = query.startsWith(">");
+  const typed = !!query.trim();
+  const searchingText = typed && !commandsOnly;
+  const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
   const commentsHidden = useHiddenModules().includes("comments");
-  // A search is on its way: placeholders instead of "Nothing found".
-  const [searching, setSearching] = useState(false);
+  const { data: decks = [] } = usePanelQuery(
+    ["palette-decks", workspaceId, zone],
+    async (signal) => {
+      const due = await api<{ decks: { pageId: string; title: string; new: number; learning: number; review: number }[] }>(
+        `/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone })}`,
+        undefined, {}, signal,
+      );
+      return due.decks.map((d) => ({ pageId: d.pageId, title: d.title, left: d.new + d.learning + d.review })).filter((d) => d.left > 0).slice(0, 30);
+    },
+    !deviceOffline(),
+  );
+  const { data: recentHits } = usePanelQuery<RecentVisit[] | null>(
+    ["palette-recent", workspaceId, kind, space],
+    async (signal) => {
+      const params = new URLSearchParams({ workspace: workspaceId, kind, limit: "20" });
+      if (space) params.set("space", space);
+      const response = await fetch(`/api/search/recent?${params}`, { signal });
+      return response.ok ? response.json() : null;
+    },
+    !typed,
+  );
+  const { data: chatHits = [] } = usePanelQuery<ChatHit[]>(
+    ["palette-chat", workspaceId, query, kind, chatSearch],
+    async (signal) => {
+      await waitForInput(signal, 250);
+      const params = new URLSearchParams({ workspace: workspaceId, q: query });
+      const response = await fetch(`/api/chat/search?${params}`, { signal, cache: "no-store" });
+      if (!response.ok) return [];
+      const data: { results: ChatHit[] } = await response.json();
+      return (data.results ?? []).slice(0, 8);
+    },
+    !!chatSearch && searchingText && kind === "all",
+  );
+  const { data: searchResults, isFetching: searching } = usePanelQuery<SearchResult[]>(
+    ["palette-search", workspaceId, query, kind, space, noDays, sort, commentsHidden, zone],
+    async (signal) => {
+      await waitForInput(signal, 200);
+      const params = new URLSearchParams({ workspace: workspaceId, q: query, kind, tz: zone });
+      if (space) params.set("space", space);
+      if (noDays) params.set("days", "0");
+      if (sort !== "relevance") params.set("sort", sort);
+      const response = await fetch(`/api/search?${params}`, { signal });
+      if (!response.ok) return [];
+      const results: SearchResult[] = await response.json();
+      return commentsHidden ? results.filter((r) => r.kind !== "comment") : results;
+    },
+    searchingText,
+  );
   // The highlighted row (aria-activedescendant).
   const [active, setActive] = useState(0);
   const roomForPreview = useMedia("(min-width: 900px) and (min-height: 480px)");
@@ -379,47 +367,8 @@ function PaletteBody({
     () => parseSearchTokens(query.startsWith(">") ? "" : query, { tags: taxonomy?.tags ?? [], properties: taxonomy?.properties ?? [] }),
     [query, taxonomy],
   );
-  useEffect(() => {
-    // Nothing typed: the recently visited list, no search.
-    if (!query.trim()) {
-      setSearchResults([]);
-      setSearching(false);
-      return;
-    }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = setTimeout(() => {
-      fetch(
-        `/api/search?${new URLSearchParams({
-          workspace: workspaceId,
-          q: query,
-          kind,
-          ...(space ? { space } : {}),
-          ...(noDays ? { days: "0" } : {}),
-          ...(sort !== "relevance" ? { sort } : {}),
-          // For created:today and the like (#86).
-          tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        })}`,
-        { signal: controller.signal },
-      )
-        .then((r) => (r.ok ? r.json() : []))
-        .then((results: SearchResult[]) => {
-          // Comments hidden (#794): no hits in them.
-          setSearchResults(commentsHidden ? results.filter((r) => r.kind !== "comment") : results);
-          setSearching(false);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setSearching(false);
-        });
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, workspaceId, kind, space, noDays, sort, commentsHidden]);
   // Commands ("> …" or matching words).
   const commandQuery = normalizeCommand(query.replace(/^>\s*/, ""));
-  const commandsOnly = query.startsWith(">");
   const shownActions =
     commandsOnly || commandQuery.length >= 2
       ? commands(query, decks)
@@ -434,7 +383,7 @@ function PaletteBody({
     commandsOnly || query.trim()
       ? []
       : (recentHits ??
-          (recentVisits || []).flatMap((visit): RecentVisit[] => {
+          (kind !== "all" || space ? [] : recentVisits || []).flatMap((visit): RecentVisit[] => {
             const page = pageById.get(visit.pageId);
             return page ? [{ id: page.id, title: page.title, icon: page.icon, space_id: page.space_id, kind: page.kind === "database" || page.kind === "whiteboard" ? page.kind : "document", snippet: "", updatedAt: page.updated_at, visitedAt: visit.seenAt }] : [];
           }))
@@ -445,8 +394,8 @@ function PaletteBody({
           })
           .slice(0, 20);
   const recentGroups = groupByDay(recentPages);
-  const paletteResults = commandsOnly || !query.trim() ? [] : searchResults;
-  const shownChat = commandsOnly || !query.trim() ? [] : chatHits;
+  const paletteResults = searchingText ? (searchResults ?? []) : [];
+  const shownChat = searchingText ? chatHits : [];
   const resultPath = (hit: { id: string; rowId?: string; space_id: string }) => hitPath(hit, pages, spaces, recordParents, phone ? 3 : 4);
   const edited = (value?: string) => {
     if (!value) return "";

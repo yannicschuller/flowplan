@@ -3,7 +3,8 @@
 // SCIM 2.0 (base address, bearer tokens shown once, the last requests) and
 // the LDAP directory (configured through the environment: status,
 // connection test, last sync).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSettingsResource } from "./panel-resource";
+import { useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -21,20 +22,10 @@ export type DirectoryOverview = { scim: ScimOverview; ldap: LdapStatus; contacts
 
 // /api/admin/directory, loaded once; `act` runs a command and keeps its answer.
 export function useDirectory(onError: (message: string) => void) {
-  const [data, setData] = useState<DirectoryOverview | null>(null);
+  const { query, replace: setData } = useSettingsResource<DirectoryOverview>("/api/admin/directory", { onError });
+  const data = query.isError ? null : query.data ?? null;
   const [busy, setBusy] = useState("");
-  const report = useRef(onError);
-  useEffect(() => {
-    report.current = onError;
-  });
-  const reload = useCallback(async () => {
-    try {
-      setData(await api<DirectoryOverview>("/api/admin/directory"));
-    } catch (e) {
-      report.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => void reload(), [reload]);
+  const reload = async () => { await query.refetch(); };
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(action);
     try {
@@ -42,7 +33,7 @@ export function useDirectory(onError: (message: string) => void) {
       setData({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
       return result;
     } catch (e) {
-      report.current((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy("");
     }

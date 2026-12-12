@@ -1,12 +1,9 @@
+import { after } from "@/modules/platform/http-context";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { after, NextResponse } from "next/server";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { receiveIssueWebhook, syncIssues } from "@/modules/issues/issue-sync";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Issue and comment webhooks from GitHub, GitLab or Forgejo/Gitea (no session: the token in
 // the address finds the connection, the signature or secret proves the
@@ -23,9 +20,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       after(async () => {
         for (const page of result.pages) await syncIssues(page).catch((error) => console.error("Issue sync failed", error));
       });
-    return NextResponse.json({ ok: true, databases: result.pages.length }, { status: 202 });
+    return Response.json({ ok: true, databases: result.pages.length }, { status: 202 });
   } catch (e) {
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Webhook konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

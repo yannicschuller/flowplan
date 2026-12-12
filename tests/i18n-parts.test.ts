@@ -10,7 +10,7 @@ import { catalogParts, committedParts, partsJson } from "../scripts/i18n-parts.m
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 type Parts = { texts: string; routes: [string, string][]; files: Record<string, string[]>; head: Record<string, string[]>; lazy: Record<string, string[]> };
-type Scan = { keys: Map<string, string>; fileKeys: Map<string, Set<string>>; modules: Map<string, { client: boolean; imports: Set<string>; lazy: Set<string> }> };
+type Scan = { keys: Map<string, string>; fileKeys: Map<string, Set<string>>; modules: Map<string, { route?: string; imports: Set<string>; lazy: Set<string> }> };
 let scanned: { scan: Scan; parts: Parts } | null = null;
 const generated = () => {
   if (!scanned) {
@@ -49,7 +49,19 @@ test("a route's head parts hold the texts of the client code it loads with the p
   for (const file of ["modules/auth/ui/login.tsx"]) for (const key of scan.fileKeys.get(file) ?? []) assert.ok(login.has(key), `${file}: ${key}`);
   assert.ok(login.size < 2000, `the sign-in page loads ${login.size} texts`);
   assert.equal(route("/register"), route("/login"), "the same texts share one part");
-  assert.ok(parts.routes.some(([pattern]) => pattern === "/share/*/*"));
+  assert.equal(route("/w/**"), route("/"));
+  assert.equal(route("/share/*"), route("/share/*/*"));
+  assert.ok(route("/api/docs"));
+  // Route components use translations directly, even without "use client".
+  for (const [file, info] of scan.modules) {
+    if (!info.route) continue;
+    const pattern = info.route.split("/").map((segment) => segment === "$" ? "**" : segment.startsWith("$") ? "*" : segment).join("/").replace(/\/$/, "") || "/";
+    const texts = head(route(pattern));
+    for (const key of scan.fileKeys.get(file) ?? []) assert.ok(texts.has(key), `${file}: ${key}`);
+  }
+  const shared = scan.modules.get("src/routes/share.$token.index.tsx")!;
+  assert.ok(shared.imports.has("src/server/share-view.tsx"));
+  assert.ok(!shared.imports.has("src/server/share.ts"), "server-only loaders stay outside the browser graph");
   // Lazily loaded code is not in the head (the workspace, settings …).
   assert.ok(!parts.files["modules/auth/ui/login.tsx"]);
   assert.ok(parts.files["modules/app-shell/ui/workspace-app.tsx"]?.length);
@@ -81,6 +93,11 @@ test("the server serves the parts of a language, versioned, and the head of a ro
   assert.deepEqual(headPartsFor("/login"), ["base", login]);
   assert.deepEqual(headPartsFor("/share/abc/def"), ["base", parts.routes.find(([p]) => p === "/share/*/*")![1]]);
   assert.deepEqual(headPartsFor("/"), ["base", parts.routes.find(([p]) => p === "/")![1]]);
+  assert.deepEqual(headPartsFor("/w/home"), headPartsFor("/"));
+  assert.deepEqual(headPartsFor("/w/settings/account"), headPartsFor("/"));
+  assert.deepEqual(headPartsFor("/w/page/abc"), headPartsFor("/"));
+  assert.deepEqual(headPartsFor("/w/acme"), headPartsFor("/"));
+  assert.deepEqual(headPartsFor("/w/acme/page/notes"), headPartsFor("/"));
   // Unknown addresses (a 404 page) and no address: every head part.
   assert.deepEqual(headPartsFor("/nowhere/at/all"), [...HEAD_PARTS]);
   assert.deepEqual(headPartsFor(null), [...HEAD_PARTS]);
@@ -197,8 +214,8 @@ test("the offline refresh takes the part addresses from the page it stores", asy
   const { catalogPartAddresses } = await import("../modules/i18n/catalog-parts-client");
   const head = (await catalogHead("ja", "/"))!;
   const config = JSON.parse(head.config.replace(/^globalThis\.flowplanCatalogParts=/, "").replace(/;$/, "")) as { all: string[] };
-  // As app/layout.tsx renders it, the page's data repeating it escaped first.
-  const html = `<html><head><script>self.__next_f.push([1,${JSON.stringify(head.config)}])</script>${head.scripts.map((src) => `<script src="${src.replace(/&/g, "&amp;")}"></script>`).join("")}<script nonce="n">${head.config}</script></head></html>`;
+  // Start's hydration data can contain another escaped copy of the config.
+  const html = `<html><head><script nonce="n">${head.config}</script>${head.scripts.map((src) => `<script nonce="n" src="${src.replace(/&/g, "&amp;")}"></script>`).join("")}</head><body><script>window.routerData=${JSON.stringify(head.config)}</script></body></html>`;
   const addresses = catalogPartAddresses(html);
   assert.deepEqual(new Set(addresses), new Set([...head.scripts, ...config.all]));
   assert.ok(addresses.some((address) => address.startsWith("/i18n/ja/settings.json?v=")));

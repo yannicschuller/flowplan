@@ -81,22 +81,12 @@ jobs:
       - run: pnpm run typecheck
       # Oxlint --type-aware with @shadcn/lint (.oxlintrc.json); a few seconds.
       - run: pnpm run lint
-      # No Turbopack build cache (.next/cache) from an earlier run: on top of
-      # the cache of 111b5cfb5, the build of 195e849f8 (166 files changed)
-      # took more than the runner's 16 GB and stalled until the timeout; a
-      # fresh build peaks at ~12.7 GB (2 CPUs, 15 GB container). Failed runs
-      # save no cache, so every later run restored the same one. next build's
-      # own tsc pass is skipped as well: it runs while Turbopack still holds
-      # its memory, and the types were checked above (pnpm run typecheck).
       - run: pnpm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-          FLOWPLAN_SKIP_TYPECHECK: "1"
       - run: pnpm run check:standalone
       # The standalone server for the check on PostgreSQL (postgres-standalone):
       # the same build, not a second one. One file: the artifact keeps
       # neither file modes nor links.
-      - run: tar -cf "$RUNNER_TEMP/standalone.tar" .next/standalone .next/static
+      - run: tar -cf "$RUNNER_TEMP/standalone.tar" dist
       - uses: actions/upload-artifact@v7
         with:
           name: standalone-build

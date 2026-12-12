@@ -1,6 +1,7 @@
 "use client";
 // "/zitat": choose a work from the workspace's bibliography, resolve a DOI
 // or import BibTeX / CSL-JSON (e.g. a Zotero export) – then cite it.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useEffect, useMemo, useState } from "react";
 import { Books, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -27,31 +28,28 @@ export function CitationDialog({
 }) {
   const t = useT();
   const locale = useLocale();
-  const [items, setItems] = useState<CslItem[]>([]),
+  const [revision, setRevision] = useState(0),
     [query, setQuery] = useState(""),
     [locator, setLocator] = useState(""),
     [busy, setBusy] = useState(false),
-    [loaded, setLoaded] = useState(false),
     [importing, setImporting] = useState(false),
     [bibtex, setBibtex] = useState(""),
     [status, setStatus] = useState("");
-  async function load() {
+  const bibliography = usePanelQuery(["citations", workspaceId, revision, open], async (signal) => {
     try {
-      const data = await api<{ items: CslItem[] }>(`/api/citations?workspace=${workspaceId}`);
-      setItems(data.items);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setLoaded(true);
+      return await api<{ items: CslItem[] }>(`/api/citations?workspace=${workspaceId}`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
+      throw error;
     }
-  }
+  }, open);
+  const items = bibliography.data?.items ?? [];
+  const loaded = bibliography.isSuccess;
   useEffect(() => {
     if (!open) return;
     setQuery("");
     setLocator("");
     setStatus("");
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, workspaceId]);
   const doi = normalizeDoi(query);
   const shown = useMemo(() => {
@@ -93,7 +91,7 @@ export function CitationDialog({
       setStatus(t(`${result.added} neu, ${result.updated} aktualisiert.`, `${result.added} new, ${result.updated} updated.`));
       setBibtex("");
       setImporting(false);
-      await load();
+      setRevision((n) => n + 1);
     } catch (e) {
       onError(serverMessage((e as Error).message) || (e as Error).message);
     } finally {

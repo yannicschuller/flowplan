@@ -3,8 +3,9 @@
 // (#947, modules/databases/media-reuse.ts): where the file goes – a database (with its
 // Files property, as files dropped onto a database, #905) or a page whose
 // end gets the file's block. The file is not copied.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import "@/modules/files/ui/media-reuse.css";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { MoveTargetPicker, searchHoldsEscape } from "@/modules/documents/ui/move-target-picker";
@@ -30,10 +31,9 @@ export function MediaTargetDialog({
 }) {
   const t = useT();
   const [value, setValue] = useState("");
-  const [options, setOptions] = useState<FileFieldOptions | null>(null);
-  const [fileField, setFileField] = useState<FileFieldValue>(null);
+  const [pickedField, setPickedField] = useState<FileFieldValue>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [submitError, setError] = useState("");
   const untitled = t("Ohne Titel", "Untitled");
   const kinds = useMemo(() => new Map(pages.map((p) => [p.id, p.kind])), [pages]);
   // Databases for a record, document pages for a block; the rest is shown
@@ -51,22 +51,20 @@ export function MediaTargetDialog({
   const target = parseTargetValue(value);
   const targetId = target?.kind === "page" ? target.id : "";
   // A database's Files properties (GET /api/pages/<id>/file-fields).
-  useEffect(() => {
-    setOptions(null);
-    setFileField(null);
-    if (mode !== "record" || !targetId) return;
-    let live = true;
-    api<FileFieldOptions>(`/api/pages/${targetId}/file-fields`)
-      .then((found) => {
-        if (!live) return;
-        setOptions(found);
-        setFileField(initialFileField(found));
-      })
-      .catch((e) => live && setError(serverMessage((e as Error).message)));
-    return () => {
-      live = false;
-    };
-  }, [mode, targetId]);
+  const fields = usePanelQuery(
+    ["media-file-fields", workspaceId, mode, targetId],
+    (signal) => api<FileFieldOptions>(`/api/pages/${targetId}/file-fields`, undefined, {}, signal),
+    mode === "record" && !!targetId,
+  );
+  const options = fields.data;
+  const error = fields.error ? serverMessage(fields.error.message) : submitError;
+  const fileField = options?.fileFields.some((field) => field.id === pickedField?.fileField) ? pickedField : initialFileField(options);
+  const selectTarget = (next: string) => {
+    if (next === value) return;
+    setValue(next);
+    setPickedField(null);
+    setError("");
+  };
   const ready = !!targetId && (mode === "page" || (!!options && !!fileField));
   async function submit() {
     if (!ready || busy) return;
@@ -122,13 +120,13 @@ export function MediaTargetDialog({
         <MoveTargetPicker
           options={targets}
           value={value}
-          onChange={setValue}
-          onConfirm={(chosen) => setValue(chosen)}
+          onChange={selectTarget}
+          onConfirm={selectTarget}
           workspaceId={workspaceId}
           label={mode === "record" ? t("Datenbank suchen", "Search database") : t("Seite suchen", "Search page")}
           disabled={busy}
         />
-        {mode === "record" && options && <FileFieldPicker options={options} value={fileField} onChange={setFileField} />}
+        {mode === "record" && options && <FileFieldPicker options={options} value={fileField} onChange={setPickedField} />}
         {error && (
           <p role="alert" className="field-error">
             {error}

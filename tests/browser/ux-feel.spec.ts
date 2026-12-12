@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fixedToolbarTest } from "./fixed-toolbar";
 
 // Feeling instant: optimistic changes (shown before the server answers,
 // rolled back with its message when it refuses), "Rückgängig" toasts, and
@@ -29,7 +30,7 @@ async function setup(page: Page) {
 }
 const tree = (page: Page, title: string) => page.locator(".page-nav").filter({ hasText: title }).first();
 
-test("a task ticked off in Meine Aufgaben shows at once and comes back when the server refuses", async ({ page }, info) => {
+fixedToolbarTest("a task ticked off in Meine Aufgaben shows at once and comes back when the server refuses", async ({ page }, info) => {
   const { errors, boot, command } = await setup(page);
   const title = `Aufgaben sofort ${info.project.name} ${Date.now()}`;
   const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" });
@@ -161,6 +162,8 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   // The server already shows the shell. Wait for the home route to hydrate
   // so the browser has installed the navigation and network listeners.
   await expect(page.locator(".route-pending")).toHaveCount(0, { timeout: 20_000 });
+  // The interactive tree replaces the server shell during hydration.
+  await expect(page.locator(`.page-nav[data-page-id="${a}"] .page-nav-title`)).toBeAttached({ timeout: 20_000 });
   // First visit (also loads the editor's code): the placeholder in the shape of a page.
   const first = timeToText(page, a, `Alter Stand ${stamp}`);
   await expect(page.locator(".page-skeleton")).toBeVisible();

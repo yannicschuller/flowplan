@@ -6,7 +6,6 @@ import { activeUserFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { getForm } from "@/modules/forms/forms";
 import { fontResponse, workspaceFontFile } from "@/modules/appearance/workspace-fonts";
-export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: Promise<{ token: string; fontId: string }> }) {
   try {
     const { token, fontId } = await params;

@@ -6,7 +6,7 @@
 // keeps its state in this browser only; "Fortschritt löschen" removes it.
 // A signed-in member of the workspace gets "In Flowplan lernen" instead of
 // a state in the browser: the session of this view in the app (#340).
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState } from "react";
 import { ArrowsClockwise, Cards, GraduationCap } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";

@@ -369,7 +369,7 @@ import {
   createPage,
   databaseKinds,
 } from "@/modules/workspaces/seed";
-import type { Identity, Page, Space, Field, View } from "@/modules/shared/types";
+import type { Identity, Page, Space, Field, View, Workspace } from "@/modules/shared/types";
 const str = z.string().min(1).max(500),
   uuid = z.string().uuid();
 
@@ -422,7 +422,7 @@ export async function bootstrap(user: Identity, wid?: string) {
     id: string;
     name: string;
     icon: string;
-    role: string;
+    role: Workspace["role"];
     guest: number;
     theme?: string | null;
     link_rules?: string | null;

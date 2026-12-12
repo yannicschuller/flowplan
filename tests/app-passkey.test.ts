@@ -252,10 +252,11 @@ test("the route issues the link only to a browser session, and the page validate
   assert.match(block.slice(0, 800), /!user \|\| user\.demo/);
   assert.match(block.slice(0, 800), /user\.apiScope/);
   assert.match(block.slice(0, 1600), /twoFactorSetup/);
-  const page = readFileSync(new URL("../app/passkey-add/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /isAppPasskeyReturn\(params\.return\)/);
+  const page = readFileSync(new URL("../src/server/auth-pages.ts", import.meta.url), "utf8");
+  assert.match(page, /isAppPasskeyReturn\(callback\)/);
   // A callback given but invalid: the token is not even looked up.
   assert.match(page, /returnTo === false \? null : await appPasskeyTokenAccount\(token\)/);
   assert.match(block.slice(0, 2600), /"passkey-app-status"[\s\S]*appPasskeyLinkStatus\(user\.id, token\)/);
-  assert.match(page, /referrer: "no-referrer"/);
+  const view = readFileSync(new URL("../src/routes/passkey-add.tsx", import.meta.url), "utf8");
+  assert.match(view, /"Referrer-Policy": "no-referrer"/);
 });

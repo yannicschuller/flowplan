@@ -5,22 +5,19 @@
 //   POST {action:"cursor", pageId, clientId, point}     the guest's pointer
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { onShutdown } from "@/modules/platform/cluster/runtime";
 import { shareCookieOf, withShareCookie, withShareRequest } from "@/modules/publishing/share-access";
 import { canvasAccess, sharedBoardCursor, syncSharedBoard, watchSharedBoard } from "@/modules/publishing/share-canvas";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 type Context = { params: Promise<{ token: string }> };
 
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof z.ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   if (status === 500) console.error(e);
-  return NextResponse.json({ error: e instanceof HttpError ? e.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
+  return Response.json({ error: e instanceof HttpError ? e.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
 }
 
 export async function GET(req: Request, { params }: Context) {
@@ -29,7 +26,7 @@ export async function GET(req: Request, { params }: Context) {
       url = new URL(req.url);
     const pageId = z.uuid().parse(url.searchParams.get("pageId"));
     if (!url.searchParams.has("client"))
-      return NextResponse.json(await withShareRequest(req, async () => await syncSharedBoard(token, { pageId })), { headers });
+      return Response.json(await withShareRequest(req, async () => await syncSharedBoard(token, { pageId })), { headers });
     const clientId = z.uuid().parse(url.searchParams.get("client"));
     // Password and end date count on every keepalive too.
     const unlock = shareCookieOf(req.headers);
@@ -92,7 +89,7 @@ export async function POST(req: Request, { params }: Context) {
       return new Response(null, { status: 204, headers });
     }
     if (body?.action !== "sync") throw new HttpError(400, "Unbekannte Aktion.");
-    return NextResponse.json(await withShareRequest(req, async () => await syncSharedBoard(token, body)), { headers });
+    return Response.json(await withShareRequest(req, async () => await syncSharedBoard(token, body)), { headers });
   } catch (e) {
     return failure(e);
   }

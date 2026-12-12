@@ -10,7 +10,7 @@
 // connection, none for notebooks (their PDFs are large) and nothing larger
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
-import { appCache, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/modules/shared/swr-cache";
+import { appCache, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/modules/shared/swr-cache";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 
@@ -22,7 +22,7 @@ const MAX_BYTES = 1_500_000;
 const MAX_ACTIVE = 2;
 const MAX_QUEUED = 8;
 
-type Job = { key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string };
+type Job = { pageId: string; key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string };
 type Context = {
   // How a page's data may be kept (pageCachePolicy with the workspace's pages).
   policy: (value: unknown) => CachePolicy;
@@ -35,10 +35,17 @@ let context: Context | null = null;
 const queue: Job[] = [];
 const inflight = new Map<string, Promise<unknown>>();
 let active = 0;
+let session: AbortController | undefined;
+let stopClear: (() => void) | undefined;
 
 export function configurePrefetch(next: Context | null) {
+  stopClear?.();
+  session?.abort();
+  queue.length = 0;
+  inflight.clear();
   context = next;
-  if (!next) queue.length = 0;
+  session = next ? new AbortController() : undefined;
+  stopClear = next ? onAppCacheClear(() => configurePrefetch(null)) : undefined;
 }
 
 type Connection = { saveData?: boolean; effectiveType?: string };
@@ -50,7 +57,12 @@ export function prefetchAllowed(connection: Connection | undefined = typeof navi
 }
 
 async function load(job: Job) {
-  const response = await fetch(job.url, { cache: "no-store", headers: { [PREFETCH_HEADER]: "1" } });
+  const signal = session?.signal;
+  const cache = appCache();
+  const owner = cache.owner();
+  const previous = cache.get(job.key);
+  if (!signal || !owner || !context?.page(job.pageId)) return;
+  const response = await fetch(job.url, { signal, cache: "no-store", headers: { [PREFETCH_HEADER]: "1" } });
   if (!response.ok) return;
   const length = Number(response.headers.get("content-length") || 0);
   if (length > MAX_BYTES) {
@@ -59,6 +71,10 @@ async function load(job: Job) {
   }
   const text = await response.text();
   if (text.length > MAX_BYTES) return;
+  // Opening or live sync may already have replaced the snapshot while
+  // this speculative request was on the wire. A revocation also wins.
+  const page = context?.page(job.pageId);
+  if (signal.aborted || owner !== cache.owner() || !page || page.version !== job.version || cache.get(job.key) !== previous) return;
   // A database's records as the app loads them (modules/database-model/ui/page-rows.ts).
   const value = withPageRows(JSON.parse(text), null);
   appCache().set(job.key, value, { version: job.version, policy: job.policy(value) });
@@ -73,7 +89,7 @@ function pump() {
       .catch(() => undefined)
       .finally(() => {
         active--;
-        inflight.delete(job.key);
+        if (inflight.get(job.key) === run) inflight.delete(job.key);
         pump();
       });
     inflight.set(job.key, run);
@@ -100,14 +116,15 @@ export function prefetchPage(pageId: string) {
   context.preload?.(info.kind);
   // Workflow pages are not kept for offline use: only their code loads ahead.
   if (info.kind === "workflow") return;
-  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, null), policy: context.policy, version: info.version });
+  enqueue({ pageId, key: pageKey(pageId), url: pageRequest(pageId, null), policy: context.policy, version: info.version });
 }
 
 export function prefetchRecord(pageId: string, rowId: string) {
-  if (!context || !context.page(pageId)) return;
+  const info = context?.page(pageId);
+  if (!info) return;
   // Kept like its database (modules/shared/swr-cache.ts); nothing without a copy of it.
   if (recordCachePolicy(appCache(), pageId) === "none") return;
-  enqueue({ key: rowKey(pageId, rowId), url: `/api/pages/${pageId}/rows/${rowId}`, policy: () => recordCachePolicy(appCache(), pageId) });
+  enqueue({ pageId, version: info.version, key: rowKey(pageId, rowId), url: `/api/pages/${pageId}/rows/${rowId}`, policy: () => recordCachePolicy(appCache(), pageId) });
 }
 
 // What an element leads to, if anything.

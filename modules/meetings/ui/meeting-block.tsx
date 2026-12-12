@@ -14,6 +14,7 @@
 // modules/ui/ui/meeting-popover.tsx) – nothing pushes the block down. One
 // prominent action per state: before = start, during = stop, after = none
 // (a failure: process again); "continue recording" lives in the menu.
+import { useMeetingSettings } from "./meeting-settings-query";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment } from "react";
 import { createPortal } from "react-dom";
@@ -107,23 +108,22 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { AiMarkdown } from "@/modules/ai/ui/ai-markdown";
 import { cn } from "@/modules/ui/cn";
 import { CAPTURE_HINT } from "@/modules/meetings/ui/meeting-parts";
-import type { User } from "@/modules/shared/types";
+import type { MemberProfile } from "@/modules/shared/types";
 import { AttendeePicker, EventPicker, type DayEvent } from "@/modules/meetings/ui/meeting-pickers";
-import type { MeetingSettingsAnswer, MeetingStatusAnswer } from "@/modules/meetings/meetings";
+import type { MeetingStatusAnswer } from "@/modules/meetings/meetings";
 
 export type MeetingContext = {
   userId: string;
   pageId: string;
   rowId?: string;
   workspaceId: string;
-  members: User[];
+  members: (MemberProfile & { role?: string })[];
   editable: boolean;
   onError: (message: string) => void;
   // "Link zur Besprechung kopieren": the block's link (modules/screens/ui/editor.tsx).
   copyLink?: (pos: number) => void;
 };
 type Status = MeetingStatusAnswer;
-type Settings = MeetingSettingsAnswer;
 type Attendee = MeetingAttendee;
 type Tab = "summary" | "agenda" | "transcript";
 
@@ -177,7 +177,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [tab, setTab] = useState<Tab>("summary");
   const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const { read: { data: settings = null }, mutation: savePreferences } = useMeetingSettings(context.workspaceId, context.onError);
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [picker, setPicker] = useState<"" | "attendees" | "events">("");
   const [consentOpen, setConsentOpen] = useState(false);
@@ -235,14 +235,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
   }, [meetingId]);
   useEffect(() => void load(), [load]);
-  const loadSettings = useCallback(
-    () =>
-      void getJson<Settings>(`/api/meetings/settings?workspaceId=${context.workspaceId}`)
-        .then(setSettings)
-        .catch((error) => console.warn("Besprechung: Einstellungen nicht geladen", context.workspaceId, (error as Error)?.message)),
-    [context.workspaceId],
-  );
-  useEffect(loadSettings, [loadSettings]);
   // While the server works: ask again every few seconds.
   useEffect(() => {
     if (!status || !meetingProcessing(status.status)) return;
@@ -340,7 +332,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   // ---- Recording ----
   const consentText = settings?.consentText?.trim() || settings?.defaultConsentText || "";
   const transcription = settings?.transcription ?? status?.transcription ?? true;
-  const owner = (context.members.find((m) => m.id === context.userId) as (User & { role?: string }) | undefined)?.role;
+  const owner = context.members.find((m) => m.id === context.userId)?.role;
   const mayChangeWorkspace = owner === undefined || owner === "owner";
   const handle = (error: unknown) => {
     const e = error as Error & { code?: string };
@@ -470,13 +462,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
   };
-  const saveSettings = async (patch: Record<string, unknown>) => {
-    try {
-      setSettings(await postJson<Settings>("/api/meetings/settings", { workspaceId: context.workspaceId, settings: patch }));
-    } catch (error) {
-      handle(error);
-    }
-  };
+  const saveSettings = savePreferences.mutate;
   const regenerate = async (instructions?: MeetingPreset) => {
     try {
       setStatus((s) => (s ? { ...s, status: "summarizing" } : s));
@@ -746,7 +732,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           checked: !!settings?.consentRequired,
           stay: true,
           disabled: !mayChangeWorkspace || !settings,
-          run: () => void saveSettings({ consentRequired: !settings?.consentRequired }),
+          run: () => saveSettings({ consentRequired: !settings?.consentRequired }),
         },
         { icon: <SpeakerHigh />, label: t("Einwilligungshinweis abspielen", "Play consent notice"), stay: true, run: playConsent },
       ],
@@ -755,7 +741,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           value={settings?.consentText || ""}
           placeholder={settings?.defaultConsentText || ""}
           label={t("Hinweistext", "Notice text")}
-          onSave={(text) => void saveSettings({ consentText: text })}
+          onSave={(text) => saveSettings({ consentText: text })}
         />
       ) : (
         <p className="m-0 text-sm-plus leading-[1.45] text-secondary-text">{consentText}</p>
@@ -775,13 +761,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   // ---- Transcript: find and replace ----
   const glossary = glossaryOf(settings);
   const matchCount = useMemo(() => (findOpen && find.trim() ? transcriptMatches(node, 0, find).length : 0), [findOpen, find, node]);
-  const replaceAll = async () => {
+  const replaceAll = () => {
     const pos = position();
     if (pos === undefined || !find.trim()) return;
     const result = replaceInTranscript(editor.state, pos, find, replace);
     if (!result) return;
     editor.view.dispatch(result.tr);
-    if (toGlossary && replace.trim() && settings) await saveSettings({ glossary: withGlossaryEntry(settings, replace) });
+    if (toGlossary && replace.trim() && settings) saveSettings({ glossary: withGlossaryEntry(settings, replace) });
   };
 
   const trackLabel = (track: MeetingTrack) => (track === "others" ? t("Systemton", "System sound") : track === "mixed" ? t("Alle", "Everyone") : t("Mikrofon", "Microphone"));
@@ -1105,7 +1091,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             className="flex flex-wrap items-center gap-1.5 text-md"
             onSubmit={(e) => {
               e.preventDefault();
-              void replaceAll();
+              replaceAll();
             }}
           >
             <input className="h-7.5 min-w-0 flex-[1_1_8.75rem] rounded-control border border-border [background:var(--bg)] px-2 py-0 text-foreground" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Suchen", "Find")} aria-label={t("Suchen", "Find")} autoFocus />

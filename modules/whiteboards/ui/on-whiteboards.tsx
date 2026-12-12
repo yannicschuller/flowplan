@@ -5,7 +5,7 @@
 // zoomed to the card, which lights up for a moment
 // (modules/whiteboards/ui/board-extras.tsx). Shown with the backlinks
 // (#1015: off when they are off), nothing while there is none.
-import { useEffect, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -17,17 +17,11 @@ type Answer = { boards: BoardBacklink[] };
 
 export function OnWhiteboards({ pageId, rowId }: { pageId: string; rowId?: string }) {
   const t = useT();
-  const [boards, setBoards] = useState<BoardBacklink[]>([]);
-  useEffect(() => {
-    let alive = true;
-    const own = () => api<Answer>(rowId ? `/api/pages/${pageId}/rows/${rowId}/whiteboards` : `/api/pages/${pageId}/whiteboards`);
-    (rowId ? recordPart<Answer>(pageId, rowId, "whiteboards", own) : own())
-      .then((answer) => alive && setBoards(Array.isArray(answer?.boards) ? answer.boards : []))
-      .catch(() => alive && setBoards([]));
-    return () => {
-      alive = false;
-    };
-  }, [pageId, rowId]);
+  const { data: boards = [] } = usePanelQuery(["whiteboard-backlinks", pageId, rowId], async (signal) => {
+    const own = () => api<Answer>(rowId ? `/api/pages/${pageId}/rows/${rowId}/whiteboards` : `/api/pages/${pageId}/whiteboards`, undefined, {}, signal);
+    const answer = await (rowId ? recordPart<Answer>(pageId, rowId, "whiteboards", own) : own());
+    return Array.isArray(answer?.boards) ? answer.boards : [];
+  });
   if (!boards.length) return null;
   const label = t("Auf Whiteboards", "On whiteboards");
   const href = (board: BoardBacklink) => pageLocationHash({ pageId: board.id, itemId: board.itemId });

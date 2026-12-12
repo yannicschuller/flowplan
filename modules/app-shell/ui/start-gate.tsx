@@ -8,7 +8,7 @@
 // is not needed for it and loads in the background –, anything else (a deep
 // link, a larger screen) the workspace as always. In the shell, not in
 // capture: it loads the workspace.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState, type ComponentProps } from "react";
 import { startDecision } from "@/modules/shared/start-screen";
 import { StartCapture } from "@/modules/capture/ui/start-capture";

@@ -7,7 +7,7 @@ import { DEFAULT_SPACE_ICON, spaceColors, spaceImage } from "@/modules/workspace
 import { hasOwnSpaceIcon } from "@/modules/workspaces/subspace-tree";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { squareImage } from "./workspace-icon";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
@@ -27,7 +27,6 @@ export function SpaceIcon({
   if (spaceImage(icon))
     return (
       <span className={`space-icon has-image ${className}`.trim()} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={icon} alt="" />
       </span>
     );

@@ -288,7 +288,7 @@
       "additionalProperties": false,
       "properties": {
         "tmpSizeLimit": { "$ref": "#/definitions/quantity" },
-        "nextCacheSizeLimit": { "$ref": "#/definitions/quantity" },
+        "nextCacheSizeLimit": { "description": "Ignored. Accepted for upgrades using --reuse-values.", "allOf": [{ "$ref": "#/definitions/quantity" }] },
         "homeSizeLimit": { "$ref": "#/definitions/quantity" }
       }
     },

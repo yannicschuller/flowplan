@@ -5,7 +5,7 @@
 // settings and the page's look, then save for this workspace or as the
 // default for all of them. Owners can make the layout the workspace's
 // default for members who have not set up their own.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";

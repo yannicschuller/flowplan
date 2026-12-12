@@ -18,8 +18,6 @@ import {
 } from "@/modules/admin/instance-backup";
 import { dateFromName, head } from "@/modules/admin/setup-restore";
 import { encryptionEnabled, fileIsEncrypted, sealStream, unsealFile } from "@/modules/platform/encryption";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 const failure = (e: unknown) => {
   if (!(e instanceof HttpError)) console.error(e);
   return Response.json(

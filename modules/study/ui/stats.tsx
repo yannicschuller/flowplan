@@ -6,8 +6,8 @@
 // person's own numbers only (modules/study/study-stats.ts; "reif"/mature: stability
 // of 21 days or more, said in plain words). Every chart has its
 // table; colours are levels of one token, never meaning on their own.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDate, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useState } from "react";
 import { Fire } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -49,21 +49,13 @@ const percent = (rate: number | null) => (rate === null ? "–" : `${Math.round(
 const RETENTION_MIN_REVIEWS = 20;
 
 function useStudyStats(query: { pageId?: string; workspaceId?: string }, version = 0) {
-  const [stats, setStats] = useState<StudyStatsData | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    const params = new URLSearchParams({ zone: localZone() });
-    if (query.pageId) params.set("page", query.pageId);
-    if (query.workspaceId) params.set("workspace", query.workspaceId);
-    api<StudyStatsData>(`/api/study/stats?${params}`)
-      .then((s) => live && setStats(s))
-      .catch((e) => live && setError((e as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [query.pageId, query.workspaceId, version]);
-  return { stats, error };
+  const params = new URLSearchParams({ zone: localZone() });
+  if (query.pageId) params.set("page", query.pageId);
+  if (query.workspaceId) params.set("workspace", query.workspaceId);
+  const { data, error } = usePanelQuery(["study-stats", params.toString(), version], (signal) =>
+    api<StudyStatsData>(`/api/study/stats?${params}`, undefined, {}, signal),
+  );
+  return { stats: data ?? null, error: error?.message ?? "" };
 }
 
 // A year of study days, one column per week (Monday on top), as the

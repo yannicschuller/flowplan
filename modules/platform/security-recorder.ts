@@ -15,9 +15,9 @@
 // on stdout carries the full address (FLOWPLAN_SECURITY_LOG=anonymous
 // leaves it out, =off writes none). Events are deleted after
 // FLOWPLAN_SECURITY_RETENTION_DAYS (default 90).
+import { headers as requestHeaders } from "@/modules/platform/http-context";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import { headers as requestHeaders } from "next/headers";
 import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { onAudit } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -50,7 +50,7 @@ export type SecurityInput = {
   subject?: string;
   detail?: string;
   severity?: SecuritySeverity;
-  // The request; without it the current Next.js request, if any.
+  // The request; without it the current HTTP request, if any.
   headers?: Headers | null;
   // The client address when the caller already has it (sign-in paths).
   address?: string;

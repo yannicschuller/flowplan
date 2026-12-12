@@ -6,9 +6,6 @@
 import { metricsAuthorized } from "@/modules/admin/instance-ops";
 import { readiness } from "@/modules/platform/cluster/health";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET(request: Request) {
   const state = await readiness();
   const init = { status: state.ready ? 200 : 503, headers: { "Cache-Control": "no-store" } };

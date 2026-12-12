@@ -37,7 +37,7 @@ export const BASELINE_FILE = path.join(HERE, "boundaries-baseline.json");
 export const LAYERS_FILE = path.join(HERE, "layers.json");
 
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-const IMPORTER_ROOTS = ["modules", "app", "lib", "components"];
+const IMPORTER_ROOTS = ["modules", "app", "src", "lib", "components"];
 const IMPORTER_FILES = ["proxy.ts", "instrumentation.ts"];
 const UPSTREAM = /^(lib|components)\//;
 
@@ -73,7 +73,7 @@ function listFiles() {
 // The module a path belongs to: modules/<m>/… → m; app/, proxy.ts, instrumentation.ts → "app".
 export function moduleOf(file) {
   if (file.startsWith("modules/")) return file.split("/")[1];
-  if (file.startsWith("app/") || IMPORTER_FILES.includes(file)) return "app";
+  if (file.startsWith("app/") || file.startsWith("src/") || IMPORTER_FILES.includes(file)) return "app";
   if (UPSTREAM.test(file)) return "upstream";
   return null;
 }

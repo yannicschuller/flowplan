@@ -134,12 +134,13 @@ test("a failing check answers 503 with service and status only", async () => {
   }
 });
 
-test("next.config.ts turns off X-Powered-By and keeps API answers private", async () => {
-  const { default: config } = await import("../next.config");
-  assert.equal(config.poweredByHeader, false);
-  const rules = await config.headers!();
-  const openapiRule = rules.find((rule) => rule.source === "/api/openapi.json");
-  assert.equal(openapiRule, undefined, "no public cache rule for the API description");
-  const api = rules.find((rule) => rule.source === "/api/:path*");
-  assert.deepEqual(api?.headers, [{ key: "Cache-Control", value: "private, no-store" }]);
+test("the HTTP host omits X-Powered-By and keeps API answers private", async () => {
+  const { handleHttp } = await import("../app/http-entry");
+  for (const path of ["/api/openapi.json", "/api/health/live"]) {
+    const request = new Request(new URL(path, process.env.APP_URL), { headers: { cookie: member.cookie } });
+    const response = await handleHttp(request, () => new Response(null, { status: 404 }));
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("X-Powered-By"), null, path);
+    assert.equal(response.headers.get("Cache-Control"), "private, no-store", path);
+  }
 });

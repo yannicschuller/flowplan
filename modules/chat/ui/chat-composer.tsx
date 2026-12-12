@@ -8,7 +8,7 @@
 // modules/files/ui/clip-recorder.tsx). Used for new messages, replies and edits.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";

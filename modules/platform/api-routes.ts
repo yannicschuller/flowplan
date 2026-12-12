@@ -7,7 +7,7 @@
 // [[...optional]]), the same params (decoded segments, as Next.js passes
 // them to the catch-all), and the methods a route file would get (HEAD from
 // GET, OPTIONS with an Allow header, 405 for the rest). tests/api-routes.test.ts
-// compares it with Next.js's own matcher.
+// compares it with the contract captured from that matcher.
 
 // Next.js's HTTP_METHODS (next/dist/server/web/http), in its order.
 export const HTTP_METHODS = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE", "PATCH"] as const;

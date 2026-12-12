@@ -1,11 +1,11 @@
 "use client";
-// Parts of the app load on demand (next/dynamic): the editor, database
+// Parts of the app load on demand (lazyView): the editor, database
 // views, dashboards, whiteboards, notebooks … Without a connection one that
 // is not in the offline copy cannot load (#47). Instead of taking the whole
 // interface down, the part shows a message with "Try again", and tries
 // again by itself once the connection is back.
 import { createElement, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { catchError, type ErrorInfo } from "next/error";
+import { Component } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
@@ -112,20 +112,16 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
   });
 }
 
-// Error boundary around a part of the app (catchError, next/error): an
-// error while it renders shows ViewUnavailable instead of an empty screen.
-// "Try again" renders the part anew (reset: nothing to fetch from the
-// server, which may be out of reach).
-function Fallback(_props: object, { error, reset }: ErrorInfo) {
-  useEffect(() => {
+export class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error) {
     console.error(error);
-    // A part of an older build than the server's may fail on newer data
-    // (#182): the page's check (modules/platform/stale-copy.ts) loads the live one then.
     window.dispatchEvent(new Event(CHECK_EVENT));
-  }, [error]);
-  return <ViewUnavailable onRetry={reset} />;
-}
-const Boundary = catchError(Fallback) as ComponentType<{ children?: ReactNode }>;
-export function ViewBoundary({ children }: { children: ReactNode }) {
-  return <Boundary>{children}</Boundary>;
+  }
+  render() {
+    return this.state.failed ? <ViewUnavailable onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+  }
 }

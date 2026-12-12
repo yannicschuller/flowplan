@@ -7,7 +7,7 @@
 // relation) goes to the record in its database instead. The overlay is an
 // entry of the tab's history with the same address (modules/databases/related-record.ts):
 // Back closes it, closing it goes back to the entry before.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
@@ -19,7 +19,7 @@ import { leaveTo } from "@/modules/settings-kit/history-nav";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { onRelatedEntry, plainClick, pushRelatedEntry } from "@/modules/databases/related-record";
 import type { AiStatus } from "@/modules/shared/features";
-import type { Page, Role, User } from "@/modules/shared/types";
+import type { Page, Role, MemberProfile } from "@/modules/shared/types";
 
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), { ssr: false });
 const JournalLockScreen = dynamic(() => import("@/modules/page-locks/ui/journal-lock-screen").then((m) => m.JournalLockScreen), { ssr: false });
@@ -105,7 +105,7 @@ export function RelatedRecord({
   onChanged: () => Promise<unknown>;
   onError: (message: string) => void;
   userId: string;
-  members: User[];
+  members: MemberProfile[];
   pages: Page[];
   ai?: AiStatus;
   favoriteRows?: { pageId: string; rowId: string; title: string }[];

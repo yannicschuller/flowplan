@@ -9,7 +9,6 @@
 //                                            transcript (state and text)
 //
 // Signed-in browser sessions only (API tokens are refused).
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -17,14 +16,11 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { serverError } from "@/modules/platform/request-context";
 import { clipInfo, CLIP_TEXTS, registerClip } from "@/modules/calls/clips";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const failed = (e: unknown) => {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -39,7 +35,7 @@ export const GET = withRequestLocale(async (_req: Request, { params }: { params:
   try {
     const { path } = await params;
     const user = await browserUser();
-    if (path.length === 1) return NextResponse.json(await clipInfo(user, path[0]), noStore);
+    if (path.length === 1) return Response.json(await clipInfo(user, path[0]), noStore);
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return failed(e);
@@ -52,7 +48,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     const { path } = await params;
     const user = await browserUser();
     if (user.demo) throw new HttpError(403, "Hier nicht verfügbar.");
-    if (path.length === 1 && path[0] === "register") return NextResponse.json(await registerClip(user, await req.json()));
+    if (path.length === 1 && path[0] === "register") return Response.json(await registerClip(user, await req.json()));
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return failed(e);

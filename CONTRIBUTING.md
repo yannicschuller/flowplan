@@ -19,9 +19,15 @@ pnpm run dev
 
 Node.js 24 or newer. Without OIDC settings the development server offers a local example account.
 
+## Application runtime
+
+Run `pnpm build` to generate the production client, SSR and Node server under `dist/`. Run `pnpm start` from the checkout. Keep persistent data outside build directories. The default is `./data` relative to the launching process. To run the packaged app elsewhere, copy the complete directory and start `node server.js` with an absolute `FLOWPLAN_DATA_DIR` and the public `APP_URL`.
+
+TanStack Start generates `src/routeTree.gen.ts` during development and builds. Include the generated file when changing routes. The HTTP and workspace contracts are exercised by `pnpm test:contracts` after the production build. Use `pnpm build:e2e` for browser tests only.
+
 ## Lint and formatting
 
-`pnpm lint` runs the CSS and shadcn checks used in CI. For a stricter local check, run `pnpm lint:strict` instead. It adds the Next.js, React, TypeScript, import, accessibility, Promise and anti-slop rules. Run `pnpm test:lint` to test the local anti-slop plugin.
+`pnpm lint` runs the CSS and shadcn checks used in CI. For a stricter local check, run `pnpm lint:strict` instead. It adds React, TypeScript, import, accessibility, Promise and anti-slop rules. Run `pnpm test:lint` to test the local anti-slop plugin.
 
 `oxlint.strict.mjs` reads the base config directly to preserve its ignore patterns and shadcn settings. It runs oxlint-tailwindcss on the same files as shadcn, which handles unknown classes with per-folder allowances. The strict check accepts Playwright's `.spec.ts` names and exempts `node:test` registrations from the floating Promise rule.
 

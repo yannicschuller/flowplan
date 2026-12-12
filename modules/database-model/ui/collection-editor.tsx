@@ -13,7 +13,7 @@
 // demand.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useEffect, useId, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";

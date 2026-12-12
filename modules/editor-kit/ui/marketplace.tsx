@@ -445,7 +445,6 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
             <div className="marketplace-thumbs flex flex-wrap gap-2 items-center">
               {pictures.map((p, i) => (
                 <figure key={p.url} className="relative m-0 w-24 h-16 border border-border rounded-[0.5rem] overflow-hidden bg-surface">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img className="w-full h-full object-cover block" src={p.url} alt={t(`Vorschaubild ${i + 1}`, `Preview picture ${i + 1}`)} />
                   <button type="button" className="icon-button absolute top-0.5 right-0.5 w-6 h-6 [background:var(--bg)] rounded-control" aria-label={t(`Vorschaubild ${i + 1} entfernen`, `Remove preview picture ${i + 1}`)} onClick={() => removePicture(p)}>
                     <X aria-hidden />
@@ -885,7 +884,6 @@ function ImportDialog({
           {preview.previews.length > 0 && (
             <div className="flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-1">
               {preview.previews.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img key={i} className="h-35 max-w-full rounded-[0.5rem] border border-border object-cover flex-none" src={src} alt={t(`Vorschau ${i + 1}`, `Preview ${i + 1}`)} />
               ))}
             </div>

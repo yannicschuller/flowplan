@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The build stages run once, natively on the build machine's platform: the
-# Next.js build is JavaScript and the same for every architecture, and
+# application build is JavaScript and the same for every architecture, and
 # building it again for linux/arm64 under QEMU emulation took about 25 of
 # the image's 35 minutes. Only the stage "standalone" adapts the result to
 # each target platform (native packages such as sharp, see
@@ -16,27 +16,20 @@ RUN --mount=type=cache,target=/root/.npm npm install --global "$(node -p 'requir
 RUN --mount=type=cache,target=/pnpm-store pnpm install --frozen-lockfile --store-dir /pnpm-store
 FROM deps AS build
 COPY . .
-# The CI checkout may be private (umask 077) and COPY keeps those modes; the
-# app runs as node, so everything that ends up in the image must be readable.
-RUN chmod -R a+rX /app
-ENV NEXT_TELEMETRY_DISABLED=1
 # The commit shown in the administration (.git is not in the build context):
 # our workflow passes GIT_COMMIT, Coolify passes SOURCE_COMMIT.
 ARG GIT_COMMIT=""
 ARG SOURCE_COMMIT=""
-# Next.js's deployment id (skew protection during a rolling update,
-# next.config.ts): empty = v<version>-<commit> from the commit above,
-# "off" = none.
-ARG FLOWPLAN_DEPLOYMENT_ID=""
 # "beta" or "release", shown in Settings → Über Flowplan (docker.yml).
 ARG FLOWPLAN_CHANNEL=""
 # The type check already runs in CI; image builds there skip it.
 ARG FLOWPLAN_SKIP_TYPECHECK=""
-# Next's build cache survives between builds as well.
 # FLOWPLAN_E2E_BUILD emptied: an image is never the browser specs' build,
 # whose server takes the demo sign-in (modules/platform/e2e-build.ts) – whatever a build
 # argument or a later ENV says.
-RUN --mount=type=cache,target=/app/.next/cache FLOWPLAN_E2E_BUILD= pnpm run build
+# A private CI checkout can have mode 0700. Make just the runtime package
+# readable by the app user, without copying up the entire dependency layer.
+RUN FLOWPLAN_E2E_BUILD= pnpm run build && chmod -R a+rX /app/dist
 # The draw.io editor Flowplan ships (#454): the web app of the jgraph/drawio
 # release pinned in scripts/drawio.json (Apache-2.0), checked against its
 # SHA-256 and pruned to what the embed mode needs (scripts/drawio-fetch.mjs),
@@ -51,7 +44,7 @@ RUN --mount=type=cache,target=/root/.cache/drawio node scripts/drawio-fetch.mjs 
 # CPU are swapped for their twin of the target (e.g. sharp for arm64).
 FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS standalone
 ARG TARGETARCH
-COPY --from=build /app/.next/standalone /out
+COPY --from=build /app/dist /out
 COPY scripts/standalone-arch.mjs /tmp/standalone-arch.mjs
 RUN --mount=type=cache,target=/root/.npm node /tmp/standalone-arch.mjs /out "$TARGETARCH"
 # The PostgreSQL client tools (pg_dump, pg_restore, psql) for the backups of
@@ -156,21 +149,13 @@ COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 # process after a few ZIP imports). Two arenas is the usual setting for
 # Node in containers; it can be overridden in the environment.
 ENV MALLOC_ARENA_MAX=2
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 FLOWPLAN_DATA_DIR=/app/data
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 FLOWPLAN_DATA_DIR=/app/data
 RUN mkdir /app/data && chown node:node /app/data
 COPY --from=standalone --chown=node:node /out ./
-COPY --from=build --chown=node:node /app/.next/static ./.next/static
-COPY --from=build --chown=node:node /app/public ./public
 # The shipped draw.io (modules/drawio/drawio-bundle.ts reads /app/vendor/drawio), owned
 # by root and read-only for the app like its code.
 COPY --from=drawio /out/drawio ./vendor/drawio
-# The curated release notes for "Neu in Flowplan" (#223; next.config.ts also
-# traces them into the standalone output).
-COPY --from=build --chown=node:node /app/release-notes ./release-notes
-# Several Flowplan processes behind one port (FLOWPLAN_PROCESSES, #383):
-# the supervisor next to server.js; docker/entrypoint.sh starts it instead
-# of server.js when FLOWPLAN_PROCESSES is more than 1.
-COPY --chmod=644 scripts/processes.mjs /app/processes.mjs
+# The release notes and process supervisor are in the standalone package.
 # Uploads of up to 10 GB: Node.js's 5 minutes for a whole request become
 # FLOWPLAN_REQUEST_TIMEOUT (docker/entrypoint.sh loads it before the app).
 COPY --chmod=644 docker/request-timeout.mjs /app/request-timeout.mjs
@@ -194,12 +179,11 @@ COPY --chmod=644 scripts/litestream-replica-reset.mjs /app/scripts/litestream-re
 COPY --from=build --chown=node:node /app/node_modules/aws4fetch /app/node_modules/aws4fetch
 # Any UID/GID (#193): Compose's user: "UID:GID" may run the image as a user
 # without an entry in /etc/passwd. Everything it writes goes to the data
-# folder, /tmp (HOME, see docker/entrypoint.sh) or Next's cache below; the
+# folder or /tmp (HOME, see docker/entrypoint.sh); the
 # app code stays read-only for it.
 # awk, mkfifo and tee -p copy Litestream's output to the data folder's
 # logs (docker/entrypoint.sh, ls_log_open); without them it is not saved.
 RUN setpriv --version && flock --version && awk 'BEGIN { srand(); exit !(srand() > 0) }' && mkfifo --version > /dev/null && tee -i -p --version > /dev/null \
-  && mkdir -p /app/.next/cache && chown node:node /app/.next/cache && chmod 1777 /app/.next/cache \
   && chmod 755 /app/scripts /app/modules /app/modules/platform /app/modules/platform/db-driver \
   && setpriv --reuid=1000 --regid=1000 --clear-groups -- test -r /app/scripts/litestream-replica-reset.mjs
 # Helper scripts started with docker exec (as root, see below) continue as

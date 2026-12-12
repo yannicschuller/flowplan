@@ -18,27 +18,12 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { samplePdf } from "../tests/helpers/pdf.ts";
 
+import { copyStandalone } from "./standalone-build.mjs";
+
 const root = process.cwd();
-if (!existsSync(join(root, ".next/standalone/server.js"))) {
-  console.error(
-    "Kein Standalone-Build gefunden. Zuerst `pnpm run build` ausführen.",
-  );
-  process.exit(1);
-}
 const work = mkdtempSync(join(tmpdir(), "flowplan-standalone-"));
 const app = join(work, "app");
-// Same layout as the runtime stage of the Dockerfile. The links stay as they
-// are (relative, as COPY keeps them): cpSync would point them at the
-// checkout's .next/standalone, and a package loaded through one (the
-// externals in .next/node_modules) then found what the build left out in
-// the checkout's node_modules – OCR passed here without its core (#1054).
-cpSync(join(root, ".next/standalone"), app, { recursive: true, verbatimSymlinks: true });
-cpSync(join(root, ".next/static"), join(app, ".next/static"), {
-  recursive: true,
-});
-cpSync(join(root, "public"), join(app, "public"), { recursive: true });
-// The supervisor of several processes, where the image puts it (#383).
-cpSync(join(root, "scripts/processes.mjs"), join(app, "processes.mjs"));
+copyStandalone(app);
 const metricsToken = randomBytes(24).toString("hex");
 const port = 3200 + Math.floor(Math.random() * 500);
 const origin = `http://127.0.0.1:${port}`;
@@ -58,7 +43,6 @@ async function start(dataDir, processes = 1) {
       HOSTNAME: "127.0.0.1",
       FLOWPLAN_DATA_DIR: dataDir,
       APP_URL: origin,
-      NEXT_TELEMETRY_DISABLED: "1",
       FLOWPLAN_METRICS_TOKEN: metricsToken,
       // Both halves of the browser specs' switch for the demo sign-in
       // (modules/platform/e2e-build.ts) set at runtime: a normal build has no lookup of
@@ -124,10 +108,11 @@ try {
   const home = await fetch(`${origin}/`);
   const homeHtml = await home.text();
   check("Startseite ausgeliefert", home.ok && homeHtml.includes("<html"));
-  const script = /\/_next\/static\/[^"']+\.js/.exec(homeHtml)?.[0];
+  const script = /\/assets\/[^"']+\.js/.exec(homeHtml)?.[0];
+  const asset = script && await fetch(`${origin}${script}`);
   check(
     "Statische Assets ausgeliefert",
-    !!script && (await fetch(`${origin}${script}`)).ok,
+    asset?.ok && /javascript/.test(asset.headers.get("content-type")),
     script,
   );
   const manifest = await fetch(`${origin}/manifest.webmanifest`);
@@ -142,10 +127,8 @@ try {
     headers: { origin },
   });
   check("Kein Demo-Login in Produktion", demo.status === 403, "auch mit FLOWPLAN_E2E_BUILD=1 und FLOWPLAN_E2E_DEMO=1 zur Laufzeit");
-  // The build itself: FLOWPLAN_E2E_BUILD compiled in as "" (next.config.ts),
-  // not the browser specs' build.
-  const serverFiles = JSON.parse(readFileSync(join(root, ".next/required-server-files.json"), "utf8"));
-  check("Kein Build für die Browser-Specs", serverFiles.config?.env?.FLOWPLAN_E2E_BUILD === "", JSON.stringify(serverFiles.config?.env?.FLOWPLAN_E2E_BUILD));
+  const normalBuild = JSON.parse(readFileSync(join(app, "start-build.json"), "utf8")).e2e === false;
+  check("Kein Build für die Browser-Specs", normalBuild);
   const anonymous = await fetch(`${origin}/api/bootstrap`);
   check("API verlangt Anmeldung", anonymous.status === 401);
   // Every answer names its request id (modules/platform/request-context.ts) for the
@@ -293,7 +276,7 @@ try {
   check("Exporte liefen in Worker-Threads", workerJobs >= 3, `${workerJobs} Jobs`);
   if (workerJobs < 3) console.log(server.log?.slice(-3000));
 
-  // Graceful stop (modules/platform/cluster/runtime.ts): Next.js's exit waits for
+  // Graceful stop (modules/platform/cluster/runtime.ts): the server waits for
   // Flowplan's shutdown tasks, then the process ends with 143.
   const stopped = await stop(server);
   check(
@@ -392,7 +375,13 @@ try {
     if (running !== 3) await new Promise((r) => setTimeout(r, 200));
   }
   const answered = new Set();
-  for (let i = 0; i < 9; i++) answered.add(/^flowplan_uptime_seconds\{process="(\d+)"\}/m.exec(await metricsOf())?.[1]);
+  // The supervisor counts a forked worker before it finishes bootstrap
+  // and starts listening. Wait for a response from every process.
+  for (let i = 0; i < 100 && answered.size < 3; i++) {
+    const id = /^flowplan_uptime_seconds\{process="(\d+)"\}/m.exec(await metricsOf())?.[1];
+    if (id) answered.add(id);
+    if (answered.size < 3) await new Promise((r) => setTimeout(r, 100));
+  }
   check("Drei Prozesse hinter einem Port", running === 3 && answered.size === 3, `${running} laufen, Antworten von ${[...answered].join(",")}`);
   const renamed = await fetch(`${origin}/api/command`, {
     method: "POST",

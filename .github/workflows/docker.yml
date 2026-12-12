@@ -79,7 +79,6 @@ jobs:
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
-            FLOWPLAN_SKIP_TYPECHECK=1
             GIT_COMMIT=${{ github.sha }}
             FLOWPLAN_CHANNEL=${{ (inputs.version || github.ref_type == 'tag') && 'release' || 'beta' }}
           # GitHub's Actions cache, one scope per platform, kept between runs.
@@ -194,7 +193,7 @@ jobs:
 
   # A release also gets the app as plain archives, one per platform:
   # flowplan-<version>-linux-<amd64|arm64>.tar.gz with a .sha256 next to it,
-  # attached to the GitHub release. They hold the image's /app (the Next.js
+  # attached to the GitHub release. They hold the image's /app (the Start
   # standalone build, static files, scripts) and run with `node server.js`
   # (several processes: `FLOWPLAN_PROCESSES=… node processes.mjs`) on
   # Node.js 26 – for installs without Docker such as the YunoHost package
@@ -237,7 +236,7 @@ jobs:
           docker cp "$id:/app" "$name"
           docker rm "$id" > /dev/null
           # The container's empty data folder and build cache stay out.
-          rm -rf "$name/data" "$name/.next/cache"
+          rm -rf "$name/data"
           printf '%s\n' "$VERSION" > "$name/VERSION"
           tar --owner=0 --group=0 --numeric-owner -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"

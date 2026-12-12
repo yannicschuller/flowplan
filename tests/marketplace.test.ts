@@ -113,7 +113,7 @@ test("the admin switch and FLOWPLAN_MARKETPLACE_URL=off switch everything off", 
 });
 
 test("no Cross-Origin-Opener-Policy on the pages: window.opener must survive", () => {
-  const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
+  const config = readFileSync(join(process.cwd(), "app/http-entry.ts"), "utf8");
   const proxy = readFileSync(join(process.cwd(), "proxy.ts"), "utf8");
   assert.doesNotMatch(config + proxy, /Cross-Origin-Opener-Policy/i);
 });

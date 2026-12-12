@@ -7,7 +7,7 @@
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, api, reportError } from "@/modules/ui/ui/ui";

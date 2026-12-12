@@ -21,7 +21,7 @@
 //   reading to the areas running at that moment, split by how many spans
 //   of each run. Exact for work that does not overlap, an estimate under
 //   load (an AI call waiting for its provider gets a share of what ran
-//   meanwhile). CPU while nothing tracked runs (Next.js internals, timers,
+//   meanwhile). CPU while nothing tracked runs (runtime internals, timers,
 //   garbage collection) is "other". Event streams are not spans: they wait
 //   most of their life.
 // - Memory: a row is about 300 bytes; 7 days of minutes ≈ 10 000 rows per

@@ -5,7 +5,7 @@
 // glossary the speech recognition gets (names, acronyms) and the languages
 // the meetings are held in (#778).
 // Members read, owners change.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useReducer, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -13,16 +13,21 @@ import { Select } from "@/modules/ui/ui/select";
 import { useUserSettings } from "../user-context";
 import { MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage, type MeetingPreset } from "@/modules/meetings/meeting-core";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
-import { getJson, postJson } from "@/modules/meetings/meeting-fetch";
+import { useMeetingSettings } from "@/modules/meetings/ui/meeting-settings-query";
 import type { MeetingSettingsAnswer } from "@/modules/meetings/meetings";
 
 type Settings = MeetingSettingsAnswer;
 
 export default function MeetingsSection() {
+  const { boot } = useUserSettings();
+  return <MeetingSettingsForm key={boot.workspace.id} workspaceId={boot.workspace.id} />;
+}
+
+function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
   const t = useT();
-  const { boot, owner, onError } = useUserSettings();
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const workspaceId = boot.workspace.id;
+  const { owner, onError } = useUserSettings();
+  const { settings, read, mutation } = useMeetingSettings(workspaceId, onError);
+  const [draft, setDraft] = useState<{ field: keyof Settings; value: string } | null>(null);
   const locale = useLocale();
   // A language's name in the interface language, next to its own name.
   const languageName = useMemo(() => {
@@ -35,23 +40,23 @@ export default function MeetingsSection() {
       return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
     };
   }, [locale]);
-  useEffect(() => {
-    void getJson<Settings>(`/api/meetings/settings?workspaceId=${workspaceId}`)
-      .then(setSettings)
-      .catch((e) => onError((e as Error).message));
-  }, [workspaceId, onError]);
-  const save = async (change: Partial<Settings>) => {
-    if (!settings) return;
-    // Optimistic; a failed save puts back what the server still has (#746).
-    const before = Object.fromEntries(Object.keys(change).map((key) => [key, settings[key as keyof Settings]])) as Partial<Settings>;
-    setSettings((s) => s && { ...s, ...change });
-    try {
-      setSettings(await postJson<Settings>("/api/meetings/settings", { workspaceId, settings: change }));
-    } catch (e) {
-      setSettings((s) => s && { ...s, ...before });
-      onError((e as Error).message);
-    }
+  // Query batches mutation notifications. A controlled checkbox needs the
+  // pending patch in the same React event, before the browser restores it.
+  const [, renderPending] = useReducer((revision: number) => revision + 1, 0);
+  const save = (change: Partial<Settings>) => {
+    mutation.mutate(change);
+    renderPending();
   };
+  if (read.isError && !settings) {
+    return (
+      <p role="alert">
+        {read.error.message}{" "}
+        <button type="button" className="text-button" onClick={() => read.refetch()}>
+          {t("Erneut versuchen", "Try again")}
+        </button>
+      </p>
+    );
+  }
   if (!settings)
     return (
       <p className="settings-loading" role="status">
@@ -92,8 +97,12 @@ export default function MeetingsSection() {
               rows={3}
               maxLength={4000}
               disabled={!owner}
-              defaultValue={settings.prompt}
-              onBlur={(e) => e.target.value !== settings.prompt && void save({ prompt: e.target.value })}
+              value={draft?.field === "prompt" ? draft.value : settings.prompt}
+              onChange={(e) => setDraft({ field: "prompt", value: e.target.value })}
+              onBlur={(e) => {
+                setDraft(null);
+                if (e.target.value !== settings.prompt) save({ prompt: e.target.value });
+              }}
             />
           </SettingRow>
         )}
@@ -158,8 +167,12 @@ export default function MeetingsSection() {
             maxLength={2000}
             disabled={!owner || !settings.transcription}
             placeholder={t("z. B. K-Note, OKR, Ada Lovelace", "e.g. K-Note, OKR, Ada Lovelace")}
-            defaultValue={settings.glossary}
-            onBlur={(e) => e.target.value !== settings.glossary && void save({ glossary: e.target.value })}
+            value={draft?.field === "glossary" ? draft.value : settings.glossary}
+            onChange={(e) => setDraft({ field: "glossary", value: e.target.value })}
+            onBlur={(e) => {
+              setDraft(null);
+              if (e.target.value !== settings.glossary) save({ glossary: e.target.value });
+            }}
           />
         </SettingRow>
       </SettingGroup>
@@ -186,8 +199,10 @@ export default function MeetingsSection() {
               min={1}
               max={3650}
               disabled={!owner}
-              defaultValue={settings.retentionDays}
+              value={draft?.field === "retentionDays" ? draft.value : settings.retentionDays}
+              onChange={(e) => setDraft({ field: "retentionDays", value: e.target.value })}
               onBlur={(e) => {
+                setDraft(null);
                 const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
                 if (days !== settings.retentionDays) void save({ retentionDays: days });
               }}
@@ -210,8 +225,12 @@ export default function MeetingsSection() {
             maxLength={2000}
             disabled={!owner}
             placeholder={settings.defaultConsentText}
-            defaultValue={settings.consentText}
-            onBlur={(e) => e.target.value !== settings.consentText && void save({ consentText: e.target.value })}
+            value={draft?.field === "consentText" ? draft.value : settings.consentText}
+            onChange={(e) => setDraft({ field: "consentText", value: e.target.value })}
+            onBlur={(e) => {
+              setDraft(null);
+              if (e.target.value !== settings.consentText) save({ consentText: e.target.value });
+            }}
           />
         </SettingRow>
       </SettingGroup>

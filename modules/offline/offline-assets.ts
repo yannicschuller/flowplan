@@ -9,7 +9,7 @@
 
 export type OfflineAsset = { path: string; size: number };
 export type OfflineAssets = {
-  // Next's build id: a new release brings new file names.
+  // Unique to this package, even for repeated builds of one release.
   build: string;
   // The release (package.json), shown in Settings → Data.
   version: string;
@@ -33,8 +33,8 @@ export function staleStaticCaches(names: string[], build: string): string[] {
   return names.filter((name) => isStaticCache(name) && name !== current);
 }
 
-// A file's address without Next.js's deployment id (?dpl=…, always last;
-// next.config.ts): the same file of another build.
+// Legacy copies used a deployment id (?dpl=…, always last). The same
+// chunk can be reused by other builds during rollback.
 export const withoutDeployment = (path: string) => path.replace(/[?&]dpl=[^&#]*$/, "");
 
 // Listed files the cache does not hold yet (keys are path plus query).

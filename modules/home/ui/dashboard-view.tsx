@@ -5,7 +5,7 @@
 // only read.
 import { displayDate } from "@/modules/shared/display-date";
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost } from "@/modules/ui/host-slots";
 import {
@@ -33,7 +33,7 @@ import { chartGroupField, chartNumberField } from "@/modules/database-model/data
 import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@/modules/shared/dashboard-schema";
 import type { DashboardSources } from "@/modules/home/dashboard";
 import type { DatabaseData } from "@/modules/database-model/database-data";
-import type { Field, Page, Role, Row, User, View } from "@/modules/shared/types";
+import type { Field, Page, Role, Row, MemberProfile, View } from "@/modules/shared/types";
 
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("@/modules/databases/ui/database-chart")), { ssr: false });
@@ -85,7 +85,7 @@ export default function DashboardView({
   dashboard: DashboardPayload;
   editable: boolean;
   userId: string;
-  members: User[];
+  members: MemberProfile[];
   pages: Page[];
   onRefresh: () => Promise<unknown>;
   onError: (message: string) => void;
@@ -304,7 +304,7 @@ function TileBody({
   tile: Tile;
   data: TileData | undefined;
   userId: string;
-  members: User[];
+  members: MemberProfile[];
   pages: Page[];
   onError: (message: string) => void;
 }) {
@@ -463,7 +463,7 @@ function ViewTile({
   tile: Extract<Tile, { type: "view" }>;
   data: TileData;
   userId: string;
-  members: User[];
+  members: MemberProfile[];
   pages: Page[];
   onError: (message: string) => void;
 }) {

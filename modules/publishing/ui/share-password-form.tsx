@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 import { serverMessage } from "@/modules/i18n/server-message";
 // The password of a protected share link (modules/publishing/share-access.ts). The right
 // one sets a cookie for this link; the page then loads with its content.
@@ -9,6 +10,7 @@ import { PasswordInput } from "@/modules/ui/ui/password-input";
 
 export function SharePasswordForm({ token }: { token: string }) {
   const t = useT();
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -41,7 +43,7 @@ export function SharePasswordForm({ token }: { token: string }) {
         {t("Passwort", "Password")}
         <PasswordInput name="password" autoComplete="off" required maxLength={200} autoFocus />
       </label>
-      <button className="button primary" disabled={busy}>
+      <button className="button primary" disabled={!hydrated || busy}>
         {busy ? <SpinnerGap className="spin" /> : <LockKey size={17} />}
         {t("Öffnen", "Open")}
       </button>

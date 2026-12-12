@@ -1,6 +1,5 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { transaction } from "@/modules/platform/db";
@@ -14,9 +13,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     await refuseWhileReadOnly(req);
     const { token } = await params;
     const body = await readTextLimited(req, 5_000_000);
-    return NextResponse.json(await transaction(async () => await receiveGitWebhook(token, req.headers, body)));
+    return Response.json(await transaction(async () => await receiveGitWebhook(token, req.headers, body)));
   } catch (e) {
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Webhook konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

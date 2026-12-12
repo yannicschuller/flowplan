@@ -1,7 +1,7 @@
 // A failing endpoint for the browser specs of the error details
 // (tests/browser/error-details.spec.ts): GET /api/e2e/fail?kind=caught
 // answers 500 from a route handler's `catch`, ?kind=uncaught throws past it
-// (Next.js answers 500 and reports it to onRequestError). Only in the specs'
+// (the HTTP adapter reports the error and returns 500). Only in the specs'
 // build (modules/platform/e2e-build.ts): the catch-all route calls this under
 // `if (e2eBuild)`, a constant `false` in every other build, so the code is
 // not in an image; and at runtime only with FLOWPLAN_E2E_DEMO=1.

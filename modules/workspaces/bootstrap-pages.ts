@@ -33,9 +33,9 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { cacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
 import { contentTag, jsonWithTag, tagMatches } from "@/modules/platform/etag";
 import { pageRole, workspaceRoles } from "./permissions";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page, Role } from "@/modules/shared/types";
 
-export type Member = { id: string; name: string; email: string; disabled: number; avatar: string | null; role: string; guest: number };
+export type Member = { id: string; name: string; email: string; disabled: number; avatar: string | null; role: Role; guest: number };
 type Kept<T> = { list: T[]; json?: string };
 // Which pages a person reads, one bit per page: its place in the
 // workspace's page index (one per workspace and "roles" version, shared by

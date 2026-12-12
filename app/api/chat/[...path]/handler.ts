@@ -19,16 +19,12 @@
 //                                            admins (modules/chat/chat-settings.ts)
 //   GET /api/chat/export?channel=&format=md|json  the history as a file (modules/chat/chat-settings.ts)
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { withReadMemo } from "@/modules/platform/read-memo";
 import { channelInfo, channelMessages, listChannels, searchChat, threadMessages } from "@/modules/chat/chat";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
@@ -43,7 +39,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const q = (name: string) => url.searchParams.get(name);
     if (path.join("/") === "export") {
       const file = await (await import("@/modules/chat/chat-settings")).exportChannel(user, uuid.parse(q("channel")), z.enum(["md", "json"]).parse(q("format") ?? "md"));
-      return new NextResponse(file.body, {
+      return new Response(file.body, {
         headers: {
           "Content-Type": file.type,
           "Content-Disposition": `attachment; filename="${file.fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
@@ -85,11 +81,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           throw new HttpError(404, "Nicht gefunden.");
       }
     });
-    return NextResponse.json(answer, noStore);
+    return Response.json(answer, noStore);
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+    if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
     if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

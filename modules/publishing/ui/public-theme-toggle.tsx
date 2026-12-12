@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 // Light or dark on published and shared pages (#393): one button cycling
 // Automatic (the system's) → Light → Dark, kept per device like the app's
 // setting (modules/appearance/theme.ts, localStorage "flowplan-theme" – the script in
@@ -12,6 +13,7 @@ const NEXT: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark",
 
 export function PublicThemeToggle() {
   const t = useT();
+  const hydrated = useHydrated();
   // "system" until hydrated: the server does not know the device's choice.
   const [choice, setChoice] = useState<ThemeChoice>("system");
   useEffect(() => {
@@ -31,6 +33,7 @@ export function PublicThemeToggle() {
       aria-label={label}
       title={label}
       data-choice={choice}
+      disabled={!hydrated}
       onClick={() => {
         const next = NEXT[choice];
         setThemeChoice(next);

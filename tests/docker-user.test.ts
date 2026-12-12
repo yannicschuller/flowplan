@@ -81,14 +81,14 @@ function run(env: Record<string, string>, prepare?: (data: string) => void): Run
   }
 }
 
-test("the image declares no USER (starts as root for PUID/PGID), has setpriv and a Next cache any UID can write", () => {
+test("the image starts as root for PUID/PGID and ships a self-contained server that needs no writable cache", () => {
   assert.doesNotMatch(dockerfile, /^USER\b/m);
   assert.match(dockerfile, /^ENV FLOWPLAN_DROP_ROOT=1$/m);
   assert.match(dockerfile, /COPY --chmod=644 scripts\/drop-root\.mjs \/app\/drop-root\.mjs/);
   assert.match(dockerfile, /COPY --chmod=644 scripts\/drop-root\.mjs \/app\/scripts\/drop-root\.mjs/);
   assert.match(dockerfile, /RUN setpriv --version/);
-  assert.match(dockerfile, /mkdir -p \/app\/\.next\/cache && chown node:node \/app\/\.next\/cache && chmod 1777 \/app\/\.next\/cache/);
-  // Only the cache: the app code is never made writable.
+  assert.match(dockerfile, /COPY --from=build \/app\/dist \/out/);
+  assert.doesNotMatch(dockerfile, /chmod 1?777 \/app\//);
   assert.doesNotMatch(dockerfile, /chmod -R [0-7]*7[0-7]* \/app\b|chmod 1?777 \/app(\/data)?\s/);
   assert.match(entrypoint, /exec setpriv --reuid="\$uid" --regid="\$gid" --clear-groups -- "\$0" "\$@"/);
 });

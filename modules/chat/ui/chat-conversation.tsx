@@ -10,7 +10,7 @@ import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-da
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, api, reportError, showNotice } from "@/modules/ui/ui/ui";

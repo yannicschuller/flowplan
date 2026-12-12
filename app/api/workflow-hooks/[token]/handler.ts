@@ -3,12 +3,9 @@
 // X-Flowplan-Signature) or – chosen deliberately – by the token alone.
 // Answers 202 with the run's id, 200 for a repeated delivery.
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { HOOK_BODY_BYTES, receiveWorkflowHook } from "@/modules/workflows/inbound";
-
-export const dynamic = "force-dynamic";
 
 async function limitedBody(req: Request) {
   const length = req.headers.get("content-length");
@@ -37,10 +34,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const body = await limitedBody(req);
     const result = await receiveWorkflowHook({ token, headers: req.headers, body, query: new URL(req.url).searchParams });
     if (!result.runId && result.status >= 400)
-      return NextResponse.json({ error: result.status === 409 ? "Der Workflow ist pausiert." : "Zu viele Läufe. Bitte später erneut versuchen." }, { status: result.status });
-    return NextResponse.json({ runId: result.runId, ...(result.duplicate ? { duplicate: true } : {}) }, { status: result.status });
+      return Response.json({ error: result.status === 409 ? "Der Workflow ist pausiert." : "Zu viele Läufe. Bitte später erneut versuchen." }, { status: result.status });
+    return Response.json({ runId: result.runId, ...(result.duplicate ? { duplicate: true } : {}) }, { status: result.status });
   } catch (e) {
     if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json({ error: e instanceof HttpError ? e.message : "Der Webhook konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e) });
+    return Response.json({ error: e instanceof HttpError ? e.message : "Der Webhook konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e) });
   }
 }

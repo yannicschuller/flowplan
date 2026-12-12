@@ -13,8 +13,6 @@ import { audit } from "@/modules/platform/db";
 import { pushIdentityStatus, rotatePushIdentity } from "@/modules/notifications/push-identity";
 import { deleteBanner, listBanners, saveBanner, showBannerAgain } from "@/modules/admin/instance-banners";
 import { auditExport, checkHealthAlerts, opsOverview, requireOpsAdmin, saveAlertSettings, saveMaintenance, sendTestAlert } from "@/modules/admin/admin-ops";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });

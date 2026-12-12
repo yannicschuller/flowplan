@@ -152,7 +152,11 @@ function iso(t,   s, z, era, doe, yoe, y, doy, mp, d, m) {
   m = mp < 10 ? mp + 3 : mp - 9; if (m <= 2) y++
   return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.000Z", y, m, d, int(s / 3600), int((s % 3600) / 60), s % 60)
 }
-function clock() { srand(); return srand() }
+function clock(   t) {
+  # Trixie mawk seeds in nanoseconds. Bookworm mawk and macOS awk use seconds.
+  srand(); t = srand()
+  return t > 1e17 ? int(t / 1e9) : t
+}
 function word(c) { return c ~ /[0-9A-Za-z]/ }
 function lit(s, from, to,   out, i) {
   out = ""

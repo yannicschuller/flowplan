@@ -16,8 +16,6 @@ import {
   importArchive,
 } from "@/modules/import-export/archive";
 import { trackJob, trackStream } from "@/modules/platform/background-jobs";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 function error(e: unknown) {
   if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
   return Response.json(

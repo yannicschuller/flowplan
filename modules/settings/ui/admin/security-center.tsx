@@ -9,6 +9,7 @@
 // in) and Sperren & Regeln (addresses with failures, blocks, detection).
 // Anchors: #settings/instance/threats/<incidents|addresses|events|sessions|access|blocks|setup>;
 // an incident's own page: #settings/instance/threats/incident/<id>.
+import { useSettingsResource } from "../panel-resource";
 import { monitoringNote, noteText, verdictNote } from "./monitoring-note";
 import { monitoringToolbar } from "./monitoring-toolbar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -550,22 +551,14 @@ function useIncidentRoute() {
 // what to do, step by step with the action right there.
 function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const [d, setD] = useState<IncidentDetailData | null>(null);
-  const [error, setError] = useState("");
   const [all, setAll] = useState(false);
   const [version, setVersion] = useState(0);
   const listed = live.incidents.items.find((x) => x.id === id);
-  useEffect(() => {
-    let alive = true;
-    api<IncidentDetailData>(`${URL}?incident=${encodeURIComponent(id)}`).then(
-      (x) => alive && (setD(x), setError("")),
-      (e) => alive && setError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-    // Reloads after an action and when the incident counts on.
-  }, [id, version, listed?.count, listed?.lastAt, listed?.resolvedAt]);
+  const { query } = useSettingsResource<IncidentDetailData>(`${URL}?incident=${encodeURIComponent(id)}`, {
+    refreshKey: [version, listed?.count, listed?.lastAt, listed?.resolvedAt],
+  });
+  const d = query.data;
+  const error = query.error?.message;
   useEffect(() => {
     document.getElementById("incident-title")?.focus({ preventScroll: false });
   }, [id]);

@@ -113,7 +113,7 @@ test("the instance's hint: live app sessions of the account, nothing else", asyn
 
 test("the API route answers the two yes/no values", () => {
   const source = readFileSync(join(import.meta.dirname, "..", "app/api/[...path]/handler.ts"), "utf8");
-  assert.match(source, /path\[0\] === "app-usage"\)\s*\n\s*return NextResponse\.json\(await appUsage\(user\)/);
+  assert.match(source, /path\[0\] === "app-usage"\)\s*\n\s*return Response\.json\(await appUsage\(user\)/);
 });
 
 const IOS = "ABCDE12345.app.flowplan.mobile";

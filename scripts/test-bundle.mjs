@@ -25,11 +25,11 @@ const UNBUNDLED = /\bmock\.module\(|\bimport\(\s*[^"'\s)]/;
 const OWN_PATH = ["tests/error-details.test.ts"];
 
 // Packages that stay outside the bundle and load from node_modules:
-// - next, Playwright: they find their own files and optional packages at run time.
+// - Playwright: they find their own files and optional packages at run time.
 // - react, react-dom: one copy for the bundle and for what node loads itself.
 // - tesseract.js, pdfjs-dist: they start worker scripts next to their own files.
 const EXTERNAL = [
-  "next",
+  "@tailwindcss/postcss",
   "playwright",
   "playwright-core",
   "@playwright/test",
@@ -45,14 +45,6 @@ const EXTERNAL = [
   "pdfjs-dist",
   "pdfjs-dist/*",
 ];
-
-// next has no "exports" map: node's ESM loader wants the file ("next/headers.js").
-const externalFiles = {
-  name: "external-files",
-  setup(b) {
-    b.onResolve({ filter: /^next\// }, (args) => ({ path: pathToFileURL(requireFromRoot.resolve(args.path)).href, external: true }));
-  },
-};
 
 // A bundled module no longer sits where its source did: its own location is
 // written into it, so `new URL("./x", import.meta.url)` and __dirname still
@@ -152,7 +144,7 @@ export async function bundleTests(tests = allTests()) {
     loader: { ".node": "copy", ".wasm": "copy" },
     // require() of a node builtin or an external package from bundled CommonJS code.
     banner: { js: 'import { createRequire as __bundleCreateRequire } from "node:module"; var require = __bundleCreateRequire(import.meta.url);' },
-    plugins: [externalFiles, commonJsNamespace, sourceLocation],
+    plugins: [commonJsNamespace, sourceLocation],
     metafile: true,
     logLevel: "error",
     logLimit: 40,

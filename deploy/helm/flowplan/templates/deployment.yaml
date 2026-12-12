@@ -149,8 +149,6 @@ spec:
             # The read-only root file system's writable places.
             - name: tmp
               mountPath: /tmp
-            - name: next-cache
-              mountPath: /app/.next/cache
             - name: home
               mountPath: /home/node
             {{- if and .Values.calls.livekit.url .Values.calls.egress.enabled }}
@@ -178,9 +176,6 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: {{ .Values.scratch.tmpSizeLimit }}
-        - name: next-cache
-          emptyDir:
-            sizeLimit: {{ .Values.scratch.nextCacheSizeLimit }}
         - name: home
           emptyDir:
             sizeLimit: {{ .Values.scratch.homeSizeLimit }}

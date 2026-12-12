@@ -6,15 +6,12 @@
 //   POST {pageId, op, ...}        sheet.add | sheet.duplicate | sheet.delete | sheet.move
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withShareRequest } from "@/modules/publishing/share-access";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
 import { saveSharedInk, sharedInk, sharedInkVersions, sharedNotebook, sharedNotebookCommand } from "@/modules/publishing/share-canvas";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 type Context = { params: Promise<{ token: string }> };
 const surfaceOf = (url: URL) => z.string().regex(/^[\w-]{1,40}$/).parse(url.searchParams.get("surface"));
@@ -22,7 +19,7 @@ const surfaceOf = (url: URL) => z.string().regex(/^[\w-]{1,40}$/).parse(url.sear
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof z.ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   if (status === 500) console.error(e);
-  return NextResponse.json({ error: e instanceof HttpError ? e.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
+  return Response.json({ error: e instanceof HttpError ? e.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
 }
 
 export async function GET(req: Request, { params }: Context) {
@@ -35,7 +32,7 @@ export async function GET(req: Request, { params }: Context) {
       if (url.searchParams.has("surface")) return await sharedInk(token, pageId, surfaceOf(url));
       return await sharedNotebook(token, pageId);
     });
-    return NextResponse.json(data, { headers });
+    return Response.json(data, { headers });
   } catch (e) {
     return failure(e);
   }
@@ -52,7 +49,7 @@ export async function POST(req: Request, { params }: Context) {
       if (url.searchParams.has("surface")) return await saveSharedInk(token, z.uuid().parse(url.searchParams.get("pageId")), surfaceOf(url), body);
       return await sharedNotebookCommand(token, body);
     });
-    return NextResponse.json(data, { headers });
+    return Response.json(data, { headers });
   } catch (e) {
     return failure(e);
   }

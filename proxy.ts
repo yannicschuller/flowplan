@@ -1,19 +1,18 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { httpRedirect } from "@/modules/platform/http-redirect";
 import {
   CUSTOM_HOST_HEADER,
   customHostPolicy,
   customHostRoute,
   type HostState,
-} from "./modules/publishing/custom-domain-routing";
-import { upgradeInsecureRequests } from "./modules/platform/instance-https";
-import { BUILD_HEADER } from "./modules/platform/stale-copy";
-import { PATH_HEADER } from "./modules/i18n/catalog-parts-client";
-import { drawioServerConfig } from "./modules/drawio/drawio-bundle";
-import { mediaServerOrigins } from "./modules/instance/media-config";
-import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "./modules/publishing/public-pages";
+} from "@/modules/publishing/custom-domain-routing";
+import { upgradeInsecureRequests } from "@/modules/platform/instance-https";
+import { PATH_HEADER } from "@/modules/i18n/catalog-parts-client";
+import { drawioServerConfig } from "@/modules/drawio/drawio-bundle";
+import { mediaServerOrigins } from "@/modules/instance/media-config";
+import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "@/modules/publishing/public-pages";
 
 // Content Security Policy for every page. Scripts run only with the nonce
-// of this request (Next.js adds it to its own scripts), so an injected
+// of this request (the renderer adds it to its own scripts), so an injected
 // script tag does nothing even if it slips past the HTML cleaning. Styles
 // stay 'unsafe-inline' (the editor, KaTeX and Mermaid set inline styles);
 // images may come from any HTTPS address (pasted pictures, link cards);
@@ -63,7 +62,7 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
 // modules/document-model/drawio.ts); no other page needs it. The draw.io Flowplan ships is on
 // this origin, which 'self' allows already (#454).
 export function editorFrameOrigins(path: string): string[] {
-  if (path !== "/") return [];
+  if (path !== "/" && !path.startsWith("/w/")) return [];
   const drawio = drawioServerConfig();
   return drawio && !drawio.bundled && drawio.origin ? [drawio.origin] : [];
 }
@@ -77,7 +76,7 @@ async function pluginOrigins() {
   if (pluginOriginCache && Date.now() - pluginOriginCache.at < CACHE_MS) return pluginOriginCache.origins;
   let origins: string[] = [];
   try {
-    const { pluginFrameOrigins } = await import("./modules/marketplace/plugin-origins");
+    const { pluginFrameOrigins } = await import("@/modules/marketplace/plugin-origins");
     origins = await pluginFrameOrigins();
   } catch {}
   pluginOriginCache = { at: Date.now(), origins };
@@ -100,7 +99,7 @@ async function customHostState(host: string): Promise<HostState> {
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.state;
   let state: HostState = { status: "none" };
   try {
-    const { hostState } = await import("./modules/publishing/custom-domains");
+    const { hostState } = await import("@/modules/publishing/custom-domains");
     state = await hostState(host);
   } catch {}
   if (hostCache.size > 1000) hostCache.clear();
@@ -108,122 +107,110 @@ async function customHostState(host: string): Promise<HostState> {
   return state;
 }
 // Requests that get no policy: API answers, build files, icons and fonts;
-// prefetches keep the nonce of the page that loads them. The shipped
+// the shipped
 // draw.io (/drawio/, #454) brings its own (modules/drawio/drawio-bundle.ts).
 const POLICY_EXCLUDED =
-  /^\/(api\/|drawio\/|_next\/static|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
-const servedOverHttps = (request: NextRequest) =>
-  upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: request.nextUrl.protocol });
-// Only the router's prefetches (RSC payloads, never a document): a browser
-// prefetch ("Purpose: prefetch", <link rel=prefetch>, speculation rules)
-// fetches the HTML page that a later navigation shows, so it gets the
-// policy like any page.
-const prefetch = (request: NextRequest) => request.headers.has("next-router-prefetch") && request.headers.has("rsc");
-
-// The running build (Next's BUILD_ID, modules/offline/offline-assets-server.ts) in
+  /^\/(api\/(?!docs\/?$)|assets\/|drawio\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
+const servedOverHttps = (request: Request) =>
+  upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: new URL(request.url).protocol });
+// The running build (modules/offline/offline-assets-server.ts) in
 // every answer that passes here, pages and API alike: stored copies of the
 // app compare it with the build they belong to (#61, modules/platform/stale-copy.ts).
 // The pages carry the id anyway, so it tells a visitor nothing new.
 let build: string | null = null;
-async function withBuild(response: NextResponse) {
+async function runningBuildId() {
   if (build === null) {
     try {
-      const { runningBuild } = await import("./modules/offline/offline-assets-server");
+      const { runningBuild } = await import("@/modules/offline/offline-assets-server");
       build = runningBuild();
     } catch {
       build = "";
     }
   }
-  if (build) response.headers.set(BUILD_HEADER, build);
-  return response;
+  return build;
 }
 
 // Addresses and networks the administrators blocked (Administration →
 // Sicherheit, modules/auth/security-events.ts) get nothing but a short refusal.
-async function blocked(request: NextRequest) {
+async function blocked(request: Request) {
   try {
-    const { blockedRequest } = await import("./modules/auth/security-events");
+    const { blockedRequest } = await import("@/modules/auth/security-events");
     return await blockedRequest(request.headers);
   } catch {
     return false;
   }
 }
 
-export async function proxy(request: NextRequest) {
+type Forward = (options: {
+  headers: Headers;
+  rewrite?: URL;
+  auth?: Awaited<ReturnType<typeof proxySignIn>>;
+  build?: string;
+}) => Response | Promise<Response>;
+
+// Browser prefetches also receive a fresh nonce.
+export async function routeHttp(request: Request, forward: Forward): Promise<Response> {
   if (await blocked(request))
-    return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-  const path = request.nextUrl.pathname;
-  const host = (request.headers.get("host") || "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+    return new Response("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const host = (request.headers.get("host") || url.host).toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
   // A custom domain (modules/publishing/custom-domains.ts) shows one publication and
   // nothing else; its requests never carry the app's cookies or tokens.
   const custom = await customHostState(host);
-  if (custom.status !== "none") return customHostResponse(request, custom, host);
+  if (custom.status !== "none") return customHostResponse(request, custom, host, forward);
   // The address for public pages (PUBLIC_PAGES_URL, #819, modules/publishing/public-pages.ts):
   // only the public pages, without the app's session.
-  if (onPublicHost(host)) return publicHostResponse(request, path);
+  if (onPublicHost(host)) return publicHostResponse(request, path, forward);
   // On the app's address, public pages move there – except into a frame of
   // the app itself (framedByApp).
-  const moved = framedByApp(request.headers) ? null : appHostRedirect(path, request.nextUrl.search, request.method);
-  if (moved) return NextResponse.redirect(moved, 308);
-  // The custom domain and public host markers are set here only; nobody
-  // brings their own.
-  const forged = request.headers.has(CUSTOM_HOST_HEADER) || request.headers.has(PUBLIC_HOST_HEADER);
-  // CalDAV speaks PROPFIND and REPORT, which route handlers do not accept.
+  const moved = framedByApp(request.headers) ? null : appHostRedirect(path, url.search, request.method);
+  if (moved) return httpRedirect(moved, { status: 308 });
+  // CalDAV and CardDAV also speak PROPFIND and REPORT.
   if (path.startsWith("/api/caldav") || path.startsWith("/.well-known/caldav")) {
-    const { handleCalDav } = await import("./modules/calendar/caldav");
+    const { handleCalDav } = await import("@/modules/calendar/caldav");
     return handleCalDav(request);
   }
-  // CardDAV (contacts databases, modules/contacts/carddav.ts) for the same reason.
   if (path.startsWith("/api/carddav") || path.startsWith("/.well-known/carddav")) {
-    const { handleCardDav } = await import("./modules/contacts/carddav");
+    const { handleCardDav } = await import("@/modules/contacts/carddav");
     return handleCardDav(request);
   }
   // Signed in (or out) by a trusted reverse proxy: the request goes on with
   // the new session cookie, and the answer sets it.
-  const auth = await proxySignIn(request, path);
-  const pass = () => {
-    if (!forged && !auth) return withBuild(NextResponse.next());
-    const headers = new Headers(request.headers);
-    headers.delete(CUSTOM_HOST_HEADER);
-    headers.delete(PUBLIC_HOST_HEADER);
-    auth?.request(headers);
-    const response = NextResponse.next({ request: { headers } });
-    auth?.response(response);
-    return withBuild(response);
-  };
-  if (POLICY_EXCLUDED.test(path) || prefetch(request)) return pass();
-  // Trailing slashes are kept for CalDAV (next.config.ts); pages redirect
+  const auth = request.method === "GET" || request.method === "HEAD" || !path.startsWith("/api/")
+    ? await proxySignIn(request, path)
+    : null;
+  const headers = cleanRequestHeaders(request);
+  auth?.request(headers);
+  const build = await runningBuildId();
+  if (POLICY_EXCLUDED.test(path)) return forward({ headers, auth, build });
+  // Trailing slashes are kept for CalDAV; pages redirect
   // to the address without one, as before.
   if (path.length > 1 && path.endsWith("/")) {
-    const url = request.nextUrl.clone();
+    const url = new URL(request.url);
     url.pathname = path.replace(/\/+$/, "");
-    return NextResponse.redirect(url, 308);
+    return httpRedirect(url, { status: 308 });
   }
   const dev = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), servedOverHttps(request), editorFrameOrigins(path));
-  const headers = new Headers(request.headers);
-  headers.delete(CUSTOM_HOST_HEADER);
-  headers.delete(PUBLIC_HOST_HEADER);
-  if (nonce) headers.set("x-nonce", nonce);
+  headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
-  // The route whose catalogue parts the page loads (app/layout.tsx).
+  // The route whose catalogue parts the page loads (src/server/document.ts).
   headers.set(PATH_HEADER, path);
-  auth?.request(headers);
-  const response = NextResponse.next({ request: { headers } });
+  const response = await forward({ headers, auth, build });
   response.headers.set("Content-Security-Policy", policy);
-  auth?.response(response);
-  return withBuild(response);
+  return response;
 }
 
 // Sign-in through a trusted reverse proxy (AUTH_PROXY_USER_HEADER,
 // modules/auth/proxy-auth.ts) for pages and API requests – not for build files,
 // icons or the health check. null: nothing changes.
-const PROXY_AUTH_SKIPPED = /^\/(_next\/static|drawio\/|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$|api\/health$)/;
-async function proxySignIn(request: NextRequest, path: string) {
+const PROXY_AUTH_SKIPPED = /^\/(assets\/|drawio\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$|api\/health$)/;
+async function proxySignIn(request: Request, path: string) {
   if (!process.env.AUTH_PROXY_USER_HEADER?.trim() || PROXY_AUTH_SKIPPED.test(path)) return null;
   try {
-    const { proxySignInStep, proxyStepCookies } = await import("./modules/auth/proxy-auth");
+    const { proxySignInStep, proxyStepCookies } = await import("@/modules/auth/proxy-auth");
     return proxyStepCookies(await proxySignInStep(request.headers));
   } catch (e) {
     console.error("Sign-in through the reverse proxy failed:", e instanceof Error ? e.message : e);
@@ -235,30 +222,30 @@ async function proxySignIn(request: NextRequest, path: string) {
 // their APIs and the build's files; the rest of the app is on APP_URL. No
 // cookie but the unlock of protected links and the language reaches the
 // app here, nor an Authorization header: the app's session never applies.
-async function publicHostResponse(request: NextRequest, path: string) {
+async function publicHostResponse(request: Request, path: string, forward: Forward) {
+  if (path === "/_serverFn" || path.startsWith("/_serverFn/")) return new Response("Not found", { status: 404 });
   const route = publicHostRoute(path, request.method);
   if (route.kind === "notFound")
-    return new NextResponse("Not found", {
+    return new Response("Not found", {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" },
     });
   // Shared pages stay out of search engines, as on the app's address.
   if (route.kind === "robots")
-    return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
-  if (route.kind === "app") return NextResponse.redirect(`${appOrigin()}${path}${request.nextUrl.search}`, 308);
+    return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+  if (route.kind === "app") return httpRedirect(`${appOrigin()}${path}${new URL(request.url).search}`, { status: 308 });
   if (path.length > 1 && path.endsWith("/")) {
-    const url = request.nextUrl.clone();
+    const url = new URL(request.url);
     url.pathname = path.replace(/\/+$/, "");
-    return NextResponse.redirect(url, 308);
+    return httpRedirect(url, { status: 308 });
   }
-  const headers = new Headers(request.headers);
+  const headers = cleanRequestHeaders(request);
   const kept = publicHostCookies(request.headers.get("cookie"));
   if (kept) headers.set("cookie", kept);
   else headers.delete("cookie");
   headers.delete("authorization");
-  headers.delete(CUSTOM_HOST_HEADER);
   headers.set(PUBLIC_HOST_HEADER, "1");
-  const page = !POLICY_EXCLUDED.test(path) && !prefetch(request);
+  const page = !POLICY_EXCLUDED.test(path);
   let policy = "";
   if (page) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -267,14 +254,24 @@ async function publicHostResponse(request: NextRequest, path: string) {
     headers.set("Content-Security-Policy", policy);
     headers.set(PATH_HEADER, path);
   }
-  const response = NextResponse.next({ request: { headers } });
+  const response = await forward({ headers, build: await runningBuildId() });
   if (policy) response.headers.set("Content-Security-Policy", policy);
-  return withBuild(response);
+  return response;
 }
 
-async function customHostResponse(request: NextRequest, state: HostState, host: string) {
-  const route = customHostRoute(state, request.nextUrl.pathname, request.method);
-  const secure = (response: NextResponse) => {
+function cleanRequestHeaders(request: Request) {
+  const headers = new Headers(request.headers);
+  headers.delete(CUSTOM_HOST_HEADER);
+  headers.delete(PUBLIC_HOST_HEADER);
+  headers.delete("x-nonce");
+  headers.delete("Content-Security-Policy");
+  headers.delete(PATH_HEADER);
+  return headers;
+}
+
+async function customHostResponse(request: Request, state: HostState, host: string, forward: Forward) {
+  const route = customHostRoute(state, new URL(request.url).pathname, request.method);
+  const secure = (response: Response) => {
     // Never a cookie on a custom domain, never framed.
     response.headers.delete("set-cookie");
     response.headers.set("X-Frame-Options", "DENY");
@@ -282,7 +279,7 @@ async function customHostResponse(request: NextRequest, state: HostState, host: 
   };
   const plain = (body: string, status = 200) =>
     secure(
-      new NextResponse(body, {
+      new Response(body, {
         status,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -293,13 +290,13 @@ async function customHostResponse(request: NextRequest, state: HostState, host: 
     );
   if (route.kind === "notFound") return plain("Not found", 404);
   if (route.kind === "redirect") {
-    const url = request.nextUrl.clone();
+    const url = new URL(request.url);
     url.pathname = route.path;
-    return secure(NextResponse.redirect(url, 308));
+    return secure(httpRedirect(url, { status: 308 }));
   }
   // Without the visitor's cookies and credentials: the app's session never
   // applies here, even if a browser held one for this host.
-  const headers = new Headers(request.headers);
+  const headers = cleanRequestHeaders(request);
   headers.delete("cookie");
   headers.delete("authorization");
   headers.set(CUSTOM_HOST_HEADER, host);
@@ -314,44 +311,14 @@ async function customHostResponse(request: NextRequest, state: HostState, host: 
     headers.set("Content-Security-Policy", policy);
     headers.set(PATH_HEADER, route.path);
   }
-  let response: NextResponse;
+  let rewrite: URL | undefined;
   if (route.kind === "rewrite") {
-    const url = request.nextUrl.clone();
-    url.pathname = route.path;
-    response = NextResponse.rewrite(url, { request: { headers } });
-  } else response = NextResponse.next({ request: { headers } });
+    rewrite = new URL(request.url);
+    rewrite.pathname = route.path;
+  }
+  const response = await forward({ headers, rewrite });
   // Static assets and the publication's read endpoints keep their own type;
   // only pages get the full policy.
   if (page || route.kind === "rewrite") response.headers.set("Content-Security-Policy", policy);
   return secure(response);
 }
-
-export const config = {
-  matcher: [
-    // Every request without a body: custom domains (modules/publishing/custom-domains.ts)
-    // must not reach the app. Requests with a body are left out – the proxy
-    // would buffer uploads in memory (proxyClientMaxBodySize) and cut them
-    // off at 10 MB – and are guarded by the origin check and by never
-    // carrying cookies there. A body sent in chunks (Transfer-Encoding,
-    // no Content-Length) is one too. The address block applies to them in
-    // app/api/[...path]/route.ts, and handlers read bodies with a limit
-    // (modules/platform/request-body.ts).
-    {
-      source: "/:path*",
-      missing: [
-        { type: "header", key: "content-length" },
-        { type: "header", key: "transfer-encoding" },
-      ],
-    },
-    "/api/caldav",
-    "/api/caldav/:path*",
-    "/.well-known/caldav",
-    "/.well-known/caldav/:path*",
-    "/api/carddav",
-    "/api/carddav/:path*",
-    "/.well-known/carddav",
-    "/.well-known/carddav/:path*",
-    // Pages with a body (forms posting to themselves).
-    "/((?!api/|_next/static|_next/image|fonts/|icons/|sw\\.js|fonts\\.css|manifest\\.webmanifest|icon\\.svg|favicon\\.ico).*)",
-  ],
-};

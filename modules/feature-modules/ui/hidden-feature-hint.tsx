@@ -4,7 +4,7 @@
 // modules/feature-modules/ui/hidden-feature-hint-body.tsx). The page header shows it on
 // every page, so only this check is in the shell; the hint itself loads
 // when a block is actually off.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import type { FeatureModule } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 

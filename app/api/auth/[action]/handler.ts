@@ -1,12 +1,12 @@
+import { after, cookies } from "@/modules/platform/http-context";
+import { httpRedirect } from "@/modules/platform/http-redirect";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { DEMO_MAX_MS, demoSessionExpiry, endDemo, startDemo } from "@/modules/auth/demo";
 import { syncAvatar } from "@/modules/auth/avatars";
 import { loginReturnPath } from "@/modules/ui/page-location";
-import { after, NextResponse } from "next/server";
 import { dispatchPush } from "@/modules/notifications/push";
-import { cookies } from "next/headers";
 import * as oidc from "openid-client";
 import { randomBytes } from "node:crypto";
 import {
@@ -60,7 +60,6 @@ import { refuseSsoOnly, removeIdentity, removePassword, signInOverview, ssoOnlyA
 import { confirmStep, sessionStartedAt, stepUpMethods } from "@/modules/auth/step-up";
 import { cancelEmailChange, cancelEmailChangeByLink, confirmEmailChange, emailChangeStatus, requestEmailChange } from "@/modules/auth/email-change";
 import { portalAddress, proxyAuthConfig } from "@/modules/auth/proxy-auth-config";
-export const runtime = "nodejs";
 import { oidcConfig as config, oidcFailure } from "@/modules/auth/oidc";
 import {
   changePassword,
@@ -130,7 +129,7 @@ async function rememberChallenge(token: string) {
 async function takeChallengeCookie() {
   const jar = await cookies();
   const token = jar.get(WEBAUTHN_COOKIE)?.value;
-  jar.delete(WEBAUTHN_COOKIE);
+  jar.delete({ name: WEBAUTHN_COOKIE, path: "/api/auth" });
   return token;
 }
 // A sign-in waiting for its second step (modules/auth/two-factor.ts): a signed
@@ -208,7 +207,7 @@ async function handleGET(
       const portal = proxyAuthConfig()?.loginUrl;
       if (!portal) throw new HttpError(404, "Nicht gefunden");
       returnTo = loginReturnPath(new URL(req.url).searchParams.get("returnTo"));
-      return NextResponse.redirect(new URL(portalAddress(portal, new URL(returnTo, appUrl()).toString()), appUrl()));
+      return httpRedirect(new URL(portalAddress(portal, new URL(returnTo, appUrl()).toString()), appUrl()));
     }
     if (action === "login") {
       const params = new URL(req.url).searchParams;
@@ -242,7 +241,7 @@ async function handleGET(
         path: "/",
         maxAge: 600,
       });
-      return NextResponse.redirect(
+      return httpRedirect(
         oidc.buildAuthorizationUrl(c, {
           redirect_uri: `${appUrl()}/api/auth/callback`,
           scope: process.env.OIDC_SCOPES || "openid profile email groups",
@@ -275,8 +274,8 @@ async function handleGET(
       if (!user || user.demo || user.apiScope) {
         // "Mit SSO anmelden" in the app goes straight to the provider.
         if (params.get("via") === "sso" && await config().then(() => true, () => false))
-          return NextResponse.redirect(new URL(`/api/auth/login?returnTo=${encodeURIComponent(desktopReturnPath(challenge, knote))}`, appUrl()));
-        return NextResponse.redirect(new URL(`/?desktop=${challenge}${knote ? "&scheme=knote" : ""}`, appUrl()));
+          return httpRedirect(new URL(`/api/auth/login?returnTo=${encodeURIComponent(desktopReturnPath(challenge, knote))}`, appUrl()));
+        return httpRedirect(new URL(`/?desktop=${challenge}${knote ? "&scheme=knote" : ""}`, appUrl()));
       }
       // Signed in: one click confirms – nothing is handed over unasked.
       return desktopPage(locale, {
@@ -295,17 +294,17 @@ async function handleGET(
       // Only the browser that signed up keeps its password; elsewhere the
       // owner sets one now (modules/auth/local-auth.ts).
       const confirmed = await verifyEmail(token, jar.get("flowplan_verify")?.value);
-      if (confirmed?.setPassword) return NextResponse.redirect(new URL(`/reset?token=${confirmed.setPassword}&confirmed=1`, appUrl()));
+      if (confirmed?.setPassword) return httpRedirect(new URL(`/reset?token=${confirmed.setPassword}&confirmed=1`, appUrl()));
       const userId = confirmed?.userId;
       // Confirmed: signed in right away in the browser that signed up. An
       // account with an authenticator app always signs in with its code, and
       // one that signs in through SSO only (OIDC_LINKED_SSO_ONLY) there.
       const here = !!userId && jar.get("flowplan_verify")?.value === userId && !(await totpEnabled(userId)) && !(await ssoOnlyAccount(userId));
       if (userId && here) {
-        jar.delete("flowplan_verify");
+        jar.delete({ name: "flowplan_verify", path: "/api/auth" });
         await signIn(userId, await localGroups(userId));
       }
-      return NextResponse.redirect(
+      return httpRedirect(
         new URL(userId ? (here || confirmed?.signedIn ? "/?verified=1" : "/?confirmed=1") : `/?authError=${encodeURIComponent(translate(await requestLocale())("Der Bestätigungslink ist abgelaufen. Melde dich an, um einen neuen zu bekommen.", "The confirmation link has expired. Sign in to get a new one."))}`, appUrl()),
       );
     }
@@ -363,7 +362,7 @@ async function handleGET(
       // "Connect SSO" from the account settings (#101): only for the account
       // and the session that started it.
       if (f.link_user_id) {
-        const back = (result: string) => NextResponse.redirect(new URL(`/?ssoLink=${encodeURIComponent(result)}#settings/account/sign-in-methods`, appUrl()));
+        const back = (result: string) => httpRedirect(new URL(`/?ssoLink=${encodeURIComponent(result)}#settings/account/sign-in-methods`, appUrl()));
         const me = await linkFlowOwner(f, jar.get(cookieName)?.value);
         if (!me) return back(translate(locale)("Die Verbindung ist abgelaufen. Bitte noch einmal „SSO verbinden“ wählen.", "The connection has expired. Please choose “Connect SSO” again."));
         // An identity that may not sign in here is not connected either.
@@ -387,15 +386,15 @@ async function handleGET(
       if (found.kind === "link") {
         const token = await startPendingLink(found.candidateId, sso, { remember: !!f.remember, returnTo });
         jar.set(LINK_COOKIE, token, { httpOnly: true, secure: appUrl().startsWith("https:"), sameSite: "lax", path: "/", maxAge: PENDING_LINK_SECONDS });
-        return NextResponse.redirect(new URL("/link-account", appUrl()));
+        return httpRedirect(new URL("/link-account", appUrl()));
       }
       await finishSsoSignIn(found.userId, sso, !!f.remember);
-      return NextResponse.redirect(new URL(returnTo, appUrl()));
+      return httpRedirect(new URL(returnTo, appUrl()));
     }
-    return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
+    return Response.json({ error: "Nicht gefunden" }, { status: 404 });
   } catch (e) {
     console.error("OIDC sign-in failed:", oidcFailure(e));
-    return NextResponse.redirect(
+    return httpRedirect(
       new URL(
         `/?authError=${encodeURIComponent(e instanceof HttpError ? e.message : translate(await requestLocale().catch(() => DEFAULT_LOCALE))("Anmeldung fehlgeschlagen. Bitte erneut versuchen.", "Sign-in failed. Please try again."))}${new URL(returnTo, appUrl()).hash}`,
         appUrl(),
@@ -449,7 +448,7 @@ async function handlePOST(
       await ensureWorkspace(user.id);
       // In development the demo account administers the instance.
       await issueSession(user.id, [adminGroup()]);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // "Demo ausprobieren" on the start page.
     if (action === "trial") {
@@ -469,14 +468,14 @@ async function handlePOST(
         expires: demoSessionExpiry(until),
         until,
       });
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // Ends a demo right away: account, workspace and files are deleted.
     if (action === "trial-end") {
       const user = await currentUser();
       if (user?.demo) await endDemo(user.id);
       (await cookies()).delete(cookieName);
-      return NextResponse.json({ ok: true }, { headers: SIGNED_OUT_HEADERS });
+      return Response.json({ ok: true }, { headers: SIGNED_OUT_HEADERS });
     }
     const locale = await requestLocale();
     // Confirmed in the browser: a one-time code for the app.
@@ -519,7 +518,7 @@ async function handlePOST(
       // the verifier gets here – the hand-off is its proof
       // (modules/auth/app-devices.ts), for every app version.
       await signIn(handoff.userId, handoff.groups, true, await provesApp({ via: "handoff" }), handoff.authenticatedAt);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // Read with a limit (modules/platform/request-body.ts): an oversized body is a 413,
     // anything unreadable an empty input as before.
@@ -536,7 +535,7 @@ async function handlePOST(
       try {
         registered = await register(input, locale, clientAddress(req.headers));
       } catch (e) {
-        if (e instanceof AccountExists && e.noted) return NextResponse.json({ ok: true, pending: true, email: e.email });
+        if (e instanceof AccountExists && e.noted) return Response.json({ ok: true, pending: true, email: e.email });
         throw e;
       }
       const { user, groups, pending } = registered;
@@ -545,14 +544,14 @@ async function handlePOST(
       // to someone else cannot sign them into a stranger's account.
       if (pending) {
         (await cookies()).set("flowplan_verify", user.id, { httpOnly: true, secure: appUrl().startsWith("https:"), sameSite: "lax", path: "/api/auth", maxAge: 7 * 86400 });
-        return NextResponse.json({ ok: true, pending: true, email: user.email });
+        return Response.json({ ok: true, pending: true, email: user.email });
       }
       await signIn(user.id, groups, false, await provesApp({ via: "form", userId: user.id, input, agent }));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     if (action === "verify-resend") {
       await resendVerification(await body(), locale);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     if (action === "password") {
       const input = await body();
@@ -564,29 +563,29 @@ async function handlePOST(
       const next = await afterPassword(userId, wantsRemember(input), locale);
       if ("pending" in next) {
         await rememberPending(next.pending);
-        return NextResponse.json({ ok: true, twoFactor: true });
+        return Response.json({ ok: true, twoFactor: true });
       }
       // In the app with its device key: as long as the app's (modules/auth/app-devices.ts).
       await signIn(userId, groups, wantsRemember(input), await provesApp({ via: "form", userId, input, agent }));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     if (action === "totp-login") {
       const jar = await cookies();
       const input = await body();
       const result = await completeSignIn(jar.get(PENDING_COOKIE)?.value, input, clientAddress(req.headers), locale);
-      jar.delete(PENDING_COOKIE);
+      jar.delete({ name: PENDING_COOKIE, path: "/api/auth" });
       await refuseSsoOnly(result.userId, locale);
       // The device key is checked (and registered) only now, after the code.
       await signIn(result.userId, result.groups, result.remember, await provesApp({ via: "form", userId: result.userId, input, agent }));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     if (action === "reset-request") {
       await requestPasswordReset(await body(), locale, clientAddress(req.headers));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     if (action === "reset") {
       await resetPassword(await body(), locale);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // The link of an account an administrator created (#433,
     // modules/admin/account-create.ts): the first password, then signed in.
@@ -597,35 +596,35 @@ async function handlePOST(
       const next = await afterPassword(userId, false, locale);
       if ("pending" in next) {
         await rememberPending(next.pending);
-        return NextResponse.json({ ok: true, twoFactor: true });
+        return Response.json({ ok: true, twoFactor: true });
       }
       await signIn(userId, groups, false, await provesApp({ via: "form", userId, input, agent }));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // ---- The links of a change of the e-mail address (#405, app/email-change):
     // the one to the new address makes it, the one to the old cancels it ----
     if (action === "email-confirm") {
       const { email } = await confirmEmailChange(((await body()) as { token?: unknown }).token, locale);
-      return NextResponse.json({ ok: true, email });
+      return Response.json({ ok: true, email });
     }
     if (action === "email-cancel") {
-      return NextResponse.json({ ok: true, cancelled: await cancelEmailChangeByLink(((await body()) as { token?: unknown }).token) });
+      return Response.json({ ok: true, cancelled: await cancelEmailChangeByLink(((await body()) as { token?: unknown }).token) });
     }
     // ---- Dormant accounts (modules/auth/dormant-accounts.ts): the links of the
     // e-mails (app/reactivate), and "Reaktivierung beantragen" after a
     // sign-in without e-mail delivery ----
     if (action === "reactivate") {
-      return NextResponse.json({ ok: true, ...(await useAccountLink(((await body()) as { token?: unknown }).token, locale)) });
+      return Response.json({ ok: true, ...(await useAccountLink(((await body()) as { token?: unknown }).token, locale)) });
     }
     if (action === "reactivation-request") {
       await requestReactivation(((await body()) as { token?: unknown }).token, locale);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // ---- Passkeys: sign in ----
     if (action === "passkey-options") {
       const { options, token } = await passkeyLoginOptions();
       await rememberChallenge(token);
-      return NextResponse.json(options);
+      return Response.json(options);
     }
     if (action === "passkey") {
       const input = await body();
@@ -635,10 +634,10 @@ async function handlePOST(
       const next = await afterPasskey(userId, wantsRemember(input));
       if ("pending" in next) {
         await rememberPending(next.pending);
-        return NextResponse.json({ ok: true, twoFactor: true });
+        return Response.json({ ok: true, twoFactor: true });
       }
       await signIn(userId, groups, wantsRemember(input), await provesApp({ via: "form", userId, input, agent }));
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // ---- A passkey added in the app's sign-in sheet (modules/auth/app-passkey.ts):
     // no session there – the one-time token from passkey-app-link stands in
@@ -647,11 +646,11 @@ async function handlePOST(
       const { token } = (await body()) as { token?: unknown };
       const { options, token: ceremony } = await appPasskeyRegistrationOptions(token, locale);
       await rememberChallenge(ceremony);
-      return NextResponse.json(options, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(options, { headers: { "Cache-Control": "no-store" } });
     }
     if (action === "passkey-app-register") {
       await finishAppPasskeyRegistration(await takeChallengeCookie(), await body(), locale);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // ---- A first SSO sign-in that waits to be connected (#101,
     // app/link-account): the person proves the existing account ----
@@ -661,7 +660,7 @@ async function handlePOST(
       if (action === "link-cancel") {
         await cancelPending(token);
         jar.delete(LINK_COOKIE);
-        return NextResponse.json({ ok: true });
+        return Response.json({ ok: true });
       }
       const row = await requirePending(token, locale);
       const address = clientAddress(req.headers);
@@ -669,13 +668,13 @@ async function handlePOST(
         const linked = await completePendingLink(row, provenUserId, locale);
         jar.delete(LINK_COOKIE);
         await finishSsoSignIn(linked.userId, linked.profile, linked.remember);
-        return NextResponse.json({ ok: true, returnTo: loginReturnPath(linked.returnTo) });
+        return Response.json({ ok: true, returnTo: loginReturnPath(linked.returnTo) });
       };
       if (action === "link-separate") {
         const separate = await separateFromPending(row, locale);
         jar.delete(LINK_COOKIE);
         await finishSsoSignIn(separate.userId, separate.profile, separate.remember);
-        return NextResponse.json({ ok: true, returnTo: loginReturnPath(separate.returnTo) });
+        return Response.json({ ok: true, returnTo: loginReturnPath(separate.returnTo) });
       }
       // The account's password (plus a code if its app is on) or its passkey.
       const proof =
@@ -684,7 +683,7 @@ async function handlePOST(
           : action === "link-password"
             ? await provePendingPassword(row, await body(), address, locale)
             : await provePendingPasskey(row, await takeChallengeCookie(), await body(), address, locale);
-      if ("twoFactor" in proof) return NextResponse.json({ ok: true, twoFactor: true });
+      if ("twoFactor" in proof) return Response.json({ ok: true, twoFactor: true });
       return done(proof.userId);
     }
     // ---- Sign-in methods of the signed-in person (#101): SSO identities,
@@ -697,11 +696,11 @@ async function handlePOST(
       const jar = await cookies();
       const sessionStart = await sessionStartedAt(jar.get(cookieName)?.value);
       const overview = async () => ({ ...(await signInOverview(user.id)), confirm: await stepUpMethods(user.id, sessionStart) });
-      if (action === "sign-in-methods") return NextResponse.json(await overview(), { headers: { "Cache-Control": "no-store" } });
+      if (action === "sign-in-methods") return Response.json(await overview(), { headers: { "Cache-Control": "no-store" } });
       if (action === "confirm-passkey-options") {
         const { options, token } = await passkeyConfirmOptions(user.id, locale);
         await rememberChallenge(token);
-        return NextResponse.json(options);
+        return Response.json(options);
       }
       // Protected pages (#950, modules/page-locks/protected-pages.ts): unlocking a space
       // with a passkey of the person, the device verifying them (Face ID,
@@ -710,7 +709,7 @@ async function handlePOST(
       if (action === "protection-passkey-options") {
         const { options, token } = await passkeyUnlockOptions(user.id, locale);
         await rememberChallenge(token);
-        return NextResponse.json(options);
+        return Response.json(options);
       }
       if (action === "protection-passkey") {
         const input = z.object({ spaceId: z.uuid(), passkey: z.unknown() }).parse(await body());
@@ -721,15 +720,15 @@ async function handlePOST(
           t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."),
           t("Der Passkey konnte nicht bestätigt werden.", "The passkey could not be confirmed."),
         );
-        return NextResponse.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
+        return Response.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
       }
       // Profile → "E-Mail ändern …" (#405, modules/auth/email-change.ts): the pending
       // change, a new one after the confirmation, or cancelling it.
       if (action === "email-change-status")
-        return NextResponse.json({ ...(await emailChangeStatus(user.id)), confirm: await stepUpMethods(user.id, sessionStart) }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ ...(await emailChangeStatus(user.id)), confirm: await stepUpMethods(user.id, sessionStart) }, { headers: { "Cache-Control": "no-store" } });
       if (action === "email-change-cancel") {
         await cancelEmailChange(user.id);
-        return NextResponse.json({ ok: true, ...(await emailChangeStatus(user.id)) });
+        return Response.json({ ok: true, ...(await emailChangeStatus(user.id)) });
       }
       const input = await body();
       const confirm = async () =>
@@ -765,7 +764,7 @@ async function handlePOST(
           // The provider asks who signs in, rather than reusing its session.
           prompt: "login",
         });
-        return NextResponse.json({ ok: true, url: url.href });
+        return Response.json({ ok: true, url: url.href });
       }
       // A workspace owner removes a journal PIN nobody knows any more
       // (modules/journal/journal-extras.ts): only after confirming once more.
@@ -774,7 +773,7 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "journal.lock", pageId, pin: null });
         after(dispatchPush);
-        return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+        return Response.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
       }
       // A workspace owner removes a space's protection password nobody
       // knows any more (#950): only after confirming once more.
@@ -783,12 +782,12 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "protection.set", spaceId, password: null });
         after(dispatchPush);
-        return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+        return Response.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
       }
       if (action === "email-change") {
         await confirm();
         await requestEmailChange(user.id, input, locale, clientAddress(req.headers));
-        return NextResponse.json({ ok: true, ...(await emailChangeStatus(user.id)) });
+        return Response.json({ ok: true, ...(await emailChangeStatus(user.id)) });
       }
       if (action === "sso-unlink") {
         const { identityId } = z.object({ identityId: z.string().max(80) }).passthrough().parse(input);
@@ -801,7 +800,7 @@ async function handlePOST(
         await confirm();
         await setNewPassword(user.id, (input as { next?: unknown }).next, locale);
       }
-      return NextResponse.json({ ok: true, ...(await overview()) });
+      return Response.json({ ok: true, ...(await overview()) });
     }
     // ---- The signed-in person's authenticator app (also while the
     // instance waits for it to be set up) ----
@@ -810,19 +809,19 @@ async function handlePOST(
       if (!user || user.demo) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
       const address = clientAddress(req.headers);
-      if (action === "totp-setup") return NextResponse.json(await startTotpSetup(user, locale), { headers: { "Cache-Control": "no-store" } });
+      if (action === "totp-setup") return Response.json(await startTotpSetup(user, locale), { headers: { "Cache-Control": "no-store" } });
       if (action === "totp-confirm") {
         const result = await confirmTotpSetup(user.id, await body(), locale);
         // Turned on: sessions elsewhere (perhaps from a known password) end.
         await endOtherSessions(user.id);
-        return NextResponse.json({ ...result, status: await twoFactorStatus(user.id) }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ ...result, status: await twoFactorStatus(user.id) }, { headers: { "Cache-Control": "no-store" } });
       }
       if (action === "totp-recovery")
-        return NextResponse.json({ ...(await regenerateRecoveryCodes(user.id, await body(), address, locale)), status: await twoFactorStatus(user.id) }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ ...(await regenerateRecoveryCodes(user.id, await body(), address, locale)), status: await twoFactorStatus(user.id) }, { headers: { "Cache-Control": "no-store" } });
       if (action === "totp-after-passkey")
-        return NextResponse.json({ status: await setCodeAfterPasskey(user.id, await body(), address, locale) });
-      if (action === "totp-disable") return NextResponse.json({ status: await disableTotp(user.id, await body(), address, locale) });
-      return NextResponse.json({ status: await twoFactorStatus(user.id) });
+        return Response.json({ status: await setCodeAfterPasskey(user.id, await body(), address, locale) });
+      if (action === "totp-disable") return Response.json({ status: await disableTotp(user.id, await body(), address, locale) });
+      return Response.json({ status: await twoFactorStatus(user.id) });
     }
     // ---- The signed-in person's password and passkeys ----
     if (["profile", "password-change", "passkey-register-options", "passkey-register", "passkey-delete", "passkeys", "passkey-app-link", "passkey-app-status"].includes(action)) {
@@ -836,14 +835,14 @@ async function handlePOST(
       if (action === "passkey-app-link") {
         if (user.twoFactorSetup) throw new HttpError(403, translate(locale)("Bitte richte zuerst die Zwei-Faktor-Anmeldung ein.", "Please set up two-factor sign-in first."));
         const token = await issueAppPasskeyToken(user, locale);
-        return NextResponse.json({ url: appPasskeyLink(new URL(appUrl()).origin, token), expiresIn: APP_PASSKEY_LINK_MS }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ url: appPasskeyLink(new URL(appUrl()).origin, token), expiresIn: APP_PASSKEY_LINK_MS }, { headers: { "Cache-Control": "no-store" } });
       }
       // The desktop app opens the link in the default browser: its window
       // asks whether it was used, with the token it got – for its own
       // account only, nothing else.
       if (action === "passkey-app-status") {
         const { token } = (await body()) as { token?: unknown };
-        return NextResponse.json({ status: await appPasskeyLinkStatus(user.id, token), passkeys: await listPasskeys(user.id) }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ status: await appPasskeyLinkStatus(user.id, token), passkeys: await listPasskeys(user.id) }, { headers: { "Cache-Control": "no-store" } });
       }
       if (action === "profile") await updateLocalProfile(user.id, await body(), locale);
       else if (action === "password-change") {
@@ -853,7 +852,7 @@ async function handlePOST(
       else if (action === "passkey-register-options") {
         const { options, token } = await passkeyRegistrationOptions(user, locale);
         await rememberChallenge(token);
-        return NextResponse.json(options);
+        return Response.json(options);
       } else if (action === "passkey-register")
         await finishPasskeyRegistration(user, await takeChallengeCookie(), await body(), locale);
       else if (action === "passkey-delete") {
@@ -861,7 +860,7 @@ async function handlePOST(
         // A removed passkey (perhaps on a lost device) signs nobody in any more.
         if (typeof id === "string" && await deletePasskey(user.id, id)) await endOtherSessions(user.id);
       }
-      return NextResponse.json({ ok: true, passkeys: await listPasskeys(user.id) });
+      return Response.json({ ok: true, passkeys: await listPasskeys(user.id) });
     }
     // Deleting one's own account: accounts with a password confirm with it,
     // SSO accounts by typing their e-mail address. The session ends with it.
@@ -881,7 +880,7 @@ async function handlePOST(
       // working copies go with them (modules/import-export/space-git-export.ts).
       await sweepSpaceGitCopies();
       (await cookies()).delete(cookieName);
-      return NextResponse.json(result, { headers: SIGNED_OUT_HEADERS });
+      return Response.json(result, { headers: SIGNED_OUT_HEADERS });
     }
     if (action === "logout") {
       const demoUser = await currentUser();
@@ -895,13 +894,13 @@ async function handlePOST(
       if (token) await run("DELETE FROM sessions WHERE token=?", hash(token));
       jar.delete(cookieName);
       const portal = proxied ? proxyAuthConfig()?.logoutUrl : "";
-      return NextResponse.json(portal ? { ok: true, redirect: portalAddress(portal, `${appUrl()}/`) } : { ok: true }, { headers: SIGNED_OUT_HEADERS });
+      return Response.json(portal ? { ok: true, redirect: portalAddress(portal, `${appUrl()}/`) } : { ok: true }, { headers: SIGNED_OUT_HEADERS });
     }
     throw new HttpError(404, "Nicht gefunden");
   } catch (e) {
     // Messages of our own go out; anything else stays in the log.
     if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : e instanceof z.ZodError ? "Ungültige Eingabe." : "Anmeldung fehlgeschlagen. Bitte erneut versuchen.", ...(e instanceof DormantSignIn ? e.answer : {}) },
       { status: e instanceof HttpError ? e.status : e instanceof z.ZodError ? 400 : serverError(e) },
     );

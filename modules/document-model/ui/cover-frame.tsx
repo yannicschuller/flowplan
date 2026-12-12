@@ -30,7 +30,6 @@ export function CoverView({ src, view, position, alt = "", lazy = false }: { src
   return (
     <span ref={outer} className="fp-cover-view [container-type:size] block relative w-full h-full overflow-hidden">
       <span ref={box}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={img} src={src} alt={alt} loading={lazy ? "lazy" : undefined} />
       </span>
     </span>
@@ -67,7 +66,6 @@ export function CoverFrame({
         (viewed ? (
           <CoverView src={src} view={view} position={position} alt={alt} lazy={lazy} />
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={alt} loading={lazy ? "lazy" : undefined} style={position ? { objectPosition: position } : undefined} {...placeholder.imgProps} />
         ))}
       {children}

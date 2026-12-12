@@ -1,6 +1,6 @@
 // An outdated copy of the app must never leave a broken page (#61). After an
 // update the server no longer has the files of the previous build
-// (/_next/static/…), so a page of that build – kept by the service worker
+// (/assets/… or /_next/static/…), so a page of that build – kept by the service worker
 // (public/sw.js), the iPhone and iPad app's offline copy, a back/forward
 // cache or a proxy – loads without its styles and scripts: a white page
 // with plain buttons and fields.
@@ -79,9 +79,9 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 // ES2017 without the app's code: it must work when every file of the app is
 // missing. healStep is repeated here (tests/stale-copy.test.ts runs both).
 //
-// - "boot": an error event of one of the page's /_next/static scripts or
+// - "boot": an error event of one of the page's scripts or
 //   style sheets, or after "load" the styles are missing (STYLE_SENTINEL),
-//   the app's scripts did not run (window.next) or a style sheet of the
+//   hydration never finished or a style sheet of the
 //   page has none.
 // - "later": a script or style sheet of the app failing after "load", a
 //   ChunkLoadError, STALE_CHUNK_EVENT, a page from the back/forward cache,
@@ -124,7 +124,9 @@ var switchServer=function(){var a=window.FlowplanApp;try{if(a&&typeof a.openProf
 var post=function(m){try{window.ReactNativeWebView.postMessage(JSON.stringify(m));return true}catch(e){return false}};
 var fresh=function(){try{return new URL(location.href).searchParams.has(PARAM)}catch(e){return false}};
 var recent=function(){var t=0;try{t=Number(sessionStorage.getItem(KEY))||0}catch(e){}var d=Date.now()-t;return fresh()||(t>0&&d>=0&&d<WINDOW)};
-var appPath=function(v){try{var u=new URL(v,location.href);return u.origin===location.origin&&u.pathname.indexOf("/_next/static/")===0}catch(e){return false}};
+var appPath=function(v){try{var u=new URL(v,location.href);return u.origin===location.origin&&(u.pathname.indexOf("/assets/")===0||u.pathname.indexOf("/_next/static/")===0)}catch(e){return false}};
+var start=function(){return document.documentElement.getAttribute("data-flowplan-runtime")==="tanstack"};
+var ready=function(){return start()?document.documentElement.getAttribute("data-flowplan-ready")==="1":!!window.next};
 var appFile=function(el){if(!el||el.nodeType!==1)return false;var t=el.localName;if(t==="script")return appPath(el.getAttribute("src")||"");return t==="link"&&/(^|\\s)stylesheet(\\s|$)/i.test(el.getAttribute("rel")||"")&&appPath(el.getAttribute("href")||"")};
 var styled=function(){try{return getComputedStyle(document.documentElement).getPropertyValue(${JSON.stringify(STYLE_SENTINEL)}).trim()!==""}catch(e){return true}};
 var initial=[];addEventListener("DOMContentLoaded",function(){initial=[].slice.call(document.querySelectorAll('link[rel~="stylesheet"]'))});
@@ -143,6 +145,7 @@ inner.appendChild(h);inner.appendChild(p);inner.appendChild(button(say("Neu lade
 var fail=function(kind){if(done||busy)return;if(isCopy()){if(kind==="boot"){done=true;post({type:"staleCopy",build:BUILD,copy:true});setTimeout(function(){message(navigator.onLine===false)},3000)}return}busy=true;asked=Date.now();server().then(function(answer){busy=false;retry=!answer;var s=step(kind,BUILD,answer,recent());if(s==="none")return;done=true;if(s==="reload")reload(false,!!(answer&&answer.build&&answer.build!==BUILD));else message(!answer)})};
 var check=function(gap){if(Date.now()-asked>=gap)fail("later")};
 addEventListener("error",function(e){if(appFile(e.target))fail(loaded?"later":"boot");else if(e.error&&e.error.name==="ChunkLoadError")fail("later");else if(loaded&&e.error)check(${CHECK_GAP})},true);
+addEventListener("vite:preloadError",function(){fail(loaded?"later":"boot")});
 addEventListener("unhandledrejection",function(e){if(e.reason&&e.reason.name==="ChunkLoadError")fail("later")});
 addEventListener(${JSON.stringify(STALE_CHUNK_EVENT)},function(){fail("later")});
 addEventListener(${JSON.stringify(CHECK_EVENT)},function(){check(${CHECK_GAP})});
@@ -150,8 +153,8 @@ addEventListener(${JSON.stringify(STALE_BUILD_EVENT)},function(){if(!loadedAt||D
 addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){hiddenAt=Date.now();return}if(hiddenAt&&(pending||Date.now()-asked>=${RETURN_GAP})){pending=false;fail("later")}});
 addEventListener("online",function(){if(retry)fail("later")});
 addEventListener("pageshow",function(e){if(e.persisted&&!isCopy())fail("later")});
-addEventListener("load",function(){loaded=true;loadedAt=Date.now();setTimeout(function(){var copy=isCopy();if(!styled()||(!copy&&(!window.next||!sheetsLoaded()))){fail("boot");return}
+addEventListener("load",function(){loaded=true;loadedAt=Date.now();setTimeout(function(){var copy=isCopy();if(!styled()||(!copy&&(!ready()||!sheetsLoaded()))){fail("boot");return}
 if(fresh()&&canStore()){try{var u=new URL(location.href);u.searchParams.delete(PARAM);history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch(e){}}
-if(!copy&&navigator.serviceWorker&&navigator.serviceWorker.controller)fail("later")},300)});
+if(!copy&&navigator.serviceWorker&&navigator.serviceWorker.controller)fail("later")},start()&&!ready()?15000:300)});
 })()`;
 }

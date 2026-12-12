@@ -52,7 +52,7 @@ if (!/^postgres(ql)?:\/\//.test(databaseUrl) || !/^rediss?:\/\//.test(redisUrl))
   process.exit(2);
 }
 const root = process.cwd();
-const standalone = join(root, ".next/standalone");
+const standalone = join(root, "dist");
 if (!existsSync(join(standalone, "server.js"))) {
   console.error("No standalone build – run `pnpm run build` first.");
   process.exit(2);
@@ -90,16 +90,12 @@ function startS3() {
 }
 
 function app(dir) {
-  // As scripts/loadtest/serve.mjs: server.js with static files next to it.
+  // The packaged server and its client assets use the same build ID.
   if (existsSync(dir)) return dir;
   mkdirSync(dir, { recursive: true });
   for (const entry of readdirSync(standalone))
     if (entry === "node_modules") symlinkSync(join(standalone, entry), join(dir, entry), "dir");
     else cpSync(join(standalone, entry), join(dir, entry), { recursive: true });
-  for (const sub of [".next/static", "public"]) {
-    rmSync(join(dir, sub), { recursive: true, force: true });
-    symlinkSync(join(root, sub), join(dir, sub), "dir");
-  }
   return dir;
 }
 
@@ -133,7 +129,6 @@ async function measure(count, s3) {
   const origin = `http://127.0.0.1:${port}`;
   const env = {
     NODE_ENV: "production",
-    NEXT_TELEMETRY_DISABLED: "1",
     HOSTNAME: "127.0.0.1",
     APP_URL: origin,
     FLOWPLAN_CLUSTER: "1",

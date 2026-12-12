@@ -14,7 +14,7 @@
 // the tags below; a tag's list holds the pages and records of those too.
 import { useEffect, useMemo, useState } from "react";
 import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { pageLocationHash } from "@/modules/ui/page-location";

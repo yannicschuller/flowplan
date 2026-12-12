@@ -155,7 +155,6 @@ export function ChatMessageItem({
               ) : attachmentKind(f) === "image" ? (
                 <li key={f.id}>
                   <a href={f.url} target="_blank" rel="noopener noreferrer" >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={f.url} alt={f.name} loading="lazy" className="block max-h-60 max-w-[min(20rem,100%)] rounded-md border border-border" />
                   </a>
                 </li>

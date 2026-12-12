@@ -12,9 +12,6 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { issuePreviews } from "@/modules/issues/issue-preview";
 import { MAX_PREVIEW_URLS } from "@/modules/shared/issue-types";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function failure(e: unknown) {
   if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });

@@ -4,6 +4,7 @@
 // public/sw.js (tests/offline-app.test.ts compares them); modules/offline/offline-app.ts
 // uses it where no service worker runs (the iPhone and iPad app).
 import { PAGE_EXACT } from "@/modules/shared/offline-keys";
+import { workspaceFragment } from "@/modules/ui/workspace-path";
 
 // A request of a refresh of the copy (modules/offline/ui/offline.ts) carries
 // this header: the copy lets it through to the network and stores the
@@ -29,12 +30,12 @@ export function offlineKind(
   }
   if (request.method.toUpperCase() !== "GET" || url.origin !== origin) return null;
   if (request.offlineHeader === "1") return null;
-  if (request.navigate) return url.pathname === "/" ? "data" : null;
+  if (request.navigate) return url.pathname === "/" || workspaceFragment(url.pathname, url.search) ? "data" : null;
   const path = url.pathname;
   // Windows of a large database and its CSV export (modules/api/row-window.ts):
   // never kept – each window and query would be an entry of its own.
   if (/^\/api\/pages\/[^/]+\/rows$/.test(path)) return null;
-  if (path.startsWith("/_next/static/") || path.startsWith("/icons/") || path === "/fonts.css" || path.startsWith("/fonts/")) return "static";
+  if (path.startsWith("/assets/") || path.startsWith("/i18n/") || path.startsWith("/_next/static/") || path.startsWith("/icons/") || path === "/fonts.css" || path.startsWith("/fonts/")) return "static";
   if (path === "/api/bootstrap" || path.startsWith("/api/pages/") || path.startsWith("/api/files/")) return "data";
   return null;
 }

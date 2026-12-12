@@ -15,8 +15,7 @@ const { externalTarget } = await import("../modules/publishing/external-links");
 const { checkOrigin } = await import("../modules/auth/auth");
 const { reportHref } = await import("../modules/publishing/content-reports");
 const { loginReturnPath } = await import("../modules/ui/page-location");
-const { NextRequest } = await import("next/server");
-const { proxy } = await import("../proxy");
+const { proxy } = await import("./helpers/http-proxy");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { createElement } = await import("react");
 const { LegalFooter } = await import("../modules/ui/ui/legal-footer");
@@ -38,7 +37,7 @@ test("the address: valid, not the app's own, and the base of public links", () =
 
 test("routes: only public pages on the public host, public pages move from the app", () => {
   const route = pages.publicHostRoute;
-  for (const path of [`/share/${T}`, `/share/${T}/${T}`, `/forms/${T}`, "/report", `/api/share/${T}`, `/api/share/${T}/files/${T}`, `/api/forms/${T}`, "/api/report", "/_next/static/chunks/a.js", "/fonts.css", "/pdfjs/build/pdf.mjs"])
+  for (const path of [`/share/${T}`, `/share/${T}/${T}`, `/forms/${T}`, "/report", `/api/share/${T}`, `/api/share/${T}/files/${T}`, `/api/forms/${T}`, "/api/report", "/assets/a.js", "/fonts.css", "/pdfjs/build/pdf.mjs"])
     assert.deepEqual(route(path, "GET"), { kind: "next" }, path);
   assert.deepEqual(route(`/api/share/${T}/unlock`, "POST"), { kind: "next" });
   for (const path of ["/", "/login", "/templates", "/settings"]) assert.deepEqual(route(path, "GET"), { kind: "app" }, path);
@@ -65,22 +64,20 @@ test("routes: only public pages on the public host, public pages move from the a
 
 test("the proxy: no session on the public host, redirects both ways", async () => {
   const on = (host: string, path: string, headers: Record<string, string> = {}, method = "GET") =>
-    proxy(new NextRequest(`https://${host}${path}`, { method, headers: { host, ...headers } }));
+    proxy(new Request(`https://${host}${path}`, { method, headers: { host, ...headers } }));
   const page = await on("share.example.org", `/share/${T}`, { cookie: "flowplan_session=abc; flowplan_share=u1", authorization: "Bearer fp_x" });
   assert.equal(page.status, 200);
-  assert.equal(page.headers.get("x-middleware-request-cookie"), "flowplan_share=u1");
-  assert.equal(page.headers.get("x-middleware-request-authorization"), null);
-  assert.equal(page.headers.get(`x-middleware-request-${pages.PUBLIC_HOST_HEADER}`), "1");
+  assert.equal(page.forwarded?.get("cookie"), "flowplan_share=u1");
+  assert.equal(page.forwarded?.get("authorization"), null);
+  assert.equal(page.forwarded?.get(`${pages.PUBLIC_HOST_HEADER}`), "1");
   assert.match(page.headers.get("Content-Security-Policy") || "", /script-src 'self' 'nonce-/);
   assert.equal(page.headers.get("set-cookie"), null);
   // Without any cookie worth keeping, none reaches the app.
   const bare = await on("share.example.org", `/forms/${T}`, { cookie: "flowplan_session=abc" });
-  const overridden = (bare.headers.get("x-middleware-override-headers") || "").split(",");
-  // The request headers are replaced: those not listed (the cookie) are dropped.
-  assert.ok(overridden.includes("host") && !overridden.includes("cookie"));
-  assert.equal(bare.headers.get("x-middleware-request-cookie"), null);
+  assert.equal(bare.forwarded?.get("host"), "share.example.org");
+  assert.equal(bare.forwarded?.get("cookie"), null);
   const api = await on("share.example.org", `/api/share/${T}`, { cookie: "flowplan_session=abc" });
-  assert.equal(api.headers.get("x-middleware-request-cookie"), null);
+  assert.equal(api.forwarded?.get("cookie"), null);
 
   const login = await on("share.example.org", "/login?x=1");
   assert.equal(login.status, 308);
@@ -104,14 +101,14 @@ test("the proxy: no session on the public host, redirects both ways", async () =
   assert.equal((await on("app.example.org", `/share/${T}`, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" })).status, 308);
   // The marker cannot be brought along on the app's host.
   const forged = await on("app.example.org", "/", { [pages.PUBLIC_HOST_HEADER]: "1" });
-  assert.equal(forged.headers.get(`x-middleware-request-${pages.PUBLIC_HOST_HEADER}`), null);
+  assert.equal(forged.forwarded?.get(`${pages.PUBLIC_HOST_HEADER}`), null);
 });
 
-test("requests with a body (not seen by the proxy): on the public host every other API answers 404", async () => {
+test("direct API dispatch with a body: on the public host every other API answers 404", async () => {
   const route = await import("../app/api/[...path]/route");
   const post = (host: string, path: string) => {
     const body = JSON.stringify({ x: 1 });
-    const request = new NextRequest(`https://${host}/api/${path}`, {
+    const request = new Request(`https://${host}/api/${path}`, {
       method: "POST",
       headers: { host, origin: `https://${host}`, "content-type": "application/json", "content-length": String(body.length), cookie: "flowplan_session=abc" },
       body,

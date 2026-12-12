@@ -62,5 +62,5 @@ test("the stylesheet holds the approved timings and leaves the still mark for re
   assert.match(css, /\[data-motion="reduced"\], \[data-motion="off"\]\) [^{]*\{\s*animation: none;/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\{\s*animation: none;/);
   // Loaded with every page.
-  assert.match(readFileSync("app/layout.tsx", "utf8"), /import "\.\/brand-mark\.css";/);
+  assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /import "@\/app\/brand-mark\.css";?/);
 });

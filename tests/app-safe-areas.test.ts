@@ -55,7 +55,7 @@ test("the page's safe areas are zero in the Android app unless it hands them ove
       file,
     );
   }
-  const layout = readFileSync("app/layout.tsx", "utf8");
+  const layout = readFileSync("src/routes/__root.tsx", "utf8");
   assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: APP_BARS_SCRIPT \}\} \/>/);
 });
 

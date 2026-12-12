@@ -16,7 +16,6 @@
 //   GET /api/scheduling/settings                         one's own switch
 //                                    "in finding a time"
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -29,9 +28,6 @@ import { waitingGuests } from "@/modules/calls/guests";
 import "@/modules/calls/call-context";
 // A first workspace copies the starter content, workflow pages included (modules/platform/workflow-page-hooks.ts).
 import "@/modules/workflows/store";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
@@ -81,11 +77,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           throw new HttpError(404, "Nicht gefunden.");
       }
     });
-    return NextResponse.json(answer, noStore);
+    return Response.json(answer, noStore);
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+    if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
     if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

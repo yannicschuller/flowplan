@@ -212,7 +212,6 @@ export function CommentFiles({
                 title={file.name}
                 onClick={() => setViewer({ src: file.src, alt: file.name })}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={file.src} alt={file.name} loading="lazy" decoding="async" />
               </button>
               {remove(index, file.name)}
@@ -283,7 +282,6 @@ export function CommentPreviews({
         <span className="comment-link-card relative max-w-fixed-420" key={p.url}>
           <a href={p.url} target="_blank" rel="noopener noreferrer">
             {p.image && (
-              /* eslint-disable-next-line @next/next/no-img-element */
               <img src={p.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
             )}
             <span>

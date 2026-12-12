@@ -92,6 +92,6 @@ test("the new page dialog offers the journal type", async ({ page }) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/");
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.getByRole("main").getByRole("button", { name: "Neue Seite",exact:true }).first().click();
   await expect(page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Journal" })).toBeVisible();
 });

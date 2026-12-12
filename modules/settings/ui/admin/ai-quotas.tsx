@@ -5,13 +5,14 @@
 // default per person, roles, workspace groups, single accounts – each per
 // day, week, month and year, or exempt); and the usage of a period per
 // person, group and model with each person's limit.
+import { useSettingsResource } from "../panel-resource";
 import { subheadType } from "./monitoring-subhead";
 import { monitoringRange, quotaSortRange } from "./monitoring-toolbar";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Info, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api, reportError } from "@/modules/ui/ui/ui";
+import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { ResponsiveTable, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -52,16 +53,10 @@ const zones = (() => {
 export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   const t = useT();
   const [period, setPeriod] = useState<QuotaPeriod>("month");
-  const [view, setView] = useState<AdminQuotaView | null>(null);
+  const { query } = useSettingsResource<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`);
+  const { data: view, refetch: load } = query;
   const [status, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setView(await api<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`));
-    } catch (e) {
-      reportError(e);
-    }
-  }, [period]);
-  useEffect(() => void load(), [load]);
+  if (query.isError) return <p role="alert">{query.error.message}</p>;
   const save = (patch: { settings?: Record<string, unknown>; rules?: QuotaRule[] }) =>
     void run(async () => {
       await api("/api/command", { action: "admin.aiQuotas", ...patch });

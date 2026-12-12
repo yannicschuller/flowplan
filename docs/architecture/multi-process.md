@@ -197,7 +197,7 @@ N× PostgreSQL pools per pod (documented).
 SIGTERM/SIGINT reach the supervisor (PID 1's child under Litestream, or PID
 1). It signals the processes 2…n first; each runs the graceful shutdown of
 modules/platform/cluster/runtime.ts (readiness 503, SSE streams closed so browsers
-reconnect, Next.js drains, shutdown tasks); once they ended (or 60 % of the
+reconnect, the Node HTTP server drains, shutdown tasks); once they ended (or 60 % of the
 budget passed), process 1 gets the signal and drains the same way, its
 timed jobs running until then; the supervisor exits with 143/130. Bounded
 by `FLOWPLAN_SHUTDOWN_SECONDS` + 5 s, then SIGKILL. If the supervisor itself
@@ -224,7 +224,7 @@ the container restarts as it would today.
 
 ## 4. What stays per process, and its cost
 
-- Memory: each process has its own V8 heap, Next.js, caches and SQLite page
+- Memory: each process has its own V8 heap, Start runtime, caches and SQLite page
   cache. §8 has the RSS per process.
 - Kept answers (the cheap 304, wave 3/4) are invalidated by *any* commit of
   another process (`PRAGMA data_version` moves), not per table: under write
@@ -244,8 +244,7 @@ the container restarts as it would today.
 - A chunked recording upload (notebook audio) serialises its chunks in
   memory; a retry overlapping its original on another process could race.
   Same as cluster mode; staging is on the same disk here.
-- Next.js's own disk cache (`.next/cache`, image optimisation) is shared by
-  the processes; Next writes it per entry.
+- Processes serve the same read-only client assets from the production build.
 - With PostgreSQL every process has its own pool: N × `FLOWPLAN_PG_POOL`.
 
 ## 6. Turning it on

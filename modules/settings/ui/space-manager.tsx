@@ -7,7 +7,7 @@ import { SpaceGitExport } from "@/modules/import-export/ui/space-git-export";
 import { useId, useState } from "react";
 import { BookOpen, GearSix, PaintBrush, Trash, UsersThree } from "@phosphor-icons/react";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import type { Space } from "@/modules/shared/types";
 import { spacePageModeOf, type SpacePageMode } from "@/modules/shared/page-mode";

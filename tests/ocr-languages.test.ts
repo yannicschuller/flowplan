@@ -48,9 +48,9 @@ test("Tesseract's worker loads the LSTM core the build ships", async () => {
   const lstm: string = await coreName(true);
   assert.match(lstm, /^tesseract\.js-core\/tesseract-core(-relaxedsimd|-simd)?-lstm$/);
   assert.doesNotMatch(await coreName(false), /-lstm$/);
-  const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
+  const config = readFileSync(join(process.cwd(), "scripts/package-start.mjs"), "utf8");
   const shipped = lstm.replace(/^tesseract\.js-core\//, "");
-  assert.ok(config.includes(`./node_modules/tesseract.js-core/${shipped}.{js,wasm}`), `${shipped} is in the build`);
+  assert.ok(["","-simd","-relaxedsimd"].some(cpu=>config.replace("{,-simd,-relaxedsimd}",cpu).includes(`node_modules/tesseract.js-core/${shipped}.{js,wasm}`)), `${shipped} is in the build`);
   // Both places that start a Tesseract worker use it.
   for (const file of ["modules/files/ocr.ts", "modules/platform/workers/file-text-child.mjs"])
     assert.match(readFileSync(join(process.cwd(), file), "utf8"), /"(\.\/)?tesseract-worker\.mjs"/, file);

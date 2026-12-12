@@ -5,7 +5,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check } from "@phosphor-icons/react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "@/modules/issues/ui/issue-sync-database";
 import { useT } from "@/modules/i18n/ui/i18n";

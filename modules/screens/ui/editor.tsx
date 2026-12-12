@@ -20,7 +20,7 @@ import { withTaskAssignee } from "@/modules/document-model/task-assignee";
 import { CalcHint, calcHintShown } from "@/modules/math/calc-hint-plugin";
 import { atOpensMention, typedMenu } from "@/modules/editor-kit/mention-trigger";
 import type { AnnotationResult } from "@/modules/documents/ui/image-annotator";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 // The mask editor of flashcards (image occlusion) loads when it opens.
 // Only after "Annotate image": its own chunk, out of the document page's first load.
 const ImageAnnotator = dynamic(() => import("@/modules/documents/ui/image-annotator").then((m) => m.ImageAnnotator), { ssr: false });
@@ -277,7 +277,7 @@ import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } fr
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { withPdfView } from "@/modules/documents/ui/pdf-node";
-import type { Page, User } from "@/modules/shared/types";
+import type { Page, MemberProfile } from "@/modules/shared/types";
 import { relatedRecordsView } from "@/modules/database-model/this-record";
 import {
   mathNodeViews,
@@ -418,7 +418,7 @@ export default function DocumentEditor({
   rowId?: string;
   userId: string;
   pages: Page[];
-  members: User[];
+  members: MemberProfile[];
   state: string | null;
   html: string;
   generation: string;

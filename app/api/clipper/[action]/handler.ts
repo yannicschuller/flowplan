@@ -12,9 +12,6 @@ import { localeOfRequest, withRequestLocale } from "@/modules/platform/content-l
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { withIdempotency } from "@/modules/platform/idempotency";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const MAX_BODY = 3_000_000;
 
 function answer(req: Request, status: number, body: unknown) {

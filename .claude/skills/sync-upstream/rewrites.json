@@ -862,7 +862,7 @@
       "to": [
         "tests/browser/admin-operations.spec.ts"
       ],
-      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/knote. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs."
     },
     {
       "from": "tests/browser/drawio-offline.spec.ts",
@@ -5984,9 +5984,10 @@
         "GlobalError"
       ],
       "to": [
-        "app/global-error.tsx"
+        "app/global-error.tsx",
+        "src/client.tsx"
       ],
-      "note": "Japanese (ja) UI language, the fork default: an unknown or missing browser language gives DEFAULT_LOCALE instead of \"en\". GlobalError shows its three texts in Japanese from an inline table (texts, JAPANESE) under lang=\"ja\", as the page cannot load a catalogue. Only ja/en offered (owner, 2026-12-09): browserLocale matches with isLocale (offered languages), so a German browser gets Japanese. Round 2: browserLocale picks like the server: pickLocale over the flowplan-lang cookie and the ordered navigator.languages."
+      "note": "Japanese (ja) UI language, the fork default: an unknown or missing browser language gives DEFAULT_LOCALE instead of \"en\". GlobalError shows its three texts in Japanese from an inline table (texts, JAPANESE) under lang=\"ja\", as the page cannot load a catalogue. Only ja/en offered (owner, 2026-12-09): browserLocale matches with isLocale (offered languages), so a German browser gets Japanese. Round 2: browserLocale picks like the server: pickLocale over the flowplan-lang cookie and the ordered navigator.languages. An outer Start client boundary shows this recovery document if the root fails."
     },
     {
       "from": "modules/platform/content-locale.ts",
@@ -7218,7 +7219,7 @@
         "RootLayout"
       ],
       "to": [
-        "app/layout.tsx",
+        "src/routes/__root.tsx",
         "modules/i18n/catalog-parts-server.ts"
       ],
       "note": "The catalogue script /i18n/<code> became the catalogue parts of the page's route (catalogHead: base + route part as scripts, an inline config with the addresses of the lazy parts)."
@@ -7241,10 +7242,10 @@
         "config"
       ],
       "to": [
-        "next.config.ts",
+        "vite.config.ts",
         "scripts/i18n-parts-loader.cjs"
       ],
-      "note": "turbopack.rules runs scripts/i18n-parts-loader.cjs on the browser code of modules/ and app/ in production builds: lazily loaded files await their catalogue parts."
+      "note": "Vite transforms dynamic imports to load locale catalogue parts in the browser."
     },
     {
       "from": "modules/offline/ui/offline.ts",
@@ -12663,7 +12664,7 @@
       "to": [
         "tests/browser/meeting-block-ui.spec.ts"
       ],
-      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line."
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret."
     },
     {
       "from": "tests/browser/page-embed.spec.ts",
@@ -22727,7 +22728,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration before timing the first tree click so it reaches the app rather than the server placeholder."
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar."
     },
     {
       "from": "tests/word-import.test.ts",
@@ -27847,7 +27848,7 @@
         ".not-found-code"
       ],
       "to": [
-        "app/not-found.tsx"
+        "src/routes/__root.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -27858,7 +27859,7 @@
         ".not-found-lead"
       ],
       "to": [
-        "app/not-found.tsx"
+        "src/routes/__root.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -27869,7 +27870,7 @@
         ".not-found-reasons"
       ],
       "to": [
-        "app/not-found.tsx"
+        "src/routes/__root.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -27880,7 +27881,7 @@
         ".not-found-hint"
       ],
       "to": [
-        "app/not-found.tsx"
+        "src/routes/__root.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -27891,7 +27892,7 @@
         ".not-found-actions"
       ],
       "to": [
-        "app/not-found.tsx"
+        "src/routes/__root.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -34327,7 +34328,7 @@
         ".template-cards"
       ],
       "to": [
-        "app/templates/page.tsx"
+        "src/routes/templates.index.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -34338,7 +34339,7 @@
         ".template-emoji"
       ],
       "to": [
-        "app/templates/page.tsx",
+        "src/routes/templates.index.tsx",
         "modules/app-shell/ui/workspace-app.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
@@ -36317,6 +36318,1493 @@
         "tests/cell-label.test.ts"
       ],
       "note": "Check ISO day labels and the local date and time after a Tokyo midnight rollover without an offset."
+    },
+    {
+      "from": "app/login/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "LoginPage"
+      ],
+      "to": [
+        "src/routes/login.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the login page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/register/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "RegisterPage"
+      ],
+      "to": [
+        "src/routes/register.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the register page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/link-account/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "LinkAccountPage"
+      ],
+      "to": [
+        "src/routes/link-account.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the link-account page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/passkey-add/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "AppPasskeyAddPage"
+      ],
+      "to": [
+        "src/routes/passkey-add.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the passkey-add page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/welcome/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "WelcomePage"
+      ],
+      "to": [
+        "src/routes/welcome.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the welcome page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/demo/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "DemoPage"
+      ],
+      "to": [
+        "src/routes/demo.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the demo page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/email-change/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "EmailChangePage"
+      ],
+      "to": [
+        "src/routes/email-change.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the email-change page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/reactivate/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "ReactivatePage"
+      ],
+      "to": [
+        "src/routes/reactivate.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the reactivate page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/reset/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "ResetPage"
+      ],
+      "to": [
+        "src/routes/reset.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the reset page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/share-target/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "ShareTargetPage"
+      ],
+      "to": [
+        "src/routes/share-target.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the share-target page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/presenter/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "PresenterPage"
+      ],
+      "to": [
+        "src/routes/presenter.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the presenter page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/meet/[token]/page.tsx",
+      "names": [
+        "dynamic",
+        "metadata",
+        "Page"
+      ],
+      "to": [
+        "src/routes/meet.$token.tsx"
+      ],
+      "note": "Render the meet/$token page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/meet/r/[token]/page.tsx",
+      "names": [
+        "dynamic",
+        "metadata",
+        "Page"
+      ],
+      "to": [
+        "src/routes/meet.r.$token.tsx"
+      ],
+      "note": "Render the meet/r/$token page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/ticket/[token]/page.tsx",
+      "names": [
+        "dynamic",
+        "metadata",
+        "TicketPage"
+      ],
+      "to": [
+        "src/routes/ticket.$token.tsx",
+        "src/server/ticket.ts"
+      ],
+      "note": "Render the ticket/$token page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "proxy.ts",
+      "names": [
+        "proxy",
+        "config",
+        "servedOverHttps",
+        "prefetch",
+        "withBuild",
+        "blocked",
+        "proxySignIn",
+        "publicHostResponse",
+        "customHostResponse",
+        "POLICY_EXCLUDED",
+        "PROXY_AUTH_SKIPPED"
+      ],
+      "to": [
+        "proxy.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "Apply CSP, trusted-proxy sessions, DAV, public and custom domain policies to Fetch requests before Start dispatch, including requests with a body."
+    },
+    {
+      "from": "app/api/[...path]/route.ts",
+      "names": [
+        "dispatch",
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "OPTIONS",
+        "DELETE",
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/api/[...path]/route.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "The Fetch dispatcher matches decoded URL segments, preserving method fallbacks and giving /api/docs to the SSR router."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "takeChallengeCookie",
+        "handleGET",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/auth/[action]/handler.ts",
+        "modules/platform/http-context.ts",
+        "modules/platform/http-redirect.ts"
+      ],
+      "note": "The HTTP request context sets and expires authentication cookies on the original paths, with standard redirect and JSON responses."
+    },
+    {
+      "from": "modules/publishing/custom-domain-routing.ts",
+      "names": [
+        "ASSET"
+      ],
+      "to": [
+        "modules/publishing/custom-domain-routing.ts"
+      ],
+      "note": "Allow Vite build assets on verified publication domains."
+    },
+    {
+      "from": "modules/publishing/public-pages.ts",
+      "names": [
+        "ASSET"
+      ],
+      "to": [
+        "modules/publishing/public-pages.ts"
+      ],
+      "note": "Allow Vite build assets on the separate public host."
+    },
+    {
+      "from": "tests/helpers/next-request.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/next-request.ts"
+      ],
+      "note": "Run API fixtures within the HTTP host’s actual async cookie, header and post-response scope."
+    },
+    {
+      "from": "tests/api-routes.test.ts",
+      "names": [],
+      "to": [
+        "tests/api-routes.test.ts"
+      ],
+      "note": "Compare all handlers to the pre-migration route order and 177 matching fixtures, retaining explicit method, Allow and fallback checks without framework internals."
+    },
+    {
+      "from": "tests/app-passkey.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-passkey.test.ts"
+      ],
+      "note": "Check native callback validation in the Start loader and the no-referrer policy in its route."
+    },
+    {
+      "from": "tests/calls.test.ts",
+      "names": [],
+      "to": [
+        "tests/calls.test.ts"
+      ],
+      "note": "Assert camera, microphone and screen permissions on an actual HTTP response from the Start host."
+    },
+    {
+      "from": "tests/custom-domains.test.ts",
+      "names": [],
+      "to": [
+        "tests/custom-domains.test.ts"
+      ],
+      "note": "Assert domain rewrites and credential stripping on forwarded Fetch headers, including Start function isolation and Vite assets."
+    },
+    {
+      "from": "tests/drawio-bundle.test.ts",
+      "names": [],
+      "to": [
+        "tests/drawio-bundle.test.ts"
+      ],
+      "note": "Check the bundled draw.io path and policy through the Fetch proxy."
+    },
+    {
+      "from": "tests/instance-disclosure.test.ts",
+      "names": [],
+      "to": [
+        "tests/instance-disclosure.test.ts"
+      ],
+      "note": "Assert cache privacy and the absence of framework version headers on OpenAPI and health responses through the real dispatcher."
+    },
+    {
+      "from": "tests/instance-https.test.ts",
+      "names": [],
+      "to": [
+        "tests/instance-https.test.ts"
+      ],
+      "note": "Exercise the Fetch proxy and require a nonce even if obsolete prefetch headers are supplied."
+    },
+    {
+      "from": "tests/marketplace.test.ts",
+      "names": [],
+      "to": [
+        "tests/marketplace.test.ts"
+      ],
+      "note": "Inspect the response header implementation and proxy that now control opener policy."
+    },
+    {
+      "from": "tests/no-sync-database.test.ts",
+      "names": [],
+      "to": [
+        "tests/no-sync-database.test.ts"
+      ],
+      "note": "Include Start routes and Vite configuration in the check for blocking database bridges."
+    },
+    {
+      "from": "tests/public-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/public-pages.test.ts"
+      ],
+      "note": "Inspect forwarded Fetch headers and the public Vite asset path, preserving host, session and origin checks."
+    },
+    {
+      "from": "tests/avatars.test.ts",
+      "names": [],
+      "to": [
+        "tests/avatars.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "tests/auth-audit.test.ts",
+      "names": [],
+      "to": [
+        "tests/auth-audit.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "tests/sign-out-device.test.ts",
+      "names": [],
+      "to": [
+        "tests/sign-out-device.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "tests/open-in-app.test.ts",
+      "names": [],
+      "to": [
+        "tests/open-in-app.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "tests/app-devices.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-devices.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "tests/protected-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/protected-pages.test.ts"
+      ],
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration."
+    },
+    {
+      "from": "modules/meetings/meeting-fetch.ts",
+      "names": [
+        "getJson",
+        "postJson"
+      ],
+      "to": [
+        "modules/meetings/meeting-fetch.ts"
+      ],
+      "note": "Pass cancellation to the existing localized meeting transport."
+    },
+    {
+      "from": "modules/settings/ui/user/meetings.tsx",
+      "names": [
+        "MeetingsSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/meetings.tsx",
+        "modules/meetings/ui/meeting-settings-query.ts",
+        "modules/meetings/meeting-settings-query.ts"
+      ],
+      "note": "Use account and workspace scoped settings queries and serialized saves with optimistic patches."
+    },
+    {
+      "from": "modules/app-shell/ui/command-palette.tsx",
+      "names": [
+        "CommandPalette",
+        "PaletteBody"
+      ],
+      "to": [
+        "modules/app-shell/ui/command-palette.tsx",
+        "modules/ui/ui/query-boundary.tsx"
+      ],
+      "note": "Use cancellable queries for palette search, suggestions and due decks only while the panel is open."
+    },
+    {
+      "from": "modules/app-shell/ui/palette-preview.tsx",
+      "names": [
+        "PalettePreview"
+      ],
+      "to": [
+        "modules/app-shell/ui/palette-preview.tsx"
+      ],
+      "note": "Debounce and cancel the preview read through Query and retain static-only rendering."
+    },
+    {
+      "from": "modules/documents/ui/related-pages.tsx",
+      "names": [
+        "RelatedPages",
+        "DuplicateHint"
+      ],
+      "to": [
+        "modules/documents/ui/related-pages.tsx"
+      ],
+      "note": "Scope related results to the active page or title and cancel stale queries."
+    },
+    {
+      "from": "modules/shared/swr-cache.ts",
+      "names": [
+        "createSwrCache",
+        "clearAppCache"
+      ],
+      "to": [
+        "modules/shared/swr-cache.ts",
+        "modules/ui/ui/query-boundary.tsx"
+      ],
+      "note": "Keep snapshot payloads in the router QueryClient and retain version, policy, eviction and storage rules."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Give the tab snapshot store the current router QueryClient."
+    },
+    {
+      "from": "modules/app-shell/ui/prefetch.ts",
+      "names": [
+        "configurePrefetch",
+        "load",
+        "pump",
+        "prefetchPage",
+        "prefetchRecord",
+        "Job"
+      ],
+      "to": [
+        "modules/app-shell/ui/prefetch.ts"
+      ],
+      "note": "Cancel stale prefetch sessions and reject responses after a live update or revoked access."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "api"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx"
+      ],
+      "note": "Accept an optional abort signal from panel queries without changing idempotency or retry semantics."
+    },
+    {
+      "from": "modules/settings/ui/user/notifications.tsx",
+      "names": [
+        "NotificationsSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/notifications.tsx",
+        "modules/settings/ui/panel-resource.ts"
+      ],
+      "note": "Use scoped settings queries for reads, refreshes and command results."
+    },
+    {
+      "from": "modules/settings/ui/user/security.tsx",
+      "names": [
+        "SecuritySection"
+      ],
+      "to": [
+        "modules/settings/ui/user/security.tsx",
+        "modules/settings/ui/panel-resource.ts"
+      ],
+      "note": "Use scoped settings queries for reads, refreshes and command results."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-errors.tsx",
+      "names": [
+        "ErrorDetailsCard",
+        "UpstreamFailuresCard"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-errors.tsx",
+        "modules/settings/ui/panel-resource.ts"
+      ],
+      "note": "Use scoped settings queries for reads, refreshes and command results."
+    },
+    {
+      "from": "modules/publishing/publication-meta.ts",
+      "names": [
+        "publicationMetadata",
+        "requestCustomHost"
+      ],
+      "to": [
+        "modules/publishing/publication-meta.ts",
+        "src/server/share.ts"
+      ],
+      "note": "Read the request from the HTTP context and provide framework independent metadata to Start."
+    },
+    {
+      "from": "modules/publishing/ui/public-page.tsx",
+      "names": [
+        "PublishedPage",
+        "renderPublishedPage"
+      ],
+      "to": [
+        "modules/publishing/ui/public-page.tsx",
+        "src/server/share.ts",
+        "src/server/share-view.tsx"
+      ],
+      "note": "Resolve all protected server-side view projections before passing the public presentation to Start."
+    },
+    {
+      "from": "modules/publishing/ui/public-views.tsx",
+      "names": [
+        "PublicCalendar"
+      ],
+      "to": [
+        "modules/publishing/ui/public-views.tsx"
+      ],
+      "note": "Resolve the server-only month links before the calendar enters the loader result."
+    },
+    {
+      "from": "app/share/[token]/page.tsx",
+      "names": [
+        "Page",
+        "dynamic",
+        "generateMetadata"
+      ],
+      "to": [
+        "src/routes/share.$token.index.tsx",
+        "src/server/share.ts",
+        "src/server/share-view.tsx"
+      ],
+      "note": "Render authorized public content, metadata and legal links from the Start document loader."
+    },
+    {
+      "from": "app/share/[token]/[pageId]/page.tsx",
+      "names": [
+        "Page",
+        "dynamic",
+        "generateMetadata"
+      ],
+      "to": [
+        "src/routes/share.$token.$pageId.tsx",
+        "src/server/share.ts",
+        "src/server/share-view.tsx"
+      ],
+      "note": "Render authorized public content, metadata and legal links from the Start document loader."
+    },
+    {
+      "from": "app/page.tsx",
+      "names": [
+        "dynamic",
+        "Home"
+      ],
+      "to": [
+        "src/routes/index.tsx",
+        "src/server/workspace.ts"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/templates/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "Templates"
+      ],
+      "to": [
+        "src/routes/templates.index.tsx",
+        "src/server/templates.ts"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/templates/[id]/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "TemplatePreview"
+      ],
+      "to": [
+        "src/routes/templates.$id.tsx",
+        "src/server/templates.ts"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/forms/[token]/page.tsx",
+      "names": [
+        "dynamic",
+        "FormPage"
+      ],
+      "to": [
+        "src/routes/forms.$token.tsx",
+        "src/server/forms.ts"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/report/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "ReportPage"
+      ],
+      "to": [
+        "src/routes/report.tsx",
+        "src/server/report.ts"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/api/docs/page.tsx",
+      "names": [
+        "dynamic",
+        "generateMetadata",
+        "ApiDocs"
+      ],
+      "to": [
+        "src/routes/api.docs.tsx",
+        "src/server/api-docs.tsx"
+      ],
+      "note": "Render the route through a Start loader with request-scoped data and a hydratable React view."
+    },
+    {
+      "from": "app/layout.tsx",
+      "names": [
+        "RootLayout",
+        "generateMetadata",
+        "viewport"
+      ],
+      "to": [
+        "src/routes/__root.tsx",
+        "src/server/document.ts"
+      ],
+      "note": "Provide the SSR shell, request locale, metadata, CSP and asset loading through Start."
+    },
+    {
+      "from": "app/not-found.tsx",
+      "names": [
+        "NotFound",
+        "generateMetadata",
+        "signedIn"
+      ],
+      "to": [
+        "src/routes/__root.tsx",
+        "src/server/document.ts"
+      ],
+      "note": "Render the localized 404 in the Start document."
+    },
+    {
+      "from": "modules/app-shell/ui/head-scripts.tsx",
+      "names": [
+        "HeadScripts"
+      ],
+      "to": [
+        "src/routes/__root.tsx"
+      ],
+      "note": "Emit nonce-bearing initialization scripts directly in the Start document head."
+    },
+    {
+      "from": "app/opengraph-image.tsx",
+      "names": [
+        "Image",
+        "size",
+        "alt",
+        "contentType",
+        "mark"
+      ],
+      "to": [
+        "src/server/resources.ts",
+        "public/opengraph-image.png"
+      ],
+      "note": "Serve the static branded image generated by the last Next production build."
+    },
+    {
+      "from": "modules/ui/ui/view-fallback.tsx",
+      "names": [
+        "ViewBoundary"
+      ],
+      "to": [
+        "modules/ui/ui/view-fallback.tsx"
+      ],
+      "note": "Use React error recovery for lazy chunks without a framework error boundary."
+    },
+    {
+      "from": "tests/app-safe-areas.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-safe-areas.test.ts"
+      ],
+      "note": "Check the corresponding Start document and its client assets."
+    },
+    {
+      "from": "tests/brand-mark.test.ts",
+      "names": [],
+      "to": [
+        "tests/brand-mark.test.ts"
+      ],
+      "note": "Check the corresponding Start document and its client assets."
+    },
+    {
+      "from": "tests/cluster-runtime.test.ts",
+      "names": [],
+      "to": [
+        "tests/cluster-runtime.test.ts"
+      ],
+      "note": "Exercise graceful shutdown using the Node HTTP adapter."
+    },
+    {
+      "from": "tests/e2e-build.test.ts",
+      "names": [],
+      "to": [
+        "tests/e2e-build.test.ts"
+      ],
+      "note": "Verify that the Vite production build excludes demo sign-in."
+    },
+    {
+      "from": "tests/helpers/shutdown-instance.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/shutdown-instance.ts"
+      ],
+      "note": "Drain the Node HTTP server on shutdown."
+    },
+    {
+      "from": "tests/ocr-languages.test.ts",
+      "names": [],
+      "to": [
+        "tests/ocr-languages.test.ts"
+      ],
+      "note": "Verify the packaged Tesseract worker binaries."
+    },
+    {
+      "from": "tests/offline-assets.test.ts",
+      "names": [],
+      "to": [
+        "tests/offline-assets.test.ts"
+      ],
+      "note": "Validate the standalone Start asset manifest and missing assets."
+    },
+    {
+      "from": "tests/pg-schema-file.test.ts",
+      "names": [],
+      "to": [
+        "tests/pg-schema-file.test.ts"
+      ],
+      "note": "Verify the Start build ships its PostgreSQL schema and external dependencies."
+    },
+    {
+      "from": "tests/route-pending.test.ts",
+      "names": [],
+      "to": [
+        "tests/route-pending.test.ts"
+      ],
+      "note": "Check the corresponding Start document and its client assets."
+    },
+    {
+      "from": "tests/stale-copy.test.ts",
+      "names": [],
+      "to": [
+        "tests/stale-copy.test.ts"
+      ],
+      "note": "Exercise Start asset recovery, hydration and offline deep links."
+    },
+    {
+      "from": "tests/docker-user.test.ts",
+      "names": [],
+      "to": [
+        "tests/docker-user.test.ts"
+      ],
+      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache."
+    },
+    {
+      "from": "tests/helm-chart.test.ts",
+      "names": [],
+      "to": [
+        "tests/helm-chart.test.ts"
+      ],
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only."
+    },
+    {
+      "from": "instrumentation.ts",
+      "names": [
+        "register",
+        "onRequestError"
+      ],
+      "to": [
+        "instrumentation.ts",
+        "scripts/start-entry.mjs",
+        "src/server.ts"
+      ],
+      "note": "The standalone launcher and Start development server share a memoized Node bootstrap that registers data and worker hooks, opens the database, loads the default locale and starts singleton jobs before accepting requests."
+    },
+    {
+      "from": "modules/platform/cluster/runtime.ts",
+      "names": [
+        "SHUTDOWN_PHASE",
+        "startInstance",
+        "holdExit",
+        "stopInstance"
+      ],
+      "to": [
+        "modules/platform/cluster/runtime.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "Node owns the HTTP drain and bounded shutdown phases, so SIGTERM and SIGINT finish requests before releasing background jobs and connections."
+    },
+    {
+      "from": "modules/api/job-worker-start.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/api/job-worker-start.ts",
+        "scripts/package-start.mjs"
+      ],
+      "note": "The packaged runtime starts an esbuild worker bundle and development loads the source through tsx."
+    },
+    {
+      "from": "modules/offline/offline-assets-server.ts",
+      "names": [
+        "listStaticAssets",
+        "distDir",
+        "buildOfflineAssets",
+        "offlineAssets"
+      ],
+      "to": [
+        "modules/offline/offline-assets-server.ts",
+        "scripts/package-start.mjs",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The standalone package lists the Start client assets in the same allowlist used by the HTTP server and assigns a unique build ID."
+    },
+    {
+      "from": "modules/platform/stale-copy.ts",
+      "names": [
+        "selfHealScript"
+      ],
+      "to": [
+        "modules/platform/stale-copy.ts",
+        "src/routes/__root.tsx"
+      ],
+      "note": "Recognize Vite assets and preload errors and use a root hydration signal, while retaining the legacy shell check for older copies."
+    },
+    {
+      "from": "modules/offline/offline-kind.ts",
+      "names": [
+        "offlineKind"
+      ],
+      "to": [
+        "modules/offline/offline-kind.ts"
+      ],
+      "note": "The native offline shim and service worker recognize Vite assets and restrict navigation fallback to workspace paths."
+    },
+    {
+      "from": "modules/offline/ui/offline.ts",
+      "names": [
+        "storeApp",
+        "refreshNow"
+      ],
+      "to": [
+        "modules/offline/ui/offline.ts"
+      ],
+      "note": "Verify asset downloads with body deadlines and stage authenticated root HTML and its catalogue until the build is complete before switching the offline shell."
+    },
+    {
+      "from": "public/sw.js",
+      "names": [
+        "offlineKind",
+        "signedOut",
+        "pageAssets",
+        "networkFirst",
+        "notificationTarget",
+        "storeApp",
+        "backgroundRefresh"
+      ],
+      "to": [
+        "public/sw.js"
+      ],
+      "note": "Keep Vite and legacy caches readable, validate workspace targets, and replace the authenticated shell only after all static files and catalogue parts have downloaded."
+    },
+    {
+      "from": "scripts/check-standalone.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/check-standalone.mjs",
+        "scripts/standalone-build.mjs"
+      ],
+      "note": "Check the isolated Node artifact and its packaged client files outside the checkout."
+    },
+    {
+      "from": "scripts/check-standalone-postgres.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/check-standalone-postgres.mjs",
+        "scripts/standalone-build.mjs"
+      ],
+      "note": "Check the isolated Node artifact and its packaged client files outside the checkout."
+    },
+    {
+      "from": "scripts/check-offline.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/check-offline.mjs",
+        "scripts/standalone-build.mjs"
+      ],
+      "note": "Check the isolated Node artifact and its packaged client files outside the checkout."
+    },
+    {
+      "from": "modules/publishing/ui/share-password-form.tsx",
+      "names": [
+        "SharePasswordForm"
+      ],
+      "to": [
+        "modules/publishing/ui/share-password-form.tsx"
+      ],
+      "note": "Enable the scripted control after Start hydration so early clicks cannot be lost."
+    },
+    {
+      "from": "modules/publishing/ui/public-theme-toggle.tsx",
+      "names": [
+        "PublicThemeToggle"
+      ],
+      "to": [
+        "modules/publishing/ui/public-theme-toggle.tsx"
+      ],
+      "note": "Enable the scripted control after Start hydration so early clicks cannot be lost."
+    },
+    {
+      "from": "modules/publishing/ui/publication-copy.tsx",
+      "names": [
+        "PublicationCopy"
+      ],
+      "to": [
+        "modules/publishing/ui/publication-copy.tsx"
+      ],
+      "note": "Enable the scripted control after Start hydration so early clicks cannot be lost."
+    },
+    {
+      "from": "modules/meetings/ui/meeting-block.tsx",
+      "to": [
+        "modules/meetings/ui/meeting-block.tsx"
+      ],
+      "names": [
+        "MeetingView"
+      ],
+      "note": "Use the same confirmed workspace preferences and serial mutation queue as the meeting settings panel. Leave recording and status polling unchanged."
+    },
+    {
+      "from": "modules/publishing/ui/public-sharing-note.tsx",
+      "to": [
+        "modules/publishing/ui/public-sharing-note.tsx"
+      ],
+      "names": [
+        "usePublicSharing"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/databases/ui/record-git.tsx",
+      "to": [
+        "modules/databases/ui/record-git.tsx"
+      ],
+      "names": [
+        "RecordGit"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/databases/ui/database-sprints.tsx",
+      "to": [
+        "modules/databases/ui/database-sprints.tsx"
+      ],
+      "names": [
+        "SprintCharts"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/whiteboards/ui/on-whiteboards.tsx",
+      "to": [
+        "modules/whiteboards/ui/on-whiteboards.tsx"
+      ],
+      "names": [
+        "OnWhiteboards"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/calls/ui/call-history-views.tsx",
+      "to": [
+        "modules/calls/ui/call-history-views.tsx"
+      ],
+      "names": [
+        "MeetingAttendance",
+        "CallLog"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/workflow-limits.tsx",
+      "to": [
+        "modules/settings/ui/admin/workflow-limits.tsx"
+      ],
+      "names": [
+        "WorkflowLimits"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/messengers.tsx",
+      "to": [
+        "modules/settings/ui/admin/messengers.tsx"
+      ],
+      "names": [
+        "MessengersSection"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/ai-quotas.tsx",
+      "to": [
+        "modules/settings/ui/admin/ai-quotas.tsx"
+      ],
+      "names": [
+        "AiQuotasSection"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/reports.tsx",
+      "to": [
+        "modules/settings/ui/admin/reports.tsx"
+      ],
+      "names": [
+        "ReportPage"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/security-center.tsx",
+      "to": [
+        "modules/settings/ui/admin/security-center.tsx"
+      ],
+      "names": [
+        "IncidentPage"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "tests/browser/brand-mark-loading.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/brand-mark-loading.spec.ts"
+      ],
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start."
+    },
+    {
+      "from": "tests/browser/route-pending-first-paint.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/route-pending-first-paint.spec.ts"
+      ],
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start."
+    },
+    {
+      "from": "tests/browser/workflow-picker-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workflow-picker-scroll.spec.ts"
+      ],
+      "note": "Check all console errors now that the obsolete dev-server preload exception is gone."
+    },
+    {
+      "from": "tests/browser/viewer-dialogs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/viewer-dialogs.spec.ts"
+      ],
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start."
+    },
+    {
+      "from": "modules/settings/ui/admin/reports.tsx",
+      "to": [
+        "modules/settings/ui/admin/reports.tsx"
+      ],
+      "names": [
+        "ReportPage",
+        "ReportList"
+      ],
+      "note": "Use a scoped infinite query with the server's offset and limit, and debounce report searches."
+    },
+    {
+      "from": "modules/settings/ui/diagnostics-copy.tsx",
+      "to": [
+        "modules/settings/ui/diagnostics-copy.tsx"
+      ],
+      "names": [
+        "DiagnosticsCopy"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/maintenance.tsx",
+      "to": [
+        "modules/settings/ui/admin/maintenance.tsx"
+      ],
+      "names": [
+        "MaintenanceSection"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin/ai-rule.tsx",
+      "to": [
+        "modules/settings/ui/admin/ai-rule.tsx"
+      ],
+      "names": [
+        "AiRulePanel"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "modules/settings/ui/admin-directory.tsx",
+      "to": [
+        "modules/settings/ui/admin-directory.tsx"
+      ],
+      "names": [
+        "useDirectory"
+      ],
+      "note": "Scope panel reads by account, workspace, locale and resource and cancel obsolete requests."
+    },
+    {
+      "from": "tests/browser/journal.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal.spec.ts"
+      ],
+      "note": "Open the Home button in the visible main area, avoiding the duplicate inside the closed mobile drawer."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-parts.tsx",
+      "to": [
+        "modules/settings/ui/admin/monitoring-parts.tsx"
+      ],
+      "names": [
+        "useOps"
+      ],
+      "note": "Use the same operations query in monitoring and maintenance and replace the result after an alert command."
+    },
+    {
+      "from": "modules/admin/ui/admin-storage.tsx",
+      "to": [
+        "modules/admin/ui/admin-storage.tsx"
+      ],
+      "names": [
+        "useStorageOverview"
+      ],
+      "note": "Cancel storage overview requests on close or workspace changes and keep manual refresh."
+    },
+    {
+      "from": "modules/admin/ui/ai-quota.tsx",
+      "to": [
+        "modules/admin/ui/ai-quota.tsx"
+      ],
+      "names": [
+        "load",
+        "refreshAiQuota",
+        "useAiQuota"
+      ],
+      "note": "Replace the global one-minute quota cache and listener set with a scoped Query entry, preserving the refresh on the detailed usage page."
+    },
+    {
+      "from": "modules/settings/ui/user/usage.tsx",
+      "to": [
+        "modules/settings/ui/user/usage.tsx"
+      ],
+      "names": [
+        "UsageSection"
+      ],
+      "note": "Force a fresh quota read through the shared query when the detailed usage section opens."
+    },
+    {
+      "from": "modules/document-model/ui/version-changes.tsx",
+      "to": [
+        "modules/document-model/ui/version-changes.tsx"
+      ],
+      "names": [
+        "VersionChanges"
+      ],
+      "note": "Key comparisons by page, row and both snapshots. Refresh after restoring a paragraph."
+    },
+    {
+      "from": "modules/study/ui/stats.tsx",
+      "to": [
+        "modules/study/ui/stats.tsx"
+      ],
+      "names": [
+        "useStudyStats"
+      ],
+      "note": "Cancel obsolete statistics reads and isolate decks and time zones."
+    },
+    {
+      "from": "modules/journal/ui/journal-day-bar.tsx",
+      "to": [
+        "modules/journal/ui/journal-day-bar.tsx"
+      ],
+      "names": [
+        "JournalDayBar"
+      ],
+      "note": "Separate cancellable day event reads from editable tracker and location state."
+    },
+    {
+      "from": "modules/documents/ui/subspace-overview.tsx",
+      "to": [
+        "modules/documents/ui/subspace-overview.tsx"
+      ],
+      "names": [
+        "Cards"
+      ],
+      "note": "Read the selected card values for the current space, page revisions and property selection."
+    },
+    {
+      "from": "modules/onboarding/ui/onboarding-admin.tsx",
+      "to": [
+        "modules/onboarding/ui/onboarding-admin.tsx"
+      ],
+      "names": [
+        "AdminSetup"
+      ],
+      "note": "Share the admin summary query with settings and derive setup items from the response."
+    },
+    {
+      "from": "modules/settings/ui/settings.tsx",
+      "to": [
+        "modules/settings/ui/settings.tsx"
+      ],
+      "names": [
+        "useAdminSummary"
+      ],
+      "note": "Share the admin summary read with onboarding. Refresh on return to the settings home and on demand."
+    },
+    {
+      "from": "modules/documents/ui/citation-dialog.tsx",
+      "to": [
+        "modules/documents/ui/citation-dialog.tsx"
+      ],
+      "names": [
+        "CitationDialog"
+      ],
+      "note": "Read the workspace bibliography while the dialog is open and request fresh entries after import."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-restarts.tsx",
+      "to": [
+        "modules/settings/ui/admin/monitoring-restarts.tsx"
+      ],
+      "names": [
+        "RestartsCard"
+      ],
+      "note": "Use a scoped infinite query for restart history, preserving the filter, paging and the 100-row reload limit."
+    },
+    {
+      "from": "modules/databases/record-context-client.ts",
+      "to": [
+        "modules/databases/record-context-client.ts"
+      ],
+      "names": [
+        "contextOf",
+        "forgetRecordContext"
+      ],
+      "note": "Scope the shared three-second record response to the account and drop it on sign-out, including reads used by the new related-page query."
+    },
+    {
+      "from": "modules/publishing/ui/shared-interactions.tsx",
+      "names": [
+        "SharedInteractions"
+      ],
+      "to": [
+        "modules/publishing/ui/shared-interactions.tsx"
+      ],
+      "note": "Delay guest editing until hydration and preserve the save acknowledgement across the server refresh."
+    },
+    {
+      "from": "modules/publishing/ui/public-calendar-grid.tsx",
+      "names": [
+        "PublicCalendarGrid"
+      ],
+      "to": [
+        "modules/publishing/ui/public-calendar-grid.tsx"
+      ],
+      "note": "Enable guest calendar moves after hydration so a first click or drag cannot be lost."
+    },
+    {
+      "from": "modules/app-shell/ui/media-target-dialog.tsx",
+      "to": [
+        "modules/app-shell/ui/media-target-dialog.tsx"
+      ],
+      "names": [
+        "MediaTargetDialog"
+      ],
+      "note": "Read file fields for the selected database with cancellation and reset the property choice when the target changes."
+    },
+    {
+      "from": "modules/databases/ui/database-kind-picker.tsx",
+      "to": [
+        "modules/databases/ui/database-kind-picker.tsx"
+      ],
+      "names": [
+        "DatabaseKindPicker"
+      ],
+      "note": "Load only database templates in the active workspace, validating the current choice after the request completes."
+    },
+    {
+      "from": "modules/transcription/transcribe-client.ts",
+      "to": [
+        "modules/transcription/transcribe-client.ts"
+      ],
+      "names": [
+        "transcriptionQuota"
+      ],
+      "note": "Allow Query to abort the quota GET independently of the recording or upload."
+    },
+    {
+      "from": "modules/transcription/ui/voice-recorder.tsx",
+      "to": [
+        "modules/transcription/ui/voice-recorder.tsx"
+      ],
+      "names": [
+        "VoiceRecorder"
+      ],
+      "note": "Read quota while the recorder is open with transcription enabled. Leave media stream, recorder and upload ownership intact."
+    },
+    {
+      "from": "modules/whiteboards/ui/media-search.tsx",
+      "to": [
+        "modules/whiteboards/ui/media-search.tsx"
+      ],
+      "names": [
+        "MediaSearch",
+        "gifsEnabled"
+      ],
+      "note": "Keep GIF support in the scoped QueryClient for the current session. Image search and import remain deliberate user commands."
+    },
+    {
+      "from": "modules/whiteboards/ui/template-gallery.tsx",
+      "to": [
+        "modules/whiteboards/ui/template-gallery.tsx"
+      ],
+      "names": [
+        "TemplateGallery"
+      ],
+      "note": "Query private templates only on the template tabs. Replace stale reads after a save or a delete."
+    },
+    {
+      "from": "modules/whiteboards/ui/rack-panels.tsx",
+      "to": [
+        "modules/whiteboards/ui/rack-panels.tsx"
+      ],
+      "names": [
+        "RackLibrary"
+      ],
+      "note": "Load rack templates for members, never guests, and follow existing template events, including saves and deletes."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks-add.tsx",
+      "to": [
+        "modules/tasks/ui/my-tasks-add.tsx"
+      ],
+      "names": [
+        "MyTasksAdd"
+      ],
+      "note": "Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target."
+    },
+    {
+      "from": "modules/journal/ui/journal-completed.tsx",
+      "to": [
+        "modules/journal/ui/journal-completed.tsx"
+      ],
+      "names": [
+        "JournalCompleted"
+      ],
+      "note": "Query completed entries per day, zone and filter. Follow focus changes and serialize preference writes per account and journal."
+    },
+    {
+      "from": "tests/browser/my-tasks-move-journal.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-move-journal.spec.ts"
+      ],
+      "note": "Check the corresponding Start document and its client assets."
+    },
+    {
+      "from": "tests/browser/my-tasks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks.spec.ts"
+      ],
+      "note": "Check the corresponding Start document and its client assets."
+    },
+    {
+      "from": "modules/app-shell/ui/frame-tabs.tsx",
+      "to": [
+        "modules/app-shell/ui/frame-tabs.tsx"
+      ],
+      "names": [
+        "useFrameTabs",
+        "addressChanged",
+        "(module scope)"
+      ],
+      "note": "Keep one-shot workspace actions in the URL until the shell opens them and preserve intermediate tab history when two hash changes arrive together."
+    },
+    {
+      "from": "lib/workers/job-worker-globals.ts",
+      "names": [
+        "holder",
+        "(module scope)"
+      ],
+      "to": [
+        "modules/api/workers/job-worker.ts",
+        "modules/platform/http-context.ts"
+      ],
+      "note": "The Node worker no longer installs a global for next/headers. Request storage imports AsyncLocalStorage directly."
+    },
+    {
+      "from": "next.config.ts",
+      "names": [
+        "gitDirty",
+        "gitCommit",
+        "(module scope)"
+      ],
+      "to": [
+        "vite.config.ts",
+        "scripts/package-start.mjs"
+      ],
+      "note": "Use Vite for SSR and browser builds, and trace production assets in the Node packager."
     }
   ]
 }

@@ -9,7 +9,7 @@ import type { MeetingAttendee } from "@/modules/meetings/meeting-core";
 import { groupEvents, guestName, matchMembers } from "@/modules/meetings/meeting-ui";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
-import type { User } from "@/modules/shared/types";
+import type { MemberProfile } from "@/modules/shared/types";
 
 type Attendee = MeetingAttendee;
 export type DayEvent = {
@@ -28,7 +28,7 @@ export type DayEvent = {
 // #229 C: a combobox – search on top, members with their picture, the
 // typed text as a guest in the last row. Arrow keys move, Enter adds; the
 // picker stays open for the next person.
-export function AttendeePicker({ members, taken, onPick }: { members: User[]; taken: Attendee[]; onPick: (a: Attendee) => void }) {
+export function AttendeePicker({ members, taken, onPick }: { members: MemberProfile[]; taken: Attendee[]; onPick: (a: Attendee) => void }) {
   const t = useT();
   const id = useId();
   const [query, setQuery] = useState("");

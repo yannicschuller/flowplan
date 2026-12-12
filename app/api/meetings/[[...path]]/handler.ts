@@ -24,7 +24,6 @@
 import { limitedRequest, readBodyLimited, readJsonLimited } from "@/modules/platform/request-body";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -55,15 +54,12 @@ import { MEETING_COPY_CODE, audioMime, type MeetingTrack } from "@/modules/meeti
 import { linkMeetingEvent } from "@/modules/meetings/meeting-reminders";
 import { MEETING_COPY } from "@/modules/meetings/meeting-store";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function error(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error("Besprechung:", e);
   const status = e instanceof HttpError ? e.status : serverError(e);
-  return NextResponse.json(
+  return Response.json(
     {
       error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
       // A copied block: the editor gives it its own id and tries again.
@@ -87,21 +83,21 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
     const user = await requireUser();
     const url = new URL(req.url);
     if (path.length === 1 && path[0] === "settings")
-      return NextResponse.json(await readMeetingSettings(user, uuid.parse(url.searchParams.get("workspaceId"))), noStore);
+      return Response.json(await readMeetingSettings(user, uuid.parse(url.searchParams.get("workspaceId"))), noStore);
     if (path.length === 1 && path[0] === "events") {
       const workspaceId = uuid.parse(url.searchParams.get("workspaceId"));
       await requireMember(user, workspaceId);
       const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(url.searchParams.get("date"));
       const zone = z.string().max(100).catch("UTC").parse(url.searchParams.get("zone") || "UTC");
-      return NextResponse.json({ events: await databaseEvents(user, workspaceId, date, zone) }, noStore);
+      return Response.json({ events: await databaseEvents(user, workspaceId, date, zone) }, noStore);
     }
     if (path.length === 1)
-      return NextResponse.json(
+      return Response.json(
         url.searchParams.get("content") === "1" ? await meetingStatus(user, path[0], { content: true }) : await meetingStatusOrNew(user, path[0]),
         noStore,
       );
     if (path.length === 2 && path[1] === "chunks")
-      return NextResponse.json(await meetingChunks(user, path[0], Number(url.searchParams.get("session"))), noStore);
+      return Response.json(await meetingChunks(user, path[0], Number(url.searchParams.get("session"))), noStore);
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return error(e);
@@ -161,18 +157,18 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     // Meetings switched off for the instance (#386): nothing recorded,
     // transcribed or summarised; the kept audio can still be deleted.
     if (!(path.length === 3 && path[1] === "audio" && path[2] === "delete")) await requireModule("meetings");
-    if (!path.length) return NextResponse.json(await createMeetingFromUpload(user, await uploadInput(req)), { status: 202, ...noStore });
+    if (!path.length) return Response.json(await createMeetingFromUpload(user, await uploadInput(req)), { status: 202, ...noStore });
     if (path.length === 1 && path[0] === "settings") {
       const b = await json(req);
-      return NextResponse.json(await saveMeetingSettings(user, uuid.parse(b.workspaceId), b.settings), noStore);
+      return Response.json(await saveMeetingSettings(user, uuid.parse(b.workspaceId), b.settings), noStore);
     }
     const [meetingId, action, sub] = path;
     uuid.parse(meetingId);
-    if (path.length === 2 && action === "start") return NextResponse.json(await startMeetingSession(user, { ...(await json(req)), meetingId }), noStore);
+    if (path.length === 2 && action === "start") return Response.json(await startMeetingSession(user, { ...(await json(req)), meetingId }), noStore);
     if (path.length === 2 && action === "chunk") {
       const url = new URL(req.url);
       const bytes = new Uint8Array(await readBodyLimited(req, MEETING_CHUNK_BYTES));
-      return NextResponse.json(
+      return Response.json(
         await storeMeetingChunk(
           user,
           meetingId,
@@ -182,19 +178,19 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
         noStore,
       );
     }
-    if (path.length === 2 && action === "finish") return NextResponse.json(await finishMeetingSession(user, meetingId, await json(req)), noStore);
+    if (path.length === 2 && action === "finish") return Response.json(await finishMeetingSession(user, meetingId, await json(req)), noStore);
     if (path.length === 2 && action === "retry") {
       const { language } = await json(req);
-      return NextResponse.json(await retryMeeting(user, meetingId, typeof language === "string" ? language : undefined), noStore);
+      return Response.json(await retryMeeting(user, meetingId, typeof language === "string" ? language : undefined), noStore);
     }
-    if (path.length === 2 && action === "retranscribe") return NextResponse.json(await retranscribeMeeting(user, meetingId, await json(req)), noStore);
-    if (path.length === 2 && action === "summarize") return NextResponse.json(await regenerateSummary(user, meetingId, await json(req)), noStore);
+    if (path.length === 2 && action === "retranscribe") return Response.json(await retranscribeMeeting(user, meetingId, await json(req)), noStore);
+    if (path.length === 2 && action === "summarize") return Response.json(await regenerateSummary(user, meetingId, await json(req)), noStore);
     // "Zuständige benachrichtigen": tasks of the AI summary told only now.
-    if (path.length === 2 && action === "assignees") return NextResponse.json(await confirmMeetingAssignees(user, meetingId, await json(req)), noStore);
+    if (path.length === 2 && action === "assignees") return Response.json(await confirmMeetingAssignees(user, meetingId, await json(req)), noStore);
     if (path.length === 2 && action === "ask") return await askMeeting(user, meetingId, await json(req, 200_000), req.signal);
     // The block's calendar event: its reminder (modules/meetings/meeting-reminders.ts).
-    if (path.length === 2 && action === "event") return NextResponse.json(await linkMeetingEvent(user, meetingId, await json(req)), noStore);
-    if (path.length === 3 && action === "audio" && sub === "delete") return NextResponse.json(await deleteMeetingAudio(user, meetingId), noStore);
+    if (path.length === 2 && action === "event") return Response.json(await linkMeetingEvent(user, meetingId, await json(req)), noStore);
+    if (path.length === 3 && action === "audio" && sub === "delete") return Response.json(await deleteMeetingAudio(user, meetingId), noStore);
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return error(e);

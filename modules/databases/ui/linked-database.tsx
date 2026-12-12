@@ -6,11 +6,11 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from "@tiptap/react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost } from "@/modules/ui/host-slots";
 import { LinkedDatabase } from "@/modules/document-model/document-schema";
-import type { Page, User, Role } from "@/modules/shared/types";
+import type { Page, MemberProfile, Role } from "@/modules/shared/types";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -33,7 +33,7 @@ export type LinkedEditorContext = {
   rowId?: string;
   userId: string;
   pages: Page[];
-  members: User[];
+  members: MemberProfile[];
   generation: string;
   update: () => string;
   receive: (state: string) => void;

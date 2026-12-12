@@ -22,7 +22,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NEXT_TELEMETRY_DISABLED: "1"
   MEDIA_URL: http://127.0.0.1:3641
   MOCK_PORT: "3299"
 
@@ -68,23 +67,7 @@ jobs:
       - name: Installed Chromium
         if: runner.environment != 'github-hosted'
         run: echo "CHROMIUM=/opt/pw-browsers/chromium" >> "$GITHUB_ENV"
-      # Turbopack's build cache, shared with the UI gallery and the visual
-      # tests (the same production build).
-      - uses: actions/cache@v6
-        with:
-          path: .next/cache
-          key: next-build-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: next-build-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-      # The ordinary production build (CI checks the types) instead of the
-      # `next dev` in seed.mjs's header: faster pages, no dev overlay. The
-      # standalone server gets its static files and public/ next to itself,
-      # as in the Docker image.
       - run: pnpm run build
-        env:
-          FLOWPLAN_SKIP_TYPECHECK: "1"
-      - run: |
-          cp -r .next/static .next/standalone/.next/static
-          cp -r public .next/standalone/public
       - name: Start the instance and the AI mock
         run: |
           data="$RUNNER_TEMP/media-data"
@@ -92,7 +75,7 @@ jobs:
           echo "MEDIA_DATA=$data" >> "$GITHUB_ENV"
           echo "MEDIA_DIR=$RUNNER_TEMP/site-media" >> "$GITHUB_ENV"
           nohup node scripts/site-media/ai-mock.mjs > "$RUNNER_TEMP/ai-mock.log" 2>&1 &
-          (cd .next/standalone && NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3641 APP_URL="$MEDIA_URL" FLOWPLAN_DATA_DIR="$data" \
+          (cd dist && NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3641 APP_URL="$MEDIA_URL" FLOWPLAN_DATA_DIR="$data" \
             nohup node server.js > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 120); do
             if curl -fsS "$MEDIA_URL/api/health" > /dev/null 2>&1; then echo "Instance up after ${i} s"; exit 0; fi

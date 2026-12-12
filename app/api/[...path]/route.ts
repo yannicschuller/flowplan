@@ -1,25 +1,6 @@
-// The one route file under app/api: every API address reaches its handler
-// through this catch-all (modules/platform/api-routes.ts). Each route file was a server
-// entry of its own, with its own copy of the shared core (database,
-// permissions, rate limits …, about 1.2 MB) in the build – with the other
-// entries and the dynamic imports 95 copies, 113 MB of the image (see also
-// turbopackServerSideNestedAsyncChunking in next.config.ts). The handlers
-// stay as they were, next to their address (app/api/<address>/handler.ts);
-// the table below names each one under the pattern its route file had, and
-// the matching, params and methods follow Next.js's routing. Addresses
-// without a handler of their own go to the general one (./handler.ts), as
-// they came to this catch-all before. A new API route is a handler.ts and a
-// line here, not a route.ts (tests/api-routes.test.ts).
-//
-// Route files of their own stay where Next.js needs them or where the core
-// is not involved: pages and metadata files, proxy.ts and instrumentation.ts,
-// and the routes outside /api (/.well-known/flowplan-push, /i18n, /llms.txt,
-// and the files served from packages: /libredwg, /occt, /pdfjs, /typst, and
-// the shipped draw.io, /drawio) –
-// moving those here would need rewrites, which give each a second address
-// under /api (with the API's headers and proxy rules), for little gain: of
-// them only /.well-known/flowplan-push and /llms.txt load the core.
-import type { NextRequest } from "next/server";
+// All API handlers share one dispatcher and database context. Register each
+// handler.ts against its URL pattern here. The general handler serves URLs
+// without a more specific handler (tests/api-routes.test.ts).
 import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/modules/platform/api-routes";
 import { blockedRequest } from "@/modules/auth/security-events";
 import { isPublicApiPath, publicPagesHost, requestHost } from "@/modules/publishing/public-pages";
@@ -120,12 +101,6 @@ import * as whiteboardsIdFacilitation from "../whiteboards/[id]/facilitation/han
 import * as whiteboardsIdLinks from "../whiteboards/[id]/links/handler";
 import * as workflowHooksToken from "../workflow-hooks/[token]/handler";
 
-// Every handler ran as nodejs and dynamic (most said so, the others are
-// dynamic by their [params] and use the request); none sets more route
-// segment options.
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const routes = apiRoutes([
   ["admin/directory", adminDirectory],
   ["admin/instance-backup", adminInstanceBackup],
@@ -225,27 +200,25 @@ const routes = apiRoutes([
 ] as [string, RouteModule][]);
 
 type Context = { params: Promise<{ path: string[] }> };
-async function dispatch(request: NextRequest, context: Context) {
+export async function dispatchApi(request: Request, context: Context) {
   // Blocked addresses (Administration → Sicherheit) get only a refusal.
-  // proxy.ts does that for requests without a body; its matcher leaves out
-  // those with one, so the block applies here too, before any handler.
+  // Keep this check for callers that use the dispatcher directly.
   if (await blockedRequest(request.headers))
     return new Response("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   // The address for public pages (PUBLIC_PAGES_URL, #819) answers only the
-  // public APIs – proxy.ts sends the rest away, but requests with a body
-  // do not pass it.
+  // public APIs, including requests with a body.
   const publicHost = publicPagesHost();
-  if (publicHost && requestHost(request.headers.get("host")) === publicHost && !isPublicApiPath(request.nextUrl.pathname))
+  if (publicHost && requestHost(request.headers.get("host")) === publicHost && !isPublicApiPath(new URL(request.url).pathname))
     return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const { path } = await context.params;
   const hit = matchApiRoute(routes, path);
   if (!hit) return routeMethod(general as RouteModule, request.method)(request, context);
   return routeMethod(hit.route.module, request.method)(request, { params: Promise.resolve(hit.params) });
 }
-export const GET = dispatch;
-export const HEAD = dispatch;
-export const OPTIONS = dispatch;
-export const POST = dispatch;
-export const PUT = dispatch;
-export const DELETE = dispatch;
-export const PATCH = dispatch;
+export const GET = dispatchApi;
+export const HEAD = dispatchApi;
+export const OPTIONS = dispatchApi;
+export const POST = dispatchApi;
+export const PUT = dispatchApi;
+export const DELETE = dispatchApi;
+export const PATCH = dispatchApi;

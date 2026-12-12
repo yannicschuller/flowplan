@@ -18,7 +18,7 @@
 // in memory only) and one button; then a calm waiting state with the
 // place in the line; a clear message when refused or over.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";

@@ -12,7 +12,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 const root = process.cwd();
-const app = join(root, ".next-e2e/standalone");
+const app = join(root, "dist-e2e");
 const data = process.env.FLOWPLAN_DATA_DIR;
 const port = process.env.PORT;
 if (!data || !port) {
@@ -53,7 +53,6 @@ const child = spawn(process.execPath, several ? [join(root, "scripts/processes.m
     PORT: port,
     APP_URL: process.env.APP_URL || origin,
     FLOWPLAN_DATA_DIR: data,
-    NEXT_TELEMETRY_DISABLED: "1",
     // The runtime half of the demo sign-in's switch (modules/platform/e2e-build.ts).
     FLOWPLAN_E2E_DEMO: "1",
     // German for the specs (scripts/build-e2e.mjs; modules/i18n/i18n.ts).
@@ -68,7 +67,7 @@ const child = spawn(process.execPath, several ? [join(root, "scripts/processes.m
     // API requests (page.request) reuse connections; one sent just as the
     // server closed its connection after 5 s idle failed with "read
     // ECONNRESET" (page-tabs.spec.ts in CI, a busy runner). No spec's
-    // request context sits idle that long. Read by Next's standalone server.
+    // request context sits idle that long. Read by the standalone server.
     KEEP_ALIVE_TIMEOUT: process.env.KEEP_ALIVE_TIMEOUT || "65000",
   },
   stdio: ["ignore", log, log],

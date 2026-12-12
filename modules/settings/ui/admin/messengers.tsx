@@ -3,39 +3,28 @@
 // which chat apps people may connect for notifications, the instance's
 // Telegram bot (token checked with getMe, stored sealed, shown as "…abcd"),
 // which server addresses people may use, and the deliveries of 24 hours.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useSettingsResource } from "../panel-resource";
+import { useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/modules/notifications/messenger-services";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, StatusBadge, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 export default function MessengersSection() {
   const t = useT();
   const docs = useDocs();
-  const { onError } = useAdmin();
-  const [status, setStatus] = useState<MessengerAdminStatus | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api<MessengerAdminStatus>("/api/admin/messengers"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { query, replace: setStatus } = useSettingsResource<MessengerAdminStatus>("/api/admin/messengers");
+  const status = query.data;
   const [saveState, run] = useSaveState();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
   const [botState, runBot] = useSaveState();
   const [hosts, setHosts] = useState<string | null>(null);
   const [hostState, runHosts] = useSaveState();
+  if (query.isError) return <p role="alert">{query.error.message}</p>;
   if (!status) return <AdminLoading />;
 
   const post = async (body: Record<string, unknown>) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));

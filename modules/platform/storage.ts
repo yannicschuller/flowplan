@@ -110,8 +110,8 @@ const fileExists = (key: string) => found(orm.select({ one: dsql`1` }).from(file
 const queued = (key: string) => found(orm.select({ one: dsql`1` }).from(queueT).where(eq(queueT.key, key)).limit(1));
 let client: { key: string; aws: AwsClient } | undefined;
 // Signs with aws4fetch, then sends the original body with a plain URL and
-// init (#518). aws4fetch's own fetch() hands fetch a Request object; inside
-// Next.js the patched fetch passes such a body on as a stream of unknown
+// init (#518). aws4fetch's own fetch() hands fetch a Request object; the
+// former patched fetch passed such a body on as a stream of unknown
 // length, so a PUT went out chunked without Content-Length – S3 servers
 // answer 411 (or a proxy hangs). A string or byte body keeps its length.
 async function s3Fetch(signer: AwsClient, url: string, init: RequestInit = {}) {

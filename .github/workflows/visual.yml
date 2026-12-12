@@ -67,17 +67,7 @@ jobs:
           pnpm exec playwright install chromium
           printf 'Acquire::Retries "1";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null
           timeout 300 pnpm exec playwright install-deps chromium || echo "::warning::Chromium's Ubuntu packages could not be installed (Ubuntu mirrors unreachable?); using what the runner image has"
-      # No Turbopack build cache (.next/cache) from an earlier run: on top of
-      # the cache of 111b5cfb5, the build of 195e849f8 (166 files changed)
-      # took more than the runner's 16 GB and stalled until the timeout; a
-      # fresh build peaks at ~12.7 GB (2 CPUs, 15 GB container). Failed runs
-      # save no cache, so every later run restored the same one. next build's
-      # own tsc pass is skipped as well: it runs while Turbopack still holds
-      # its memory, and the job "build" of CI checks the types.
       - run: pnpm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-          FLOWPLAN_SKIP_TYPECHECK: "1"
       - run: pnpm run test:visual
         if: ${{ !inputs.update }}
       - run: pnpm run test:visual:update

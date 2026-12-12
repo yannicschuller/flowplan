@@ -1,0 +1,160 @@
+import { onShutdownTask, SHUTDOWN_PHASE } from "@/modules/platform/cluster/runtime"
+import { createHttpScope } from "@/modules/platform/http-context"
+import { httpRedirect } from "@/modules/platform/http-redirect"
+import { serverError } from "@/modules/platform/request-context"
+import { BUILD_HEADER } from "@/modules/platform/stale-copy"
+import { routeHttp } from "../proxy"
+
+type Render = (request: Request) => Response | Promise<Response>
+type Scope = ReturnType<typeof createHttpScope>
+const REGISTER_AFTER = Symbol.for("flowplan.registerAfter")
+type NodeRequest = Request & { [REGISTER_AFTER]?: (work: () => Promise<void>) => void }
+
+const pending = new Set<Promise<void>>()
+onShutdownTask("http-after-work", SHUTDOWN_PHASE.work, async () => {
+  while (pending.size) await Promise.allSettled([...pending])
+})
+
+// The Node adapter knows when the socket finishes or closes. In the Fetch-only
+// dev server, wait instead for the response stream to finish or be cancelled.
+function afterResponse(request: NodeRequest, response: Response, scope: Scope) {
+  if (!scope.hasWork()) return response
+  const register = request[REGISTER_AFTER]
+  let job: Promise<void> | undefined
+  function finish() {
+    if (!job) {
+      request.signal.removeEventListener("abort", finish)
+      job = scope.settle().then((results) => {
+        for (const result of results) {
+          if (result.status === "rejected") console.error("After response failed", result.reason)
+        }
+      })
+      const active = job
+      pending.add(active)
+      void active.finally(() => pending.delete(active))
+    }
+    return job
+  }
+  if (register) {
+    register(finish)
+    return response
+  }
+  if (!response.body || request.signal.aborted || request.method === "HEAD") {
+    void finish()
+    return response
+  }
+  request.signal.addEventListener("abort", finish, { once: true })
+  const reader = response.body.getReader()
+  return new Response(
+    new ReadableStream(
+      {
+        async pull(controller) {
+          try {
+            const chunk = await reader.read()
+            if (chunk.done) {
+              controller.close()
+              void finish()
+            } else controller.enqueue(chunk.value)
+          } catch (error) {
+            controller.error(error)
+            void finish()
+          }
+        },
+        cancel(reason) {
+          void finish()
+          return reader.cancel(reason)
+        },
+      },
+      { highWaterMark: 0 },
+    ),
+    response,
+  )
+}
+
+async function dispatch(request: Request, render: Render) {
+  const url = new URL(request.url)
+  const path = url.pathname
+  if (path === "/docs" || path.startsWith("/docs/")) {
+    const target = new URL("https://docs.flowplan.org")
+    target.pathname = path.slice("/docs".length)
+    target.search = url.search
+    return httpRedirect(target, { status: 308 })
+  }
+  if (!path.startsWith("/api/") || /^\/api\/docs\/?$/.test(path)) return render(request)
+  let segments: string[]
+  try {
+    // Split first: an encoded slash belongs to a single route parameter.
+    segments = path.slice(5).replace(/\/$/, "").split("/").map(decodeURIComponent)
+  } catch {
+    return new Response("Bad request", { status: 400 })
+  }
+  const { dispatchApi } = await import("./api/[...path]/route")
+  return dispatchApi(request, { params: Promise.resolve({ path: segments }) })
+}
+
+const STREAM = /^\/api\/(live|documents\/live|whiteboards\/[^/]+\/cursors|share\/[^/]+\/(live|board)|calls\/stream)\/?$/
+const HTML_FILE = /^\/api\/(share\/[^/]+\/)?files\/[^/]+\/html\/?$/
+
+function withDefaults(request: Request, response: Response) {
+  const path = new URL(request.url).pathname
+  const headers = response.headers
+  const type = headers.get("content-type") ?? ""
+  headers.set("X-Content-Type-Options", "nosniff")
+  headers.set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
+  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN")
+  if (HTML_FILE.test(path)) headers.set("Referrer-Policy", "no-referrer")
+  else if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+  if (STREAM.test(path) || type.startsWith("text/event-stream")) {
+    headers.set("Cache-Control", "private, no-store, no-transform")
+  } else if (
+    type.startsWith("text/html") ||
+    path.startsWith("/_serverFn/") ||
+    headers.has("set-cookie") ||
+    !headers.has("Cache-Control") ||
+    (path.startsWith("/api/") && headers.get("Cache-Control") === "no-store")
+  ) {
+    headers.set("Cache-Control", "private, no-store")
+  }
+  if (request.method === "HEAD" && response.body) {
+    void response.body.cancel().catch(() => {})
+    return new Response(null, response)
+  }
+  return response
+}
+
+function failure(error: unknown) {
+  return new Response("Internal Server Error", { status: serverError(error) })
+}
+
+export async function handleHttp(request: Request, render: Render): Promise<Response> {
+  try {
+    const result = await routeHttp(request, async ({ headers, rewrite, auth, build }) => {
+      // Vite supplies a Web-compatible request that Undici cannot clone
+      // by identity. Forward the original stream without buffering uploads.
+      const init: RequestInit & { duplex?: "half" } = {
+        method: request.method,
+        headers,
+        signal: request.signal,
+      }
+      if (!rewrite && request.method !== "GET" && request.method !== "HEAD" && request.body) {
+        init.body = request.body
+        init.duplex = "half"
+      }
+      const forwarded = new Request(rewrite ?? request.url, init)
+      const scope = createHttpScope(forwarded)
+      auth?.response(scope)
+      const result = await scope
+        .run(() => dispatch(forwarded, render))
+        .catch((error: unknown) => (error instanceof Response ? error : failure(error)))
+      // Response.redirect and fetch can return immutable headers.
+      const response = new Response(result.body, result)
+      scope.cookies.apply(response.headers)
+      if (build) response.headers.set(BUILD_HEADER, build)
+      return afterResponse(request, response, scope)
+    })
+    // DAV discovery uses Response.redirect, whose headers are immutable.
+    return withDefaults(request, new Response(result.body, result))
+  } catch (error) {
+    return withDefaults(request, failure(error))
+  }
+}

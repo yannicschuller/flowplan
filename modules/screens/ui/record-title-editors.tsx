@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { parseTitleInput, titleDisplayText, titleEditText, titlePlaceholder } from "@/modules/database-model/title-input";
 import { useT } from "@/modules/i18n/ui/i18n";
-import type { Field, User } from "@/modules/shared/types";
+import type { Field, MemberProfile } from "@/modules/shared/types";
 
 function useTitleTextarea(focus: boolean, shown: string) {
   const input = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +97,7 @@ export function TypedTitle({
 }: {
   field: Field;
   value: unknown;
-  members: User[];
+  members: MemberProfile[];
   focus: boolean;
   onSave: (value: unknown) => unknown;
 }) {

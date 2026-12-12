@@ -1,9 +1,9 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 
 export type PublicCalendarEntry = {
   rowId: string;
@@ -54,7 +54,7 @@ export function PublicCalendarGrid({
   endField?: string;
 }) {
   const t = useT();
-  const router = useRouter();
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [over, setOver] = useState<string | null>(null),
@@ -98,7 +98,7 @@ export function PublicCalendarGrid({
       const result = await response.json();
       if (!response.ok) throw new Error(serverMessage(result.error));
       setMoving(null);
-      router.refresh();
+      location.reload();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -150,7 +150,7 @@ export function PublicCalendarGrid({
                   <a
                     className={`public-calendar-entry p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-4)] [text-decoration:none] overflow-hidden text-ellipsis whitespace-nowrap${e.occurrence ? " occurrence" : ""}`}
                     href={e.href}
-                    draggable={editable && !e.occurrence && !busy}
+                    draggable={hydrated && editable && !e.occurrence && !busy}
                     onDragStart={(event) =>
                       event.dataTransfer.setData("text/x-flowplan-row", e.rowId)
                     }
@@ -163,7 +163,7 @@ export function PublicCalendarGrid({
                       className="public-calendar-move place-items-center"
                       aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
                       title={t("Verschieben", "Move")}
-                      disabled={busy}
+                      disabled={!hydrated || busy}
                       onClick={() => setMoving(e)}
                     >
                       <ArrowsLeftRight size={14} aria-hidden="true" />

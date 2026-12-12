@@ -7,7 +7,6 @@ import { sheetPreviewResponse } from "@/modules/viewers/sheet-preview";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { withShareRequest } from "@/modules/publishing/share-access";
-export const dynamic = "force-dynamic";
 export const GET = withRequestLocale(async (req: Request, { params }: { params: Promise<{ token: string; fileId: string }> }) => {
   try {
     const { token, fileId } = await params;

@@ -9,7 +9,8 @@
 // (modules/app-shell/ui/workspace-app.tsx openSubspace()). Loaded with the screen.
 // Only what the person sees is given (the bootstrap's spaces and pages);
 // property values come from GET /api/space-cards, for readable pages only.
-import { useEffect, useMemo, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useMemo, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowRight, Check, FolderSimplePlus, GearSix, ListBullets, Lock, PushPin, PushPinSlash, Plus, SlidersHorizontal, SquaresFour, BookOpenText, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -324,20 +325,15 @@ function Cards({
   const defs = useMemo(() => contextOf(taxonomy?.properties ?? [], space.id).filter((d) => !isComputedProperty(d.type)), [taxonomy, space.id]);
   const shownDefs = fields.properties.flatMap((id) => defs.filter((d) => d.id === id));
   const tagsById = useMemo(() => new Map((taxonomy?.tags ?? []).map((tag) => [tag.id, tag])), [taxonomy]);
-  const [values, setValues] = useState<Values>({});
   // Asked again when the choice or a page changes.
   const pagesKey = top.map((p) => `${p.id}:${p.updated_at}`).join(",");
   const wanted = shownDefs.map((d) => d.id).join(",");
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    void api<{ values: Values }>(`/api/space-cards?${new URLSearchParams({ space: space.id, properties: wanted })}`)
-      .then((r) => live && setValues(r.values || {}))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [space.id, wanted, pagesKey]);
+  const { data } = usePanelQuery(
+    ["space-cards", space.id, wanted, pagesKey],
+    (signal) => api<{ values: Values }>(`/api/space-cards?${new URLSearchParams({ space: space.id, properties: wanted })}`, undefined, {}, signal),
+    !!wanted,
+  );
+  const values = data?.values ?? {};
   const save = (next: CardFields) => {
     setChosen(next);
     void act({ action: "space.overview", spaceId: space.id, cards: next }).catch(() => setChosen(null));

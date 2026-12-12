@@ -1,7 +1,5 @@
-// Turbopack loader (next.config.ts, turbopack.rules; browser code of a
-// production build): a file of code that only loads through import() and
-// has texts (modules/i18n/catalog-parts.json "files", scripts/i18n-parts.mjs)
-// awaits the catalogue parts with its texts before it runs:
+// In production Vite builds each lazy module listed in catalog-parts.json
+// waits for its translations before executing:
 //
 //   "use client";
 //   import { loadCatalogParts as __catalogParts } from "@/modules/i18n/catalog-parts-client";

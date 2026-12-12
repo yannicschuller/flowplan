@@ -1,6 +1,5 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -9,13 +8,10 @@ import { withIdempotency } from "@/modules/platform/idempotency";
 import { runIssueSync } from "@/modules/issues/issue-sync";
 import { issueLinkOf, issueSyncDatabase, issueSyncOverview, testIssueConnection } from "@/modules/issues/issue-connections";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 function failure(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -31,11 +27,11 @@ export const GET = withRequestLocale(async (req: Request) => {
     const user = await requireUser();
     const url = new URL(req.url);
     const workspace = url.searchParams.get("workspace");
-    if (workspace) return NextResponse.json(await issueSyncOverview(user, z.uuid().parse(workspace)), noStore);
+    if (workspace) return Response.json(await issueSyncOverview(user, z.uuid().parse(workspace)), noStore);
     const page = z.uuid().parse(url.searchParams.get("page"));
     const row = url.searchParams.get("row");
-    if (row) return NextResponse.json(await issueLinkOf(user, page, z.uuid().parse(row)), noStore);
-    return NextResponse.json(await issueSyncDatabase(user, page), noStore);
+    if (row) return Response.json(await issueLinkOf(user, page, z.uuid().parse(row)), noStore);
+    return Response.json(await issueSyncDatabase(user, page), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -51,8 +47,8 @@ export const POST = withRequestLocale(
       if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
       const text = await readTextLimited(req, 20_000);
       const body = z.object({ op: z.enum(["test", "run"]) }).passthrough().parse(JSON.parse(text || "{}"));
-      if (body.op === "test") return NextResponse.json(await testIssueConnection(user, body));
-      return NextResponse.json(await runIssueSync(user, z.uuid().parse(body.pageId)));
+      if (body.op === "test") return Response.json(await testIssueConnection(user, body));
+      return Response.json(await runIssueSync(user, z.uuid().parse(body.pageId)));
     } catch (e) {
       return failure(e);
     }

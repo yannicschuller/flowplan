@@ -177,7 +177,6 @@ export async function renderPublicRecord(scope: RecordScope) {
         <div className="public-cover h-fixed-150 rounded-[theme(--spacing-fixed-12)] mt-fixed-25" style={{ backgroundColor: coverColor }}>
           {coverUrl &&
             (isPlainView(splitViewSource(row.cover || "").view) ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={coverUrl} alt={t("Cover des Eintrags", "Record cover")} />
             ) : (
               // Cropped or turned (#804).

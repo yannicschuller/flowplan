@@ -10,7 +10,7 @@
 // it is off) – silent when they do not want to be disturbed now (`quiet`,
 // modules/chat/chat-presence.ts). A conversation's call (#951) opens the
 // conversation beside it.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/modules/instance/feature-modules";

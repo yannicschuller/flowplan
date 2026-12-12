@@ -60,7 +60,6 @@ export function OcclusionImage({ occlusion, reveal, zoom }: { occlusion: Occlusi
     <figure className={`occlusion-card mx-auto my-0 max-w-full ${reveal ? "revealed" : ""}`}>
       <div className={`${OCCLUSION_FRAME}${zoom ? " overflow-hidden rounded-[0.375rem] touch-none data-zoomed:cursor-move data-zoomed:outline data-zoomed:outline-border" : ""}`} ref={frame}>
         <div className="occlusion-zoom relative origin-top-left [&.is-settling]:[transition:transform_160ms_ease-out] [[data-motion=off]_&.is-settling]:[transition:none]" ref={content}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             ref={image}
             src={occlusion.src}

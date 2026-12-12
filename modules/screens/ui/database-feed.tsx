@@ -22,7 +22,7 @@ import { defaultFeed, feedExcerpt } from "@/modules/database-model/database-feed
 import { isFeedRowFolded, withFeedAllFolded, withFeedRowFolded, type FeedViewFolds } from "@/modules/database-model/feed-folds";
 import { useFeedFolds } from "@/modules/databases/ui/feed-folds";
 import { cellText } from "@/modules/shared/cell-text";
-import type { Comment, Field, Row, User, View } from "@/modules/shared/types";
+import type { Comment, Field, Row, MemberProfile, View } from "@/modules/shared/types";
 import { Avatar } from "@/modules/ui/ui/ui";
 function FeedEntry({
   row,
@@ -55,7 +55,7 @@ function FeedEntry({
   titleField: Field;
   properties: Field[];
   view: View;
-  members: User[];
+  members: MemberProfile[];
   comments: number;
   display: (row: Row, field: Field) => ReactNode;
   open: () => void;
@@ -240,7 +240,7 @@ export default function DatabaseFeed({
   fields: Field[];
   visibleFields: Field[];
   view: View;
-  members: User[];
+  members: MemberProfile[];
   comments: Comment[];
   display: (row: Row, field: Field) => ReactNode;
   onOpen: (id: string) => void;

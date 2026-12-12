@@ -1,11 +1,11 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useCallback, useRef, useState } from "react";
 import { useSharedLive } from "./shared-live";
-import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { CellInput, FieldLabel, type CellFile } from "@/modules/databases/ui/cell-input";
 import type { SharedComment } from "@/modules/publishing/shared-content";
 import type { Field, Row } from "@/modules/shared/types";
@@ -50,7 +50,7 @@ export function SharedInteractions({
   guestComments?: boolean;
 }) {
   const t = useT();
-  const router = useRouter();
+  const hydrated = useHydrated();
   const [data, setData] = useState(initial),
     [editing, setEditing] = useState(false),
     [title, setTitle] = useState(initial.title),
@@ -63,6 +63,19 @@ export function SharedInteractions({
     [status, setStatus] = useState(""),
     [newTitle, setNewTitle, newTitleRef] = useGuestField(),
     [uploaded, setUploaded] = useState<CellFile[]>([]);
+  // The surrounding document and record fields are rendered on the server.
+  // Keep the save acknowledgement for just the reload of this history entry.
+  const restoreSave = useCallback((root: HTMLElement | null) => {
+    if (!root || !history.state?.shareSaved) return;
+    const state = { ...history.state };
+    delete state.shareSaved;
+    try {
+      history.replaceState(state, "");
+    } catch {
+      return;
+    }
+    setStatus(t("Änderungen gespeichert", "Changes saved"));
+  }, [t]);
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
   versionRef.current = data.version;
@@ -125,6 +138,7 @@ export function SharedInteractions({
   async function startEdit() {
     setBusy(true);
     setError("");
+    setStatus("");
     try {
       const query = new URLSearchParams({
         pageId: data.pageId,
@@ -147,7 +161,7 @@ export function SharedInteractions({
     }
   }
   return (
-    <section className="shared-interactions">
+    <section className="shared-interactions" ref={restoreSave}>
       {/* What this share link allows its visitor (#525): a full sentence, not "Your link: Read". */}
       <p className="shared-permission text-secondary-text [font-size:var(--text-md)]">
         {data.role === "viewer"
@@ -160,7 +174,7 @@ export function SharedInteractions({
         {data.locked && t(" Die Seite ist gesperrt.", " The page is locked.")}
       </p>
       {data.role === "editor" && !data.locked && !editing && (
-        <button className="button" disabled={busy} onClick={startEdit}>
+        <button className="button" disabled={!hydrated || busy} onClick={startEdit}>
           {data.canEditContent || data.rowId ? t("Inhalt bearbeiten", "Edit content") : t("Titel bearbeiten", "Edit title")}
         </button>
       )}
@@ -264,8 +278,12 @@ export function SharedInteractions({
                       });
                 if (result) {
                   setEditing(false);
-                  setStatus(t("Änderungen gespeichert", "Changes saved"));
-                  router.refresh();
+                  try {
+                    history.replaceState({ ...history.state, shareSaved: true }, "");
+                  } catch {
+                    // A restricted history must not prevent the content refresh.
+                  }
+                  location.reload();
                 }
               }}
             >
@@ -292,7 +310,7 @@ export function SharedInteractions({
             })) as (Content & { createdRowId?: string }) | null;
             if (result?.createdRowId) {
               setNewTitle("");
-              router.push(
+              location.assign(
                 `${location.pathname}?row=${encodeURIComponent(result.createdRowId)}`,
               );
             }

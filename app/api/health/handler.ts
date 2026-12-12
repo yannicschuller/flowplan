@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { buildInfo } from "@/modules/platform/build-info";
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -6,9 +5,6 @@ import { sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { one } from "@/modules/platform/db";
 import { metricsAuthorized } from "@/modules/admin/instance-ops";
 import { storageStatus, uploadCacheStatus } from "@/modules/platform/storage";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // The details are for monitoring with FLOWPLAN_METRICS_TOKEN (as for
 // /api/metrics) and for signed-in instance administrators; API tokens never
@@ -60,7 +56,7 @@ export async function GET(request: Request) {
   };
   // Lets clients such as the desktop and mobile apps recognise a Flowplan instance.
   const verdict = { service: "flowplan", status: healthy ? "ok" : "error" } as const;
-  if (!(await detailsAllowed(request))) return NextResponse.json(verdict, init);
+  if (!(await detailsAllowed(request))) return Response.json(verdict, init);
   const build = buildInfo();
   let mirror: Awaited<ReturnType<typeof storageStatus>> = { enabled: false };
   let cache: Awaited<ReturnType<typeof uploadCacheStatus>> = null;
@@ -68,7 +64,7 @@ export async function GET(request: Request) {
     mirror = await storageStatus();
     cache = await uploadCacheStatus();
   } catch {}
-  return NextResponse.json(
+  return Response.json(
     {
       ...verdict,
       checks,

@@ -4,16 +4,12 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { facilitate, facilitationState } from "@/modules/whiteboards/whiteboard-facilitation";
 import { PRIVATE_LIMITS } from "@/modules/whiteboards/whiteboard-private-mode";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
@@ -27,9 +23,9 @@ async function signedIn(req: Request) {
 }
 function error(e: unknown) {
   if (e instanceof z.ZodError)
-    return NextResponse.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
+    return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -39,7 +35,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await signedIn(req);
     const pageId = z.uuid().parse((await params).id);
-    return NextResponse.json(await facilitationState(user, pageId), noStore);
+    return Response.json(await facilitationState(user, pageId), noStore);
   } catch (e) {
     return error(e);
   }
@@ -60,7 +56,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     } catch {
       throw new HttpError(400, "Ungültige Eingabe.");
     }
-    return NextResponse.json(await facilitate(user, pageId, body) ?? { ok: true }, noStore);
+    return Response.json(await facilitate(user, pageId, body) ?? { ok: true }, noStore);
   } catch (e) {
     return error(e);
   }

@@ -268,7 +268,7 @@ export function strayTargets(rewrites, folders, readTarget = () => undefined, em
     const targets = [r.to].flat();
     const granular = r.inlineUtilities === true && r.names?.length === 1 && /^\.[\w-]+$/.test(r.names[0])
       && !r.prefixes && !r.classes && !r.selectors && targets.length
-      && targets.every((to) => /^(?:modules|app)\/[\w/-]+\.tsx$/.test(to));
+      && targets.every((to) => /^(?:(?:modules|app)\/[\w/-]+|src\/routes\/[\w$-]+(?:\.[\w$-]+)*)\.tsx$/.test(to));
     if (r.inlineUtilities && !granular) problems.push(`${REWRITES}: invalid inline utility mapping for ${r.from}`);
     for (const to of targets) {
       if (granular) {

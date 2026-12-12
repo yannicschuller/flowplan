@@ -2,21 +2,16 @@
 // Pictures and symbols for the board: openly licensed images (Openverse,
 // with credit), GIFs (GIPHY or Tenor, when the server has a key –
 // modules/files/gif-search.ts) and the icon library in any of its colours.
+import { usePanelKey } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { LibraryIcon } from "@/modules/ui/ui/library-icons";
 import { iconColors, iconLibrary, libraryIconValue } from "@/modules/ui/icon-library";
 
 type Result = { id: string; title: string; thumbnail: string; url: string; width: number; height: number; credit: string; gif?: boolean };
-// Whether the server offers GIFs (asked once per page load).
-let gifsOffered: Promise<boolean> | null = null;
-const gifsEnabled = () =>
-  (gifsOffered ??= api<{ enabled: boolean }>("/api/images/gifs")
-    .then((r) => !!r.enabled)
-    .catch(() => false));
-
 export function MediaSearch({
   open,
   canSearchImages,
@@ -32,15 +27,19 @@ export function MediaSearch({
 }) {
   const t = useT();
   const [tab, setTab] = useState<"images" | "gifs" | "icons">(canSearchImages ? "images" : "icons");
-  const [gifs, setGifs] = useState(false);
-  useEffect(() => {
-    if (!canSearchImages) return;
-    let alive = true;
-    void gifsEnabled().then((on) => alive && setGifs(on));
-    return () => {
-      alive = false;
-    };
-  }, [canSearchImages]);
+  const queryKey = usePanelKey(["gif-support"]);
+  const support = useQuery({
+    queryKey,
+    enabled: !!queryKey[1] && open && canSearchImages,
+    queryFn: ({ signal }) => api<{ enabled: boolean }>("/api/images/gifs", undefined, {}, signal),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    networkMode: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const gifs = support.data?.enabled;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
   const [busy, setBusy] = useState("");
@@ -139,7 +138,6 @@ export function MediaSearch({
                   }
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={r.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" />
               </button>
             ))}

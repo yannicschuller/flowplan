@@ -4,7 +4,7 @@
 // formatted composer (modules/comments/ui/page-comment-form.tsx) loads in its place
 // with what was typed or dropped. So pages and records open without the
 // comment editor.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useState, type DragEvent } from "react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";

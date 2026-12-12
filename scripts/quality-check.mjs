@@ -23,6 +23,7 @@
 // fail): measure, trim if something slipped in, otherwise move `measuredKb`
 // to the new value and add a line to the history below.
 import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 import { request as playwrightRequest } from "@playwright/test";
 import { launchChromium } from "./chromium.mjs";
 import { hasBuild, seedAccount, startProductionServer } from "./production-server.mjs";
@@ -289,6 +290,15 @@ async function launch() {
   process.exit(1);
 }
 
+// Keep the historical gzip budget comparable on a local Start server and a
+// deployment with compression. Playwright returns the decoded response body.
+async function gzipSize(request) {
+  const response = await request.response();
+  if (!response || response.status() === 304) return 0;
+  if (response.headers()["content-encoding"] === "gzip") return (await request.sizes()).responseBodySize;
+  return gzipSync(await response.body()).length;
+}
+
 async function checkPage(browser, base, path, vp, options = {}) {
   const context = await browser.newContext({
     viewport: vp.viewport,
@@ -316,7 +326,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
   page.on("requestfinished", (request) => {
     // Scripts, and the catalogue parts screens fetch (/i18n/<code>/<part>.json).
     if (request.resourceType() === "script" || new URL(request.url()).pathname.startsWith("/i18n/"))
-      sizes.push(request.sizes().then((s) => s.responseBodySize).catch(() => 0));
+      sizes.push(gzipSize(request).catch(() => request.sizes().then((s) => s.responseBodySize)));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -403,12 +413,13 @@ function report(rows, budget) {
 }
 
 async function main() {
-  if (!hasBuild()) {
+  const distDir = process.env.FLOWPLAN_START_DIST || "dist";
+  if (!hasBuild(distDir)) {
     console.error("quality: no production build – run `pnpm run build` first.");
     process.exit(1);
   }
   const browser = await launch();
-  const server = await startProductionServer();
+  const server = await startProductionServer({ distDir });
   const rows = [];
   try {
     const api = await playwrightRequest.newContext({ baseURL: server.origin, extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });

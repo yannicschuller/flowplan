@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import type { Bootstrap } from "@/modules/shared/types";
 // unfolds the copy at once.
 export function PublicationCopy({ token, appHref, autoOpen = false }: { token: string; appHref?: string; autoOpen?: boolean }) {
   const t = useT();
+  const hydrated = useHydrated();
   const [open, setOpen] = useState(false),
     [boot, setBoot] = useState<Bootstrap | null>(null),
     [signedOut, setSignedOut] = useState(false),
@@ -55,6 +57,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
       ) : !open ? (
         <button
           className="button"
+          disabled={!hydrated}
           onClick={() => {
             setOpen(true);
             void load();

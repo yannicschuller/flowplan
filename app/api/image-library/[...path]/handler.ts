@@ -7,21 +7,17 @@
 // POST /api/image-library/import { pageId, rowId?, photoId }
 // Without a key or switched off: 404.
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { importPhoto, libraryStatus, libraryThumbnail, randomPhoto, searchLibrary } from "@/modules/files/image-library";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const failed = (e: unknown) => {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
   );
@@ -34,10 +30,10 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const user = await requireUser();
     const query = new URL(req.url).searchParams;
     const route = path.length === 1 ? path[0] : "";
-    if (route === "status") return NextResponse.json(await libraryStatus(user), noStore);
+    if (route === "status") return Response.json(await libraryStatus(user), noStore);
     if (route === "search")
-      return NextResponse.json(await searchLibrary(user, { pageId: query.get("pageId") || "", q: query.get("q"), resultPage: query.get("resultPage") }), noStore);
-    if (route === "random") return NextResponse.json(await randomPhoto(user, { pageId: query.get("pageId") || "", q: query.get("q") }), noStore);
+      return Response.json(await searchLibrary(user, { pageId: query.get("pageId") || "", q: query.get("q"), resultPage: query.get("resultPage") }), noStore);
+    if (route === "random") return Response.json(await randomPhoto(user, { pageId: query.get("pageId") || "", q: query.get("q") }), noStore);
     if (route === "thumb") {
       const picture = await libraryThumbnail(user, { pageId: query.get("pageId") || "", src: query.get("src") });
       return new Response(new Uint8Array(picture.data), {
@@ -60,7 +56,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     await checkOrigin(req);
     const { path } = await params;
     const user = await requireUser();
-    if (path.length === 1 && path[0] === "import") return NextResponse.json(await importPhoto(user, await req.json().catch(() => ({}))), noStore);
+    if (path.length === 1 && path[0] === "import") return Response.json(await importPhoto(user, await req.json().catch(() => ({}))), noStore);
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return failed(e);

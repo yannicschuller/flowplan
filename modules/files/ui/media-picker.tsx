@@ -156,7 +156,6 @@ export function MediaPickerList({
             >
               <span className="media-picker-thumb flex items-center justify-center aspect-4/3 bg-surface text-secondary-text overflow-hidden">
                 {item.kind === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={item.url} alt="" loading="lazy" />
                 ) : item.kind === "pdf" ? (
                   <FilePdf size={34} weight="duotone" />

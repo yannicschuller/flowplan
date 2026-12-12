@@ -28,7 +28,7 @@ import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, shiftDate as shiftDay, type Sideba
 import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, dayTitle, validDayTitlePattern, type DayTitleFormat } from "@/modules/journal/journal-title";
 import type { EventSource, Tracker } from "../journal-extras";
 import { moodFaces } from "../journal-trackers";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 
 // The AI summary of a review (Markdown rendering): loaded when asked for.
 const JournalAiSummary = dynamic(() => import("./journal-ai-summary").then((m) => m.JournalAiSummary), { ssr: false });
@@ -1144,7 +1144,6 @@ export function JournalReview({
             <div className="journal-review-photos [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-84),_1fr))] gap-fixed-6 mb-fixed-8">
               {review.images.map((image) => (
                 <button key={image.src} type="button" onClick={() => onOpen(image.dayId)} aria-label={t(`Tag ${image.date} öffnen`, `Open day ${image.date}`)}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={image.src} alt="" loading="lazy" />
                 </button>
               ))}

@@ -5,6 +5,7 @@
 // (modules/admin/diagnostics-text.ts) – shown read-only and copied with one click.
 // Settings → Über Flowplan passes the backend part from the boot data;
 // without it (Administration → Name & Version) it is fetched once.
+import { useSettingsResource } from "./panel-resource";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 import { clientDiagnostics, currentClientHints, diagnosticsText, type BackendDiagnostics } from "@/modules/admin/diagnostics-text";
@@ -17,23 +18,12 @@ const readClient = () => (clientCache ??= clientDiagnostics(currentClientHints()
 
 export function DiagnosticsCopy({ backend, anchor }: { backend?: BackendDiagnostics | null; anchor?: string }) {
   const t = useT();
-  const [fetched, setFetched] = useState<BackendDiagnostics | null>(null);
+  const { query } = useSettingsResource<BackendDiagnostics>("/api/diagnostics", { enabled: !backend });
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const box = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const client = useSyncExternalStore(noSubscribe, readClient, () => null);
-  const data = backend ?? fetched;
-  useEffect(() => {
-    if (backend) return;
-    let gone = false;
-    fetch("/api/diagnostics", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<BackendDiagnostics>) : null))
-      .then((d) => !gone && d && setFetched(d))
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
-  }, [backend]);
+  const data = backend ?? query.data;
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const text = data && client ? diagnosticsText(data, client) : "";
   const later = (next: "idle") => {

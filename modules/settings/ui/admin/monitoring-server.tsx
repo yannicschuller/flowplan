@@ -51,7 +51,7 @@ export const areaName = (area: Area, t: T) =>
     workflows: t("Workflows", "Workflows"),
     search: t("Suchindex", "Search index"),
     jobs: t("Hintergrundaufträge", "Background jobs"),
-    other: t("Sonstiges (Next.js, Timer, Speicherbereinigung)", "Other (Next.js, timers, garbage collection)"),
+    other: t("Sonstiges (TanStack Start, Timer, Speicherbereinigung)", "Other (TanStack Start, timers, garbage collection)"),
   })[area];
 
 function Shares({ label, items }: { label: string; items: { key: string; label: string; value: string; share: number; note?: string }[] }) {

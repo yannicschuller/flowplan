@@ -152,13 +152,13 @@ function git(args: string[]) {
 async function ensureBuild(force: boolean) {
   if (hasBuild() && !force) {
     // A hint when the build is older than the last commit.
-    const built = statSync(join(root, ".next/standalone/server.js")).mtimeMs;
+    const built = statSync(join(root, "dist/server.js")).mtimeMs;
     const committed = Number(git(["log", "-1", "--format=%ct"])) * 1000;
     if (committed && built < committed)
       console.log("Note: the production build is older than the last commit – pass --build to rebuild it.");
     return;
   }
-  console.log("Building the app (pnpm run build) – once; later runs reuse .next/ …");
+  console.log("Building the app (pnpm run build) – once; later runs reuse dist/ …");
   const code = await new Promise<number>((done) => {
     const child = spawn(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["run", "build"], { cwd: root, stdio: "inherit" });
     child.on("exit", (c) => done(c ?? 1));

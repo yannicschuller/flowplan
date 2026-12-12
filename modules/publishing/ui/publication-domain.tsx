@@ -8,7 +8,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useCallback, useEffect, useId, useState } from "react";
 import { CaretRight, Copy, MagicWand } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 // The setup wizard loads when it opens.
 const DomainWizard = dynamic(() => import("./domain-wizard").then((m) => ({ default: m.DomainWizard })), { ssr: false });
 

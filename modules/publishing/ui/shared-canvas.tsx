@@ -3,7 +3,7 @@
 // shows to everyone, and – on "Bearbeiten" – the editor of the app working
 // through the link (modules/publishing/share-canvas.ts), live with members and other
 // guests. The editor's code loads only then, and only for these pages.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useCallback, useMemo, useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";

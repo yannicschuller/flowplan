@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { HttpError } from "@/modules/platform/http-error";
 import { withContentLocale } from "@/modules/platform/content-locale";
 import { pickLocale } from "@/modules/i18n/i18n";
@@ -9,9 +8,6 @@ import { SHARE_MAX_FILES, shareConversations, shareToChat, shareUser, type Share
 import { requireBodySize } from "@/modules/files/upload-safety";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import type { Identity } from "@/modules/shared/types";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Sharing into a chat conversation from the apps' share sheets (#955,
 // modules/mobile/mobile-chat-share.ts), only with the installation's share token
@@ -41,7 +37,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
   const { action } = await params;
   return withShare(req, async (user, locale) => {
     if (action !== "conversations") throw new HttpError(404, "Nicht gefunden");
-    return NextResponse.json(await shareConversations(user, locale), { headers });
+    return Response.json(await shareConversations(user, locale), { headers });
   });
 }
 
@@ -51,7 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     if (action !== "send") throw new HttpError(404, "Nicht gefunden");
     if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) {
       const text = await readTextLimited(req, JSON_LIMIT);
-      return NextResponse.json(await shareToChat(user, JSON.parse(text || "{}")), { headers });
+      return Response.json(await shareToChat(user, JSON.parse(text || "{}")), { headers });
     }
     // Files: the size is known before anything is read.
     requireBodySize(req, Math.min(MAX_REQUEST, (await maxUploadMbFor(user)) * 1024 * 1024 * SHARE_MAX_FILES) + 1_000_000, "Anfrage zu groß.");
@@ -59,6 +55,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     const files: ShareFile[] = [];
     for (const file of form.getAll("file")) if (file instanceof File) files.push({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) });
     const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
-    return NextResponse.json(await shareToChat(user, fields, files), { headers });
+    return Response.json(await shareToChat(user, fields, files), { headers });
   });
 }

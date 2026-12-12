@@ -206,7 +206,6 @@ export function FeatureMediaSlot({ id, active = false, onTap }: { id: BlockId; a
       onPointerDown={tappable ? (e) => (lastPointer.current = e.pointerType) : undefined}
       onClick={tappable ? () => lastPointer.current === "touch" && onTap!() : undefined}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={featureStill(id, locale, theme)} alt={blockText(t, block.description)} width={640} height={400} loading="lazy" decoding="async" />
       {started && (
         <video

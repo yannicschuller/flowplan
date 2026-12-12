@@ -1,4 +1,4 @@
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/modules/platform/http-context";
 import { randomBytes, createHash } from "node:crypto";
 import { and, desc, eq, isNull, ne, sql, type AnyColumn } from "drizzle-orm";
 import { all, id, lockMembership, one, transaction } from "@/modules/platform/db";
@@ -238,7 +238,7 @@ export const sessionCookie = (maxAge: number) => ({
 });
 // A new session for a request's headers – issueSession, and the sign-in
 // through the reverse proxy (modules/auth/proxy-auth.ts), which runs in proxy.ts
-// without next/headers. previousToken: the session cookie the device had
+// before the request scope opens. previousToken: the session cookie the device had
 // (its app installations move over). Returns the token and how long its
 // cookie lasts, in seconds.
 export async function createSession(

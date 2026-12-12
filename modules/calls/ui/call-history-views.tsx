@@ -8,6 +8,7 @@
 //   CallLogButton      in the chat's header: the call log of conversations –
 //                      who called, when, how long, missed or declined – with
 //                      a badge for missed calls not yet seen on this device.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, PhoneDisconnect, PhoneSlash, PhoneCall, Phone } from "@phosphor-icons/react";
@@ -40,16 +41,10 @@ const day = (ms: number) => displayDateTime(ms);
 
 export function MeetingAttendance({ meetingId }: { meetingId: string }) {
   const t = useT();
-  const [calls, setCalls] = useState<AttendanceView[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    api<{ calls: AttendanceView[] }>(`/api/calls/attendance?meeting=${encodeURIComponent(meetingId)}`)
-      .then((r) => live && setCalls(r.calls))
-      .catch(() => live && setCalls([]));
-    return () => {
-      live = false;
-    };
-  }, [meetingId]);
+  const { data } = usePanelQuery(["meeting-attendance", meetingId], (signal) =>
+    api<{ calls: AttendanceView[] }>(`/api/calls/attendance?meeting=${encodeURIComponent(meetingId)}`, undefined, {}, signal),
+  );
+  const calls = data?.calls;
   if (!calls?.length) return null;
   return (
     <SettingsGroup title={t("Anwesenheit", "Attendance")}>
@@ -112,23 +107,17 @@ function MineIcon({ e }: { e: CallLogEntry }) {
 // The call log of the workspace's conversations, or of one (`channelId`).
 export function CallLog({ workspaceId, channelId, onOpen }: { workspaceId: string; channelId?: string; onOpen?: (channelId: string, event: MouseEvent) => void }) {
   const t = useT();
-  const [entries, setEntries] = useState<CallLogEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const query = usePanelQuery(["call-log", workspaceId, channelId], (signal) =>
+    api<{ entries: CallLogEntry[] }>(`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}${channelId ? `&channel=${encodeURIComponent(channelId)}` : ""}`, undefined, {}, signal),
+  );
+  const entries = query.data?.entries;
+  const error = query.error?.message;
   useEffect(() => {
-    let live = true;
-    api<{ entries: CallLogEntry[] }>(`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}${channelId ? `&channel=${encodeURIComponent(channelId)}` : ""}`)
-      .then((r) => {
-        if (!live) return;
-        setEntries(r.entries);
-        try {
-          localStorage.setItem(SEEN_KEY, String(Date.now()));
-        } catch {}
-      })
-      .catch((e) => live && setError((e as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId, channelId]);
+    if (!entries) return;
+    try {
+      localStorage.setItem(SEEN_KEY, String(Date.now()));
+    } catch {}
+  }, [entries]);
   if (error) return <p className={hint("warn")}>{error}</p>;
   if (!entries) return <p className={hint("subtle")}>{t("Lädt …", "Loading …")}</p>;
   if (!entries.length) return <p className={hint("subtle")}>{t("Noch keine Anrufe.", "No calls yet.")}</p>;

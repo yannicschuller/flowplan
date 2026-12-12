@@ -3,7 +3,7 @@ import { displayDateTime } from "@/modules/shared/display-date";
 import { useStatusLabel, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost } from "@/modules/ui/host-slots";
 import { Clock, CloudSlash, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
@@ -11,7 +11,7 @@ import { api, ApiError, Modal } from "@/modules/ui/ui/ui";
 import { VersionChanges } from "@/modules/document-model/ui/version-changes";
 import { RecordSkeleton } from "@/modules/ui/ui/skeleton";
 import { appCache, recordCachePolicy, rowKey } from "@/modules/shared/swr-cache";
-import type { Field, Page, User } from "@/modules/shared/types";
+import type { Field, Page, MemberProfile } from "@/modules/shared/types";
 import { Select } from "@/modules/ui/ui/select";
 import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placeholder-menu";
 import type { SaveStatus } from "@/modules/document-model/save-status";
@@ -56,7 +56,7 @@ export default function RowDocument({
   rowId: string;
   userId: string;
   pages: Page[];
-  members: User[];
+  members: MemberProfile[];
   editable: boolean;
   // The database's properties, for the placeholder menu of templates.
   fields?: Field[];

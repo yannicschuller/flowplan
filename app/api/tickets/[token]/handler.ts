@@ -1,5 +1,4 @@
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -19,10 +18,10 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ token: s
     const raw = await readTextLimited(req, 80_000, "Nachricht zu lang.");
     if (raw.length > 20_000) throw new HttpError(413, "Nachricht zu lang.");
     const ticket = await transaction(async () => await customerReply(token, JSON.parse(raw)));
-    return NextResponse.json(ticket, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(ticket, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : invalid ? "Bitte Eingaben prüfen." : "Nachricht konnte nicht gesendet werden." },
       { status: e instanceof HttpError ? e.status : invalid ? 400 : serverError(e) },
     );

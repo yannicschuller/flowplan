@@ -15,7 +15,7 @@ import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { APP_DAY_CHOICES, REMEMBER_DAY_CHOICES, SESSION_HOUR_CHOICES } from "@/modules/auth/session-choices";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSelect, InstanceSwitch, useDocs, type StatusItem } from "./parts";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 // The setup wizard loads when it opens (the settings bundle stays small).
 const SsoWizard = dynamic(() => import("../sso-wizard").then((m) => ({ default: m.SsoWizard })), { ssr: false });
 

@@ -10,7 +10,7 @@
 // (modules/settings/ui/user/workspace-features.tsx) and the instance's
 // (modules/settings/ui/admin/modules-default.tsx).
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import type { FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "@/modules/feature-modules/feature-levels";
 import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";

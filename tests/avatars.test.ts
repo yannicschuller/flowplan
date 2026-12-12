@@ -159,7 +159,7 @@ test("a local account removes its picture: back to the initials", async () => {
 
 test("the routes: POST and DELETE /api/avatars in the general handler, DELETE behind the origin check", () => {
   const source = readFileSync(join(import.meta.dirname, "../app/api/[...path]/handler.ts"), "utf8");
-  assert.match(source, /path\[0\] === "avatars"\)\s*return NextResponse\.json\(await uploadAvatar\(user, req\)/);
+  assert.match(source, /path\[0\] === "avatars"\)\s*return Response\.json\(await uploadAvatar\(user, req\)/);
   const del = source.slice(source.indexOf("async function handleDELETE"));
-  assert.match(del, /await checkOrigin\(req\);\s*const user = await requireUser\(\);\s*return NextResponse\.json\(await deleteAvatar\(user\)/);
+  assert.match(del, /await checkOrigin\(req\);\s*const user = await requireUser\(\);\s*return Response\.json\(await deleteAvatar\(user\)/);
 });

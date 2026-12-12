@@ -17,7 +17,6 @@ export default defineConfig({
     ...base.ignorePatterns,
     ".claude/**",
     "tools/oxlint/anti-slop/**",
-    "next-env.d.ts",
     "modules/*/db-schema/**",
     "modules/ui/cn-tables.ts",
     "modules/workflows/node-icon-paths.ts",

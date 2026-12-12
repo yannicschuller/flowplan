@@ -70,7 +70,7 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
     // The running version and commit (the test server runs from a checkout).
     const build = admin.locator(".admin-build");
     await expect(build).toContainText(/^v\d+\.\d+\.\d+/);
-    await expect(build.getByRole("link")).toHaveAttribute("href", /github\.com\/anhdd-kuro\/flowplan\/commit\/[0-9a-f]{40}$/);
+    await expect(build.getByRole("link")).toHaveAttribute("href", /github\.com\/anhdd-kuro\/knote\/commit\/[0-9a-f]{40}$/);
     await admin.screenshot({ path: `test-results/admin-verification/${testInfo.project.name}-version.png` });
     await admin.goto(`${origin}/#settings/instance/monitoring`);
     // The live dashboard in tabs: health of each part on the overview,

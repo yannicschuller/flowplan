@@ -7,8 +7,8 @@
 // (`Group ${name}` → "Group {0}"). A context after "||" ("Open||status")
 // keeps two meanings of one English word apart. The tables of modules/i18n/i18n-errors.ts,
 // modules/i18n/i18n-labels.ts and the saving states in modules/i18n/ui/i18n.tsx count as
-// well. Besides the texts, each file's imports (static and import()) and
-// whether it is a client module ("use client") are collected.
+// well. Collect browser imports (static and import()) and Start route paths.
+// Server loader text is extracted but its code stays out of the browser graph.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "@babel/parser";
@@ -16,13 +16,13 @@ import { parse } from "@babel/parser";
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad"]);
 const CURRIED = new Set(["translate", "tr", "serverT"]);
 const TABLE_FILES = new Set(["modules/i18n/i18n-errors.ts", "modules/i18n/i18n-labels.ts", "modules/i18n/ui/i18n.tsx"]);
-export const SOURCE_DIRS = ["modules", "app"];
+export const SOURCE_DIRS = ["modules", "app", "src"];
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : files(path);
-    return /\.(ts|tsx)$/.test(name) && !name.endsWith(".d.ts") ? [path] : [];
+    return /\.(ts|tsx)$/.test(name) && !name.endsWith(".d.ts") && name !== "routeTree.gen.ts" ? [path] : [];
   });
 }
 // The text of a string or template literal, variables as {0}, {1} …
@@ -59,7 +59,7 @@ const typeOnly = (node) =>
 
 // keys: key → first place it occurs; german: key → the German texts next to
 // it; fileKeys: file → its keys; dataKeys: file → its keys in tables and
-// { de, en } objects; modules: file → { client, imports, lazy }.
+// { de, en } objects; modules: file → { route, imports, lazy }.
 export function scanSources(root) {
   const keys = new Map();
   const german = new Map();
@@ -83,10 +83,20 @@ export function scanSources(root) {
       sourceType: "module",
       plugins: ["typescript", ...(file.endsWith(".tsx") ? ["jsx"] : [])],
     });
-    const info = { client: ast.program.directives.some((d) => d.value.value === "use client"), imports: new Set(), lazy: new Set() };
+    const info = { imports: new Set(), lazy: new Set() };
+    const serverOnly = new Set();
+    // Start removes createServerOnlyFn(loader) from the client bundle.
+    // Follow the same cut without excluding shared views in src/server.
+    if (rel.startsWith("src/routes/")) walk(ast.program, (node) => {
+      if (node.type !== "CallExpression" || node.callee.type !== "Identifier") return;
+      const arg = node.arguments[0];
+      if (node.callee.name === "createServerOnlyFn" && arg?.type === "Identifier") serverOnly.add(arg.name);
+      if (node.callee.name === "createFileRoute" && arg?.type === "StringLiteral") info.route = arg.value;
+    });
     const table = TABLE_FILES.has(rel);
     walk(ast.program, (node) => {
       if ((node.type === "ImportDeclaration" || ((node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") && node.source)) && !typeOnly(node)) {
+        if (node.type === "ImportDeclaration" && node.specifiers.length && node.specifiers.every((s) => s.importKind === "type" || serverOnly.has(s.local.name))) return;
         const target = resolveImport(root, file, node.source.value);
         if (target) info.imports.add(target);
       }

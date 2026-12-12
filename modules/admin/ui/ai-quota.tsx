@@ -6,7 +6,8 @@
 // request at most.
 import { displayDateTime } from "@/modules/shared/display-date";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { usePanelKey } from "@/modules/ui/ui/query-boundary";
 import { Gauge } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -17,34 +18,22 @@ import { cn } from "@/modules/ui/cn";
 
 export type T = (de: string, en: string) => string;
 const TTL = 60_000;
-let cached: { at: number; value: Promise<QuotaStatus | null> } | null = null;
-const listeners = new Set<() => void>();
-function load(force = false): Promise<QuotaStatus | null> {
-  if (!force && cached && Date.now() - cached.at < TTL) return cached.value;
-  const value = api<QuotaStatus>("/api/ai/quota").catch(() => null);
-  cached = { at: Date.now(), value };
-  return value;
-}
-// After an AI request the numbers changed: the next look asks again.
-export function refreshAiQuota() {
-  cached = null;
-  for (const l of listeners) l();
-}
-// enabled = false: nothing is asked (no AI through the instance).
-export function useAiQuota(enabled = true): QuotaStatus | null {
-  const [status, setStatus] = useState<QuotaStatus | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    const read = () => void load().then((s) => alive && setStatus(s));
-    read();
-    listeners.add(read);
-    return () => {
-      alive = false;
-      listeners.delete(read);
-    };
-  }, [enabled]);
-  return enabled ? status : null;
+export function useAiQuota(enabled = true, refreshOnMount = false): QuotaStatus | null {
+  const queryKey = usePanelKey(["ai-quota"]);
+  const active = !!queryKey[1] && enabled;
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api<QuotaStatus>("/api/ai/quota", undefined, {}, signal),
+    enabled: active,
+    staleTime: TTL,
+    gcTime: TTL,
+    retry: false,
+    networkMode: "always",
+    refetchOnMount: refreshOnMount ? "always" : true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  return active && !query.isError ? query.data ?? null : null;
 }
 
 export const formatQuotaAmount = (n: number, s: Pick<QuotaStatus, "unit" | "currency">) => quotaAmount(n, s, LOCALE_TAG);

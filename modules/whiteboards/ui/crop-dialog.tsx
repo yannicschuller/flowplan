@@ -77,7 +77,6 @@ export function CropDialog({
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="" draggable={false} />
         <div className="wb-crop-shade" style={{ clipPath: `polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${pct(box.x)} ${pct(box.y)}, ${pct(box.x)} ${pct(box.y + box.h)}, ${pct(box.x + box.w)} ${pct(box.y + box.h)}, ${pct(box.x + box.w)} ${pct(box.y)}, ${pct(box.x)} ${pct(box.y)})` }} />
         <div

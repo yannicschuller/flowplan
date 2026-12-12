@@ -6,7 +6,7 @@
 // Settings and badges are the nodes' attributes, so they travel through
 // Yjs and undo like every other change.
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText } from "@/modules/document-model/page-blocks-node";
 import { loadView } from "@/modules/ui/ui/view-fallback";

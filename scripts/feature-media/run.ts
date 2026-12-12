@@ -11,8 +11,8 @@
 //   pnpm run feature-media --check             only check files, list, catalogue and budget (exit 1)
 //   pnpm run feature-media --review <dir>      also a contact sheet and three sample loops there
 //
-// Needs a standalone build (`pnpm run build:e2e` → .next-e2e, or `pnpm run
-// build` → .next; --dist picks one), ffmpeg with libvpx-vp9 on the PATH and
+// Needs a standalone build (`pnpm run build:e2e` → dist-e2e, or `pnpm run
+// build` → dist; --dist picks one), ffmpeg with libvpx-vp9 on the PATH and
 // Chromium (scripts/chromium.mjs). No network: everything the demos show
 // is made on the throwaway server, AI answers come from a local stand-in.
 // See CONTRIBUTING.md ("Feature media").
@@ -100,7 +100,7 @@ async function main() {
   }
   if (options.check) process.exit(check() ? 0 : 1);
   if (!hasFfmpeg()) throw new Error("ffmpeg is not on the PATH (with libvpx-vp9) – install it (apt install ffmpeg, brew install ffmpeg).");
-  const dist = options.dist ?? (hasBuild(".next-e2e") ? ".next-e2e" : ".next");
+  const dist = options.dist ?? (hasBuild("dist-e2e") ? "dist-e2e" : "dist");
   if (!hasBuild(dist)) throw new Error(`No standalone build in ${dist} – run \`pnpm run build:e2e\` (or \`pnpm run build\`) first.`);
   const demos = DEMOS.filter((d) => !options.only.length || options.only.includes(d.id));
   const work = mkdtempSync(join(tmpdir(), "feature-media-"));

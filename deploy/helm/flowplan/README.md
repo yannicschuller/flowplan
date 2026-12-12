@@ -178,7 +178,7 @@ as redirect URI at the identity provider.
 | `podAnnotations`, `podLabels` | `{}` | |
 | `podSecurityContext` | uid/gid 1000, non-root, `RuntimeDefault` seccomp | The image's user `node`: the pod starts directly as uid 1000 (`runAsUser`); a plain `docker run` starts as root and drops to PUID/PGID |
 | `securityContext` | no privilege escalation, no capabilities, read-only root | |
-| `scratch.tmpSizeLimit`, `.nextCacheSizeLimit`, `.homeSizeLimit` | `2Gi`, `512Mi`, `64Mi` | `emptyDir`s for `/tmp`, `/app/.next/cache` and `/home/node` (the read-only root's writable places) |
+| `scratch.tmpSizeLimit`, `.homeSizeLimit` | `2Gi`, `64Mi` | `emptyDir`s for `/tmp` and `/home/node` on the read-only root |
 | `resources` | requests 1 CPU / 2Gi, limit 4Gi memory | From the sizing guide; no CPU limit (throttling slows live editing) |
 | `startupProbe`, `livenessProbe`, `readinessProbe` | on | One pod: `/api/health`. Cluster: `/api/health/live` (startup, liveness) and `/api/health/ready` (readiness: opening steps and schema done, database, `readyRequire`) |
 | `terminationGracePeriodSeconds` | `30` | The graceful stop; Flowplan uses this less `preStopSeconds` and 5 s (`FLOWPLAN_SHUTDOWN_SECONDS`) |
@@ -269,8 +269,9 @@ requests and claims queue jobs; the leader runs the timed ones).
   Secret named like the release is no longer made; `setupToken` is an
   object now (`setupToken.existingSecret`), and an existing generated token
   is carried over into `<fullname>-setup`.
-- The root file system is read-only (`/tmp`, `/app/.next/cache` and
-  `/home/node` are `emptyDir`s); the image needs Flowplan 0.10.0 or newer.
+- The root file system is read-only. The chart mounts `/tmp` and `/home/node`
+  as `emptyDir`s. The Start server needs no writable application cache.
+  Older `scratch.nextCacheSizeLimit` values are accepted and ignored.
 - Resources follow the sizing guide (1 CPU, 2 GiB requested) – set
   `resources` for smaller clusters.
 - The schema Job no longer switches off the pods' own schema check

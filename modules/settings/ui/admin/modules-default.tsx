@@ -9,7 +9,7 @@
 // server for everyone – the same cards at the instance's level. Its
 // "Assistent öffnen" asks the feature assistant's questions for the
 // instance (#838, modules/feature-modules/ui/feature-assistant.tsx).
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "@/modules/feature-modules/feature-levels";

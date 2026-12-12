@@ -4,8 +4,9 @@
 // and end (modules/admin/admin-ops.ts, shown as a banner until it has ended) and the
 // banners each person clicks away once (./banners.tsx), and where the
 // Feedback entries lead (./feedback.tsx, #846).
+import { useSettingsResource } from "../panel-resource";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import type { OpsOverview } from "@/modules/admin/admin-ops";
 import { DatePart } from "@/modules/ui/ui/date-part";
@@ -27,16 +28,10 @@ const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset(
 
 export default function MaintenanceSection() {
   const t = useT();
-  const { data, onError } = useAdminData();
-  // undefined while loading the stored notice.
-  const [notice, setNotice] = useState<Notice | undefined>(undefined);
-  const report = useRef(onError);
-  report.current = onError;
-  useEffect(() => {
-    api<OpsOverview>("/api/admin/operations")
-      .then((r) => setNotice(r.maintenance))
-      .catch((e: Error) => report.current(e.message));
-  }, []);
+  const { data } = useAdminData();
+  const { query, replace } = useSettingsResource<OpsOverview>("/api/admin/operations");
+  const notice = query.data?.maintenance;
+  if (query.isError) return <p role="alert">{query.error.message}</p>;
   if (!data || notice === undefined) return <AdminLoading />;
   const now = Date.now();
   const phase = !notice ? "none" : notice.end <= now ? "past" : notice.start > now ? "planned" : "now";
@@ -73,7 +68,7 @@ export default function MaintenanceSection() {
           placeholder={t("z. B. Ab Montag gilt die neue Ablage", "e.g. The new filing applies from Monday")}
         />
       </SettingGroup>
-      <MaintenanceWindow notice={notice} phase={phase} onSaved={setNotice} />
+      <MaintenanceWindow notice={notice} phase={phase} onSaved={(maintenance) => query.data && replace({ ...query.data, maintenance })} />
       <BannersSection />
       <FeedbackSettings />
     </>

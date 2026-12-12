@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { readTextLimited } from "@/modules/platform/request-body";
@@ -26,9 +25,9 @@ export async function POST(req: Request) {
     } catch {
       throw new HttpError(401, "Ungültige Signatur.");
     }
-    return NextResponse.json(await onMediaEvent(event));
+    return Response.json(await onMediaEvent(event));
   } catch (e) {
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Webhook konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

@@ -1,6 +1,6 @@
 // The running instance on Kubernetes (modules/platform/cluster/runtime.ts, health.ts,
-// leader.ts, modules/admin/instance-ops.ts): the graceful shutdown holds Next.js's
-// process.exit until Flowplan's tasks are done (within the budget),
+// leader.ts, modules/admin/instance-ops.ts): the HTTP server drains before
+// Flowplan's shutdown tasks (within the budget),
 // readiness waits for the opening steps and names their failures, the
 // metrics of a cluster pod carry its id and leave the installation's
 // figures to the leader, jobs started on one pod are not "interrupted" on
@@ -59,13 +59,14 @@ function stopProcess(env: Record<string, string> = {}) {
   });
 }
 
-test("SIGTERM: Next.js's exit waits for the running leader round and the shutdown tasks, then exits with 143", { timeout: 60_000 }, async () => {
+test("SIGTERM: the HTTP server drains and waits for the running leader round and the shutdown tasks, then exits with 143", { timeout: 60_000 }, async () => {
   const { code, lines } = await stopProcess();
   const at = (text: string) => lines.findIndex((l) => l.includes(text));
   assert.equal(code, 143, lines.join("\n"));
-  assert.ok(at("next: exit 143") >= 0, lines.join("\n"));
+  assert.ok(at("http: drained") > at("http: closing the server"), lines.join("\n"));
   // The exit came, and still the round and the task finished before the end.
-  assert.ok(at("round: done") > at("next: closing the server"), lines.join("\n"));
+  assert.ok(at("round: done") > at("http: closing the server"), lines.join("\n"));
+  assert.ok(at("task: started") > at("http: drained"), "HTTP drain before file tasks");
   assert.ok(at("task: started") > at("round: done"), "tasks after the running rounds");
   assert.ok(at("task: done") > at("task: started"));
   assert.ok(at("Stopped after") > at("task: done"), lines.join("\n"));

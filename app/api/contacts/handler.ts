@@ -1,6 +1,5 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -10,9 +9,6 @@ import { MAX_EXPORT_ROWS, contactCard, exportVCards, importVCards } from "@/modu
 import { createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/modules/contacts/carddav";
 import { requireContactsPage } from "@/modules/contacts/contacts";
 import { exportName } from "@/modules/shared/export-name";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Contacts databases of the browser app (issue #64, modules/contacts/):
 // GET  ?page=…&view=status                 LDAP source, CardDAV access
@@ -29,7 +25,7 @@ const uuid = z.uuid();
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   if (status === 500) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: status === 500 ? "Aktion fehlgeschlagen." : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message },
     { status, headers },
   );
@@ -49,11 +45,11 @@ async function handleGET(req: Request) {
     if (profile !== null) {
       const body = await redeemCardDavProfileLink(profile);
       if (!body)
-        return new NextResponse("Dieser Link ist abgelaufen oder wurde schon benutzt. / This link has expired or was already used.", {
+        return new Response("Dieser Link ist abgelaufen oder wurde schon benutzt. / This link has expired or was already used.", {
           status: 410,
           headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
         });
-      return new NextResponse(body, {
+      return new Response(body, {
         headers: { ...headers, "Content-Type": "application/x-apple-aspen-config; charset=utf-8", "Content-Disposition": 'attachment; filename="flowplan-contacts.mobileconfig"' },
       });
     }
@@ -62,14 +58,14 @@ async function handleGET(req: Request) {
     switch (params.get("view")) {
       case "status": {
         const page = await requireContactsPage(user, pageId);
-        return NextResponse.json({ ...(await contactsSourceStatus(page.id, user)), carddav: await hasCardDavAccess(user, page.id) }, { headers });
+        return Response.json({ ...(await contactsSourceStatus(page.id, user)), carddav: await hasCardDavAccess(user, page.id) }, { headers });
       }
       case "units":
-        return NextResponse.json(await browseUnits(user, pageId, params.get("parent") || undefined), { headers });
+        return Response.json(await browseUnits(user, pageId, params.get("parent") || undefined), { headers });
       case "people":
-        return NextResponse.json(await listPeople(user, pageId, params.get("unit") || undefined, params.get("q") || ""), { headers });
+        return Response.json(await listPeople(user, pageId, params.get("unit") || undefined, params.get("q") || ""), { headers });
       case "card":
-        return NextResponse.json({ card: await contactCard(user, pageId, uuid.parse(params.get("row"))) }, { headers });
+        return Response.json({ card: await contactCard(user, pageId, uuid.parse(params.get("row"))) }, { headers });
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }
@@ -88,19 +84,19 @@ async function handlePOST(req: Request) {
     const pageId = uuid.parse(b.pageId);
     switch (b.action) {
       case "ldap.import":
-        return NextResponse.json({ result: await importContacts(user, pageId, b), status: await contactsSourceStatus(pageId) }, { headers });
+        return Response.json({ result: await importContacts(user, pageId, b), status: await contactsSourceStatus(pageId) }, { headers });
       case "ldap.sync":
-        return NextResponse.json({ result: await syncContactsNow(user, pageId), status: await contactsSourceStatus(pageId) }, { headers });
+        return Response.json({ result: await syncContactsNow(user, pageId), status: await contactsSourceStatus(pageId) }, { headers });
       case "ldap.unsubscribe":
-        return NextResponse.json({ status: await unsubscribeUnit(user, pageId, z.string().max(1000).parse(b.unit)) }, { headers });
+        return Response.json({ status: await unsubscribeUnit(user, pageId, z.string().max(1000).parse(b.unit)) }, { headers });
       case "vcard.import":
-        return NextResponse.json(await importVCards(user, pageId, z.string().parse(b.text)), { headers });
+        return Response.json(await importVCards(user, pageId, z.string().parse(b.text)), { headers });
       case "vcard.export": {
         const rowIds = b.rowIds === undefined ? undefined : z.array(uuid).max(MAX_EXPORT_ROWS).parse(b.rowIds);
         const version = b.version === "4.0" ? "4.0" : "3.0";
         const file = await exportVCards(user, pageId, rowIds, version);
         const name = `${exportName(file.title || "Kontakte")}.vcf`;
-        return new NextResponse(file.text, {
+        return new Response(file.text, {
           headers: {
             ...headers,
             "Content-Type": "text/vcard; charset=utf-8",
@@ -110,12 +106,12 @@ async function handlePOST(req: Request) {
         });
       }
       case "carddav.create":
-        return NextResponse.json(await createCardDavAccess(user, pageId), { headers });
+        return Response.json(await createCardDavAccess(user, pageId), { headers });
       case "carddav.revoke":
         await revokeCardDavAccess(user, pageId);
-        return NextResponse.json({ ok: true }, { headers });
+        return Response.json({ ok: true }, { headers });
       case "carddav.profile":
-        return NextResponse.json(await createCardDavProfileLink(user, pageId), { headers });
+        return Response.json(await createCardDavProfileLink(user, pageId), { headers });
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }

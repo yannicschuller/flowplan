@@ -183,7 +183,7 @@ export async function trackJob<T>(user: Pick<Identity, "id">, kind: JobKind, lab
 // Work that outlives its request (#163): a large import takes longer than a
 // reverse proxy waits for an answer (504). The request only starts it and
 // answers with the job's id; the work runs when `schedule` calls it (in a
-// route: after the response, next/server after()), and the page asks for
+// route: after the response, HTTP scope after()), and the page asks for
 // its progress and outcome (jobOutcome) – on whichever instance its request
 // lands. The outcome (the work's result, or the error it threw) is kept in
 // the job's row for an hour; a restart ends the work (the job counts as

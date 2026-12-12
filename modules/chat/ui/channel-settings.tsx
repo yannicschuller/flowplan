@@ -12,7 +12,7 @@
 // heading; the name, topic and description save together.
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, Modal, PageIcon, api, reportError } from "@/modules/ui/ui/ui";

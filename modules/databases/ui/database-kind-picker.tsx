@@ -1,7 +1,8 @@
 "use client";
 // What a new database starts as: tasks, documents, contacts, only a title, or one of
 // the saved database templates. The last choice is remembered per device.
-import { useEffect, useId, useRef, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useEffect, useId } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -30,6 +31,19 @@ export function databaseChoicePayload(choice: DatabaseChoice) {
   return choice.startsWith("template:") ? { templateId: choice.slice(9) } : { databaseKind: choice };
 }
 
+function useDatabaseTemplates(workspaceId: string, value: DatabaseChoice, onChange: (choice: DatabaseChoice) => void) {
+  const templates = usePanelQuery(["database-templates", workspaceId], async (signal) => {
+    const list = await api<Template[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal);
+    return list.filter((template) => template.kind === "database");
+  });
+  // A choice made while loading takes priority over the remembered one.
+  useEffect(() => {
+    if (templates.isPending || !value.startsWith("template:")) return;
+    if (!templates.data?.some((template) => `template:${template.id}` === value)) onChange("tasks");
+  }, [templates.isPending, templates.data, value, onChange]);
+  return templates.data ?? [];
+}
+
 export function DatabaseKindPicker({
   workspaceId,
   value,
@@ -41,31 +55,7 @@ export function DatabaseKindPicker({
 }) {
   const t = useT();
   const hiddenModules = useHiddenModules();
-  const [templates, setTemplates] = useState<Template[]>([]);
-  // The choice as it is when the templates arrive (#720): one picked while
-  // they loaded ("Leer") is not overridden by the remembered template's
-  // fallback.
-  const latestValue = useRef(value);
-  latestValue.current = value;
-  useEffect(() => {
-    let current = true;
-    api<Template[]>(`/api/templates?workspace=${workspaceId}`)
-      .then((list) => {
-        if (!current) return;
-        const databases = list.filter((x) => x.kind === "database");
-        setTemplates(databases);
-        // A remembered template that is gone falls back to tasks.
-        const now = latestValue.current;
-        if (now.startsWith("template:") && !databases.some((x) => `template:${x.id}` === now)) onChange("tasks");
-      })
-      .catch(() => {
-        if (current && latestValue.current.startsWith("template:")) onChange("tasks");
-      });
-    return () => {
-      current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  const templates = useDatabaseTemplates(workspaceId, value, onChange);
   const kinds = [
     { id: "tasks" as const, label: t("Aufgaben", "Tasks"), hint: t("Status, Priorität, Fälligkeit, Verantwortlich", "Status, priority, due date, assignee") },
     { id: "documents" as const, label: t("Dokumente", "Documents"), hint: t("Titel, Tags, Erstellt, Bearbeitet – Einträge öffnen als ganze Seite", "Title, tags, created, edited – records open as a full page") },

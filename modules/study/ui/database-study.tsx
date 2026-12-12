@@ -18,7 +18,7 @@ import { displayDate } from "@/modules/shared/display-date";
 // (modules/study/ui/custom-study.tsx).
 import { clockOptions } from "@/modules/ui/clock";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";

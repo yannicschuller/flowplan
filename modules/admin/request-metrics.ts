@@ -106,7 +106,7 @@ export function startRequestMetrics() {
 }
 
 // An answer with status ≥ 500 is kept in detail (modules/platform/error-details.ts) with
-// the exception the request noted, if any – and so is an exception Next.js
+// the exception the request noted, if any – and so is an exception the server
 // reported for a request that still answered below 500 (server rendering
 // that showed an error boundary). A 5xx that reports a failing third-party
 // service (#514) goes to the upstream failures instead.

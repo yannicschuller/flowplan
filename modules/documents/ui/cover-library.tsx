@@ -167,7 +167,6 @@ export function CoverLibrary({
               aria-busy={choosing === photo.id}
               onClick={() => void choose(photo)}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.thumbnail} alt="" loading="lazy" />
               <span className="cover-library-author absolute left-[0] right-[0] bottom-[0] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] [background:rgb(0_0_0_/_55%)] text-[#ffffff] [font-size:var(--text-sm)] text-left whitespace-nowrap overflow-hidden text-ellipsis">{photo.credit.author}</span>
             </button>

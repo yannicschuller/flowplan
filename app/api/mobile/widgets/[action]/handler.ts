@@ -1,14 +1,10 @@
 import { limitedRequest, readFormData, readTextLimited } from "@/modules/platform/request-body";
-import { NextResponse } from "next/server";
 import { HttpError } from "@/modules/platform/http-error";
 import { withDevice } from "@/modules/mobile/mobile-device-route";
 import { limitWidgets, widgetKinds, widgetOptions, widgetsData, type WidgetKind } from "@/modules/mobile/mobile-widgets";
 import { SHARE_MAX_FILES, widgetAction, type UploadFile } from "@/modules/mobile/mobile-widget-actions";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Configurable widgets, Live Activities and Shortcuts of the mobile apps
 // (modules/mobile/mobile-widgets.ts), only with the device token (Bearer fpd_…):
@@ -32,7 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
     const kind = query.get("kind");
     if (!widgetKinds.includes(kind as WidgetKind)) throw new HttpError(400, "Ungültige Anfrage.");
     limitWidgets(user, "options");
-    return NextResponse.json(await widgetOptions(user, kind as WidgetKind, { pageId: query.get("pageId") }), { headers });
+    return Response.json(await widgetOptions(user, kind as WidgetKind, { pageId: query.get("pageId") }), { headers });
   });
 }
 
@@ -49,7 +45,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
   return withDevice(req, async (user) => {
     if (action === "data") {
       limitWidgets(user, "data");
-      return NextResponse.json(await widgetsData(user, await jsonBody(req)), { headers });
+      return Response.json(await widgetsData(user, await jsonBody(req)), { headers });
     }
     if (action !== "action") throw new HttpError(404, "Nicht gefunden");
     limitWidgets(user, "action");
@@ -67,8 +63,8 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
       );
       const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
       const input = { ...fields, ...(fields.transcribe !== undefined ? { transcribe: fields.transcribe !== "0" && fields.transcribe !== "false" } : {}) };
-      return NextResponse.json(await widgetAction(user, input, uploads[0] ?? null, uploads), { headers });
+      return Response.json(await widgetAction(user, input, uploads[0] ?? null, uploads), { headers });
     }
-    return NextResponse.json(await widgetAction(user, await jsonBody(req)), { headers });
+    return Response.json(await widgetAction(user, await jsonBody(req)), { headers });
   });
 }

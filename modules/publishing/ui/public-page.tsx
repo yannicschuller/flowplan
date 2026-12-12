@@ -21,8 +21,8 @@ import { publicNotebookSheets } from "@/modules/publishing/public-notebook";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { rowOrderRanks } from "@/modules/database-model/row-order";
 import { PageIcon } from "@/modules/ui/ui/ui";
-import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
+import { notFound } from "@tanstack/react-router";
+import { cookies } from "@/modules/platform/http-context";
 import { SHARE_COOKIE, shareState, withShareCookie } from "@/modules/publishing/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { one } from "@/modules/platform/db";
@@ -118,7 +118,7 @@ type PublishedPageProps = {
 export async function PublishedPage(props: PublishedPageProps) {
   const unlock = (await cookies()).get(SHARE_COOKIE)?.value;
   const state = await shareState(props.token, unlock);
-  if (state === "missing") notFound();
+  if (state === "missing") throw notFound();
   if (state !== "open") {
     const t = await serverT();
     return (
@@ -152,14 +152,14 @@ export async function PublishedPage(props: PublishedPageProps) {
     try {
       record = await recordScope(props.token);
     } catch (e) {
-      if (e instanceof HttpError && e.status === 404) notFound();
+      if (e instanceof HttpError && e.status === 404) throw notFound();
       throw e;
     }
     if (record) {
       // An included sub-page of the record (#231): a page of the share
       // (publicPage answers 404 for anything else).
       if (props.pageId) return renderPublishedPage(props);
-      if (props.rowId && props.rowId !== record.row.id) notFound();
+      if (props.rowId && props.rowId !== record.row.id) throw notFound();
       return await renderPublicRecord(record);
     }
     return renderPublishedPage(props);
@@ -182,7 +182,7 @@ async function renderPublishedPage({
   try {
     context = await publicPage(token, pageId);
   } catch (e) {
-    if (e instanceof HttpError && e.status === 404) notFound();
+    if (e instanceof HttpError && e.status === 404) throw notFound();
     throw e;
   }
   const { page, root, pages } = context;
@@ -242,7 +242,7 @@ async function renderPublishedPage({
     }
   };
   const record = rowId && d ? allRecords.find((r) => r.id === rowId) : null;
-  if (rowId && !record) notFound();
+  if (rowId && !record) throw notFound();
   // "Kompakter Kopf" (#1078): a published database follows the setting.
   const compactHead = !!d && !record && compactHeaderOn(page, d.settings);
   const html = record
@@ -338,7 +338,6 @@ async function renderPublishedPage({
       <header className="public-header">
         {theme?.logo ? (
           <a href={href(root.id)} className="public-brand flex items-center gap-fixed-8 [font-weight:700] public-logo">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={theme.logo} alt={root.title} />
           </a>
         ) : (
@@ -476,27 +475,12 @@ async function renderPublishedPage({
           member: !customHost && !publicHost,
         })
       ) : d && !record && activeView?.type === "calendar" ? (
-        <PublicCalendar
-          records={records}
-          fields={d.fields}
-          view={activeView}
-          month={month}
-          monthLink={(m) =>
-            `${href(page.id)}?view=${encodeURIComponent(activeView.id)}&month=${m}`
-          }
-          recordLink={(r) => rowHref(r.id)}
-          editable={context.role === "editor" && !page.locked}
-          token={token}
-          pageId={page.id}
-        />
+        await PublicCalendar({ records, fields: d.fields, view: activeView, month,
+          monthLink: (m) => `${href(page.id)}?view=${encodeURIComponent(activeView.id)}&month=${m}`,
+          recordLink: (r) => rowHref(r.id),
+          editable: context.role === "editor" && !page.locked, token, pageId: page.id })
       ) : d && !record && activeView?.type === "timeline" ? (
-        <PublicTimeline
-          pageId={page.id}
-          records={records}
-          fields={d.fields}
-          view={activeView}
-          recordLink={(r) => rowHref(r.id)}
-        />
+        await PublicTimeline({ pageId: page.id, records, fields: d.fields, view: activeView, recordLink: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "feed" ? (
         <div className="public-feed [display:grid] gap-fixed-28">
           {await mapAsync(records.slice(0, 50), async (r) => {
@@ -537,24 +521,13 @@ async function renderPublishedPage({
           )}
         </div>
       ) : d && !record && activeView?.type === "checklist" ? (
-        <PublicChecklist
-          records={records}
-          fields={d.fields}
-          view={activeView}
-          settings={d.settings}
-          value={(f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false })}
-          recordLink={(r) => rowHref(r.id)}
-        />
+        await PublicChecklist({ records, fields: d.fields, view: activeView, settings: d.settings,
+          value: (f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false }),
+          recordLink: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "chart" ? (
-        <PublicChart records={records} fields={d.fields} view={activeView} />
+        await PublicChart({ records, fields: d.fields, view: activeView })
       ) : d && !record && activeView?.type === "board" ? (
-        <PublicBoard
-          records={records}
-          fields={d.fields}
-          view={activeView}
-          visible={visible || []}
-          link={(r) => rowHref(r.id)}
-        />
+        await PublicBoard({ records, fields: d.fields, view: activeView, visible: visible || [], link: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "gallery" ? (
         <div className="gallery gallery-size-medium public-gallery">
           {await mapAsync(records, async (r) => {
@@ -569,7 +542,6 @@ async function renderPublishedPage({
               >
                 {image && (
                   <span className="gallery-cover">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={image} alt="" />
                   </span>
                 )}
@@ -649,24 +621,14 @@ async function renderPublishedPage({
         <>
           {record && d && (
             <dl className="public-properties">
-              {guestFields(d.fields, pages)
-                .filter((f) => f.id !== d.fields[0]?.id)
-                .map((f) => (
+              {await mapAsync(guestFields(d.fields, pages).filter((f) => f.id !== d.fields[0]?.id), async (f) => (
                   <div key={f.id}>
                     <dt>{f.name}</dt>
                     <dd>
                       {f.type === "relation" ? (
-                        <PublicRelation
-                          ids={record.cells[f.id]}
-                          target={f.relationPage!}
-                          link={(pid, rid) => `${href(pid)}?row=${rid}`}
-                        />
+                        await PublicRelation({ ids: record.cells[f.id], target: f.relationPage!, link: (pid, rid) => `${href(pid)}?row=${rid}` })
                       ) : f.type === "files" ? (
-                        <PublicFiles
-                          value={record.cells[f.id]}
-                          token={token}
-                          pageId={page.id}
-                        />
+                        await PublicFiles({ value: record.cells[f.id], token, pageId: page.id })
                       ) : (
                         publicValue(f, record.cells[f.id], d.fields, { links: true, block: true }) || "—"
                       )}

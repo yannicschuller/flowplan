@@ -6,7 +6,6 @@
 // providers do not retry; 429/413 ask them to try again later.
 import { serverError } from "@/modules/platform/request-context";
 import { parseInboundPayload } from "@/modules/capture/inbound-payload";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -16,8 +15,6 @@ import {
   receiveInboundMail,
   verifyInboundSignature,
 } from "@/modules/capture/inbound-mail";
-
-export const dynamic = "force-dynamic";
 
 // The body up to the limit; a chunked body is counted while it is read.
 async function limitedBody(req: Request) {
@@ -51,10 +48,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const payload = await parseInboundPayload(req.headers.get("content-type") || "", body);
     await verifyInboundSignature(address, body, req.headers.get("x-flowplan-signature"), payload.signature);
     const result = await receiveInboundMail(token, payload.mail);
-    return NextResponse.json({ ok: true, provider: payload.provider, ...result });
+    return Response.json({ ok: true, provider: payload.provider, ...result });
   } catch (e) {
     if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Die E-Mail konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

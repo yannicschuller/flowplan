@@ -4,7 +4,7 @@
 // (modules/documents/ui/page-icon-picker.tsx) and the record icon dialog
 // (modules/screens/ui/database-view.tsx). Spaces and the workspace upload their own
 // images and show only Emoji · Symbole. Every dialog loads this file when
-// it opens (next/dynamic), so neither the shell nor the database view
+// it opens (lazyView), so neither the shell nor the database view
 // carries the pickers.
 import { useState, type ReactNode } from "react";
 import EmojiPicker from "./emoji-picker";

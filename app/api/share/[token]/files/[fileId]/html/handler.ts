@@ -6,7 +6,6 @@ import { publicFile } from "@/modules/publishing/publication";
 import { htmlPreviewResponse } from "@/modules/viewers/html-preview";
 import { HttpError } from "@/modules/platform/http-error";
 import { withShareRequest } from "@/modules/publishing/share-access";
-export const dynamic = "force-dynamic";
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ token: string; fileId: string }> },

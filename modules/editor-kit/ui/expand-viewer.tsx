@@ -472,7 +472,6 @@ export default function ExpandViewer({
             beside.current = false;
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={item.kind === "image" ? item.src : item.url}
             ref={picture}

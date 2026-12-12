@@ -24550,8 +24550,8 @@ td.ai-filled {
   margin-left: auto;
 }
 .nav-section-title .nav-section-tools .icon-button {
-  width: var(--sidebar-action-size);
-  height: var(--sidebar-action-size);
+  width: max(24px, var(--sidebar-action-size));
+  height: max(24px, var(--sidebar-action-size));
   border-radius: var(--sidebar-action-radius);
   padding: 0;
   display: inline-flex;

@@ -1,7 +1,8 @@
 "use client";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import type { BlockKind, TextChange } from "@/modules/document-model/text-diff";
 import type { DatabaseChanges, DocumentChanges } from "@/modules/document-model/version-changes";
@@ -30,33 +31,25 @@ export function VersionChanges({
   onClose: () => void;
 }) {
   const t = useT();
-  const [result, setResult] = useState<Result | null>(null),
-    [error, setError] = useState(""),
-    [against, setAgainst] = useState(""),
-    [reload, setReload] = useState(0),
-    [restored, setRestored] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setResult(null);
-    setError("");
-    const base = rowId
-      ? `/api/pages/${pageId}/rows/${rowId}/snapshots/${snapshotId}/changes`
-      : `/api/pages/${pageId}/snapshots/${snapshotId}/changes`;
-    api<Result>(`${base}${against ? `?against=${against}` : ""}`)
-      .then((r) => active && setResult(r))
-      .catch((e) => active && setError((e as Error).message));
-    return () => {
-      active = false;
-    };
-  }, [pageId, rowId, snapshotId, against, reload]);
+  const [restoreError, setRestoreError] = useState("");
+  const [against, setAgainst] = useState("");
+  const [restored, setRestored] = useState(0);
+  const base = rowId
+    ? `/api/pages/${pageId}/rows/${rowId}/snapshots/${snapshotId}/changes`
+    : `/api/pages/${pageId}/snapshots/${snapshotId}/changes`;
+  const comparison = usePanelQuery(["version-changes", base, against, restored], (signal) =>
+    api<Result>(`${base}${against ? `?against=${against}` : ""}`, undefined, {}, signal),
+  );
+  const result = comparison.data;
+  const error = comparison.error?.message || restoreError;
   // One paragraph of the old version back into the document.
   const restore = async (text: string, after: string | null, replace: string | null) => {
     try {
       await api("/api/command", { action: "snapshot.restoreBlock", pageId, rowId: rowId || null, snapshotId, text, after, replace });
       setRestored((n) => n + 1);
-      setReload((n) => n + 1);
+      setRestoreError("");
     } catch (e) {
-      setError((e as Error).message);
+      setRestoreError(e instanceof Error ? e.message : String(e));
     }
   };
   const others = versions.filter((v) => v.id !== snapshotId);
@@ -68,7 +61,10 @@ export function VersionChanges({
           <Select
             aria-label={t("Vergleichen mit", "Compare with")}
             value={against}
-            onChange={(e) => setAgainst(e.target.value)}
+            onChange={(e) => {
+              setRestoreError("");
+              setAgainst(e.target.value);
+            }}
           >
             <option value="">{t("Aktueller Stand", "Current state")}</option>
             {others.map((v) => (

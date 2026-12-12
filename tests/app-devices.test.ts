@@ -136,7 +136,7 @@ test("the sign-in routes bind the app lifetime to the proof, not the user agent"
   assert.match(route, /redeemDesktopCode[\s\S]{0,600}provesApp\(\{ via: "handoff" \}\)/);
   for (const action of ["register", "password", "totp-login", "passkey"]) {
     const start = route.indexOf(`if (action === "${action}")`, route.indexOf("handlePOST"));
-    const block = route.slice(start, route.indexOf("return NextResponse.json({ ok: true });", start));
+    const block = route.slice(start, route.indexOf("return Response.json({ ok: true });", start));
     assert.match(block, /provesApp\(\{ via: "form"/, action);
   }
   const auth = readFileSync(join(import.meta.dirname, "../modules/auth/auth.ts"), "utf8");

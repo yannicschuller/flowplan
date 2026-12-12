@@ -8,7 +8,7 @@
 // is for tablets and computers. People who may only read see the active
 // version.
 import "@/modules/workflows/ui/workflow.css";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowClockwise,

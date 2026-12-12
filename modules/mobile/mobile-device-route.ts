@@ -6,7 +6,6 @@
 // or has moved, unless readOnlyRefusal lets the path through (reads that are
 // sent with a body, such as the widget data refresh).
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -22,7 +21,7 @@ export function deviceFailure(e: unknown, locale: Locale) {
   const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   if (status === 500) console.error(e);
   const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
-  return NextResponse.json({ error: localizedMessage(message, locale) }, { status, headers });
+  return Response.json({ error: localizedMessage(message, locale) }, { status, headers });
 }
 
 // Throws 423 for a change while the instance is read-only.

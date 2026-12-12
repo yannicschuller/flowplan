@@ -5,7 +5,9 @@
 // load, nothing is stored in the day; hidden while there is nothing.
 // "Alle / Nur meine" in the header: the server filters (mine=1), and the
 // choice is the reader's per journal on all devices (journal.completedMine).
-import { useEffect, useRef, useState } from "react";
+import { usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { useEffect, useState } from "react";
+import { useMutation, type UseQueryResult } from "@tanstack/react-query";
 import { Cards, CheckCircle, CheckSquare } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatTimeOfDay } from "@/modules/ui/clock";
@@ -18,49 +20,52 @@ import { api } from "@/modules/ui/ui/ui";
 type Completed = { kind?: "record" | "task" | "study"; pageId: string; rowId: string; title: string; database: string; icon: string; at: number; count?: number };
 type List = { items: Completed[]; more: number; mine: boolean; all: number };
 
+function useCompletedRefresh(refetch: UseQueryResult<List>["refetch"]) {
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === "visible") return refetch({ cancelRefetch: false });
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [refetch]);
+}
+
 export function JournalCompleted({ pageId, journalId }: { pageId: string; journalId: string }) {
   const t = useT();
   // Times in the person's clock (#986, modules/ui/clock.ts).
   useClockVersion();
-  const [list, setList] = useState<List | null>(null);
-  // The filter shown; null until the server answered with the reader's choice.
-  const mine = useRef<boolean | null>(null);
-  const live = useRef(true);
-  const load = () => {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    const filter = mine.current === null ? "" : `&mine=${mine.current ? 1 : 0}`;
-    api<List>(`/api/journals/${pageId}/completed?zone=${encodeURIComponent(zone)}${filter}`)
-      .then((r) => {
-        // An answer for the other filter, overtaken by a click meanwhile.
-        if (!live.current || (mine.current !== null && r.mine !== mine.current)) return;
-        mine.current = r.mine;
-        setList(r);
-      })
-      .catch(() => {});
-  };
-  useEffect(() => {
-    live.current = true;
-    load();
-    // Ticked off in another tab or window: the list follows on return.
-    const onFocus = () => document.visibilityState === "visible" && load();
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      live.current = false;
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  const session = useQuerySession();
+  const [filter, setFilter] = useState<boolean | null>(null);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data: list, refetch, isFetching } = usePanelQuery(["journal-completed", journalId, pageId, zone, filter], (signal) => {
+    const params = new URLSearchParams({ zone });
+    if (filter !== null) params.set("mine", filter ? "1" : "0");
+    return api<List>(`/api/journals/${pageId}/completed?${params}`, undefined, {}, signal);
+  });
+  useCompletedRefresh(refetch);
+  const preference = useMutation({
+    scope: { id: JSON.stringify(["journal.completedMine", session?.accountId, journalId]) },
+    mutationFn: (mine: boolean) => {
+      if (!session) throw new Error("Session ended");
+      session.signal.throwIfAborted();
+      return api("/api/command", { action: "journal.completedMine", pageId: journalId, mine }, {}, session.signal);
+    },
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+  });
+  const mine = filter ?? list?.mine;
   const choose = (only: boolean) => {
-    if (mine.current === only) return;
-    mine.current = only;
-    setList((current) => (current ? { ...current, mine: only } : current));
-    load();
-    void api("/api/command", { action: "journal.completedMine", pageId: journalId, mine: only }).catch(() => {});
+    if (mine === only) return;
+    setFilter(only);
+    preference.mutate(only, { onError: () => setFilter(null) });
   };
-  // Hidden while nothing at all was completed that day.
-  if (!list?.all) return null;
+  // Keep the filters operable during a switch, without showing the old list.
+  if (!list?.all && !(filter !== null && isFetching)) return null;
   const name = `journal-completed-${pageId}`;
   return (
     <section className="journal-completed" aria-label={t("An diesem Tag erledigt", "Completed this day")}>
@@ -69,20 +74,20 @@ export function JournalCompleted({ pageId, journalId }: { pageId: string; journa
       <div className="journal-completed-head flex items-center gap-fixed-6 m-[0_0_theme(--spacing-fixed-8)]">
         <h3>
           <CheckCircle size={15} weight="fill" aria-hidden="true" /> {t("An diesem Tag erledigt", "Completed this day")}
-          <span className="journal-completed-count [font-variant-numeric:tabular-nums] [font-weight:500]">{list.items.length + list.more}</span>
+          <span className="journal-completed-count [font-variant-numeric:tabular-nums] [font-weight:500]">{list && list.items.length + list.more}</span>
         </h3>
         <span className="segmented journal-completed-filter" role="radiogroup" aria-label={t("Erledigtes", "Completed items")}>
-          <label data-active={!list.mine}>
-            <input type="radio" name={name} checked={!list.mine} onChange={() => choose(false)} />
+          <label data-active={!mine}>
+            <input type="radio" name={name} checked={!mine} onChange={() => choose(false)} />
             {t("Alle", "All")}
           </label>
-          <label data-active={list.mine}>
-            <input type="radio" name={name} checked={list.mine} onChange={() => choose(true)} />
+          <label data-active={mine}>
+            <input type="radio" name={name} checked={mine} onChange={() => choose(true)} />
             {t("Nur meine", "Only mine")}
           </label>
         </span>
       </div>
-      {list.items.length ? (
+      {list && (list.items.length ? (
         <ul>
           {list.items.map((item) => (
             <li key={`${item.kind || "record"}-${item.pageId}-${item.rowId}-${item.kind === "task" ? item.title : ""}`} data-kind={item.kind || "record"}>
@@ -110,8 +115,8 @@ export function JournalCompleted({ pageId, journalId }: { pageId: string; journa
         <p className="journal-completed-empty m-[0] text-muted-foreground">
           {t("Nichts davon hast du erledigt oder ist dir zugewiesen.", "None of it was done by you or is assigned to you.")}
         </p>
-      )}
-      {list.more > 0 && (
+      ))}
+      {list && list.more > 0 && (
         <p className="journal-completed-more m-[theme(--spacing-fixed-6)_0_0] text-muted-foreground">
           {t(`und ${list.more} weitere`, `and ${list.more} more`)}
         </p>

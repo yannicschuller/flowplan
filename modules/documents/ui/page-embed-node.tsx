@@ -9,7 +9,7 @@
 import type { EmbedPage } from "@/modules/documents/ui/embed-page";
 export type { EmbedPage } from "@/modules/documents/ui/embed-page";
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { InputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/model";

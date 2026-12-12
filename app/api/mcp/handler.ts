@@ -1,8 +1,8 @@
 // MCP endpoint (Streamable HTTP, JSON answers, no sessions). Only personal
 // API tokens sign in here, never the browser session: a site the person
 // visits cannot use it, and every call carries the token's own rights.
+import { after } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
-import { after } from "next/server";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
@@ -13,9 +13,6 @@ import { dispatchPush } from "@/modules/notifications/push";
 import { handleMcpMessage, mcpChanges } from "@/modules/mcp/mcp";
 import { MCP_MAX_BODY } from "@/modules/mcp/mcp-files";
 import { blockedRequest } from "@/modules/auth/security-events";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // upload_file's base64 content counts towards it (modules/mcp/mcp-files.ts).
 const MAX_BODY = MCP_MAX_BODY;

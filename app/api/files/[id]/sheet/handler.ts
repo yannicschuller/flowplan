@@ -11,7 +11,6 @@
 //        + parentId        "Convert to table" (#790): below that document
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -20,16 +19,13 @@ import { readableFile } from "@/modules/files/file-access";
 import { sheetPreviewResponse } from "@/modules/viewers/sheet-preview";
 import { canMakeDatabase, sheetToDatabase } from "@/modules/import-export/sheet-database";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type Context = { params: Promise<{ id: string }> };
 
 function failure(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Datei fehlt." }, { status: 404 });
-  if (e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Datei fehlt." }, { status: 404 });
+  if (e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -54,7 +50,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     const fileId = z.uuid().parse((await params).id);
     const text = await readTextLimited(req, 10_000);
     const created = await sheetToDatabase(user, fileId, JSON.parse(text || "{}"));
-    return NextResponse.json(created, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(created, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return failure(e);
   }

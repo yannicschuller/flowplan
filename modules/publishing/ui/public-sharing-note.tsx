@@ -3,25 +3,17 @@
 // ask once when opened and, when it is not allowed yet, say why and from
 // when instead of letting the switch fail.
 import { displayDate, displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import type { PublicSharingStatus } from "@/modules/publishing/public-sharing";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 // null while unknown (and when the question fails: the server still checks).
 export function usePublicSharing(active = true) {
-  const [status, setStatus] = useState<PublicSharingStatus | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    fetch("/api/public-sharing", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<PublicSharingStatus>) : null))
-      .then((s) => live && setStatus(s))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [active]);
-  return status;
+  const { data } = usePanelQuery<PublicSharingStatus | null>(["public-sharing", active], async (signal) => {
+    const response = await fetch("/api/public-sharing", { cache: "no-store", signal });
+    return response.ok ? response.json() : null;
+  }, active);
+  return data ?? null;
 }
 
 export function PublicSharingNote({ status }: { status: PublicSharingStatus | null }) {

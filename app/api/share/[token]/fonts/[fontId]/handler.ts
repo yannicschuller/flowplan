@@ -7,7 +7,6 @@ import { recordScope } from "@/modules/publishing/record-share";
 import { HttpError } from "@/modules/platform/http-error";
 import { withShareRequest } from "@/modules/publishing/share-access";
 import { fontResponse, workspaceFontFile } from "@/modules/appearance/workspace-fonts";
-export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: Promise<{ token: string; fontId: string }> }) {
   try {
     const { token, fontId } = await params;

@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { fixedToolbarTest } from "./fixed-toolbar";
 import { chooseSource, withTaskFilters } from "./my-tasks-filters";
 
-test("a task gets a due date in the editor and is ticked off in Meine Aufgaben", async ({ page }, info) => {
+fixedToolbarTest("a task gets a due date in the editor and is ticked off in Meine Aufgaben", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && console.log("console error:", m.text().slice(0, 300)));

@@ -6,7 +6,7 @@
 // actions. Loaded only while this tab is open (monitoring.tsx).
 import { monitoringNote, monitoringWarning, noteText } from "./monitoring-note";
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import {
   ArrowClockwise,
   ArrowCircleUp,

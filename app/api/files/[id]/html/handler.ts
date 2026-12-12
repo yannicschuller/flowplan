@@ -6,7 +6,6 @@
 //          the person lets this file's scripts run whenever they open it
 //          (#425, X-Flowplan-Preview-Remembered, modules/viewers/html-scripts-trust.ts)
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -14,9 +13,6 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { readableFile } from "@/modules/files/file-access";
 import { htmlPreviewResponse } from "@/modules/viewers/html-preview";
 import { htmlScriptsRemembered } from "@/modules/viewers/html-scripts-trust";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -26,9 +22,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const fileId = z.uuid().parse((await params).id);
     return await htmlPreviewResponse(req, await readableFile(user, fileId), async () => await htmlScriptsRemembered(user, fileId));
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Datei fehlt." }, { status: 404 });
+    if (e instanceof z.ZodError) return Response.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

@@ -6,8 +6,7 @@
 #   pnpm run test:browser --repeat 5 tests/browser/cursors.spec.ts --project=desktop
 #   pnpm run test:browser --build tests/browser/board-drop-slide.spec.ts
 #
-# By default the development server (`next dev`, its own build directory
-# .next-browser, removed before and after). With --build the production
+# By default the development server (Vite). With --build the production
 # build of the browser specs instead (pnpm run build:e2e, as in CI): slower
 # to start, but the specs run several times faster. --repeat N runs every
 # test N times. Arguments the script does not know go to Playwright.
@@ -42,11 +41,6 @@ data=$(mktemp -d "$prefix.XXXXXX")
 port=$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
 origin="http://127.0.0.1:$port"
 log="$data.log"
-dist=.next-browser
-# `next dev` writes its build directory into these two; they stay as checked in.
-kept=$(mktemp -d)
-cp next-env.d.ts tsconfig.json "$kept/"
-
 pid=""
 cleanup() {
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
@@ -54,23 +48,19 @@ cleanup() {
     for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
     kill -9 "$pid" 2>/dev/null || true
   fi
-  cp "$kept/next-env.d.ts" "$kept/tsconfig.json" . && rm -rf "$kept"
-  [ "$mode" = dev ] && rm -rf "$dist"
   rm -rf "$data"
 }
 trap cleanup EXIT INT TERM
 
 if [ "$mode" = build ]; then
-  rm -rf .next-e2e/standalone
   pnpm run build:e2e
   # The server's own data folder: the one made above.
   PORT=$port FLOWPLAN_DATA_DIR="$data" APP_URL="$origin" node scripts/e2e-server.mjs > /dev/null 2>&1 &
   pid=$!
 else
-  rm -rf "$dist"
   # `exec` in the subshell: $! is the server itself, not a shell around it.
-  (APP_URL="$origin" FLOWPLAN_DATA_DIR="$data" FLOWPLAN_DIST_DIR="$dist" NEXT_TELEMETRY_DISABLED=1 \
-    exec node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port "$port" > "$log" 2>&1) &
+  (APP_URL="$origin" FLOWPLAN_DATA_DIR="$data" \
+    exec node --import tsx node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" > "$log" 2>&1) &
   pid=$!
 fi
 echo "Server $origin (PID $pid), data $data, log $log"

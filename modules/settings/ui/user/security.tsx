@@ -6,14 +6,14 @@
 // this account; the HTML files whose scripts always run for this person
 // (#425, modules/viewers/html-scripts-trust.ts), to forget one or all.
 // Anchors: #settings/security/<checks|shared|html-scripts|activity|tips>.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CheckCircle, Circle, Info, ShieldCheck, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
 import type { MySecurity, SecurityCheck } from "@/modules/auth/my-security";
 import { securityKinds, type SecurityKind } from "@/modules/i18n/security-kinds";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { useSettingsResource } from "../panel-resource";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, ResponsiveTable, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useUserSettings } from "../user-context";
@@ -25,18 +25,10 @@ const account = (anchor: string) => settingsHash({ area: "settings", section: "a
 
 export default function SecuritySection() {
   const { mutate, onError } = useUserSettings();
-  const [data, setData] = useState<MySecurity | null>(null);
+  const t = useT();
+  const { query } = useSettingsResource<MySecurity>("/api/security");
+  const { data } = query;
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<MySecurity>("/api/security"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   // Closing a link or an access: the existing commands, then a fresh check.
   // An empty question: nothing to confirm (forgetting is undone by allowing
   // again); a destructive one as { text, confirm } (modules/ui/ui/confirm-dialog.tsx).
@@ -45,13 +37,19 @@ export default function SecuritySection() {
     setBusy(true);
     try {
       await mutate(body);
-      await load();
+      await query.refetch();
     } catch (e) {
       onError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  if (query.isError) return (
+    <p role="alert">
+      {query.error.message}{" "}
+      <button type="button" className="text-button" onClick={() => query.refetch()}>{t("Erneut versuchen", "Try again")}</button>
+    </p>
+  );
   if (!data) return <AdminLoading />;
   return (
     <div className="my-security" aria-busy={busy}>

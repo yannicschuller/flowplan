@@ -7,7 +7,7 @@ import {
   rowAccessModes,
   type RowAccessMode,
 } from "@/modules/shared/row-access-modes";
-import type { Row, User } from "@/modules/shared/types";
+import type { Row, MemberProfile } from "@/modules/shared/types";
 
 type Grant = { userId?: string; groupId?: string; role: "viewer" | "editor" };
 
@@ -28,7 +28,7 @@ export function RowAccess({
   act,
 }: {
   row: Row;
-  members: User[];
+  members: MemberProfile[];
   groups: { id: string; name: string }[];
   act: (b: Record<string, unknown>) => Promise<unknown>;
 }) {

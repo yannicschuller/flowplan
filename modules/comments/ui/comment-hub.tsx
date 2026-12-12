@@ -13,7 +13,7 @@ import { threadsUrl, watchThreads } from "./thread-feed";
 import { commentColorOf } from "@/modules/document-model/comment-colors";
 import { cn } from "@/modules/ui/cn";
 import { COMMENT, COMMENT_MAIN } from "./comment-parts";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 
 // The replies and the reply field of a text comment (#450): loaded with the

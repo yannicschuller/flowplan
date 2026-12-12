@@ -1,7 +1,5 @@
 import { exportDocx } from "@/modules/import-export/export-docx";
 import { attachment, exportRoute, uuid } from "@/modules/import-export/export-route";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // A page (?page=<id>) or one record of a database (&row=<id>) as a Word
 // file. Reading only, so personal API tokens with read access may use it.
 export const GET = exportRoute(async (user, query, job) => {

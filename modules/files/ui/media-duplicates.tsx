@@ -259,7 +259,6 @@ function Group({
           <li key={file.id} className="media-duplicate-file display-grid gap-fixed-3 min-w-0">
             <a className="media-thumb" href={file.url} target="_blank" rel="noopener noreferrer" aria-label={t(`${file.name} öffnen`, `Open ${file.name}`)}>
               {file.kind === "image" ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={file.url} alt="" loading="lazy" />
               ) : file.kind === "pdf" ? (
                 <FilePdf size={32} />

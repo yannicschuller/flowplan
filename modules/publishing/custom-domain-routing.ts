@@ -22,7 +22,7 @@ export type HostRoute =
 
 const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // Build output and public assets every page needs.
-const ASSET = /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|pdfjs\/|typst\/)|^\/(fonts\.css|icon\.svg|favicon\.ico)$/;
+const ASSET = /^\/(assets\/|fonts\/|icons\/|pdfjs\/|typst\/)|^\/(fonts\.css|icon\.svg|favicon\.ico)$/;
 
 export function customHostRoute(state: HostState, pathname: string, method: string): HostRoute {
   if (state.status === "none") return { kind: "next" };
@@ -51,4 +51,30 @@ export function customHostRoute(state: HostState, pathname: string, method: stri
 // and the pages may not be framed anywhere.
 export function customHostPolicy(policy: string) {
   return policy.replace(/frame-ancestors [^;]+/, "frame-ancestors 'none'");
+}
+
+// The proxy sends /share/<public token>/… to SSR while the browser keeps
+// the publication's short address. Hydration must match that same route.
+export const PUBLICATION_META = "flowplan-publication";
+
+export function publicationToken(headers: Headers, internalPath: string | null) {
+  if (!headers.has(CUSTOM_HOST_HEADER)) return;
+  return /^\/share\/([\w-]+)(?:\/[^/]+)?$/.exec(internalPath ?? "")?.[1];
+}
+
+export function publicationRewrite(token: string | undefined) {
+  if (!token || !/^[\w-]+$/.test(token)) return;
+  const state = { status: "verified" as const, token };
+  return {
+    input({ url }: { url: URL }) {
+      const route = customHostRoute(state, url.pathname, "GET");
+      if (route.kind === "rewrite" && route.path.startsWith("/share/")) url.pathname = route.path;
+      return url;
+    },
+    output({ url }: { url: URL }) {
+      const route = customHostRoute(state, url.pathname, "GET");
+      if (route.kind === "redirect") url.pathname = route.path;
+      return url;
+    },
+  };
 }

@@ -89,6 +89,10 @@ test("the settings menu opens anchored below the gear and closes with Escape, no
   await expect(gear).toHaveAttribute("aria-expanded", "true");
   const menu = page.getByRole("menu", { name: "Einstellungen der Besprechung" });
   await expect(menu).toBeVisible();
+  // Measure the final menu, after its scale-in animation.
+  await menu.evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
+  });
   const g = (await gear.boundingBox())!;
   const m = (await menu.boundingBox())!;
   expect(m.y).toBeGreaterThanOrEqual(g.y + g.height);
@@ -104,8 +108,10 @@ test("the settings menu opens anchored below the gear and closes with Escape, no
   // A second level, then back with Escape, then closed.
   await menu.getByRole("menuitem", { name: /^Anweisungen/ }).click();
   await expect(menu.getByRole("menuitemradio", { name: "Automatisch" })).toHaveAttribute("aria-checked", "true");
+  await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu.getByRole("menuitem", { name: /^Anweisungen/ })).toBeVisible();
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(gear).toBeFocused();
@@ -240,7 +246,12 @@ test("the transcript is locked until switched on; edited passages are marked; hi
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(transcript).not.toHaveAttribute("contenteditable", "false");
   await first.click();
-  await page.keyboard.press("End");
+  // End scrolls the document on macOS. Place the caret after the last character.
+  await first.evaluate((el) => {
+    const selection = window.getSelection();
+    selection?.selectAllChildren(el);
+    selection?.collapseToEnd();
+  });
   await page.keyboard.type(" Ende");
   await expect(first).toHaveText("Willkommen, heute geht es um das Budget mit Herrn Mayr. Ende");
   await expect(first).toHaveAttribute("data-edited", "1");

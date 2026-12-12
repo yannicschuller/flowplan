@@ -1,14 +1,10 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { activeUser, checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { createProfileLink, profileCalendars, redeemProfileLink } from "@/modules/calendar/caldav-profile";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // CalDAV for Apple devices as configuration profile (modules/calendar/caldav-profile.ts):
 // GET  /api/calendar-profile           the person's calendar views (session)
@@ -19,7 +15,7 @@ const headers = { "Cache-Control": "no-store" };
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   if (status === 500) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message },
     { status, headers },
   );
@@ -32,11 +28,11 @@ async function handleGET(req: Request) {
     if (token !== null) {
       const profile = await redeemProfileLink(token);
       if (!profile)
-        return new NextResponse("Dieser Link ist abgelaufen oder wurde schon benutzt. / This link has expired or was already used.", {
+        return new Response("Dieser Link ist abgelaufen oder wurde schon benutzt. / This link has expired or was already used.", {
           status: 410,
           headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
         });
-      return new NextResponse(profile, {
+      return new Response(profile, {
         headers: {
           ...headers,
           "Content-Type": "application/x-apple-aspen-config; charset=utf-8",
@@ -46,7 +42,7 @@ async function handleGET(req: Request) {
     }
     const user = await activeUser();
     if (!user) throw new HttpError(401, "Bitte melde dich an.");
-    return NextResponse.json({ calendars: await profileCalendars(user) }, { headers });
+    return Response.json({ calendars: await profileCalendars(user) }, { headers });
   } catch (e) {
     return failure(e);
   }
@@ -59,7 +55,7 @@ async function handlePOST(req: Request) {
     const user = await activeUser();
     if (!user) throw new HttpError(401, "Bitte melde dich an.");
     const text = await readTextLimited(req, 10_000);
-    return NextResponse.json(await createProfileLink(user, JSON.parse(text || "{}")), { headers });
+    return Response.json(await createProfileLink(user, JSON.parse(text || "{}")), { headers });
   } catch (e) {
     return failure(e);
   }

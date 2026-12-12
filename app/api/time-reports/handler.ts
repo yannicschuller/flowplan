@@ -10,8 +10,6 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { setBilling, setCurrency, setRate, timeReportCsv, timeReportData } from "@/modules/timetracking/time-reports";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });

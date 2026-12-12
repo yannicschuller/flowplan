@@ -202,7 +202,7 @@ export async function PublicCalendar({
   const entries = spans(records, fields, view, days[0], days[days.length - 1]);
   return (
     <section className="public-calendar" aria-label={t("Kalender", "Calendar")}>
-      <MonthNav month={month} link={monthLink} />
+      {await MonthNav({ month, link: monthLink })}
       <PublicCalendarGrid
         days={days}
         month={month}

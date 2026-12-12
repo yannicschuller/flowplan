@@ -12,8 +12,8 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-https-"));
 delete process.env.APP_URL;
 const { httpsInstance, loopbackHost, plainHttpInstance, upgradeInsecureRequests } = await import("../modules/platform/instance-https");
-const { NextRequest } = await import("next/server");
-const { contentSecurityPolicy, proxy } = await import("../proxy");
+const { contentSecurityPolicy } = await import("../proxy");
+const { proxy } = await import("./helpers/http-proxy");
 
 const UPGRADE = /(^|; )upgrade-insecure-requests($|;)/;
 
@@ -55,7 +55,7 @@ test("the proxy follows APP_URL and X-Forwarded-Proto", async () => {
   const policy = async (appUrl: string, headers: Record<string, string> = {}) => {
     process.env.APP_URL = appUrl;
     const host = new URL(appUrl).host;
-    const response = await proxy(new NextRequest(`http://${host}/login`, { headers: { host, ...headers } }));
+    const response = await proxy(new Request(`http://${host}/login`, { headers: { host, ...headers } }));
     return response.headers.get("Content-Security-Policy") || "";
   };
   try {
@@ -68,13 +68,13 @@ test("the proxy follows APP_URL and X-Forwarded-Proto", async () => {
   }
 });
 
-test("browser prefetches of a page get the policy; only the router's RSC prefetches skip it", async () => {
+test("prefetch headers cannot disable the script policy", async () => {
   const policy = async (headers: Record<string, string>) => {
-    const response = await proxy(new NextRequest("https://flowplan.example.com/login", { headers: { host: "flowplan.example.com", ...headers } }));
+    const response = await proxy(new Request("https://flowplan.example.com/login", { headers: { host: "flowplan.example.com", ...headers } }));
     return response.headers.get("Content-Security-Policy") || "";
   };
   assert.match(await policy({ purpose: "prefetch" }), /script-src/);
   assert.match(await policy({ "sec-purpose": "prefetch" }), /script-src/);
   assert.match(await policy({ "next-router-prefetch": "1" }), /script-src/);
-  assert.equal(await policy({ "next-router-prefetch": "1", rsc: "1" }), "");
+  assert.match(await policy({ "next-router-prefetch": "1", rsc: "1" }), /script-src/);
 });

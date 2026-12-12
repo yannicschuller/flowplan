@@ -5,7 +5,7 @@
 // in modules/auth/ui/e2ee.tsx: the editor shows the page with the AI, the
 // editor's plugins and the document schema, which sit above auth; only the
 // shell (workspace-app.tsx) shows it.
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState } from "react";
 import { LockKey } from "@phosphor-icons/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";

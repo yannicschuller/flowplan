@@ -88,7 +88,7 @@ test("a viewer still loading shows its frame; one that cannot load says so on sc
   ]);
   // Slow: the viewer's chunk takes its time – the frame with the name, a
   // spinner and a close button is there at once.
-  const chunks = /\/_next\/static\/chunks\/.*\.js(\?|$)/;
+  const chunks = /\/assets\/.*\.js(\?|$)/;
   await page.route(chunks, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();

@@ -1,5 +1,4 @@
 import { readFormData, readTextLimited } from "@/modules/platform/request-body";
-import { NextResponse } from "next/server";
 import { HttpError } from "@/modules/platform/http-error";
 import { withDevice } from "@/modules/mobile/mobile-device-route";
 import { captureParse, captureTargets, MAX_CAPTURE_FILES, saveCapture, spotlightItems } from "@/modules/mobile/mobile-capture";
@@ -8,9 +7,6 @@ import type { UploadFile } from "@/modules/mobile/mobile-widget-actions";
 import { requireBodySize } from "@/modules/files/upload-safety";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import { withIdempotency } from "@/modules/platform/idempotency";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Share extension, document scanner and Spotlight of the mobile apps
 // (modules/mobile/mobile-capture.ts), only with the device token (Bearer fpd_…):
@@ -27,8 +23,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
   const { action } = await params;
   return withDevice(req, async (user) => {
     limitWidgets(user, "options");
-    if (action === "targets") return NextResponse.json(await captureTargets(user), { headers });
-    if (action === "spotlight") return NextResponse.json(await spotlightItems(user), { headers });
+    if (action === "targets") return Response.json(await captureTargets(user), { headers });
+    if (action === "spotlight") return Response.json(await spotlightItems(user), { headers });
     throw new HttpError(404, "Nicht gefunden");
   });
 }
@@ -40,13 +36,13 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
   return withDevice(req, async (user) => {
     if (action === "parse") {
       limitWidgets(user, "parse");
-      return NextResponse.json(await captureParse(user, JSON.parse((await readTextLimited(req, 4_000)) || "{}")), { headers });
+      return Response.json(await captureParse(user, JSON.parse((await readTextLimited(req, 4_000)) || "{}")), { headers });
     }
     if (action !== "save") throw new HttpError(404, "Nicht gefunden");
     limitWidgets(user, "action");
     if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) {
       const text = await readTextLimited(req, JSON_LIMIT);
-      return NextResponse.json(await saveCapture(user, JSON.parse(text || "{}")), { headers });
+      return Response.json(await saveCapture(user, JSON.parse(text || "{}")), { headers });
     }
     // Files: the size is known before anything is read.
     requireBodySize(req, Math.min(MAX_REQUEST, (await maxUploadMbFor(user)) * 1024 * 1024 * MAX_CAPTURE_FILES) + 1_000_000, "Anfrage zu groß.");
@@ -57,6 +53,6 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
       if (file instanceof File) files.push({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) });
     }
     const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
-    return NextResponse.json(await saveCapture(user, fields, files), { headers });
+    return Response.json(await saveCapture(user, fields, files), { headers });
   });
 }

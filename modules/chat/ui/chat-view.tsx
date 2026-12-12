@@ -10,7 +10,7 @@ import "@/modules/chat/ui/chat.css";
 import { cn } from "@/modules/ui/cn";
 import { AVATAR_PRESENCE, NAV_EMOJI, NAV_ICON } from "./chat-classes";
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { At, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";

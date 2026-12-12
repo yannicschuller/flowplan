@@ -567,16 +567,17 @@ Development mode also offers **Open local workspace**, a shared local example ac
 | --- | --- |
 | `pnpm run dev` | Development server |
 | `pnpm run build` / `pnpm start` | Production build and server |
+| `pnpm test:contracts` | Compare a temporary production instance against the previous release and exercise workspace deep links |
 | `pnpm run typecheck` | TypeScript |
 | `pnpm test` | Core tests (Node test runner, temporary data directories that are removed afterwards) |
 | `pnpm run test:e2e` | Browser tests (Playwright, desktop and mobile); start a server with its own `FLOWPLAN_DATA_DIR` and set `TEST_BASE_URL` |
-| `pnpm run build:e2e` | Production build for the browser tests in `.next-e2e` (its server takes the demo sign-in; never in an image). Then `TEST_SERVERS=3 FLOWPLAN_DATA_DIR=/tmp/flowplan-inline-e2e.local pnpm run test:e2e` starts 3 servers of it, one per worker |
+| `pnpm run build:e2e` | Production build for the browser tests in `dist-e2e` (its server takes the demo sign-in; never in an image). Then `TEST_SERVERS=3 FLOWPLAN_DATA_DIR=/tmp/flowplan-inline-e2e.local pnpm run test:e2e` starts 3 servers of it, one per worker |
 | `pnpm run check:standalone` | Runs the standalone build like the container and checks health, persistence and restore |
 | `pnpm run quality` | Accessibility and performance budgets on the production build: sign-in and a seeded workspace at 1280 and 390 px – no serious axe findings, nothing focusable inside `aria-hidden`, no horizontal scrolling, JavaScript (gzip) and LCP within budget |
 | `pnpm run test:visual` | Screenshots of key screens against the baselines in `tests/visual/__screenshots__` (`pnpm run test:visual:update` writes new ones); not part of `pnpm test` |
 | `pnpm run gallery` | The UI gallery: every page, dialog, menu and popover as screenshots on one page (desktop and phone, light and dark). Rebuilt every night from main at [gallery.flowplan.org](https://gallery.flowplan.org), with what changed since the night before; see [CONTRIBUTING.md](CONTRIBUTING.md#ui-gallery) |
 
-Stack: Next.js 16 (App Router), React 19, TypeScript, SQLite (`node:sqlite`) or PostgreSQL (`pg`), TipTap/ProseMirror with Yjs, Zod and Playwright. The documentation lives in [flowplan-docs](https://github.com/yannicschuller/flowplan-docs) (docs.flowplan.org), the website in [flowplan-website](https://github.com/yannicschuller/flowplan-website) (flowplan.org), the desktop apps in [flowplan-desktop](https://github.com/yannicschuller/flowplan-desktop); this repository contains the app, the Helm chart (`deploy/helm`) and the n8n node (`integrations/n8n`).
+Stack: TanStack Start, TanStack Router, TanStack Query 5, Vite, React 19, TypeScript, SQLite (`node:sqlite`) or PostgreSQL (`pg`), TipTap/ProseMirror with Yjs, Zod and Playwright. The documentation lives in [flowplan-docs](https://github.com/yannicschuller/flowplan-docs) (docs.flowplan.org), the website in [flowplan-website](https://github.com/yannicschuller/flowplan-website) (flowplan.org), the desktop apps in [flowplan-desktop](https://github.com/yannicschuller/flowplan-desktop); this repository contains the app, the Helm chart (`deploy/helm`) and the n8n node (`integrations/n8n`).
 
 ## Community
 

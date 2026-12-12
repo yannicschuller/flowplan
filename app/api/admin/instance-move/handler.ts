@@ -26,8 +26,6 @@ import {
   stepUpKind,
   unfreezeSource,
 } from "@/modules/admin/instance-move";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (e: unknown) => {

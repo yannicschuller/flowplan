@@ -1,8 +1,6 @@
 import { serverError } from "@/modules/platform/request-context";
 import { publicTemplateFile } from "@/modules/templates/public-templates";
 import { HttpError } from "@/modules/platform/http-error";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Files of publicly published templates (images, attachments).
 export async function GET(

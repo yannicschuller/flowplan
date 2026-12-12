@@ -3,27 +3,18 @@
 // device copies, then remove them. Usage: pnpm run build && pnpm run check:offline
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
-const root = process.cwd();
-if (!existsSync(join(root, ".next/standalone/server.js"))) {
-  console.error(
-    "Kein Standalone-Build gefunden. Zuerst `pnpm run build` ausführen.",
-  );
-  process.exit(1);
-}
+import { copyStandalone } from "./standalone-build.mjs";
+
 const work = mkdtempSync(join(tmpdir(), "flowplan-offline-"));
 const app = join(work, "app"),
   data = join(work, "data");
-cpSync(join(root, ".next/standalone"), app, { recursive: true });
-cpSync(join(root, ".next/static"), join(app, ".next/static"), {
-  recursive: true,
-});
-cpSync(join(root, "public"), join(app, "public"), { recursive: true });
+copyStandalone(app);
 const port = 3700 + Math.floor(Math.random() * 200);
 const origin = `http://127.0.0.1:${port}`;
 let failures = 0;
@@ -40,7 +31,6 @@ const server = spawn(process.execPath, ["server.js"], {
     HOSTNAME: "127.0.0.1",
     FLOWPLAN_DATA_DIR: data,
     APP_URL: origin,
-    NEXT_TELEMETRY_DISABLED: "1",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -123,18 +113,25 @@ try {
   });
 
   browser = await chromium.launch();
-  // The check reads German texts; without a locale the app speaks English.
-  const context = await browser.newContext({ locale: "de-DE" });
+  // Use a supported production locale even without test-only catalogues.
+  const context = await browser.newContext({ locale: "en-US" });
   await context.addCookies([
     { name: "flowplan_session", value: token, url: origin, httpOnly: true },
   ]);
   const page = await context.newPage();
   await page.goto(`${origin}/?w=${workspace.id}#settings/devices`);
   await page
-    .getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" })
+    .getByRole("button", { name: "Make available offline on this device" })
     .click();
-  await page.getByText(/offline verfügbar\./).waitFor({ timeout: 30000 });
+  await page.getByTestId("offline-sync").filter({ hasText: /available offline on this device\./ }).waitFor({ timeout: 180000 });
   check("Offline-Nutzung aktiviert", true);
+  const complete = await page.evaluate(async () => {
+    const assets = await (await fetch("/api/offline/assets")).json();
+    const cache = await caches.open("flowplan-static-" + assets.build);
+    const keys = new Set((await cache.keys()).map(({ url }) => new URL(url).pathname));
+    return assets.files.some(({ path }) => path.startsWith("/assets/")) && assets.files.every(({ path }) => keys.has(path));
+  });
+  check("Alle Dateien der Anwendung gespeichert", complete);
   // setOffline alone leaves the service worker's own requests online in
   // Chromium; aborting every request cuts those as well.
   const offline = async (on) => {
@@ -152,14 +149,14 @@ try {
 
   await offline(true);
   await open(doc.id);
-  const banner = await page
-    .locator(".offline-banner")
+  const indicator = await page
+    .getByRole("button", { name: "Offline – details" })
     .waitFor({ timeout: 15000 })
     .then(
       () => true,
       () => false,
     );
-  check("Offline-Hinweis sichtbar", banner);
+  check("Offline-Hinweis sichtbar", indicator);
   const docOk = await page
     .getByText("Zug um 8 Uhr")
     .first()
@@ -179,12 +176,15 @@ try {
       () => false,
     );
   check("Datenbank offline lesbar", rowOk);
+  await page.goto(`${origin}/w/page/${doc.id}`);
+  await page.getByText("Zug um 8 Uhr").first().waitFor({ timeout: 15000 });
+  check("Direkter Seitenlink offline lesbar", new URL(page.url()).hash === "#page=" + doc.id);
   await offline(false);
 
   await page.goto(`${origin}/?v=${++visit}#settings/devices`);
-  await page.getByRole("button", { name: "Offline-Kopien entfernen" }).click();
+  await page.getByRole("button", { name: "Remove offline copies" }).click();
   await page
-    .getByText("Offline-Kopien auf diesem Gerät wurden entfernt.")
+    .getByText("Offline copies on this device were removed.")
     .waitFor();
   const keys = await page.evaluate(() => caches.keys());
   check(

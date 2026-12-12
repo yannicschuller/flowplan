@@ -6,8 +6,6 @@ import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { bannersFor, dismissBanner } from "@/modules/admin/instance-banners";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });

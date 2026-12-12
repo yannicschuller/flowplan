@@ -3,7 +3,6 @@
 // reads the database on a read-only connection of its own (workerData
 // flowplanDbReader, modules/platform/db-driver/context.ts); its audit entries go back
 // with the result, the request thread writes them.
-import "@/modules/platform/workers/job-worker-globals";
 import { parentPort } from "node:worker_threads";
 import { workerJobs } from "../worker-jobs";
 import { collectingAudits, noteUnknownWrite } from "@/modules/platform/db";

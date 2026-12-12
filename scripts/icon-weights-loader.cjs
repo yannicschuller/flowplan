@@ -1,4 +1,4 @@
-// Turbopack loader for @phosphor-icons/react (next.config.ts, turbopack.rules):
+// Vite client build transform for @phosphor-icons/react (vite.config.ts):
 // every icon brings its paths in six weights (thin, light, regular, bold,
 // fill, duotone) – about 1 KB gzip per icon, some 300 icons in the shared
 // JavaScript. Flowplan draws icons only in the weights WEIGHTS names; the

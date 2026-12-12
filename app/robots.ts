@@ -1,4 +1,3 @@
-import type { MetadataRoute } from "next";
 import { siteUrl } from "@/modules/publishing/seo";
 
 // Addresses come from APP_URL at runtime.
@@ -6,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 // Only the doors and the template gallery are for crawlers; workspaces,
 // share links, forms, customer requests and the API are not.
-export default function robots(): MetadataRoute.Robots {
+export default function robots() {
   return {
     rules: {
       userAgent: "*",

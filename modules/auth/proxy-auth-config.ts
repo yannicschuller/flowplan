@@ -8,8 +8,8 @@
 //
 // Off unless AUTH_PROXY_USER_HEADER is set. The headers count only from a
 // peer in AUTH_PROXY_TRUSTED_PROXIES (default 127.0.0.1 and ::1): the
-// address of the TCP connection, never X-Forwarded-For. Next.js does not
-// hand that address to route handlers or the proxy, so installPeerStamp()
+// address of the TCP connection, never X-Forwarded-For. The Fetch API omits
+// the peer address, so installPeerStamp()
 // (instrumentation.ts) writes it into every request under a header name
 // that is random per process – a client cannot send it, and requests that
 // came in before it was installed carry none (the peer is then unknown and
@@ -167,7 +167,7 @@ type StampedRequest = { headers: Record<string, string | string[] | undefined>; 
 type EmitterPrototype = { emit: (this: unknown, event: string | symbol, ...args: unknown[]) => boolean };
 
 // Writes the connection's address into every request the Node.js HTTP
-// server receives, before Next.js reads the headers. `server` is
+// server receives, before the Fetch adapter reads the headers. `server` is
 // http.Server (passed in, so this module stays importable everywhere).
 export function installPeerStamp(server: { prototype: unknown }) {
   const g = globalThis as PeerGlobal;

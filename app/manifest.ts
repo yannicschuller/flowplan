@@ -1,11 +1,10 @@
-import type { MetadataRoute } from "next";
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/modules/platform/http-context";
 import { LOCALE_COOKIE, pickLocale, translate } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 
 // The web app manifest in the reader's language: name, description and the
 // shortcuts of the installed app (long press on its icon).
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
+export default async function manifest() {
   const locale = pickLocale((await cookies()).get(LOCALE_COOKIE)?.value, (await headers()).get("accept-language"));
   await ensureCatalog(locale);
   const t = translate(locale);

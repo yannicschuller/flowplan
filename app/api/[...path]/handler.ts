@@ -1,3 +1,4 @@
+import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
 // The hooks the notification channels ask the features through (modules/notifications/notification-hooks.ts).
 import "@/modules/api/notification-hooks";
@@ -53,8 +54,6 @@ import { MARKETPLACE_KINDS } from "@/modules/shared/marketplace-format";
 import { buildPackage, importPackage, packageDraft, packagePreview, readPackage } from "@/modules/marketplace/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/modules/marketplace/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/modules/comments/inline-comments";
-import { after } from "next/server";
-import { cookies } from "next/headers";
 import {
   pushKeys,
   subscribePush,
@@ -87,7 +86,6 @@ import { markdownExportStatus, setMarkdownExport } from "@/modules/admin/schedul
 import { exportablePages, runMarkdownExports } from "@/modules/import-export/scheduled-markdown-export-run";
 import { runSpaceGitExport, spaceGitOverview, spaceGitStatus } from "@/modules/import-export/space-git-export";
 import { libraryOverview, searchLibrary, spaceLibrary } from "@/modules/documents/library-server";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { storeUpload } from "@/modules/files/page-upload";
 import { acceptUpload, checkUploadFields, uploadTooLarge } from "@/modules/databases/upload-request";
@@ -233,22 +231,20 @@ import { ssoGroupReports } from "@/modules/auth/sso-group-report";
 import { studyAnkiExport, studyExport } from "@/modules/study/study-export";
 import { studyOffline, studyQueue } from "@/modules/study/study-session";
 import { studyDue, studyStats } from "@/modules/study/study-stats";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 function error(e: unknown) {
   if (e instanceof z.ZodError)
-    return NextResponse.json(
+    return Response.json(
       { error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) },
       { status: 400 },
     );
   // A body that is not JSON (JSON.parse, req.json()): the sender's mistake,
   // as in the other route handlers – not a server error.
-  if (e instanceof SyntaxError || isUnstorableText(e)) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof SyntaxError || isUnstorableText(e)) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
   const status = e instanceof HttpError ? e.status : serverError(e);
   // The request id (also in X-Request-Id) for a person to quote (modules/platform/error-details.ts).
   const requestId = status >= 500 ? currentRequestId() : undefined;
-  return NextResponse.json(
+  return Response.json(
     {
       error:
         e instanceof HttpError
@@ -282,7 +278,7 @@ async function handleGET(
     // Block extensions on published pages (modules/marketplace/plugins.ts): only those the
     // owners allowed there.
     if (path.length === 4 && path[0] === "share" && path[2] === "plugins")
-      return NextResponse.json(await withShareRequest(req, async () => await publicPlugin(path[1], z.uuid().parse(path[3]))), {
+      return Response.json(await withShareRequest(req, async () => await publicPlugin(path[1], z.uuid().parse(path[3]))), {
         headers: { "Cache-Control": "no-store" },
       });
     // Custom domains (modules/publishing/custom-domains.ts): Caddy's on-demand TLS asks
@@ -354,15 +350,15 @@ function withNoCopy(response: Response) {
 async function handleUserGET(req: Request, url: URL, path: string[], user: Identity) {
   try {
     if (path.length === 1 && path[0] === "tokens")
-      return NextResponse.json(await listApiTokens(user));
+      return Response.json(await listApiTokens(user));
     // Installation details for bug reports (#630, modules/admin/diagnostics.ts): the
     // backend part, the instance details only for administrators.
     if (path.length === 1 && path[0] === "diagnostics")
-      return NextResponse.json(await backendDiagnostics(user), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await backendDiagnostics(user), { headers: { "Cache-Control": "no-store" } });
     // Workflows (#168, modules/workflows/commands.ts): list, state, runs, versions, catalogue, administration.
     if (path[0] === "workflows" || path[0] === "workflow-runs" || path[0] === "workflow-approvals" || (path[0] === "admin" && path[1] === "workflows")) {
       const answer = await withReadMemo(async () => await workflowGet(user, path, url));
-      if (answer !== undefined) return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
+      if (answer !== undefined) return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
     }
     // An import started with background=1 (#163): running with its
     // progress, done with the preview or result, failed with the error as the
@@ -372,20 +368,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const outcome = await jobOutcome(user, z.uuid().parse(url.searchParams.get("id")));
       if (!outcome) throw new HttpError(410, "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.");
       const headers = { "Cache-Control": "no-store" };
-      if (outcome.status === "running") return NextResponse.json(outcome, { headers });
-      if (outcome.status === "done") return NextResponse.json({ status: "done", result: outcome.value }, { headers });
+      if (outcome.status === "running") return Response.json(outcome, { headers });
+      if (outcome.status === "done") return Response.json({ status: "done", result: outcome.value }, { headers });
       const failed = error(outcome.error);
-      return NextResponse.json({ status: "failed", code: failed.status, ...(await failed.json()) }, { headers });
+      return Response.json({ status: "failed", code: failed.status, ...(await failed.json()) }, { headers });
     }
     // Choices for the start page's widget settings (modules/home/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "options")
-      return NextResponse.json(
+      return Response.json(
         await homeOptions(user, { workspaceId: url.searchParams.get("workspace"), kind: url.searchParams.get("kind"), pageId: url.searchParams.get("page"), q: url.searchParams.get("q") }),
         { headers: { "Cache-Control": "no-store" } },
       );
     // Block extensions of a workspace (settings) or of a page's workspace (editor).
     if (path.length === 1 && path[0] === "plugins")
-      return NextResponse.json(
+      return Response.json(
         url.searchParams.get("page")
           ? (await pluginsForPage(user, z.uuid().parse(url.searchParams.get("page"))))
           : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
@@ -393,7 +389,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       );
     // A frame's database query: the reader's own rights, granted databases only.
     if (path.length === 3 && path[0] === "plugins" && path[2] === "query")
-      return NextResponse.json(
+      return Response.json(
         await queryPluginDatabase(user, {
           pluginId: path[1],
           pageId: url.searchParams.get("page"),
@@ -404,16 +400,16 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       );
     // The custom domain and look of a publication.
     if (path.length === 1 && path[0] === "domains")
-      return NextResponse.json(await domainSettings(user, z.uuid().parse(url.searchParams.get("page"))), {
+      return Response.json(await domainSettings(user, z.uuid().parse(url.searchParams.get("page"))), {
         headers: { "Cache-Control": "no-store" },
       });
     if (path.length === 1 && path[0] === "webhooks")
-      return NextResponse.json({
+      return Response.json({
         webhooks: await listWebhooks(user, z.uuid().parse(url.searchParams.get("workspace"))),
         events: webhookEvents,
       });
     if (path.length === 1 && path[0] === "calendar-feed")
-      return NextResponse.json({
+      return Response.json({
         active: await hasCalendarFeed(
           user,
           z.uuid().parse(url.searchParams.get("page")),
@@ -449,7 +445,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Pages and records for "@" in comments (#450).
     if (path.length === 2 && path[0] === "threads" && path[1] === "pages") {
       const { commentPageCandidates } = await import("@/modules/comments/comment-page-mentions");
-      return NextResponse.json(
+      return Response.json(
         await commentPageCandidates(
           user,
           z.uuid().parse(url.searchParams.get("page")),
@@ -460,7 +456,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       );
     }
     if (path.length === 2 && path[0] === "threads" && path[1] === "mentions")
-      return NextResponse.json(
+      return Response.json(
         await inlineMentionCandidates(
           user,
           z.uuid().parse(url.searchParams.get("page")),
@@ -472,7 +468,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 1 && path[0] === "threads")
-      return NextResponse.json(
+      return Response.json(
         await inlineThreads(
           user,
           z.uuid().parse(url.searchParams.get("page")),
@@ -489,35 +485,35 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // What "Empty trash" would delete for this person, and the trash period (#123).
     if (path.length === 2 && path[0] === "trash" && path[1] === "summary") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
-      return NextResponse.json({ ...(await trashCounts(user, wid)), days: await trashDays() });
+      return Response.json({ ...(await trashCounts(user, wid)), days: await trashDays() });
     }
     // Files in the trash this person may restore or delete (#164).
     if (path.length === 2 && path[0] === "trash" && path[1] === "files") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
-      return NextResponse.json(await listFileTrash(user, wid), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await listFileTrash(user, wid), { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "trash" && path[1] === "rows") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
-      return NextResponse.json(await listRowTrash(user, wid));
+      return Response.json(await listRowTrash(user, wid));
     }
     // The newest notifications in short, for the desktop app (no push in
     // Electron, modules/notifications/notification-feed.ts).
     // Older inbox notifications, after the bootstrap's first page
     // (modules/notifications/notification-inbox.ts): the same rows, 50 at a time.
     if (path.length === 2 && path[0] === "notifications" && path[1] === "inbox")
-      return NextResponse.json(
+      return Response.json(
         await inboxNotifications(user, { before: url.searchParams.get("before")?.slice(0, 100) || null, limit: INBOX_PAGE }),
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 1 && path[0] === "notifications")
-      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1" }), {
+      return Response.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1" }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Tags and property definitions of pages (#70); /api/tags/<id> also
     // lists the readable pages with that tag.
     if (path[0] === "tags" && path.length <= 2)
-      return NextResponse.json(
+      return Response.json(
         await tagListing(
           user,
           z.uuid().parse(url.searchParams.get("workspace")),
@@ -529,7 +525,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // The sub-page list and "recently updated" blocks (#807,
     // modules/document-model/page-blocks-server.ts): their pages for the reader of `page`.
     if (path.length === 1 && path[0] === "page-list")
-      return NextResponse.json(
+      return Response.json(
         await pageList(
           user,
           pageListParams.parse({ page: url.searchParams.get("page"), kind: url.searchParams.get("kind"), config: url.searchParams.get("config") ?? undefined }),
@@ -539,7 +535,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // The property values the cards of a sub-space's overview show (#858,
     // modules/workspaces/subspaces.ts): only of the pages the person may open.
     if (path.length === 1 && path[0] === "space-cards")
-      return NextResponse.json(
+      return Response.json(
         await spaceCardValues(user, z.uuid().parse(url.searchParams.get("space")), url.searchParams.has("properties") ? (url.searchParams.get("properties") || "").split(",").filter(Boolean) : undefined),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -550,13 +546,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const timeZone = url.searchParams.get("tz") || undefined;
       const headers = { "Cache-Control": "no-store" };
       if (path[1] === "preview")
-        return NextResponse.json(
+        return Response.json(
           await previewQuery(user, z.uuid().parse(url.searchParams.get("workspace")), z.string().max(1000).parse(url.searchParams.get("q") || ""), { timeZone }),
           { headers },
         );
       // Paged (#270): `offset` where to start, `limit` how many (default 500).
       if (path[1])
-        return NextResponse.json(
+        return Response.json(
           await runCollection(user, z.uuid().parse(path[1]), {
             timeZone,
             offset: z.coerce.number().int().min(0).catch(0).parse(url.searchParams.get("offset") ?? 0),
@@ -566,7 +562,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         );
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
-      return NextResponse.json(await listCollections(user, wid), { headers });
+      return Response.json(await listCollections(user, wid), { headers });
     }
     // The query block (#808, modules/documents/query-block-server.ts): its results for the
     // reader of the page `page`, and what its settings offer.
@@ -579,8 +575,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         limit: url.searchParams.get("limit") || undefined,
       });
       const headers = { "Cache-Control": "no-store" };
-      if (path[1] === "options") return NextResponse.json(await queryBlockOptions(user, params.page), { headers });
-      return NextResponse.json(await runQueryBlock(user, params.page, params.config, { timeZone: params.tz, today: params.today, limit: params.limit }), { headers });
+      if (path[1] === "options") return Response.json(await queryBlockOptions(user, params.page), { headers });
+      return Response.json(await runQueryBlock(user, params.page, params.config, { timeZone: params.tz, today: params.today, limit: params.limit }), { headers });
     }
     // A live embed (#809, modules/document-model/page-embed-server.ts): the page or section
     // `source` for the reader, with their rights.
@@ -591,7 +587,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         heading: url.searchParams.get("heading") || undefined,
         outline: url.searchParams.get("outline") || undefined,
       });
-      return NextResponse.json(await pageEmbed(user, params.source, { block: params.block, heading: params.heading, outline: params.outline === "1" }), {
+      return Response.json(await pageEmbed(user, params.source, { block: params.block, heading: params.heading, outline: params.outline === "1" }), {
         headers: { "Cache-Control": "no-store" },
       });
     }
@@ -609,7 +605,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Offline copies on a device: readable pages and what changed since.
     if (path.length === 2 && path[0] === "offline" && path[1] === "changes") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
-      return NextResponse.json(
+      return Response.json(
         await offlineChanges(user, wid, parseSince(url.searchParams.get("since"))),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -617,11 +613,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // The app's own files for the offline copy (#47): every file of the
     // client build, so parts never opened online load offline as well.
     if (path.length === 2 && path[0] === "offline" && path[1] === "assets")
-      return NextResponse.json(offlineAssets(), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(offlineAssets(), { headers: { "Cache-Control": "no-store" } });
     // Openly licensed images (Openverse) for boards and documents.
     if (path.length === 2 && path[0] === "images" && path[1] === "search") {
       if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
-      return NextResponse.json(
+      return Response.json(
         { results: await searchImages(url.searchParams.get("q") || "", Number(url.searchParams.get("page") || 1)) },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -629,16 +625,16 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // GIFs for boards (GIPHY or Tenor, only with a key; modules/files/gif-search.ts).
     if (path.length === 2 && path[0] === "images" && path[1] === "gifs") {
       const q = url.searchParams.get("q");
-      if (q === null) return NextResponse.json({ enabled: !user.demo && !!gifProvider() }, { headers: { "Cache-Control": "no-store" } });
+      if (q === null) return Response.json({ enabled: !user.demo && !!gifProvider() }, { headers: { "Cache-Control": "no-store" } });
       if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
-      return NextResponse.json({ results: await searchGifs(q) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ results: await searchGifs(q) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Own whiteboard templates of the board's workspace.
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "templates")
-      return NextResponse.json({ templates: await listBoardTemplates(user, path[1]) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ templates: await listBoardTemplates(user, path[1]) }, { headers: { "Cache-Control": "no-store" } });
     // Own devices of the workspace for racks on boards (#90).
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "rack-templates")
-      return NextResponse.json({ templates: await listRackTemplates(user, path[1]) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ templates: await listRackTemplates(user, path[1]) }, { headers: { "Cache-Control": "no-store" } });
     // Live data of database records shown as cards on a whiteboard.
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "cards") {
       await requirePage(user, z.uuid().parse(path[1]));
@@ -650,7 +646,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           const [pageId, rowId] = ref.split(":");
           return { pageId: z.uuid().parse(pageId), rowId: z.uuid().parse(rowId) };
         });
-      return NextResponse.json({ cards: await whiteboardRowCards(user, refs) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ cards: await whiteboardRowCards(user, refs) }, { headers: { "Cache-Control": "no-store" } });
     }
     // "Relationen als Diagramm" (#1073): without `follow` the relation
     // properties the start record offers, with it the records and links
@@ -659,7 +655,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requirePage(user, z.uuid().parse(path[1]));
       const start = { pageId: z.uuid().parse(url.searchParams.get("page")), rowId: z.uuid().parse(url.searchParams.get("row")) };
       const raw = url.searchParams.get("follow");
-      if (!raw) return NextResponse.json(await relationGraphProperties(user, start), { headers: { "Cache-Control": "no-store" } });
+      if (!raw) return Response.json(await relationGraphProperties(user, start), { headers: { "Cache-Control": "no-store" } });
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -669,7 +665,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const follow = relationGraphSpecSchema.shape.follow.parse(parsed);
       const depth = (name: string) => z.coerce.number().int().min(0).max(RELATION_GRAPH_MAX_DEPTH).parse(url.searchParams.get(name) ?? "0");
       const limit = z.coerce.number().int().min(1).max(RELATION_GRAPH_MAX_NODES).parse(url.searchParams.get("limit") ?? String(RELATION_GRAPH_MAX_NODES));
-      return NextResponse.json(
+      return Response.json(
         { ...(await relationGraphFor(user, start, follow, { up: depth("up"), down: depth("down"), limit })), limit },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -680,7 +676,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireMember(user, wid);
       // Journal days: hidden, one dot per month or each day.
       const days = z.enum(["hide", "month", "show"]).catch("hide").parse(url.searchParams.get("days") || "hide");
-      return NextResponse.json(await pageGraph(user, wid, { days }), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await pageGraph(user, wid, { days }), { headers: { "Cache-Control": "no-store" } });
     }
     // The page overview of a notebook (modules/notebooks/notebook-organize.ts): pages for
     // its pickers, or its deleted sheets.
@@ -689,7 +685,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireUnlocked(user, page);
       if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
       const part = z.enum(["peers", "trash"]).parse(url.searchParams.get("part"));
-      return NextResponse.json(part === "peers" ? await notebookPeers(user, page) : { trash: await sheetTrash(page) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(part === "peers" ? await notebookPeers(user, page) : { trash: await sheetTrash(page) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Flashcards (modules/study/study-session.ts): the person's own counts and next cards of a
     // deck – the command study.queue as a read, for read tokens too. With
@@ -698,9 +694,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // Flashcards switched off for the instance (#386): no studying.
       await requireModule("flashcards");
       if (url.searchParams.get("offline") === "1")
-        return NextResponse.json(await studyOffline(user, { pageId: path[1], zone: url.searchParams.get("zone") || undefined }), { headers: { "Cache-Control": "no-store" } });
+        return Response.json(await studyOffline(user, { pageId: path[1], zone: url.searchParams.get("zone") || undefined }), { headers: { "Cache-Control": "no-store" } });
       const limit = url.searchParams.get("limit");
-      return NextResponse.json(
+      return Response.json(
         await studyQueue(user, {
           pageId: path[1],
           viewId: url.searchParams.get("view") || undefined,
@@ -742,67 +738,67 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "study" && (path[1] === "due" || path[1] === "stats")) {
       const zone = url.searchParams.get("zone") || undefined;
       const workspaceId = url.searchParams.get("workspace") || undefined;
-      return NextResponse.json(
+      return Response.json(
         path[1] === "due" ? await studyDue(user, { workspaceId, zone }) : await studyStats(user, { workspaceId, pageId: url.searchParams.get("page") || undefined, zone }),
         { headers: { "Cache-Control": "no-store" } },
       );
     }
     // "Auf Whiteboards" (#1072): the boards with a card of the page or record.
     if ((path.length === 3 || path.length === 5) && path[0] === "pages" && path.at(-1) === "whiteboards" && (path.length === 3 || path[2] === "rows"))
-      return NextResponse.json(
+      return Response.json(
         { boards: await boardBacklinks(user, z.uuid().parse(path[1]), path.length === 5 ? z.uuid().parse(path[3]) : undefined) },
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 3 && path[0] === "pages" && path[2] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ mentions: await unlinkedMentions(user, page) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);
       const rowId = z.uuid().parse(path[3]);
       await requireRow(user, page.id, rowId);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page, rowId) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ mentions: await unlinkedMentions(user, page, rowId) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Whether the person uses the iPhone/Android app or the desktop app –
     // the hint for "In der App öffnen" in the browser (#972, modules/mobile/app-usage.ts).
     if (path.length === 1 && path[0] === "app-usage")
-      return NextResponse.json(await appUsage(user), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await appUsage(user), { headers: { "Cache-Control": "no-store" } });
     // The person's own sessions (devices).
     if (path.length === 1 && path[0] === "sessions")
-      return NextResponse.json(
+      return Response.json(
         { sessions: await mySessions(user, (await cookies()).get(cookieName)?.value), rememberAvailable: !!(await rememberPolicy()) },
         { headers: { "Cache-Control": "no-store" } },
       );
     // Settings → Sicherheitscheck: one's own account, shares and sign-ins.
     if (path.length === 1 && path[0] === "security")
-      return NextResponse.json({ ...(await mySecurity(user, (await cookies()).get(cookieName)?.value)), htmlScripts: await htmlScriptsList(user) } satisfies MySecurity, {
+      return Response.json({ ...(await mySecurity(user, (await cookies()).get(cookieName)?.value)), htmlScripts: await htmlScriptsList(user) } satisfies MySecurity, {
         headers: { "Cache-Control": "no-store" },
       });
     // Who has access to exactly this page (the share dialog).
     if (path.length === 3 && path[0] === "pages" && path[2] === "shares")
-      return NextResponse.json(await pageShares(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await pageShares(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
     // What moving a page into a database would change (confirmation).
     if (path.length === 3 && path[0] === "pages" && path[2] === "to-record") {
       const plan = await pageToRecordPlan(user, z.uuid().parse(path[1]));
       const { page, ...rest } = plan;
-      return NextResponse.json({ ...rest, title: page.title }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ ...rest, title: page.title }, { headers: { "Cache-Control": "no-store" } });
     }
     // Where files dropped on a database go (#905): its Files properties the
     // person may change, and whether they may add one.
     if (path.length === 3 && path[0] === "pages" && path[2] === "file-fields") {
       const database = await requirePage(user, z.uuid().parse(path[1]));
       if (database.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
-      return NextResponse.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
     }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")
-      return NextResponse.json(await tasksToDatabasePlan(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await tasksToDatabasePlan(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
     // What turning a record into a page would change (confirmation).
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "to-page") {
       const plan = await recordToPagePlan(user, z.uuid().parse(path[1]), z.uuid().parse(path[3]));
-      return NextResponse.json(
+      return Response.json(
         {
           title: plan.title,
           properties: plan.properties.map(({ name, text }) => ({ name, text })),
@@ -818,41 +814,41 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     // E-mail inbound addresses of a workspace (owners, modules/capture/inbound-mail.ts).
     if (path.length === 1 && path[0] === "inbound-mail")
-      return NextResponse.json(await listInboundAddresses(user, z.uuid().parse(url.searchParams.get("workspace"))), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await listInboundAddresses(user, z.uuid().parse(url.searchParams.get("workspace"))), { headers: { "Cache-Control": "no-store" } });
     // Quick capture of the desktop app: targets with what the shorthand can
     // fill there (modules/capture/desktop-capture.ts).
     if (path.length === 2 && path[0] === "capture" && path[1] === "targets")
-      return NextResponse.json(await desktopCaptureTargets(user), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await desktopCaptureTargets(user), { headers: { "Cache-Control": "no-store" } });
     // "+ Eigenschaft" (#821): the properties a capture into a target can
     // set, and records of a relation by title (modules/capture/capture-fields.ts).
     if (path.length === 2 && path[0] === "capture" && path[1] === "fields")
-      return NextResponse.json(await captureFields(user, { target: url.searchParams.get("target") || undefined }), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await captureFields(user, { target: url.searchParams.get("target") || undefined }), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "capture" && path[1] === "records")
-      return NextResponse.json(
+      return Response.json(
         await captureRecords(user, { target: url.searchParams.get("target") || undefined, field: url.searchParams.get("field"), q: url.searchParams.get("q") || "" }),
         { headers: { "Cache-Control": "no-store" } },
       );
     // "Eingang sortieren" (#940, modules/capture/inbox-sort.ts): the items of the
     // person's capture inbox with suggestions, the destinations and rules.
     if (path.length === 2 && path[0] === "capture" && path[1] === "sort")
-      return NextResponse.json(await sortQueue(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await sortQueue(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
     // Databases to capture into, and the person's default.
     if (path.length === 1 && path[0] === "capture") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
-      return NextResponse.json(await captureTargets(user, wid), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await captureTargets(user, wid), { headers: { "Cache-Control": "no-store" } });
     }
     // Synced blocks that can be inserted into another page.
     if (path.length === 1 && path[0] === "synced") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
-      return NextResponse.json({ blocks: await listSyncedBlocks(user, wid) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ blocks: await listSyncedBlocks(user, wid) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Tasks in documents assigned to the person ("Meine Aufgaben").
     if (path.length === 1 && path[0] === "tasks") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
       const done = url.searchParams.get("done") === "1";
-      return NextResponse.json(
+      return Response.json(
         {
           tasks: await myTasks(user, wid, done, { records: true }),
           others: await otherWorkspaceTasks(user, wid, done, { records: true }),
@@ -879,7 +875,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         throw new HttpError(400, "Ungültiger Filter.");
       }
       const workspaces = (url.searchParams.get("workspaces") || "").split(",").filter(Boolean);
-      return NextResponse.json(
+      return Response.json(
         {
           ...(await allWorkspaceTasks(user, {
             done: url.searchParams.get("done") === "1",
@@ -898,7 +894,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "tasks" && path[1] === "targets") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid, "editor");
-      return NextResponse.json(
+      return Response.json(
         { databases: await taskTargetDatabases(user, wid), journals: await taskTargetJournals(user, wid), target: await myTaskTarget(user, wid) },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -912,7 +908,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const to = journalDate.parse(url.searchParams.get("to"));
       // A whole month: its summary page, when there is one (modules/journal/journal-summary.ts).
       const month = wholeMonth(from, to);
-      return NextResponse.json(
+      return Response.json(
         {
           ...(await journalReview(journal, from, to)),
           ...(month ? { summaryId: await existingSummary(user, journal, month) } : {}),
@@ -926,7 +922,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 3 && path[0] === "journals" && path[2] === "empty") {
       const journal = await requirePage(user, z.uuid().parse(path[1]), true);
       await requireUnlocked(user, journal);
-      return NextResponse.json(
+      return Response.json(
         // `zone`: the person's time zone, for "An diesem Tag erledigt" (the
         // same rule as the automatic tidying, modules/journal/journal-days.ts).
         { days: await emptyJournalDays(user, journal, journalDate.parse(url.searchParams.get("today")), journalZone(url.searchParams.get("zone"))) },
@@ -941,7 +937,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // for the journal, "Nur meine" when they never chose.
       const mineParam = url.searchParams.get("mine");
       const mine = mineParam === null ? undefined : !["0", "false"].includes(mineParam);
-      return NextResponse.json(await journalDayCompleted(user, z.uuid().parse(path[1]), zone, mine), {
+      return Response.json(await journalDayCompleted(user, z.uuid().parse(path[1]), zone, mine), {
         headers: { "Cache-Control": "no-store" },
       });
     }
@@ -951,7 +947,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const journal = await requirePage(user, z.uuid().parse(path[1]), true);
       if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
       await requireUnlocked(user, journal);
-      return NextResponse.json({ databases: await journalEventSources(user, journal) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ databases: await journalEventSources(user, journal) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 3 && path[0] === "journals" && path[2] === "events") {
       // A draft day (not stored yet) shows the appointments of its date too.
@@ -968,7 +964,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           calendarError = e instanceof HttpError ? e.message : "Der Kalender konnte nicht geladen werden.";
         }
         events.sort((a, b) => Number(a.timed) - Number(b.timed) || a.start.localeCompare(b.start));
-        return NextResponse.json({ events, calendarError }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ events, calendarError }, { headers: { "Cache-Control": "no-store" } });
       }
       const day = await requirePage(user, z.uuid().parse(path[1]));
       if (!day.journal_date || !day.parent_id) throw new HttpError(400, "Kein Journaltag.");
@@ -982,12 +978,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         calendarError = e instanceof HttpError ? e.message : "Der Kalender konnte nicht geladen werden.";
       }
       events.sort((a, b) => Number(a.timed) - Number(b.timed) || a.start.localeCompare(b.start));
-      return NextResponse.json({ events: await withMeetingNotes(user, day, events), calendarError }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ events: await withMeetingNotes(user, day, events), calendarError }, { headers: { "Cache-Control": "no-store" } });
     }
     // A pasted block link: title and start of the block (#88).
     if (path[0] === "pages" && path[1] && path[2] === "blocks" && path[3] && !path[4]) {
       const row = url.searchParams.get("row");
-      return NextResponse.json(await blockPreview(user, z.uuid().parse(path[1]), path[3], row ? z.uuid().parse(row) : null), {
+      return Response.json(await blockPreview(user, z.uuid().parse(path[1]), path[3], row ? z.uuid().parse(row) : null), {
         headers: { "Cache-Control": "no-store" },
       });
     }
@@ -996,20 +992,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const wid = url.searchParams.get("workspace") || "";
       await requireMember(user, wid);
       const exclude = url.searchParams.get("exclude");
-      return NextResponse.json(await searchBlocks(user, wid, url.searchParams.get("q") || "", exclude && /^[0-9a-f-]{36}$/i.test(exclude) ? exclude : null), {
+      return Response.json(await searchBlocks(user, wid, url.searchParams.get("q") || "", exclude && /^[0-9a-f-]{36}$/i.test(exclude) ? exclude : null), {
         headers: { "Cache-Control": "no-store" },
       });
     }
     // The icons of link targets (#96): pages and records one may read.
     if (path[0] === "link-targets" && !path[1])
-      return NextResponse.json(
+      return Response.json(
         { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
         { headers: { "Cache-Control": "no-store" } },
       );
     // The start of the text of documents in the document list (#1010):
     // pages one may read, outside encrypted spaces and locks.
     if (path[0] === "page-excerpts" && !path[1])
-      return NextResponse.json(
+      return Response.json(
         { excerpts: await pageExcerpts(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -1017,12 +1013,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // With ?full=1 the whole document (page cards on whiteboards, #549),
       // with an ETag: the cards' refresh gets 304 while nothing changed.
       if (url.searchParams.get("full") === "1") return jsonWithTag(req, await pagePreview(user, z.uuid().parse(path[1]), { full: true }));
-      return NextResponse.json(await pagePreview(user, z.uuid().parse(path[1])), {
+      return Response.json(await pagePreview(user, z.uuid().parse(path[1])), {
         headers: { "Cache-Control": "no-store" },
       });
     }
     if (path[0] === "pages" && path[2] === "linked" && path[3])
-      return NextResponse.json(await linkedDatabaseData(user, path[1], path[3]));
+      return Response.json(await linkedDatabaseData(user, path[1], path[3]));
     // Embeddings inside a record document.
     if (
       path[0] === "pages" &&
@@ -1031,7 +1027,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[4] === "linked" &&
       path[5]
     )
-      return NextResponse.json(
+      return Response.json(
         await linkedDatabaseData(user, path[1], path[5], z.uuid().parse(path[3])),
       );
     if (
@@ -1040,7 +1036,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[3] &&
       path[4] === "changes"
     )
-      return NextResponse.json(
+      return Response.json(
         await snapshotChanges(
           user,
           z.uuid().parse(path[1]),
@@ -1057,7 +1053,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[5] &&
       path[6] === "changes"
     )
-      return NextResponse.json(
+      return Response.json(
         await rowSnapshotChanges(
           user,
           z.uuid().parse(path[1]),
@@ -1070,7 +1066,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       );
     // The record view's surroundings in one request (modules/databases/record-context.ts).
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "context")
-      return NextResponse.json(await recordContext(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), {
+      return Response.json(await recordContext(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), {
         headers: { "Cache-Control": "no-store" },
       });
     if (
@@ -1079,7 +1075,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[3] &&
       path[4] === "backlinks"
     )
-      return NextResponse.json(
+      return Response.json(
         await recordBacklinks(
           user,
           z.uuid().parse(path[1]),
@@ -1115,7 +1111,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           },
         });
       }
-      return NextResponse.json(
+      return Response.json(
         await windowRows(user, pageId, {
           view: params.get("view") || undefined,
           query: params.get("q") || undefined,
@@ -1140,8 +1136,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Today's journal day while it is a draft (modules/journal/journal-days.ts).
     if (path[0] === "pages" && path[1] && path.length === 2 && z.uuid().safeParse(path[1]).success && !(await one("SELECT 1 FROM pages WHERE id=?", path[1]))) {
       const draft = await journalDraftPage(user, path[1]);
-      if (draft && "existing" in draft) return NextResponse.json(await pageData(user, draft.existing, { presence: false }), { headers: { "Cache-Control": "no-store" } });
-      if (draft) return NextResponse.json(draft.data, { headers: { "Cache-Control": "no-store" } });
+      if (draft && "existing" in draft) return Response.json(await pageData(user, draft.existing, { presence: false }), { headers: { "Cache-Control": "no-store" } });
+      if (draft) return Response.json(draft.data, { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "pages" && path[1]) {
       // Offline refreshes (X-Flowplan-Offline) and loading ahead on hover
@@ -1174,7 +1170,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path[0] === "settings") {
       const wid = url.searchParams.get("workspace") || "";
       await requireMember(user, wid, "owner");
-      return NextResponse.json({
+      return Response.json({
         // With who invited, when, the pages waiting for them, the groups
         // that come with it (#861) and the link.
         invites: await (async () => {
@@ -1215,7 +1211,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const params = Object.fromEntries(
         ["filter", "months", "offset", "limit"].flatMap((k) => (url.searchParams.get(k) ? [[k, url.searchParams.get(k)]] : [])),
       );
-      return NextResponse.json(
+      return Response.json(
         await listContent(user, {
           workspaceId: url.searchParams.get("workspace") || "",
           ...(url.searchParams.get("space") ? { spaceId: url.searchParams.get("space") } : {}),
@@ -1229,7 +1225,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path[0] === "search" && path[1] === "recent" && path.length === 2) {
       const wid = url.searchParams.get("workspace") || "";
       await requireMember(user, wid);
-      return NextResponse.json(
+      return Response.json(
         await recentlyVisited(user, wid, {
           kind: z
             .enum(["all", "document", "database", "whiteboard", "row", "comment", "file"])
@@ -1266,7 +1262,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // The index brought up to date here (it writes), the search itself
       // in a worker thread when one is free (#383 wave 3, modules/platform/worker-pool.ts).
       await refreshSearchIndex();
-      return NextResponse.json(
+      return Response.json(
         await offThread("search.workspace", [user, wid, query, options], () => searchWorkspace(user, wid, query, options), { ifFree: true }),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -1285,20 +1281,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         .min(8)
         .max(2000)
         .parse(url.searchParams.get("url"));
-      return NextResponse.json(await resolveEmbed(raw), {
+      return Response.json(await resolveEmbed(raw), {
         headers: { "Cache-Control": "no-store" },
       });
     }
     // The workspace's bibliography for citations.
     if (path.length === 1 && path[0] === "citations")
-      return NextResponse.json(
+      return Response.json(
         { items: await bibliography(user, z.uuid().parse(url.searchParams.get("workspace"))) },
         { headers: { "Cache-Control": "no-store" } },
       );
     // Who wrote what: the people behind the editor sessions of a document.
     if (path.length === 1 && path[0] === "document-authors") {
       const row = url.searchParams.get("row");
-      return NextResponse.json(
+      return Response.json(
         await documentAuthors(user, z.uuid().parse(url.searchParams.get("page")), row ? z.uuid().parse(row) : null),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -1306,21 +1302,21 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Dashboards: one number from a database, and the databases to choose from.
     if (path[0] === "dashboard-metric") {
       const query = metricSchema.parse(Object.fromEntries(url.searchParams));
-      return NextResponse.json(await computeMetric(user, query), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await computeMetric(user, query), { headers: { "Cache-Control": "no-store" } });
     }
     // My running timer (#963): the ▶️/⏹️ buttons of database views.
     if (path[0] === "time-entries" && path[1] === "running")
-      return NextResponse.json({ running: await runningTimer(user) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ running: await runningTimer(user) }, { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "time-entries") {
       // Time worked on a record (time tracking property).
       const page = await requirePage(user, z.uuid().parse(url.searchParams.get("page")));
-      return NextResponse.json(
+      return Response.json(
         await recordTime(user, page, z.uuid().parse(url.searchParams.get("row")), z.string().max(500).parse(url.searchParams.get("field"))),
         { headers: { "Cache-Control": "no-store" } },
       );
     }
     if (path[0] === "transfer-targets")
-      return NextResponse.json(await transferTargets(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await transferTargets(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "records") {
       // Records across all databases (My tasks → records).
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
@@ -1330,7 +1326,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       } catch {
         throw new HttpError(400, "Ungültiger Filter.");
       }
-      return NextResponse.json(
+      return Response.json(
         // With the properties My tasks shows per database (#820).
         { ...(await crossRecords(user, wid, filter, undefined, { properties: true })), views: await recordViews(user, wid) },
         { headers: { "Cache-Control": "no-store" } },
@@ -1339,9 +1335,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // The workspace's library (#329): the shelves (library spaces) with
     // their books and "continue reading"; its search grouped by level.
     if (path.length === 1 && path[0] === "library")
-      return NextResponse.json(await libraryOverview(user, z.uuid().parse(url.searchParams.get("workspace"))), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await libraryOverview(user, z.uuid().parse(url.searchParams.get("workspace"))), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "library" && path[1] === "search")
-      return NextResponse.json(
+      return Response.json(
         await searchLibrary(user, z.uuid().parse(url.searchParams.get("workspace")), url.searchParams.get("q") || "", {
           timeZone: url.searchParams.get("tz") || undefined,
         }),
@@ -1349,55 +1345,55 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       );
     // A space as a library (#329): books, chapters and pages one may see.
     if (path.length === 3 && path[0] === "spaces" && path[2] === "library")
-      return NextResponse.json(await spaceLibrary(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await spaceLibrary(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
     // Git export of a space: only its owner sees the settings (no token).
     if (path.length === 3 && path[0] === "spaces" && path[2] === "git-export")
-      return NextResponse.json(await spaceGitStatus(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await spaceGitStatus(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "git-config")
-      return NextResponse.json(await gitConfig(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await gitConfig(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "git-links")
-      return NextResponse.json(await gitLinks(user, z.uuid().parse(url.searchParams.get("page")), z.uuid().parse(url.searchParams.get("row"))), {
+      return Response.json(await gitLinks(user, z.uuid().parse(url.searchParams.get("page")), z.uuid().parse(url.searchParams.get("row"))), {
         headers: { "Cache-Control": "no-store" },
       });
     if (path[0] === "sprint-charts") {
-      return NextResponse.json(
+      return Response.json(
         await sprintCharts(user, z.uuid().parse(url.searchParams.get("page")), z.string().max(60).parse(url.searchParams.get("sprint"))),
         { headers: { "Cache-Control": "no-store" } },
       );
     }
     if (path[0] === "time-report") {
       const weeks = Math.min(26, Math.max(1, Number(url.searchParams.get("weeks")) || 8));
-      return NextResponse.json(await timeReport(user, z.uuid().parse(url.searchParams.get("page")), weeks), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await timeReport(user, z.uuid().parse(url.searchParams.get("page")), weeks), { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "ticket-refs" || path[0] === "ticket-ref") {
       // Ticket numbers (WEB-123) in the workspace of a page.
       const page = await requirePage(user, z.uuid().parse(url.searchParams.get("page")));
       if (path[0] === "ticket-refs")
-        return NextResponse.json(await readablePrefixes(user, page.workspace_id), { headers: { "Cache-Control": "no-store" } });
+        return Response.json(await readablePrefixes(user, page.workspace_id), { headers: { "Cache-Control": "no-store" } });
       const found = await resolveTicket(user, page.workspace_id, z.string().max(30).parse(url.searchParams.get("key")));
       if (!found) throw new HttpError(404, "Eintrag nicht gefunden.");
-      return NextResponse.json(found, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(found, { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "ticket-thread") {
       // The customer conversation of a record (service desk).
       const pageId = z.uuid().parse(url.searchParams.get("page")),
         rowId = z.uuid().parse(url.searchParams.get("row"));
-      return NextResponse.json(await teamThread(user, pageId, rowId), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await teamThread(user, pageId, rowId), { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "dashboard-sources") {
       // The workspace of the page the dashboard is on.
       const wid = (await requirePage(user, z.uuid().parse(url.searchParams.get("page")))).workspace_id;
       await requireMember(user, wid);
-      return NextResponse.json(await metricSources(user, wid), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await metricSources(user, wid), { headers: { "Cache-Control": "no-store" } });
     }
     // Whether this person may make something public right now (#819,
     // modules/publishing/public-sharing.ts), for the share dialogs.
     if (path.length === 1 && path[0] === "public-sharing")
-      return NextResponse.json(await publicSharingStatus(user), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await publicSharingStatus(user), { headers: { "Cache-Control": "no-store" } });
     // Duplicates in the media library (#947, modules/whiteboards/file-duplicates.ts).
     if (path.length === 2 && path[0] === "media" && path[1] === "duplicates") {
       const { duplicateGroups } = await import("@/modules/whiteboards/file-duplicates");
-      return NextResponse.json(
+      return Response.json(
         await duplicateGroups(user, z.uuid().parse(url.searchParams.get("workspace")), {
           kind: z
             .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
@@ -1410,7 +1406,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "media") {
       const wid = url.searchParams.get("workspace") || "";
-      return NextResponse.json(
+      return Response.json(
         await mediaLibrary(user, wid, {
           kind: z
             .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
@@ -1430,7 +1426,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "push") {
       const sessionToken = hash((await cookies()).get(cookieName)?.value || "");
-      return NextResponse.json({
+      return Response.json({
         publicKey: pushKeys().publicKey,
         subscribed: !!(await one(
           "SELECT id FROM push_subscriptions WHERE session_token=? AND user_id=?",
@@ -1444,7 +1440,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // carry – for the publish dialog; permission-checked like building it.
     if (path.length === 2 && path[0] === "marketplace" && path[1] === "draft") {
       await requireMarketplace();
-      return NextResponse.json(
+      return Response.json(
         await packageDraft(user, {
           kind: z.enum(MARKETPLACE_KINDS).parse(url.searchParams.get("kind")),
           workspaceId: z.uuid().parse(url.searchParams.get("workspace")),
@@ -1459,7 +1455,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         z.uuid().parse(url.searchParams.get("workspace")),
         z.uuid().parse(path[1]),
       );
-      return new NextResponse(new Uint8Array(exported.zip), {
+      return new Response(new Uint8Array(exported.zip), {
         headers: {
           "Content-Type": "application/zip",
           "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(
@@ -1471,7 +1467,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "templates") {
       const wid = url.searchParams.get("workspace") || "";
-      return NextResponse.json(await listPageTemplates(user, wid));
+      return Response.json(await listPageTemplates(user, wid));
     }
     // The workspace's live signal (modules/workspaces/workspace-live.ts): what changed –
     // the tree, the person's notifications, pages they may read – so the
@@ -1628,7 +1624,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         async () => await requireUnlocked(user, await requirePage(user, page.id)),
       );
       if (!(req.headers.get("accept") || "").includes("text/event-stream"))
-        return NextResponse.json(boardCursors(page.id, user.id), {
+        return Response.json(boardCursors(page.id, user.id), {
           headers: { "Cache-Control": "no-store" },
         });
       // Live stream of the other cursors on this board; behind a protection
@@ -1677,20 +1673,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     // Who is here right now (Administration → Users, refreshed while open).
     if (path.length === 2 && path[0] === "admin" && path[1] === "activity")
-      return NextResponse.json({ now: Date.now(), users: await userActivity(user) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ now: Date.now(), users: await userActivity(user) }, { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "admin" && path[1] === "storage") {
       requireAdmin(user);
-      return NextResponse.json(await storageOverview(), {
+      return Response.json(await storageOverview(), {
         headers: { "Cache-Control": "no-store" },
       });
     }
     if (path.length === 2 && path[0] === "admin" && path[1] === "export-pages") {
       requireAdmin(user);
-      return NextResponse.json({ pages: await exportablePages(user) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ pages: await exportablePages(user) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "admin") {
       requireAdmin(user);
-      return NextResponse.json({
+      return Response.json({
         build: buildInfo(),
         // A newer release (modules/admin/update-check.ts), with this administrator's "Später".
         update: await updateHintFor(user.id, await updateStatus()),
@@ -1776,15 +1772,15 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // pair, a space's sealed keys, a document's encrypted log and the
     // encrypted archive of a space. Ciphertext only.
     if (path[0] === "e2ee") {
-      if (path.length === 2 && path[1] === "identity") return NextResponse.json({ identity: await identityOf(user.id) });
-      if (path.length === 3 && path[1] === "spaces") return NextResponse.json(await spaceKeys(user, z.uuid().parse(path[2])));
+      if (path.length === 2 && path[1] === "identity") return Response.json({ identity: await identityOf(user.id) });
+      if (path.length === 3 && path[1] === "spaces") return Response.json(await spaceKeys(user, z.uuid().parse(path[2])));
       if (path.length === 4 && path[1] === "spaces" && path[3] === "archive")
-        return NextResponse.json(await encryptedArchive(user, z.uuid().parse(path[2])), {
+        return Response.json(await encryptedArchive(user, z.uuid().parse(path[2])), {
           headers: { "Content-Disposition": 'attachment; filename="flowplan-encrypted-archive.json"', "Cache-Control": "private, no-store" },
         });
       if (path.length === 4 && path[1] === "pages" && path[3] === "log") {
         const after = z.coerce.number().int().min(0).parse(url.searchParams.get("after") || "0");
-        return NextResponse.json(await documentLog(user, z.uuid().parse(path[2]), after));
+        return Response.json(await documentLog(user, z.uuid().parse(path[2]), after));
       }
       throw new HttpError(404, "Nicht gefunden.");
     }
@@ -1794,13 +1790,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path[0] === "emergency") {
       if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
       const headers = { "Cache-Control": "private, no-store" };
-      if (path.length === 1) return NextResponse.json(await emergencyOverview(user), { headers });
-      if (path.length === 3 && path[2] === "content") return NextResponse.json(await emergencyContent(user, path[1]), { headers });
-      if (path.length === 3 && path[2] === "keys") return NextResponse.json(await emergencyKeys(user, path[1]), { headers });
-      if (path.length === 4 && path[2] === "pages") return NextResponse.json(await emergencyPage(user, path[1], path[3]), { headers });
+      if (path.length === 1) return Response.json(await emergencyOverview(user), { headers });
+      if (path.length === 3 && path[2] === "content") return Response.json(await emergencyContent(user, path[1]), { headers });
+      if (path.length === 3 && path[2] === "keys") return Response.json(await emergencyKeys(user, path[1]), { headers });
+      if (path.length === 4 && path[2] === "pages") return Response.json(await emergencyPage(user, path[1], path[3]), { headers });
       if (path.length === 5 && path[2] === "pages" && path[4] === "log") {
         const after = z.coerce.number().int().min(0).parse(url.searchParams.get("after") || "0");
-        return NextResponse.json(await emergencyLog(user, path[1], path[3], after), { headers });
+        return Response.json(await emergencyLog(user, path[1], path[3], after), { headers });
       }
       if (path.length === 3 && path[2] === "export") {
         const result = await emergencyExport(user, path[1], z.uuid().parse(url.searchParams.get("space")));
@@ -1820,7 +1816,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // browser only.
     if (path.length === 1 && path[0] === "deadman") {
       if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-      return NextResponse.json(await deadmanOverview(user), { headers: { "Cache-Control": "private, no-store" } });
+      return Response.json(await deadmanOverview(user), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (path.length === 2 && path[0] === "avatars") {
       const picture = await avatarFor(user, z.uuid().parse(path[1]));
@@ -1839,7 +1835,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "files" && path[1] === "placeholders") {
       const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
       if (ids.length > MAX_PLACEHOLDER_IDS) throw new HttpError(400, "Ungültige Eingabe.");
-      return NextResponse.json({ placeholders: await placeholdersFor(user, ids) }, { headers: { "Cache-Control": "private, no-store" } });
+      return Response.json({ placeholders: await placeholdersFor(user, ids) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     // A face uploaded for a workspace's look (#196): for its members and guests.
     if (path.length === 2 && path[0] === "workspace-fonts") return fontResponse(await workspaceFontFile(path[1], { user }));
@@ -1873,7 +1869,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         "SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL",
         wid,
       ), async (p) => !locked.has(p.id) && await pageRole(user, p));
-      return NextResponse.json(
+      return Response.json(
         {
           format: "flowplan-1",
           exportedAt: new Date().toISOString(),
@@ -1968,14 +1964,14 @@ async function handlePOST(
     // One's own profile picture (#559, modules/auth/avatars.ts): the image as the
     // raw body; local accounts in the browser only.
     if (path.length === 1 && path[0] === "avatars")
-      return NextResponse.json(await uploadAvatar(user, req), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await uploadAvatar(user, req), { headers: { "Cache-Control": "no-store" } });
     // The start page: data of its widgets (reads, but with the layout in
     // the body) and what its widgets do (modules/home/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
-      return NextResponse.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
     if (path.length === 1 && path[0] === "activity")
-      return NextResponse.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });
     // The import check of a marketplace package (modules/marketplace/marketplace-check.ts):
     // reads it like the import and imports it in a transaction that is rolled
     // back. Tokens need the permission "Marketplace-Prüfung" – read tokens
@@ -1987,7 +1983,7 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       if (file.size > MAX_PACKAGE_BYTES) throw new HttpError(413, "Die Vorlage darf höchstens 25 MB groß sein.");
-      return NextResponse.json(
+      return Response.json(
         await checkPackage(user, Buffer.from(await file.arrayBuffer()), { workspaceId: data.get("workspaceId") || null, dryRun: data.get("dryRun") !== "0" }),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -1996,47 +1992,47 @@ async function handlePOST(
     // Workflows (#168, modules/workflows/rest.ts): the commands as REST routes.
     if (path[0] === "workflows" || path[0] === "workflow-runs" || path[0] === "workflow-approvals") {
       const answer = await workflowPost(user, path, await req.json().catch(() => ({})));
-      if (answer !== undefined) return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
+      if (answer !== undefined) return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 2 && path[0] === "home" && path[1] === "action")
-      return NextResponse.json(await homeAction(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await homeAction(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // Block extensions: the manifest is fetched and checked (modules/marketplace/plugins.ts).
     if (path.length === 1 && path[0] === "plugins")
-      return NextResponse.json(await registerPlugin(user, await req.json()));
+      return Response.json(await registerPlugin(user, await req.json()));
     // Custom domains: checks the DNS TXT record (the only proof accepted).
     if (path.length === 2 && path[0] === "domains" && path[1] === "verify")
-      return NextResponse.json(await verifyDomain(user, await req.json()));
+      return Response.json(await verifyDomain(user, await req.json()));
     // Owners register webhooks, also with a write API token (n8n trigger).
     if (path.length === 1 && path[0] === "webhooks")
-      return NextResponse.json(await createWebhook(user, await req.json()));
+      return Response.json(await createWebhook(user, await req.json()));
     // Changing a webhook (format, templates, …) and its test message.
     if (path.length === 2 && path[0] === "webhooks" && path[1] === "update")
-      return NextResponse.json(await updateWebhook(user, await req.json()));
+      return Response.json(await updateWebhook(user, await req.json()));
     if (path.length === 2 && path[0] === "webhooks" && path[1] === "test")
-      return NextResponse.json(await testWebhook(user, await req.json()));
+      return Response.json(await testWebhook(user, await req.json()));
     if (path.length === 2 && path[0] === "admin" && path[1] === "mail-test") {
       requireAdmin(user);
       const to = z.email().parse((await req.json()).to);
       await sendTestMail(to);
-      return NextResponse.json({ ok: true });
+      return Response.json({ ok: true });
     }
     // The pages of the scheduled Markdown export (modules/admin/scheduled-markdown-export.ts).
     if (path.length === 2 && path[0] === "admin" && path[1] === "markdown-export") {
       requireAdmin(user);
-      return NextResponse.json(await setMarkdownExport(user, (await req.json().catch(() => ({}))).pageIds));
+      return Response.json(await setMarkdownExport(user, (await req.json().catch(() => ({}))).pageIds));
     }
     // Uploads the objects in the bucket that are not yet encrypted again.
     if (path.length === 2 && path[0] === "admin" && path[1] === "encrypt-existing") {
       requireAdmin(user);
-      return NextResponse.json(await encryptExisting(user));
+      return Response.json(await encryptExisting(user));
     }
     // "Run now" in the Git export settings of a space.
     if (path.length === 4 && path[0] === "spaces" && path[2] === "git-export" && path[3] === "run")
-      return NextResponse.json(await trackJob(user, "git", "Git", () => runSpaceGitExport(user, z.uuid().parse(path[1]))));
+      return Response.json(await trackJob(user, "git", "Git", () => runSpaceGitExport(user, z.uuid().parse(path[1]))));
     if (path.length === 2 && path[0] === "admin" && path[1] === "backup-run") {
       requireAdmin(user);
       const backup = await runScheduledBackup();
-      return NextResponse.json({ ...backup, exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
+      return Response.json({ ...backup, exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
     }
     // Saving or deleting an own whiteboard template.
     // Whiteboards switched off for the instance (#386): their templates,
@@ -2045,7 +2041,7 @@ async function handlePOST(
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "templates") {
       if (user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
       const body = z.object({ action: z.enum(["save", "delete"]) }).passthrough().parse(await req.json());
-      return NextResponse.json(
+      return Response.json(
         body.action === "save" ? (await saveBoardTemplate(user, path[1], body)) : (await deleteBoardTemplate(user, path[1], body.templateId)),
       );
     }
@@ -2053,14 +2049,14 @@ async function handlePOST(
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "rack-templates") {
       if (user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
       const body = z.object({ action: z.enum(["save", "delete"]) }).passthrough().parse(await req.json());
-      return NextResponse.json(
+      return Response.json(
         body.action === "save" ? (await saveRackTemplate(user, path[1], body)) : (await deleteRackTemplate(user, path[1], body.templateId)),
       );
     }
     // Racks from NetBox: address and token are used for this request only.
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "netbox") {
       if (user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
-      return NextResponse.json(await netboxImport(user, path[1], await req.json()), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await netboxImport(user, path[1], await req.json()), { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "cursor") {
       const cursor = await readJsonLimited(req, 512, "Cursoranfrage zu groß.");
@@ -2119,7 +2115,7 @@ async function handlePOST(
         data,
       );
       publishEditorPresence(presence);
-      return NextResponse.json(
+      return Response.json(
         { peers: presence.peers },
         {
           headers: { "Cache-Control": "no-store" },
@@ -2141,7 +2137,7 @@ async function handlePOST(
       const name = `${(body.credit || "Bild").replace(/[\\/:*?"<>|]+/g, " ").slice(0, 80)}.${image.ext}`;
       await storeUpload(user, p, { id: fid, name, mime: image.type, content: image.data });
       const placeholder = await placeholderForUpload(fid, image.type, p.id, image.data);
-      return NextResponse.json({ id: fid, url: `/api/files/${fid}`, name, mime: image.type, ...(placeholder ? { placeholder } : {}) });
+      return Response.json({ id: fid, url: `/api/files/${fid}`, name, mime: image.type, ...(placeholder ? { placeholder } : {}) });
     }
     // Voice notes: the recording goes to the local Whisper service.
     if (path.length === 1 && path[0] === "transcribe") {
@@ -2157,7 +2153,7 @@ async function handlePOST(
       // Counted against the person's minutes (#817); the browser's length is
       // booked only when the service does not say how long it was.
       const seconds = Number(data.get("seconds"));
-      return NextResponse.json(
+      return Response.json(
         await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),
       );
     }
@@ -2166,7 +2162,7 @@ async function handlePOST(
       if (user.demo)
         throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
       const body = z.object({ url: z.string().max(2000) }).parse(await req.json());
-      return NextResponse.json(await clipArticle(body.url));
+      return Response.json(await clipArticle(body.url));
     }
     // Quick capture of the desktop app (modules/capture/desktop-capture.ts): the
     // shorthand as chips, saving (JSON, or multipart with up to 10 "file"),
@@ -2174,15 +2170,15 @@ async function handlePOST(
     if (path.length === 2 && path[0] === "capture") {
       if (path[1] === "preview") {
         const text = await readTextLimited(req, 100_000);
-        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}")), { headers: { "Cache-Control": "no-store" } });
+        return Response.json(await capturePreview(user, JSON.parse(text || "{}")), { headers: { "Cache-Control": "no-store" } });
       }
-      if (path[1] === "undo") return NextResponse.json(await captureUndo(user, await req.json()));
+      if (path[1] === "undo") return Response.json(await captureUndo(user, await req.json()));
       if (path[1] === "save") {
         if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) {
           const text = await readTextLimited(req, 150_000);
           const saved = await desktopCaptureSave(user, JSON.parse(text || "{}"));
           after(dispatchPush);
-          return NextResponse.json(saved);
+          return Response.json(saved);
         }
         requireBodySize(req, Math.min(100 * 1024 * 1024, (await maxUploadMbFor(user)) * 1024 * 1024 * MAX_CAPTURE_FILES) + 1_000_000, "Anfrage zu groß.");
         const form = await readFormData(req);
@@ -2192,7 +2188,7 @@ async function handlePOST(
         const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
         const saved = await desktopCaptureSave(user, fields, files);
         after(dispatchPush);
-        return NextResponse.json(saved);
+        return Response.json(saved);
       }
     }
     if (path[0] === "command") {
@@ -2204,7 +2200,7 @@ async function handlePOST(
       const result = await command(user, body, false, idempotencyHook());
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
-      return NextResponse.json(peers ? { ...(result as object), peers } : result);
+      return Response.json(peers ? { ...(result as object), peers } : result);
     }
     if (path[0] === "push") {
       const sessionToken = hash((await cookies()).get(cookieName)?.value || "");
@@ -2222,7 +2218,7 @@ async function handlePOST(
                   throw new HttpError(400, "Unbekannte Push-Aktion.");
                 })();
       after(dispatchPush);
-      return NextResponse.json(result);
+      return Response.json(result);
     }
     // The marketplace: a package built here (publish dialog: the details and
     // up to four pictures) or one read and imported – from the marketplace's
@@ -2253,7 +2249,7 @@ async function handlePOST(
         meta,
         previews,
       );
-      return new NextResponse(new Uint8Array(built.bytes), {
+      return new Response(new Uint8Array(built.bytes), {
         headers: {
           "Content-Type": "application/zip",
           "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(built.name)}`,
@@ -2268,8 +2264,8 @@ async function handlePOST(
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       if (file.size > MAX_PACKAGE_BYTES) throw new HttpError(413, "Die Vorlage darf höchstens 25 MB groß sein.");
       const pkg = await readPackage(Buffer.from(await file.arrayBuffer()));
-      if (data.get("preview") === "1") return NextResponse.json(packagePreview(pkg), { headers: { "Cache-Control": "no-store" } });
-      return NextResponse.json(
+      if (data.get("preview") === "1") return Response.json(packagePreview(pkg), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(
         await importPackage(user, pkg, {
           workspaceId: data.get("workspaceId"),
           spaceId: data.get("spaceId") || null,
@@ -2284,7 +2280,7 @@ async function handlePOST(
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       if (file.size > ARCHIVE_LIMIT)
         throw new HttpError(413, "Vorlage darf maximal 100 MB groß sein.");
-      return NextResponse.json(
+      return Response.json(
         await importTemplate(
           user,
           z.uuid().parse(data.get("workspaceId")),
@@ -2304,7 +2300,7 @@ async function handlePOST(
       await requirePlaintextSpace({ id: z.uuid().parse(data.get("spaceId")) });
       const text = await file.text();
       const kind = /\.json$/i.test(file.name) || text.trimStart().startsWith("{") ? "trello" : "jira";
-      return NextResponse.json(
+      return Response.json(
         await trackJob(user, "import", file.name, async () =>
           await importTracker(user, z.uuid().parse(data.get("workspaceId")), z.uuid().parse(data.get("spaceId")), kind, text, file.name),
         ),
@@ -2327,7 +2323,7 @@ async function handlePOST(
           createMissing: data.get("createMissing") === "1",
           updateExisting: data.get("updateExisting") === "1",
         });
-      return NextResponse.json(data.get("dryRun") === "1" ? (await records()) : await trackJob(user, "import", files[0].name, records));
+      return Response.json(data.get("dryRun") === "1" ? (await records()) : await trackJob(user, "import", files[0].name, records));
     }
     // An Excel workbook or Numbers file for a database's import (#779,
     // modules/import-export/sheet-database.ts):
@@ -2338,7 +2334,7 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       const { importSheetCells } = await import("@/modules/import-export/sheet-database");
-      return NextResponse.json(
+      return Response.json(
         await importSheetCells(user, z.uuid().parse(path[1]), { name: file.name, size: file.size, bytes: async () => Buffer.from(await file.arrayBuffer()) }, data.get("sheet")),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -2352,7 +2348,7 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       const { uploadedSheetToDatabase } = await import("@/modules/import-export/sheet-database");
-      return NextResponse.json(
+      return Response.json(
         await uploadedSheetToDatabase(
           user,
           { name: file.name, size: file.size, bytes: async () => Buffer.from(await file.arrayBuffer()) },
@@ -2393,7 +2389,7 @@ async function handlePOST(
         const earlier = query.get("upload");
         if (earlier && query.get("discard") === "1") {
           upload.discardImportUpload(user.id, earlier);
-          return NextResponse.json({ ok: true });
+          return Response.json({ ok: true });
         }
         // Cluster mode: the preview may have run on another instance.
         if (earlier) file = { name, path: await upload.importUploadFile(user.id, earlier) };
@@ -2474,14 +2470,14 @@ async function handlePOST(
           },
           (task) => after(task),
         );
-        return NextResponse.json({ job }, { status: 202 });
+        return Response.json({ job }, { status: 202 });
       }
       let keep = false;
       try {
         const result = dryRun ? await imported(req.signal) : await trackJob(user, "import", file.name, () => imported(req.signal));
         // After a preview the upload waits for the import.
         keep = dryRun && !!kept;
-        return NextResponse.json(keep ? { ...result, upload: kept } : result);
+        return Response.json(keep ? { ...result, upload: kept } : result);
       } finally {
         if (kept && !keep) upload.discardImportUpload(user.id, kept);
       }
@@ -2506,7 +2502,7 @@ async function handlePOST(
         if (!req.body) throw new HttpError(400, "Datei fehlt.");
         const saved = await upload.saveImportUpload(user.id, req.body, upload.importLimitBytes(limitMb), () => slack.slackTooLarge(limitMb));
         try {
-          return NextResponse.json({ upload: saved.id, ...(await slack.slackPreview(user, workspaceId, saved.path)) }, { headers: { "Cache-Control": "no-store" } });
+          return Response.json({ upload: saved.id, ...(await slack.slackPreview(user, workspaceId, saved.path)) }, { headers: { "Cache-Control": "no-store" } });
         } catch (e) {
           upload.discardImportUpload(user.id, saved.id);
           throw e;
@@ -2518,7 +2514,7 @@ async function handlePOST(
         .parse(await req.json());
       if (body.action === "discard") {
         upload.discardImportUpload(user.id, body.upload);
-        return NextResponse.json({ ok: true });
+        return Response.json({ ok: true });
       }
       await slack.requireSlackImport(user, z.uuid().parse(body.workspaceId), z.uuid().parse(body.spaceId));
       const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
@@ -2538,7 +2534,7 @@ async function handlePOST(
         },
         (task) => after(task),
       );
-      return NextResponse.json({ job }, { status: 202 });
+      return Response.json({ job }, { status: 202 });
     }
     // Notion through its API: "list" the pages and databases the token
     // sees, "import" the chosen ones as a background job (#163), its state
@@ -2555,13 +2551,13 @@ async function handlePOST(
         })
         .parse(await req.json());
       const { importNotion, listNotion } = await import("@/modules/import-export/importers/notion-import");
-      if (body.action === "list") return NextResponse.json(await listNotion(user, body.workspaceId, body.spaceId, body.token), { headers: { "Cache-Control": "no-store" } });
+      if (body.action === "list") return Response.json(await listNotion(user, body.workspaceId, body.spaceId, body.token), { headers: { "Cache-Control": "no-store" } });
       const { requireSpace } = await import("@/modules/import-export/importers/write");
       await requireSpace(user, body.workspaceId, body.spaceId);
       const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
       if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
       const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || []), (task) => after(task));
-      return NextResponse.json({ job }, { status: 202 });
+      return Response.json({ job }, { status: 202 });
     }
     // BookStack through its API (#329): "list" the shelves and books the
     // token sees, "preview" (counts, nothing downloaded) and "import" the
@@ -2585,7 +2581,7 @@ async function handlePOST(
         .parse(await req.json());
       const { importBookStack, listBookStackFor } = await import("@/modules/import-export/importers/bookstack-import");
       const input = { url: body.url, tokenId: body.tokenId, tokenSecret: body.tokenSecret, shelves: body.shelves, books: body.books };
-      if (body.action === "list") return NextResponse.json(await listBookStackFor(user, body.workspaceId, body.spaceId, input), { headers: { "Cache-Control": "no-store" } });
+      if (body.action === "list") return Response.json(await listBookStackFor(user, body.workspaceId, body.spaceId, input), { headers: { "Cache-Control": "no-store" } });
       const { requireSpace } = await import("@/modules/import-export/importers/write");
       await requireSpace(user, body.workspaceId, body.spaceId);
       const dryRun = body.action === "preview";
@@ -2597,9 +2593,9 @@ async function handlePOST(
         });
       const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
       if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
-      if (body.background === false) return NextResponse.json(dryRun ? await work() : await trackJob(user, "import", "BookStack", work));
+      if (body.background === false) return Response.json(dryRun ? await work() : await trackJob(user, "import", "BookStack", work));
       const job = await launchJob(user, "import", "BookStack", work, (task) => after(task));
-      return NextResponse.json({ job }, { status: 202 });
+      return Response.json({ job }, { status: 202 });
     }
     // The Markdown/Notion ZIP (modules/import-export/zip-import.ts): the form is streamed,
     // its file to disk (modules/import-export/importers/upload.ts), up to the person's import
@@ -2638,7 +2634,7 @@ async function handlePOST(
         const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
         // An import ticks "Importieren" in "Erste Schritte" (modules/onboarding/getting-started.ts).
         await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
-        return NextResponse.json(result);
+        return Response.json(result);
       } finally {
         form.discard();
         if (staged) upload.discardImportUpload(user.id, staged);
@@ -2652,7 +2648,7 @@ async function handlePOST(
       const body = z.object({ workspaceId: z.uuid(), doi: z.string().min(4).max(400) }).parse(await req.json());
       await requireMember(user, body.workspaceId, "editor");
       const data = await resolveDoi(body.doi);
-      return NextResponse.json({ item: await transaction(async () => await bibliographyForDoi(user, body.workspaceId, data), user) });
+      return Response.json({ item: await transaction(async () => await bibliographyForDoi(user, body.workspaceId, data), user) });
     }
     // Excalidraw and draw.io files: onto a board (pageId) or as a new one.
     if (path.length === 2 && path[0] === "whiteboards" && path[1] === "import") {
@@ -2672,7 +2668,7 @@ async function handlePOST(
           .map((key) => [key, data.get(key)])
           .filter(([, value]) => typeof value === "string" && value),
       );
-      return NextResponse.json(
+      return Response.json(
         await importWhiteboardFile(user, file.name, Buffer.from(await file.arrayBuffer()), fields),
       );
     }
@@ -2682,7 +2678,7 @@ async function handlePOST(
       const result = await endMySessions(user, jar.get(cookieName)?.value, await req.json().catch(() => ({})));
       if (result.current) jar.delete(cookieName);
       // This device signed out: the browser drops its cache too (#501).
-      return NextResponse.json(result, result.current ? { headers: SIGNED_OUT_HEADERS } : undefined);
+      return Response.json(result, result.current ? { headers: SIGNED_OUT_HEADERS } : undefined);
     }
     // A face for the workspace's look (owners; modules/appearance/workspace-fonts.ts).
     if (path.length === 1 && path[0] === "workspace-fonts") {
@@ -2693,7 +2689,7 @@ async function handlePOST(
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       const bytes = Buffer.from(await file.arrayBuffer());
       const workspaceId = z.uuid().parse(data.get("workspaceId"));
-      return NextResponse.json(await transaction(async () => await uploadWorkspaceFont(user, workspaceId, { name: data.get("name"), file: { name: file.name, bytes } }), user));
+      return Response.json(await transaction(async () => await uploadWorkspaceFont(user, workspaceId, { name: data.get("name"), file: { name: file.name, bytes } }), user));
     }
     // A new own paper template of notebooks (modules/notebooks/notebook-library.ts).
     if (path.length === 1 && path[0] === "notebook-library") {
@@ -2703,7 +2699,7 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       const bytes = Buffer.from(await file.arrayBuffer());
-      return NextResponse.json(
+      return Response.json(
         await transaction(
           async () =>
             await createTemplate(user, {
@@ -2736,7 +2732,7 @@ async function handlePOST(
         beforeFile: (fields) => checkUploadFields(user, fields),
       });
       try {
-        return NextResponse.json(await acceptUpload(user, data.fields, data.file));
+        return Response.json(await acceptUpload(user, data.fields, data.file));
       } finally {
         data.discard();
       }
@@ -2759,7 +2755,7 @@ async function handleDELETE(req: Request, { params }: { params: Promise<{ path: 
   try {
     await checkOrigin(req);
     const user = await requireUser();
-    return NextResponse.json(await deleteAvatar(user), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await deleteAvatar(user), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return error(e);
   }

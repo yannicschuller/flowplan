@@ -57,12 +57,12 @@ test("the server's sign-out answers carry Clear-Site-Data: \"cache\", never \"st
   const { SIGNED_OUT_HEADERS } = await import("../modules/auth/sign-out");
   assert.equal(SIGNED_OUT_HEADERS["Clear-Site-Data"], '"cache"');
   const auth = source("app/api/auth/[action]/handler.ts");
-  assert.match(block(auth, 'if (action === "logout") {', 1200), /NextResponse\.json\([\s\S]*\{ headers: SIGNED_OUT_HEADERS \}\);/);
+  assert.match(block(auth, 'if (action === "logout") {', 1200), /Response\.json\([\s\S]*\{ headers: SIGNED_OUT_HEADERS \}\);/);
   assert.match(block(auth, 'if (action === "trial-end") {', 300), /headers: SIGNED_OUT_HEADERS/);
   assert.match(block(auth, "await sweepSpaceGitCopies();", 200), /headers: SIGNED_OUT_HEADERS/);
   // POST /api/sessions/end: only when this device's own session ended.
   const api = source("app/api/[...path]/handler.ts");
-  assert.match(block(api, 'path[0] === "sessions" && path[1] === "end"', 500), /NextResponse\.json\(result, result\.current \? \{ headers: SIGNED_OUT_HEADERS \} : undefined\)/);
+  assert.match(block(api, 'path[0] === "sessions" && path[1] === "end"', 500), /Response\.json\(result, result\.current \? \{ headers: SIGNED_OUT_HEADERS \} : undefined\)/);
 });
 
 test("clearAppCache drops the Ask-AI conversation, the history titles, the visited places and the page cache, nothing else", async () => {

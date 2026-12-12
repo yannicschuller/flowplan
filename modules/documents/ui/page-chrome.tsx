@@ -8,7 +8,7 @@
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
 import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState, type ReactNode } from "react";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";

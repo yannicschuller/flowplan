@@ -19,8 +19,6 @@ import {
   testSftpBackup,
   trustSftpHostKey,
 } from "@/modules/admin/sftp-backup";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (e: unknown) => {

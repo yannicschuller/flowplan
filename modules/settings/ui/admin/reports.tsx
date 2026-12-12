@@ -8,7 +8,10 @@
 // list the switch "Meldungen auf öffentlichen Seiten" and a contact line.
 // Anchors: #settings/instance/reports/<list|settings>; a report's page:
 // #settings/instance/reports/report/<id>.
-import { useCallback, useEffect, useState } from "react";
+import { usePanelKey, waitForInput } from "@/modules/ui/ui/query-boundary";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useSettingsResource } from "../panel-resource";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Flag, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import type { ReportDetail, reportList } from "@/modules/publishing/content-reports";
 import { isReportReason, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportTarget } from "@/modules/publishing/content-report-reasons";
@@ -88,34 +91,31 @@ type Filter = { status: "open" | "closed" | "all"; reason: string; q: string };
 
 function ReportList() {
   const t = useT();
-  const { onError } = useAdmin();
   const [filter, setFilter] = useState<Filter>({ status: "open", reason: "all", q: "" });
-  const [query, setQuery] = useState("");
-  const [data, setData] = useState<List | null>(null);
-  const [more, setMore] = useState<Item[]>([]);
-  const load = useCallback(
-    async (offset = 0) => {
-      const params = new URLSearchParams({ status: filter.status, reason: filter.reason, q: filter.q, offset: String(offset), limit: String(PAGE) });
-      return await api<List>(`${URL}?${params}`);
+  const query = filter.q;
+  const search = { ...filter, q: query.trim() };
+  const queryKey = usePanelKey(["admin-reports", search]);
+  const list = useInfiniteQuery({
+    queryKey,
+    enabled: !!queryKey[1],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      if (!pageParam && search.q) await waitForInput(signal, 300);
+      const params = new URLSearchParams({ ...search, offset: String(pageParam), limit: String(PAGE) });
+      return api<List>(`${URL}?${params}`, undefined, {}, signal);
     },
-    [filter],
-  );
-  useEffect(() => {
-    let alive = true;
-    load().then(
-      (d) => alive && (setData(d), setMore([])),
-      (e) => alive && onError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [load, onError]);
-  // The search follows typing after a moment.
-  useEffect(() => {
-    const timer = setTimeout(() => setFilter((f) => (f.q === query.trim() ? f : { ...f, q: query.trim() })), 300);
-    return () => clearTimeout(timer);
-  }, [query]);
-  const items = data ? [...data.items, ...more] : [];
+    getNextPageParam: (last, _pages, offset) => {
+      const next = offset + last.items.length;
+      return last.items.length && next < last.total ? next : undefined;
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    networkMode: "always",
+  });
+  const data = list.data?.pages[0];
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <SettingGroup
       id="list"
@@ -150,12 +150,13 @@ function ReportList() {
           {t("Suchen", "Search")}
           <span className="content-report-search-field relative block">
             <MagnifyingGlass size={14} aria-hidden />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Nummer, Titel, Adresse, Text", "Number, title, address, text")} aria-label={t("Meldungen durchsuchen", "Search reports")} />
+            <input type="search" value={query} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder={t("Nummer, Titel, Adresse, Text", "Number, title, address, text")} aria-label={t("Meldungen durchsuchen", "Search reports")} />
           </span>
         </label>
       </div>
+      {list.isError && <p role="alert">{list.error.message}</p>}
       {!data ? (
-        <AdminLoading />
+        !list.isError && <AdminLoading />
       ) : !items.length ? (
         <EmptyState icon={<Flag size={20} />} title={filter.status === "open" && !filter.q && filter.reason === "all" ? t("Keine offenen Meldungen", "No open reports") : t("Keine Meldungen gefunden", "No reports found")}>
           {!data.enabled && t("Meldungen sind ausgeschaltet – unter öffentlichen Seiten steht kein Link „Inhalt melden“.", "Reports are switched off – public pages show no “Report content” link.")}
@@ -182,8 +183,8 @@ function ReportList() {
           <p className="muted small" role="status">
             {t(`${items.length} von ${data.total}`, `${items.length} of ${data.total}`)}
           </p>
-          {items.length < data.total && (
-            <button type="button" className="button" onClick={() => void load(items.length).then((d) => setMore((m) => [...m, ...d.items]), (e) => onError((e as Error).message))}>
+          {list.hasNextPage && (
+            <button type="button" className="button" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage({ cancelRefetch: false })}>
               {t("Weitere laden", "Load more")}
             </button>
           )}
@@ -235,22 +236,12 @@ function ReportSettings() {
 function ReportPage({ id }: { id: string }) {
   const t = useT();
   const { onError } = useAdmin();
-  const [d, setD] = useState<ReportDetail | null>(null);
-  const [error, setError] = useState("");
+  const { query, replace: setD } = useSettingsResource<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`);
+  const d = query.data;
+  const error = query.error?.message;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ notified: number; notifierMailed: boolean } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setD(null);
-    api<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`).then(
-      (x) => alive && (setD(x), setError("")),
-      (e) => alive && setError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id]);
   useEffect(() => {
     document.getElementById("report-title")?.focus({ preventScroll: false });
   }, [id, d?.id]);

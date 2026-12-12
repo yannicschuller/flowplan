@@ -18,7 +18,7 @@ import {
   fileUrls,
   MAX_CELL_FILES,
 } from "@/modules/database-model/file-cells";
-import type { Field, Row, User } from "@/modules/shared/types";
+import type { Field, Row, MemberProfile } from "@/modules/shared/types";
 import { useSprints } from "./sprint-context";
 import { aliasList } from "@/modules/shared/aliases";
 import { isLinkField } from "@/modules/database-model/cell-links";
@@ -154,7 +154,7 @@ function CellInputBody({
   commit?: "change" | "blur";
   field: Field;
   value: unknown;
-  members: User[];
+  members: MemberProfile[];
   related: Record<string, Row[]>;
   disabled?: boolean;
   onChange: (v: unknown) => void | Promise<unknown>;
@@ -671,7 +671,6 @@ function FilesInput({
           {urls.map((url) => (
             <li key={url}>
               {image(url) && (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={url} alt="" className="file-thumb w-fixed-32 h-fixed-32 object-cover rounded-[theme(--spacing-fixed-4)] shrink-0" />
               )}
               {/* A 3D file (#384): the link opens the 3D viewer. */}

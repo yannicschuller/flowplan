@@ -1,0 +1,68 @@
+import { Fragment, isValidElement, type ReactNode } from "react"
+import { getRequest } from "@tanstack/react-start/server"
+import { PublishedPage } from "@/modules/publishing/ui/public-page"
+import { PublicLegalFooter } from "@/modules/publishing/ui/legal-footer-server"
+import { publicationMetadata, requestCustomHost, type PublicationMetadata } from "@/modules/publishing/publication-meta"
+import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-style"
+import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style"
+import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit"
+import { shareWidgets, type ShareNode } from "./share-view"
+
+const widgetNames = new Map<unknown, string>(Object.entries(shareWidgets).map(([name, widget]) => [widget, "@" + name]))
+
+// Project the published page only after access checks and field filtering.
+// Never serialize an element's owner, key or server-side component props.
+export function shareNode(node: ReactNode): ShareNode {
+  if (node == null || typeof node === "boolean") return null
+  if (typeof node === "string" || typeof node === "number") return node
+  if (Array.isArray(node)) return node.map(shareNode)
+  if (!isValidElement<{ children?: ReactNode }>(node)) throw new Error("Unexpected public page content")
+  const { type } = node
+  const { children, ...props } = node.props
+  if (type === Fragment) return shareNode(children)
+  // These pure presenters use server functions for URLs and translation.
+  if (type === WorkspaceThemeStyle) return shareNode(WorkspaceThemeStyle(props as Parameters<typeof WorkspaceThemeStyle>[0]))
+  if (type === PersonalFontStyle) return shareNode(PersonalFontStyle(props as Parameters<typeof PersonalFontStyle>[0]))
+  if (type === CoverCreditLine) return shareNode(CoverCreditLine(props as Parameters<typeof CoverCreditLine>[0]))
+  const element = typeof type === "string" ? type : widgetNames.get(type)
+  if (!element) throw new Error("Unregistered public widget")
+  return children === undefined ? { element, props } : { element, props, children: shareNode(children) }
+}
+
+function shareHead(data: PublicationMetadata) {
+  const { openGraph: og, twitter } = data
+  const meta: ({ title: string } | { name: string; content: string } | { property: string; content: string })[] = [
+    { name: "robots", content: data.robots.index ? "index, follow" : "noindex, nofollow" },
+    { name: "referrer", content: data.referrer },
+  ]
+  if (data.title) meta.push({ title: data.title })
+  if (data.description) meta.push({ name: "description", content: data.description })
+  if (og) {
+    meta.push(
+      { property: "og:type", content: og.type },
+      { property: "og:title", content: og.title },
+      { property: "og:site_name", content: og.siteName },
+    )
+    if (og.url) meta.push({ property: "og:url", content: og.url })
+    if (og.description) meta.push({ property: "og:description", content: og.description })
+    for (const image of og.images ?? []) meta.push({ property: "og:image", content: image.url }, { property: "og:image:alt", content: image.alt })
+  }
+  if (twitter) {
+    meta.push({ name: "twitter:card", content: twitter.card }, { name: "twitter:title", content: twitter.title })
+    if (twitter.description) meta.push({ name: "twitter:description", content: twitter.description })
+    for (const image of twitter.images ?? []) meta.push({ name: "twitter:image", content: image })
+  }
+  const links = []
+  if (data.alternates) links.push({ rel: "canonical", href: data.alternates.canonical })
+  if (data.icons) links.push({ rel: "icon", href: data.icons.icon })
+  return { meta, links }
+}
+
+export async function shareData({ token, pageId }: { token: string; pageId?: string }) {
+  const query = Object.fromEntries(new URL(getRequest().url).searchParams)
+  const customHost = await requestCustomHost(token)
+  const { row, view, month, cards } = query
+  const page = await PublishedPage({ token, customHost, pageId, rowId: row, viewId: view, month, cards, query })
+  const footer = await PublicLegalFooter({ report: { share: token, page: pageId, row }, customHost, userContent: true })
+  return { view: shareNode([page, footer]), head: shareHead(await publicationMetadata(token, pageId)) }
+}

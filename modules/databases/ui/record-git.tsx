@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { GitCommit, GitPullRequest, GitMerge } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge, type Tone } from "@/modules/ui/ui/form-primitives";
@@ -10,12 +10,9 @@ type Link = { id: string; kind: string; ref: string; title: string; url: string;
 // Commits and pull requests that mention the record (Git connection).
 export function RecordGit({ pageId, rowId }: { pageId: string; rowId: string }) {
   const t = useT();
-  const [links, setLinks] = useState<Link[]>([]);
-  useEffect(() => {
-    void api<Link[]>(`/api/git-links?page=${pageId}&row=${rowId}`)
-      .then(setLinks)
-      .catch(() => setLinks([]));
-  }, [pageId, rowId]);
+  const { data: links = [] } = usePanelQuery(["git-links", pageId, rowId], (signal) =>
+    api<Link[]>(`/api/git-links?page=${pageId}&row=${rowId}`, undefined, {}, signal),
+  );
   // The state of a pull/merge request as a badge (GitHub/Gitea: open,
   // closed; GitLab: opened, closed, locked; all: merged).
   const prState = (state: string): [Tone, string] =>

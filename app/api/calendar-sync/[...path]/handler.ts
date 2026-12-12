@@ -5,9 +5,9 @@
 // synchronisieren" and the test of a journal's iCal link
 // (modules/journal/journal-extras.ts testIcsCalendar). Changing mappings goes through
 // /api/command.
+import { cookies } from "@/modules/platform/http-context";
+import { httpRedirect } from "@/modules/platform/http-redirect";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { appUrl } from "@/modules/platform/app-url";
@@ -29,7 +29,6 @@ import {
 } from "@/modules/calendar/calendar-sync";
 import { testIcsCalendar } from "@/modules/journal/journal-extras";
 
-export const dynamic = "force-dynamic";
 const FLOW_COOKIE = "flowplan_calendar_oauth";
 
 async function browserUser() {
@@ -40,7 +39,7 @@ async function browserUser() {
 function failure(error: unknown) {
   const status = error instanceof HttpError ? error.status : serverError(error);
   if (status === 500) console.error("Calendar sync route", error);
-  return NextResponse.json({ error: error instanceof HttpError ? error.message : "Fehler" }, { status });
+  return Response.json({ error: error instanceof HttpError ? error.message : "Fehler" }, { status });
 }
 
 export const GET = withRequestLocale(async (req: Request, { params }: { params: Promise<{ path: string[] }> }) => {
@@ -65,12 +64,12 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
           path: "/api/calendar-sync",
           maxAge: 600,
         });
-        return NextResponse.redirect(target);
+        return httpRedirect(target);
       }
       const flow = jar.get(FLOW_COOKIE)?.value;
-      jar.delete(FLOW_COOKIE);
+      jar.delete({ name: FLOW_COOKIE, path: "/api/calendar-sync" });
       await finishCalendarConnection(user, provider, flow, url.searchParams);
-      return NextResponse.redirect(new URL("/#settings", appUrl()));
+      return httpRedirect(new URL("/#settings", appUrl()));
     } catch (error) {
       if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("Calendar connection", error);
       const text = error instanceof HttpError ? localizedMessage(error.message, locale) : say("Die Kalenderverbindung ist fehlgeschlagen.", "Connecting the calendar failed.");
@@ -85,10 +84,10 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
     const user = await browserUser();
     if (path.length === 1 && path[0] === "status") {
       const page = url.searchParams.get("page");
-      return NextResponse.json(await calendarSyncStatus(user, page ? z.uuid().parse(page) : null), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await calendarSyncStatus(user, page ? z.uuid().parse(page) : null), { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 1 && path[0] === "calendars")
-      return NextResponse.json({ calendars: await listExternalCalendars(user, url.searchParams.get("connection")) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ calendars: await listExternalCalendars(user, url.searchParams.get("connection")) }, { headers: { "Cache-Control": "no-store" } });
     throw new HttpError(404, "Nicht gefunden.");
   } catch (error) {
     return failure(error);
@@ -102,11 +101,11 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     const user = await browserUser();
     // Calendar sync switched off for the instance (#836).
     await requireModule("calendar");
-    if (path.length === 1 && path[0] === "run") return NextResponse.json(await syncOwnMapping(user, await req.json()));
+    if (path.length === 1 && path[0] === "run") return Response.json(await syncOwnMapping(user, await req.json()));
     // The password goes no further than the sealed connection (never into logs or answers).
-    if (path.length === 1 && path[0] === "caldav") return NextResponse.json(await connectCalDav(user, await req.json()));
+    if (path.length === 1 && path[0] === "caldav") return Response.json(await connectCalDav(user, await req.json()));
     // "Verbindung testen" of an iCal link ("Kalender verbinden"): loads it once, stores nothing.
-    if (path.length === 1 && path[0] === "ics-test") return NextResponse.json(await testIcsCalendar(user, await req.json()));
+    if (path.length === 1 && path[0] === "ics-test") return Response.json(await testIcsCalendar(user, await req.json()));
     throw new HttpError(404, "Nicht gefunden.");
   } catch (error) {
     return failure(error);

@@ -1,6 +1,8 @@
 node_modules
 .next
 .next-*
+dist
+dist-*
 data
 .git
 .env*

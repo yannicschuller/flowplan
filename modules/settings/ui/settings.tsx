@@ -6,7 +6,8 @@
 // (modules/settings/ui/start.tsx), #settings/<section> a personal section,
 // #settings/instance/<section> one of the instance; the old #admin/… lead
 // there (modules/settings-kit/settings-sections.ts). docs/settings-architecture.md
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
 import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
@@ -54,23 +55,20 @@ export default function Settings(props: UserSettingsProps) {
 // sidebar's lines; admins only. Loaded again whenever the start page shows
 // (after changes in a section) and with "Aktualisieren".
 function useAdminSummary(enabled: boolean, onHome: boolean, onError: (message: string) => void) {
-  const [summary, setSummary] = useState<AdminSummary | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
+  const { data, isError, refetch } = usePanelQuery(["admin-summary"], async (signal) => {
     try {
-      setSummary(await api<AdminSummary>("/api/admin/summary"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
+      return await api<AdminSummary>("/api/admin/summary", undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
+      throw error;
     }
-  }, []);
-  const loaded = summary !== null;
+  }, enabled);
+  const wasHome = useRef(onHome);
   useEffect(() => {
-    if (enabled && (onHome || !loaded)) void load();
-    // Only a change of page loads again, not the answer itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, onHome, load]);
-  return { summary, load };
+    if (enabled && onHome && !wasHome.current) refetch().catch((error) => onError(error instanceof Error ? error.message : String(error)));
+    wasHome.current = onHome;
+  }, [enabled, onHome, refetch, onError]);
+  return { summary: enabled && !isError ? data ?? null : null, load: refetch };
 }
 
 // "Aktualisieren" in the header of an instance section: the section's data

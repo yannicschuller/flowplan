@@ -11,8 +11,6 @@ import { contactsLdapConfig, contactsLdapStatus, saveContactsLdapSettings } from
 import { ldapTest } from "@/modules/auth/ldap";
 import { proxyAuthStatus } from "@/modules/auth/proxy-auth";
 import { withRequestLocale } from "@/modules/platform/content-locale";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const failure = (e: unknown) => {
   if (!(e instanceof HttpError) && !(e instanceof ScimError)) console.error(e);

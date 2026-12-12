@@ -46,11 +46,11 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsArea } from "@/modules/settings-kit/settings-sections";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { AdminLoading } from "./shell";
 
-// Each section loads with its page (next/dynamic): the workspace bundle
+// Each section loads with its page (lazyView): the workspace bundle
 // carries none of them, the landing page only the tiles. The outline
 // (AdminLoading) stands in while a section loads.
 const Loading = () => <AdminLoading />;

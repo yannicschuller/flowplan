@@ -7,7 +7,6 @@
 // (#817, modules/transcription/transcription-quota.ts).
 import { readBodyLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -19,16 +18,13 @@ import { transcriptionQuota } from "@/modules/transcription/transcription-quota"
 import { finishTranscribeUpload, storeTranscribeChunk, TRANSCRIBE_CHUNK_BYTES } from "@/modules/transcription/transcription-upload";
 import { transcriptionEnabled } from "@/modules/transcription/transcribe";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const uuid = z.uuid();
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
 const failed = (e: unknown) => {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -39,7 +35,7 @@ export const GET = withRequestLocale(async (_req: Request, { params }: { params:
     const { path } = await params;
     const user = await requireUser();
     await requireTokenAi(user);
-    if (path.length === 1 && path[0] === "quota") return NextResponse.json({ enabled: transcriptionEnabled(), ...(await transcriptionQuota(user)) }, noStore);
+    if (path.length === 1 && path[0] === "quota") return Response.json({ enabled: transcriptionEnabled(), ...(await transcriptionQuota(user)) }, noStore);
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
     return failed(e);
@@ -64,7 +60,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
       // (as for short recordings, app/api/[...path]/handler.ts).
       await requirePlaintext(await requirePage(user, pageId, true));
       const bytes = new Uint8Array(await readBodyLimited(req, TRANSCRIBE_CHUNK_BYTES));
-      return NextResponse.json(
+      return Response.json(
         await storeTranscribeChunk(user, { uploadId: uuid.parse(url.searchParams.get("upload")), pageId, index: Number(url.searchParams.get("index")) }, bytes),
       );
     }
@@ -81,7 +77,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
         })
         .parse(await req.json());
       await requirePlaintext(await requirePage(user, b.pageId, true));
-      return NextResponse.json(await finishTranscribeUpload(user, { uploadId: b.upload, pageId: b.pageId, parts: b.parts, name: b.name, type: b.type, seconds: b.seconds }));
+      return Response.json(await finishTranscribeUpload(user, { uploadId: b.upload, pageId: b.pageId, parts: b.parts, name: b.name, type: b.type, seconds: b.seconds }));
     }
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {

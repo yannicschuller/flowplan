@@ -14,7 +14,7 @@ import { CONTROL, EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/fo
 import { useUserSettings } from "../user-context";
 import { useSsoVia } from "./sso-via";
 import { GrantRoleOptions } from "@/modules/workspaces/ui/grant-roles";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 
 // The group's AI (model and quota, modules/ai/model-policy.ts) – for the
 // instance's administrators only, loaded when the dialog opens.

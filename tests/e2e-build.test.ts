@@ -29,9 +29,9 @@ test("the image and release workflows never mention the switch", () => {
   }
 });
 
-test("next.config.ts refuses the switch in an image build (FLOWPLAN_CHANNEL)", () => {
+test("vite.config.ts refuses the switch in an image build (FLOWPLAN_CHANNEL)", () => {
   const load = (env: Record<string, string>) =>
-    spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", 'const c = (await import("./next.config.ts")).default; console.log(JSON.stringify(c.default?.env ?? c.env));'], {
+    spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", 'const c = (await import("./vite.config.ts")).default; console.log(JSON.stringify({FLOWPLAN_E2E_BUILD:JSON.parse((c.default??c).define["process.env.FLOWPLAN_E2E_BUILD"])}));'], {
       encoding: "utf8",
       env: { ...process.env, FLOWPLAN_E2E_BUILD: "", FLOWPLAN_CHANNEL: "", GIT_COMMIT: "test", ...env },
     });

@@ -4,7 +4,7 @@
 // load when a page has such a block. Settings are saved as the node's
 // attribute, so they travel through Yjs and undo like every other change.
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { QueryBlock } from "@/modules/document-model/query-block-node";
 import { loadView } from "@/modules/ui/ui/view-fallback";

@@ -1,0 +1,101 @@
+// HTTP adapter for the standalone Start build. Only paths emitted by the
+// asset build are served directly. Everything else goes through the app.
+import { createAdaptorServer } from "@hono/node-server"
+import { createReadStream } from "node:fs"
+import { stat } from "node:fs/promises"
+import { join } from "node:path"
+import { Readable } from "node:stream"
+import mime from "mime-types"
+
+function securityHeaders(outgoing) {
+  outgoing.setHeader("X-Content-Type-Options", "nosniff")
+  outgoing.setHeader("Referrer-Policy", "strict-origin-when-cross-origin")
+  outgoing.setHeader("X-Frame-Options", "SAMEORIGIN")
+  outgoing.setHeader("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
+}
+
+function acceptsGzip(request) {
+  const encodings = request.headers.get("accept-encoding") || ""
+  return encodings.split(",").some((value) => {
+    const match = /^gzip(?:\s*;\s*q=([\d.]+))?$/i.exec(value.trim())
+    return match && Number(match[1] ?? 1) > 0
+  })
+}
+
+async function staticFile(request, client, file, hasGzip) {
+  const gzip = hasGzip && acceptsGzip(request)
+  const location = gzip ? join(client, "..", "compressed", file + ".gz") : join(client, file)
+  const metadata = await stat(location)
+  const etag = 'W/"' + metadata.size.toString(16) + "-" + Math.floor(metadata.mtimeMs).toString(16) + '"'
+  const headers = new Headers({
+    "Content-Type": mime.contentType(mime.lookup(file) || "application/octet-stream"),
+    "Cache-Control": file.startsWith("assets/") ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate",
+    ETag: etag,
+    "Last-Modified": metadata.mtime.toUTCString(),
+  })
+  if (hasGzip) headers.set("Vary", "Accept-Encoding")
+  if (gzip) headers.set("Content-Encoding", "gzip")
+  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers })
+  headers.set("Content-Length", String(metadata.size))
+  const body = request.method === "HEAD" ? null : Readable.toWeb(createReadStream(location))
+  return new Response(body, { headers })
+}
+
+// Keep the trigger on the original request so the request adapter can
+// attach side effects without forcing a read of a streamed response.
+function registerAfter(outgoing, fn) {
+  const run = () =>
+    Promise.resolve()
+      .then(fn)
+      .catch((error) => console.error("After response failed", error))
+  if (outgoing.closed || outgoing.destroyed) return run()
+  outgoing.once("close", run)
+}
+
+export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
+  const assets = new Map(publicFiles.map((file) => ["/" + file.split("/").map(encodeURIComponent).join("/"), file]))
+  const compressed = new Set(gzipFiles)
+  return createAdaptorServer({
+    overrideGlobalObjects: false,
+    async fetch(request, { incoming, outgoing }) {
+      securityHeaders(outgoing)
+      // installPeerStamp writes to Node's headers. A Fetch adapter may
+      // materialize rawHeaders instead, so explicitly carry the TCP peer.
+      const stamp = globalThis[Symbol.for("flowplan.peerHeader")]
+      if (stamp) {
+        request.headers.delete(stamp)
+        if (incoming.socket.remoteAddress) request.headers.set(stamp, incoming.socket.remoteAddress)
+      }
+      const url = new URL(request.url)
+      if (request.method === "GET" || request.method === "HEAD") {
+        const file = assets.get(url.pathname)
+        if (file) return staticFile(request, client, file, compressed.has(file))
+        if (url.pathname.startsWith("/assets/")) return new Response(null, { status: 404 })
+      }
+      // The adapter's lazy Request lacks Undici's internal slots. The SSR
+      // handler clones the incoming request before forwarding it.
+      if (request.method === "TRACE") return new Response(null, { status: 405 })
+      const forwarded = new Request(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: request.body,
+        duplex: "half",
+        signal: request.signal,
+      })
+      forwarded[Symbol.for("flowplan.registerAfter")] = (fn) => registerAfter(outgoing, fn)
+      return entry.fetch(forwarded)
+    },
+  })
+}
+
+export function drainServer(server, deadline) {
+  return new Promise((resolve) => {
+    // Reserve time for pending writes and shutdown tasks after HTTP drain.
+    const timeout = setTimeout(() => server.closeAllConnections(), Math.max(0, Math.floor((deadline - Date.now()) / 2)))
+    timeout.unref()
+    server.close(() => {
+      clearTimeout(timeout)
+      resolve()
+    })
+  })
+}

@@ -29,7 +29,7 @@ import {
   type ChecklistSection,
 } from "@/modules/database-model/checklist-view";
 import type { FeedFolds } from "@/modules/database-model/feed-folds";
-import type { Field, Row, User, View } from "@/modules/shared/types";
+import type { Field, Row, MemberProfile, View } from "@/modules/shared/types";
 
 // The lines a paste into "+ Hinzufügen" turns into records, at most this many.
 const PASTE_MAX = 50;
@@ -65,7 +65,7 @@ export default function DatabaseChecklist({
   rule: ChecklistRule | null;
   // This person's folds of the database (modules/database-model/feed-folds.ts).
   folds?: FeedFolds;
-  members: User[];
+  members: MemberProfile[];
   related: Record<string, Row[]>;
   // May change records (else read-only).
   editable: boolean;

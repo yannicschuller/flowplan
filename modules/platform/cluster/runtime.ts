@@ -7,9 +7,8 @@
 //   1. at once: readiness turns 503, no new leader rounds start, the open
 //      server-sent event streams are closed (browsers reconnect through the
 //      load balancer to another instance);
-//   2. Next.js, on the same signal, stops accepting connections, finishes
-//      the open requests and its after() callbacks and then calls
-//      process.exit – which waits here (holdExit) for
+//   2. the HTTP server stops accepting connections and drains requests
+//      before background work and file storage finish;
 //   3. the shutdown tasks (onShutdownTask): running leader rounds and
 //      workflow steps finish, the file uploads still under way and the due
 //      object storage queue are drained, then the workflow leases, the lead
@@ -18,12 +17,6 @@
 // Everything is bounded by FLOWPLAN_SHUTDOWN_SECONDS (default 20, below the
 // usual 30 s grace period); what is not done by then is left to the other
 // instances (leases run out, the queue is claimed again).
-//
-// Why not NEXT_MANUAL_SIG_HANDLE: then Next.js leaves the signal alone, but
-// its own drain – closing the HTTP server and awaiting the after()
-// callbacks – is not reachable from the application. Next.js's handler does
-// that and ends with process.exit(143); holding that call until Flowplan's
-// tasks are done keeps both.
 import { clusterMode, instanceId, requireClusterConfig } from "./config";
 import { closeBus, startBus, startLocalBus } from "./bus";
 import { multiProcess, primaryProcess, processIndex, processTotal } from "./processes";
@@ -34,7 +27,7 @@ import { releaseSingleInstance, singleInstanceGuarded, startSingleInstanceGuard 
 import { noteStopSignal } from "../restarts/tracker";
 
 // Phases of the shutdown tasks; tasks of one phase run side by side.
-export const SHUTDOWN_PHASE = { work: 10, files: 20, release: 30, close: 40 } as const;
+export const SHUTDOWN_PHASE = { http: 0, work: 10, files: 20, release: 30, close: 40 } as const;
 type Task = { name: string; phase: number; run: (deadline: number) => Promise<unknown> };
 type State = {
   started: boolean;
@@ -44,7 +37,6 @@ type State = {
   tasks: Map<string, Task>;
   shutdown?: Promise<void>;
   finish?: Promise<void>;
-  exitHeld?: boolean;
   deadline: number;
 };
 const holder = globalThis as unknown as { flowplanRuntime?: State };
@@ -102,7 +94,7 @@ export async function untilDeadline(promise: Promise<unknown>, deadline: number)
 // the bus, the leader election and the heartbeat. Outside it, on
 // PostgreSQL: the check for a second instance on the same database. Both
 // modes: SIGTERM and SIGINT end the instance gracefully.
-export async function startInstance(options: { pool?: () => { total: number; idle: number; waiting: number } | null; version?: string | null } = {}) {
+export async function startInstance(options: { drainServer?: (deadline: number) => Promise<void>; pool?: () => { total: number; idle: number; waiting: number } | null; version?: string | null } = {}) {
   const s = state();
   if (s.started) return;
   s.started = true;
@@ -113,19 +105,14 @@ export async function startInstance(options: { pool?: () => { total: number; idl
     console.error(String((error as Error).message));
     process.exit(1);
   }
-  // Under Next.js's own signal handling (the default) the tasks wait for its
-  // drain; with NEXT_MANUAL_SIG_HANDLE this process ends itself afterwards.
-  const manual = !!process.env.NEXT_MANUAL_SIG_HANDLE;
-  const underNext = process.env.NEXT_RUNTIME === "nodejs" && !manual;
+  // The standalone HTTP server drains before the work and file phases.
+  if (options.drainServer) onShutdownTask("http-server", SHUTDOWN_PHASE.http, options.drainServer);
   for (const [signal, code] of [["SIGTERM", 143], ["SIGINT", 130]] as const)
     process.once(signal, () => {
       // The exit marker "clean" for the restart history (modules/platform/restarts/tracker.ts).
       noteStopSignal(signal);
-      void stopInstance(signal, { waitForServer: underNext }).then(() => {
-        if (manual) process.exit(code);
-      });
+      void stopInstance(signal).then(() => process.exit(code));
     });
-  holdExit();
   if (!cluster) {
     // Several processes on this host (FLOWPLAN_PROCESSES): the bus between
     // them (modules/platform/cluster/processes.ts).
@@ -164,25 +151,8 @@ function builtinTasks(): Task[] {
   return tasks;
 }
 
-// process.exit during a shutdown (Next.js calls it once its server is
-// closed) waits for the shutdown tasks, then exits with the same code.
-function holdExit() {
-  const s = state();
-  if (s.exitHeld) return;
-  s.exitHeld = true;
-  const exit = process.exit.bind(process);
-  process.exit = ((code?: number | string | null) => {
-    if (!s.stopping) return exit(code ?? undefined);
-    void finishShutdown().finally(() => exit(code ?? process.exitCode ?? undefined));
-    return undefined as never;
-  }) as typeof process.exit;
-}
-
-// Step 1 (above): readiness off, no new leader rounds, streams closed.
-// Then the tasks: with `waitForServer` (Next.js drains its server and calls
-// process.exit) once that exit comes, or at the latest when half the budget
-// is gone; otherwise (scripts, tests, NEXT_MANUAL_SIG_HANDLE) at once.
-export function stopInstance(reason = "stop", options: { waitForServer?: boolean } = {}): Promise<void> {
+// First stop live streams and new duties, then drain the HTTP server.
+export function stopInstance(reason = "stop"): Promise<void> {
   const s = state();
   return (s.shutdown ??= (async () => {
     s.stopping = true;
@@ -196,12 +166,6 @@ export function stopInstance(reason = "stop", options: { waitForServer?: boolean
         close();
       } catch {}
     s.closers.clear();
-    if (options.waitForServer) {
-      const timer = setTimeout(() => void finishShutdown(), Math.round(budget / 2));
-      timer.unref?.();
-      await finishShutdown().finally(() => clearTimeout(timer));
-      return;
-    }
     await finishShutdown();
   })());
 }

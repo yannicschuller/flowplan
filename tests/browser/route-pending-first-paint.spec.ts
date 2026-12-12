@@ -130,7 +130,7 @@ test("the start page keeps the server's first paint; a link that leads nowhere e
 test("without the app's scripts the start page shows after a few seconds instead of an empty pane", async ({ page }) => {
   await demo(page);
   // Every script of the app fails to load; the inline scripts in <head> run.
-  await page.route(/\/_next\/static\/.*\.js(\?|$)/, (route) => route.abort());
+  await page.route(/\/assets\/.*\.js(\?|$)/, (route) => route.abort());
   await page.goto("/#settings/appearance");
   await expect(page.locator("html")).toHaveAttribute("data-route-pending", "settings");
   await expect(page.locator(".route-pending-settings")).toBeVisible();

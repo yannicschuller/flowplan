@@ -47,8 +47,8 @@ test.describe("the workspace's start splash", () => {
     // The page as the server sends it, before its scripts take over: the
     // splash stays while the scripts are held back (never answered: an
     // aborted load would show the "could not load" screen).
-    await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, () => {});
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.route(/\/assets\/.*\.js(\?.*)?$/, () => {});
+    await page.goto("/", { waitUntil: "commit" });
     const screen = page.locator(".start-splash");
     await expect(screen).toBeVisible();
     return screen;

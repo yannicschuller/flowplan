@@ -1,0 +1,290 @@
+{
+  "/": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "K-Note — Room for your ideas",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/login": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Sign in · K-Note",
+    "canonical": "{origin}/login",
+    "lang": "en",
+    "robots": "index,follow"
+  },
+  "/register": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Create account · K-Note",
+    "canonical": "{origin}/register",
+    "lang": "en",
+    "robots": "index,follow"
+  },
+  "/demo": {
+    "status": 307,
+    "type": "text/html",
+    "location": "/login",
+    "title": "Demo · K-Note",
+    "canonical": null,
+    "lang": null,
+    "robots": "noindex,nofollow"
+  },
+  "/email-change": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Change e-mail address · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/link-account": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Connect account · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/passkey-add": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Add a passkey · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/reactivate": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Reactivate account · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/reset": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "New password · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/welcome": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Set your password · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/presenter": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Presenter view",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/share-target": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Save to K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/api/docs": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "API documentation · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/templates": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Templates · K-Note",
+    "canonical": "{origin}/templates",
+    "lang": "en",
+    "robots": "index,follow"
+  },
+  "/templates/invalid": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": null,
+    "robots": "noindex"
+  },
+  "/forms/invalid": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "K-Note — Room for your ideas",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/share/invalid": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": null,
+    "robots": "noindex"
+  },
+  "/share/invalid/invalid": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": null,
+    "robots": "noindex"
+  },
+  "/meet/invalid": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Meeting",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/meet/r/invalid": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "Meeting",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/report": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": null,
+    "robots": "noindex"
+  },
+  "/ticket/invalid": {
+    "status": 200,
+    "type": "text/html",
+    "location": null,
+    "title": "K-Note — Room for your ideas",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/missing-page": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex"
+  },
+  "/robots.txt": {
+    "status": 200,
+    "type": "text/plain",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/sitemap.xml": {
+    "status": 200,
+    "type": "application/xml",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/manifest.webmanifest": {
+    "status": 200,
+    "type": "application/manifest+json",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/opengraph-image": {
+    "status": 200,
+    "type": "image/png",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/api/health": {
+    "status": 200,
+    "type": "application/json",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/api/bootstrap": {
+    "status": 401,
+    "type": "application/json",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/.well-known/assetlinks.json": {
+    "status": 404,
+    "type": "text/plain",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/.well-known/apple-app-site-association": {
+    "status": 404,
+    "type": "text/plain",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  },
+  "/.well-known/flowplan-push": {
+    "status": 200,
+    "type": "application/json",
+    "location": null,
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
+  }
+}

@@ -11,6 +11,7 @@
 // #1024: the due date the text names ("morgen", "Freitag 15:00", or the
 // first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
 // (modules/tasks/task-draft-due.ts).
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MagnifyingGlass, Plus, Tray } from "@phosphor-icons/react";
@@ -92,6 +93,23 @@ function unassignedText(t: T, result: AddResult) {
     : t(`${who} kann „${name}“ nicht öffnen, der Name bleibt im Text.`, `${who} cannot open “${name}”, so the name stays in the text.`);
 }
 
+function useTaskTargets(workspaceId: string, open: boolean, onTarget: (target: TaskTarget) => void, onError: (message: string) => void) {
+  type Targets = { databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget };
+  const targets = usePanelQuery(["task-targets", workspaceId, open], async (signal) => {
+    try {
+      return await api<Targets>(`/api/tasks/targets?workspace=${workspaceId}`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  }, open);
+  const current = targets.data?.target;
+  useEffect(() => {
+    if (open && current) onTarget(current);
+  }, [open, current, onTarget]);
+  return targets;
+}
+
 export function MyTasksAdd({
   workspaceId,
   personal,
@@ -126,8 +144,6 @@ export function MyTasksAdd({
   const [notice, setNotice] = useState("");
   // The target chip: its panel and the databases it offers (loaded on opening).
   const [targetOpen, setTargetOpen] = useState(false);
-  const [targetDatabases, setTargetDatabases] = useState<TargetDatabase[] | null>(null);
-  const [targetJournals, setTargetJournals] = useState<TargetDatabase[]>([]);
   const [targetBusy, setTargetBusy] = useState(false);
   // #1023: the panel's destination search – what is typed and the highlighted
   // one (-1: the current destination); opened with Tab from the field, Esc
@@ -141,26 +157,16 @@ export function MyTasksAdd({
   const [similarActive, setSimilarActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const target = personal.target;
-  // The target chip opened: the databases to choose from.
-  const fetchTargets = () => api<{ databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget }>(`/api/tasks/targets?workspace=${workspaceId}`);
-  useEffect(() => {
-    if (!targetOpen) return;
-    let active = true;
-    // The search starts empty, on the current destination.
-    setTargetQuery("");
-    setTargetActive(-1);
-    fetchTargets()
-      .then((r) => {
-        if (!active) return;
-        setTargetDatabases(r.databases);
-        setTargetJournals(r.journals || []);
-        onTarget(r.target);
-      })
-      .catch((e) => active && onError((e as Error).message));
-    return () => {
-      active = false;
-    };
-  }, [targetOpen, workspaceId, onTarget, onError]);
+  const targets = useTaskTargets(workspaceId, targetOpen, onTarget, onError);
+  const targetDatabases = targets.data?.databases;
+  const targetJournals = targets.data?.journals ?? [];
+  const openTargets = (open: boolean) => {
+    if (open) {
+      setTargetQuery("");
+      setTargetActive(-1);
+    }
+    setTargetOpen(open);
+  };
   const chooseTarget = async (databaseId: string | null, journalId: string | null = null) => {
     setTargetBusy(true);
     try {
@@ -176,8 +182,8 @@ export function MyTasksAdd({
     }
   };
   // "Journal · heute" – with the journal's name when there are several (#803).
-  const journalChoice = (title: string) =>
-    targetJournals.length > 1 ? t(`${journalName(t, title)} · heute`, `${journalName(t, title)} · today`) : t("Journal · heute", "Journal · today");
+  const journalChoice = (title: string, count: number) =>
+    count > 1 ? t(`${journalName(t, title)} · heute`, `${journalName(t, title)} · today`) : t("Journal · heute", "Journal · today");
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
     { key: "page", databaseId: null, journalId: null, name: t("Meine Seite „Aufgaben“", "My page “Tasks”"), detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: null },
     ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: d.icon })),
@@ -185,7 +191,7 @@ export function MyTasksAdd({
       key: `journal:${j.id}`,
       databaseId: null,
       journalId: j.id,
-      name: journalChoice(j.title),
+      name: journalChoice(j.title, journals.length),
       detail: [t("Seite von heute", "Today's page"), j.space].filter(Boolean).join(" · "),
       icon: j.icon,
     })),
@@ -197,22 +203,10 @@ export function MyTasksAdd({
   };
   // Alt+↓ / Alt+↑ in the field (#1023): the next or previous destination at once.
   const cycleTarget = async (step: number) => {
-    if (targetBusy) return;
-    let databases = targetDatabases,
-      journals = targetJournals;
-    if (!databases) {
-      try {
-        const r = await fetchTargets();
-        databases = r.databases;
-        journals = r.journals || [];
-        setTargetDatabases(databases);
-        setTargetJournals(journals);
-      } catch (e) {
-        onError((e as Error).message);
-        return;
-      }
-    }
-    const choices = targetChoices(databases, journals);
+    if (targetBusy || targets.isFetching) return;
+    const { data } = targets.data ? targets : await targets.refetch({ cancelRefetch: false });
+    if (!data) return;
+    const choices = targetChoices(data.databases, data.journals ?? []);
     const next = choices[stepCaptureTarget(Math.max(0, choices.findIndex(isCurrentTarget)), step, choices.length)];
     if (next && !isCurrentTarget(next)) await chooseTarget(next.databaseId, next.journalId);
   };
@@ -320,7 +314,7 @@ export function MyTasksAdd({
         onOpenChange={(open) => {
           // Opened or closed with the chip: Esc goes back to the chip.
           targetFromField.current = false;
-          setTargetOpen(open);
+          openTargets(open);
         }}
       >
         <div className="chip-panel my-tasks-target-search flex items-center gap-1.5 mt-0 mx-0 mb-1.5 px-2.5 border border-border rounded-md text-muted-foreground focus-within:border-primary">
@@ -475,7 +469,7 @@ export function MyTasksAdd({
               if (capture === "open") {
                 e.preventDefault();
                 targetFromField.current = true;
-                setTargetOpen(true);
+                openTargets(true);
                 return;
               }
               if (capture) {

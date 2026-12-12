@@ -171,7 +171,7 @@
 // moves, each by the same rule (tasks.batch with each item's own `due`).
 // Dragging to a group keeps the group's dates (modules/tasks/board-due.ts).
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";

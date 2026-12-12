@@ -147,9 +147,8 @@ test("/drawio/<version>/: draw.io's files with their own policy, nothing else", 
 });
 
 test("the proxy gives /drawio no policy of its own and leaves its slash alone", async () => {
-  const { proxy } = await import("../proxy");
-  const { NextRequest } = await import("next/server");
-  const response = await proxy(new NextRequest("http://127.0.0.1:3000/drawio/32.6.9/"));
+  const { proxy } = await import("./helpers/http-proxy");
+  const response = await proxy(new Request("http://127.0.0.1:3000/drawio/32.6.9/"));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-security-policy"), null);
   assert.equal(response.headers.get("location"), null);

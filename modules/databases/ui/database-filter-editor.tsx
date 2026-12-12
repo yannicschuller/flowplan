@@ -36,7 +36,7 @@ import type {
   FilterGroup,
   FilterNode,
   Row,
-  User,
+  MemberProfile,
   View,
 } from "@/modules/shared/types";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -84,7 +84,7 @@ export function FilterConditionFields({
   node: Filter;
   fields: Field[];
   related: Record<string, Row[]>;
-  members: Pick<User, "id" | "name">[];
+  members: Pick<MemberProfile, "id" | "name">[];
   zones: string[];
   filterNow: number;
   patch: (values: Partial<Filter>) => void;
@@ -395,7 +395,7 @@ export default function DatabaseFilterEditor({
   rows: Row[];
   related: Record<string, Row[]>;
   relatedSchemas?: Record<string, Field[]>;
-  members: User[];
+  members: MemberProfile[];
   editable: boolean;
   onSave: (group: FilterGroup, version: number) => Promise<unknown>;
   onClose: () => void;

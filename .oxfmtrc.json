@@ -14,7 +14,8 @@
   "sortPackageJson": false,
   "ignorePatterns": [
     ".claude/**",
-    "next-env.d.ts",
+    "src/routeTree.gen.ts",
+    "dist-e2e/**",
     "deploy/helm/**/templates/**",
     "tests/fixtures/**",
     "locales/**",

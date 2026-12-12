@@ -48,7 +48,7 @@ export const PUBLIC_PAGE = /^\/(share|forms)\/[^/]+(\/.*)?$|^\/report$/;
 // Build output and files every page needs (fonts, icons, the PDF viewer,
 // Typst, the 3D and DWG viewers, translations).
 const ASSET =
-  /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$/;
+  /^\/(assets\/|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$/;
 
 export type PublicHostRoute = { kind: "next" } | { kind: "robots" } | { kind: "app" } | { kind: "notFound" };
 // What the public host does with a request.

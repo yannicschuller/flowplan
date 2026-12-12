@@ -21,3 +21,8 @@ vendor/
 
 # CodeGraph index
 /.codegraph/
+
+# TanStack Start artifacts
+/dist/
+/.tanstack/
+/dist-e2e/

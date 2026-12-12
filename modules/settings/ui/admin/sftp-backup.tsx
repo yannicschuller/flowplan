@@ -22,7 +22,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { useDocs } from "./parts";
 import { ago } from "./format";
 import { RunProgress, SpaceText, type SftpSettings, type SftpSpaceState, type SftpState, type SftpTest } from "./sftp-backup-parts";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 // The setup wizard loads when it opens (the settings bundle stays small).
 const BackupTargetWizard = dynamic(() => import("../backup-target-wizard").then((m) => ({ default: m.BackupTargetWizard })), { ssr: false });
 

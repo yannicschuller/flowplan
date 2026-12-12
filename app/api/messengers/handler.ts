@@ -19,8 +19,6 @@ import {
   setMessengerSettings,
   testMessenger,
 } from "@/modules/notifications/messengers";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 

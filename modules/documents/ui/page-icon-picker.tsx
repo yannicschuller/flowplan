@@ -11,7 +11,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import type { PageImage } from "@/modules/ui/page-appearance";
 import { hasOwnIcon } from "@/modules/document-model/page-link-icons";
 import type { Page } from "@/modules/shared/types";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.

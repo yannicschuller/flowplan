@@ -2,7 +2,7 @@
 // Administration → Speicher & Sicherung: what is stored where – the local
 // database and files, the S3 bucket – as stacked bars with their parts, and
 // the counts of everything in the instance (/api/admin/storage).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { ArrowClockwise } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -37,24 +37,15 @@ const number = (n: number) => n.toLocaleString(LOCALE_TAG);
 
 // /api/admin/storage, loaded when the section opens; `load` checks again.
 export function useStorageOverview(onError: (message: string) => void) {
-  const [data, setData] = useState<StorageOverview | null>(null),
-    [busy, setBusy] = useState(false);
-  const report = useRef(onError);
-  report.current = onError;
-  const load = useCallback(async () => {
-    setBusy(true);
+  const query = usePanelQuery(["admin-storage"], async (signal) => {
     try {
-      setData(await api<StorageOverview>("/api/admin/storage"));
+      return await api<StorageOverview>("/api/admin/storage", undefined, {}, signal);
     } catch (error) {
-      report.current((error as Error).message);
-    } finally {
-      setBusy(false);
+      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
+      throw error;
     }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  return { data, busy, load };
+  });
+  return { data: query.isError ? null : query.data ?? null, busy: query.isFetching, load: query.refetch };
 }
 
 // The server names the parts in German (modules/admin/storage-overview.ts); they are

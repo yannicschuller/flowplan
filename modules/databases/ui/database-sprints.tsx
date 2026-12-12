@@ -1,7 +1,8 @@
 "use client";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { personIds } from "@/modules/database-model/person-values";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -396,13 +397,10 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
 // Burndown of the running sprint: remaining work per day against the ideal.
 function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId: string; version: number }) {
   const t = useT();
-  const [charts, setCharts] = useState<Charts | null>(null);
   const [show, setShow] = useState(true);
-  useEffect(() => {
-    void api<Charts>(`/api/sprint-charts?page=${pageId}&sprint=${sprintId}`)
-      .then(setCharts)
-      .catch(() => setCharts(null));
-  }, [pageId, sprintId, version]);
+  const { data: charts } = usePanelQuery(["sprint-charts", pageId, sprintId, version], (signal) =>
+    api<Charts>(`/api/sprint-charts?page=${pageId}&sprint=${sprintId}`, undefined, {}, signal),
+  );
   if (!charts || !charts.days.length) return null;
   const w = 560,
     h = 170,

@@ -11,7 +11,7 @@ import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, download, downloadBlob } from "@/modules/ui/ui/ui";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";

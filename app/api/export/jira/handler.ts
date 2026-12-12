@@ -1,7 +1,5 @@
 import { exportJira } from "@/modules/import-export/export-jira";
 import { attachment, exportRoute, uuid } from "@/modules/import-export/export-route";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // A page (?page=<id>) or one record of a database (&row=<id>) as Jira wiki
 // markup, a text file. Reading only, so personal API tokens with read
 // access may use it.

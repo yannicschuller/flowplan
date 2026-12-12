@@ -5,7 +5,6 @@
 // its periods and what happens afterwards, the models, and the instance's
 // "Mehr Speicher oder KI?" link. Texts and shares: modules/admin/limits-summary.ts.
 import { displayDate } from "@/modules/shared/display-date";
-import { useEffect } from "react";
 import { ArrowRight, ArrowSquareOut, Gauge } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { explainStorage, storageSizeText } from "@/modules/admin/limit-explain";
@@ -16,7 +15,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { QuotaBarList } from "@/modules/ai/ui/ai-quota-bars";
 import { upToLabel } from "@/modules/ui/ui/ai-model-choice";
-import { refreshAiQuota, resetText, useAiQuota } from "@/modules/admin/ui/ai-quota";
+import { resetText, useAiQuota } from "@/modules/admin/ui/ai-quota";
 import { useUserSettings } from "../user-context";
 import type { UserLimitField } from "@/modules/admin/user-limits";
 import { minutesShare, usedMinutesText, type TranscriptionQuotaInfo } from "@/modules/transcription/transcription-quota-text";
@@ -26,9 +25,8 @@ import { CALL_AUDIO_ONLY_FROM, CALL_MAX_PEOPLE } from "@/modules/shared/limits";
 export default function UsageSection() {
   const t = useT();
   const { boot } = useUserSettings();
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
   // The notice may have asked a while ago: this page shows the numbers of now.
-  useEffect(() => refreshAiQuota(), []);
+  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo), true);
   return (
     <>
       <UsageOverview quota={quota} />

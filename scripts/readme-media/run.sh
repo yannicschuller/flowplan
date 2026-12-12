@@ -2,7 +2,7 @@
 # Regenerates the README media against a running dev instance with an EMPTY
 # data directory:
 #
-#   APP_URL=http://127.0.0.1:3583 FLOWPLAN_DATA_DIR=/tmp/media-data pnpm exec next dev --hostname 127.0.0.1 -p 3583
+#   APP_URL=http://127.0.0.1:3583 FLOWPLAN_DATA_DIR=/tmp/media-data pnpm run dev --port 3583
 #   MEDIA_URL=http://127.0.0.1:3583 sh scripts/readme-media/run.sh
 #
 # Optional: MEDIA_DIR (working files, default $TMPDIR/flowplan-readme-media), CHROMIUM.

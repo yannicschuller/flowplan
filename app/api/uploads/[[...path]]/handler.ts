@@ -15,7 +15,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -34,9 +33,9 @@ const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ path?: string[] }> };
 
 function failure(e: unknown) {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -83,7 +82,7 @@ const startSchema = z.object({
 async function handleGET(_req: Request, { params }: Context) {
   try {
     const user = await requireUser();
-    return NextResponse.json(await uploadStatus(user.id, uploadId((await params).path, 1)), noStore);
+    return Response.json(await uploadStatus(user.id, uploadId((await params).path, 1)), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -102,7 +101,7 @@ async function handlePOST(req: Request, { params }: Context) {
       const file = { size: body.size, type: body.type ?? "" };
       const limits = await limitsFor(user, body.purpose, fields, file);
       if (body.size > limits.maxBytes) throw limits.tooLarge();
-      return NextResponse.json(
+      return Response.json(
         await startUpload(
           user.id,
           { purpose: body.purpose, name: body.name, size: body.size, type: file.type, fields: body.fields ?? {}, partSize: body.partSize },
@@ -127,7 +126,7 @@ async function handlePOST(req: Request, { params }: Context) {
       if (taken.meta.purpose === "import") {
         const { adoptImportUpload } = await import("@/modules/import-export/importers/upload");
         const kept = await adoptImportUpload(user.id, taken.file.path);
-        return NextResponse.json({ upload: kept.id, name: taken.meta.name, size: kept.size }, noStore);
+        return Response.json({ upload: kept.id, name: taken.meta.name, size: kept.size }, noStore);
       }
       // Next to the stored files, as the single request's temporary file
       // (modules/files/multipart-stream.ts): stored by a link, never copied.
@@ -137,7 +136,7 @@ async function handlePOST(req: Request, { params }: Context) {
       const { moveFile } = await import("@/modules/import-export/importers/upload");
       moveFile(taken.file.path, incoming);
       try {
-        return NextResponse.json(await acceptUpload(user, fields, { ...taken.file, path: incoming }), noStore);
+        return Response.json(await acceptUpload(user, fields, { ...taken.file, path: incoming }), noStore);
       } finally {
         rmSync(incoming, { force: true });
       }
@@ -158,7 +157,7 @@ async function handlePUT(req: Request, { params }: Context) {
     const raw = new URL(req.url).searchParams.get("offset");
     const offset = raw !== null && /^\d{1,15}$/.test(raw) ? Number(raw) : -1;
     const length = req.headers.get("content-length");
-    return NextResponse.json(await putPart(user.id, id, offset, length && /^\d{1,15}$/.test(length) ? Number(length) : null, req.body), noStore);
+    return Response.json(await putPart(user.id, id, offset, length && /^\d{1,15}$/.test(length) ? Number(length) : null, req.body), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -168,7 +167,7 @@ async function handleDELETE(req: Request, { params }: Context) {
   try {
     await checkOrigin(req);
     const user = await requireUser();
-    return NextResponse.json(await cancelUpload(user.id, uploadId((await params).path, 1)), noStore);
+    return Response.json(await cancelUpload(user.id, uploadId((await params).path, 1)), noStore);
   } catch (e) {
     return failure(e);
   }

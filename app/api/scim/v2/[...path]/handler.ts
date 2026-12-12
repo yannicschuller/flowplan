@@ -3,8 +3,6 @@
 import { HttpError } from "@/modules/platform/http-error";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { handleScim, SCIM_CONTENT_TYPE } from "@/modules/auth/scim";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const MAX_BODY = 1024 * 1024;
 

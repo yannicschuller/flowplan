@@ -116,8 +116,8 @@ const hashPlace = () => (typeof location === "undefined" ? null : stepOf(locatio
 // were still at the step before, and the pane's scroll position
 // (modules/app-shell/pane-scroll.ts) was kept and looked up under that step – back to a
 // page or the start page started at the top.
-let addressChanged: (() => void) | null = null;
-if (typeof window !== "undefined") window.addEventListener("hashchange", () => addressChanged?.());
+let addressChanged: ((event: HashChangeEvent) => void) | null = null;
+if (typeof window !== "undefined") window.addEventListener("hashchange", (event) => addressChanged?.(event));
 
 // The page a place shows (null: a screen of the app).
 export const pageOfPlace = (place: string | null | undefined) => (place?.startsWith("page=") ? parsePageLocation(place)?.pageId ?? null : null);
@@ -316,8 +316,11 @@ export function useFrameTabs({
     }
     if (ref.current && owner.current === workspaceId) return;
     owner.current = workspaceId;
-    const next = load(workspaceId, hashPlace(), validRef.current);
-    commit(next, { save: false });
+    const here = hashPlace();
+    const next = load(workspaceId, here, validRef.current);
+    // The workspace consumes one-shot actions after layout, over the home screen.
+    const action = !here && /^#(?:(?:new|capture|search|setup)$|setup\?|(?:workspace|search)=)/.test(location.hash);
+    commit(action && activePlace(next, 0) !== "home" ? navigate(next, 0, "home") : next, { save: false, address: !action });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, workspaceId]);
 
@@ -360,7 +363,18 @@ export function useFrameTabs({
       if (how === "replace" && change?.url === url) return;
       change = { how, url };
     };
-    const changed = () => {
+    const changed = (event: HashChangeEvent) => {
+      // Two quick keyboard steps can both happen before the first hashchange.
+      // Keep the intermediate step without replacing the newer browser URL.
+      if (event.newURL && event.newURL !== location.href) {
+        const earlier = stepOf(new URL(event.newURL).hash);
+        const layout = ref.current;
+        if (earlier && layout && owner.current === workspaceId && !ownSteps.current.some((step) => step.place === earlier)) {
+          const next = navigate(layout, 0, earlier, "push");
+          if (next !== layout) commit(next, { address: false });
+        }
+        return;
+      }
       const how = change && change.url === location.href ? change.how : "unknown";
       change = null;
       const l = ref.current;

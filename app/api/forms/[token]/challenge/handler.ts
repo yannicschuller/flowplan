@@ -3,7 +3,6 @@
 // while the person fills in the form, sent back with the answer. Other
 // forms need none (`challenge: null`). Internal to the form page, outside
 // the token API.
-import { NextResponse } from "next/server";
 import { serverError } from "@/modules/platform/request-context";
 import { activeUserFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -19,13 +18,13 @@ async function handleGET(req: Request, { params }: { params: Promise<{ token: st
   try {
     const { token } = await params;
     const form = await getForm(token, await activeUserFromRequest(req));
-    if (!protectedForm(form)) return NextResponse.json({ challenge: null }, { headers });
+    if (!protectedForm(form)) return Response.json({ challenge: null }, { headers });
     // Cheap to make, but not without end: per address and minute.
     const address = clientAddress(req.headers);
     if (address && !allow(`form-challenge:${address}`, 60, 60_000)) throw new HttpError(429, "Zu viele Anfragen. Bitte kurz warten.");
-    return NextResponse.json(issueChallenge(token), { headers });
+    return Response.json(issueChallenge(token), { headers });
   } catch (e) {
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Formular konnte nicht geladen werden." },
       { status: e instanceof HttpError ? e.status : serverError(e), headers },
     );

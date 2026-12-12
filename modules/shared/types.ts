@@ -64,6 +64,8 @@ export type Identity = User & {
   // and background work have none, so protected pages stay closed to them.
   unlockKey?: string;
 };
+// Workspace membership exposes only this subset of an account.
+export type MemberProfile = Pick<User, "id" | "name" | "email" | "disabled" | "avatar">;
 export type Workspace = {
   id: string;
   name: string;
@@ -485,7 +487,7 @@ export type Bootstrap = {
     // Where the Feedback entries lead (#846, modules/admin-console/feedback-target.ts).
     feedback?: import("@/modules/shared/feedback-types").FeedbackView;
   };
-  members: (User & { role: Role; guest?: number })[];
+  members: (MemberProfile & { role: Role; guest?: number })[];
   // AI features, provider and pages closed to the AI (modules/shared/features.ts).
   ai?: import("@/modules/shared/features").AiStatus;
   notifications: {

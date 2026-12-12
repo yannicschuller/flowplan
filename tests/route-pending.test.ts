@@ -53,7 +53,7 @@ test("the head script never throws", () => {
 });
 
 test("the layout runs the script with the page's nonce, the stylesheet hides the start page meanwhile", () => {
-  const layout = readFileSync("app/layout.tsx", "utf8");
+  const layout = readFileSync("src/routes/__root.tsx", "utf8");
   assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: ROUTE_PENDING_SCRIPT \}\} \/>/);
   const css = readFileSync("app/globals.css", "utf8");
   // Hidden, and shown again should the app never end the wait.

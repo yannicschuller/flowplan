@@ -21,7 +21,7 @@ import {
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { createPortal, flushSync } from "react-dom";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { requestOpen } from "@/modules/settings-kit/open-place";
 import { subPageCreator } from "@/modules/ui/ui/sub-page-create";

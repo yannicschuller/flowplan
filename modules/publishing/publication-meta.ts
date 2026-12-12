@@ -2,8 +2,8 @@
 // with a verified custom domain (modules/publishing/custom-domains.ts), the canonical
 // address there. Pages under a custom domain may be indexed; the app's own
 // /share addresses stay out of search engines.
-import type { Metadata } from "next";
-import { headers } from "next/headers";
+
+import { headers } from "@/modules/platform/http-context";
 import { CUSTOM_HOST_HEADER } from "./custom-domain-routing";
 import { customHostFor, publicationHost, renderedTheme } from "./custom-domains";
 import { eq } from "drizzle-orm";
@@ -54,16 +54,28 @@ export async function publicationPreview(
 // The custom domain this request came in on, when it belongs to `token`.
 // The proxy sets the header and removes any a client sends.
 export async function requestCustomHost(token: string) {
-  const host = (await headers()).get(CUSTOM_HOST_HEADER);
   try {
+    const host = (await headers()).get(CUSTOM_HOST_HEADER);
     return await customHostFor(host, token);
   } catch {
     return null;
   }
 }
 
-export async function publicationMetadata(token: string, pageId?: string): Promise<Metadata> {
-  const base: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export type PublicationMetadata = {
+  title?: string;
+  description?: string;
+  robots: { index: boolean; follow: boolean };
+  referrer: "no-referrer";
+  icons?: { icon: string };
+  alternates?: { canonical: string };
+  openGraph?: { type: string; siteName: string; title: string; description?: string; url?: string; images?: { url: string; alt: string }[] };
+  twitter?: { card: string; title: string; description?: string; images?: string[] };
+  metadataBase?: URL;
+};
+
+export async function publicationMetadata(token: string, pageId?: string): Promise<PublicationMetadata> {
+  const base: PublicationMetadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
   // A shared record (modules/publishing/record-share.ts): its title, never indexed – the
   // app's /share addresses stay out of search engines.
   try {

@@ -1,13 +1,10 @@
 // A drawing block on a shared or published page as a picture, read-only
 // (modules/notebooks/ink-export.ts): ?page=P&block=B&height=H&paper=X → { svg, text }.
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { HttpError } from "@/modules/platform/http-error";
 import { withShareRequest } from "@/modules/publishing/share-access";
 import { publicPage } from "@/modules/publishing/publication";
 import { inkPicture } from "@/modules/notebooks/ink-export";
-
-export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -20,9 +17,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       const { page } = await publicPage(token, pageId);
       return await inkPicture(page, { id: block, height: url.searchParams.get("height"), paper: url.searchParams.get("paper") });
     });
-    return NextResponse.json({ svg: picture?.svg ?? null, text: picture?.text ?? "" }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ svg: picture?.svg ?? null, text: picture?.text ?? "" }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Nicht verfügbar." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

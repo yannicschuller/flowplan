@@ -1,4 +1,4 @@
-// The standalone build on PostgreSQL: starts .next/standalone/server.js
+// The standalone build on PostgreSQL: starts the packaged server.js
 // against a fresh schema (created from modules/platform/db-driver/postgres-schema.json)
 // and checks that the bundle works on the asynchronous pool (pg) alone –
 // health, the first sign-up, bootstrap – with no trace of the blocking
@@ -6,11 +6,13 @@
 //
 //   pnpm run build && DATABASE_URL=postgres://… node scripts/check-standalone-postgres.mjs
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { ensurePostgresSchema, quoteIdent } from "../modules/platform/db-driver/pg-ddl.mjs";
+
+import { copyStandalone, standaloneDir } from "./standalone-build.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!/^postgres(ql)?:\/\//.test(url || "")) {
@@ -18,10 +20,6 @@ if (!/^postgres(ql)?:\/\//.test(url || "")) {
   process.exit(2);
 }
 const root = process.cwd();
-if (!existsSync(join(root, ".next/standalone/server.js"))) {
-  console.error("No standalone build: run `pnpm run build` first.");
-  process.exit(2);
-}
 const schemaName = `flowplan_standalone_${process.pid}`;
 const client = new pg.Client({ connectionString: url, options: `-c search_path=${schemaName}` });
 await client.connect();
@@ -43,9 +41,7 @@ await ensurePostgresSchema(
 
 const work = mkdtempSync(join(tmpdir(), "flowplan-standalone-pg-"));
 const app = join(work, "app");
-cpSync(join(root, ".next/standalone"), app, { recursive: true });
-cpSync(join(root, ".next/static"), join(app, ".next/static"), { recursive: true });
-cpSync(join(root, "public"), join(app, "public"), { recursive: true });
+copyStandalone(app);
 const port = 3700 + Math.floor(Math.random() * 200);
 const origin = `http://127.0.0.1:${port}`;
 const metricsToken = "standalone-check-token-0123456789";
@@ -119,7 +115,7 @@ try {
 // The blocking bridge is gone: neither its worker in the bundle nor
 // SQLite-only SQL at runtime.
 for (const file of ["modules/platform/db-driver/pg-sync-worker.mjs", "modules/platform/db-driver/pg-sync.ts"])
-  check(`no ${file} in the standalone output`, !existsSync(join(root, ".next/standalone", file)));
+  check(`no ${file} in the standalone output`, !existsSync(join(standaloneDir, file)));
 if (/SQLite-only SQL|Postgres bridge|Cannot find module|pg-sync|Atomics\.wait/.test(output)) {
   console.log(output.slice(-3000));
   failures++;

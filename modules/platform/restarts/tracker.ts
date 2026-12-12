@@ -6,8 +6,7 @@
 //   clean – SIGTERM/SIGINT reached the graceful shutdown
 //           (modules/platform/cluster/runtime.ts calls noteStopSignal), or the process
 //           ended itself with code 0;
-//   crash – an uncaught exception that ends the process (no listener for
-//           it – under Next.js there always is one, which only logs), or a
+//   crash – an uncaught exception that ends the process or a
 //           process.exit with another code; with the last uncaught error
 //           (redacted) of the five minutes before.
 // Nothing here changes how the process handles errors or signals: the

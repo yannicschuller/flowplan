@@ -27,7 +27,7 @@
 //     was ever ready (a configuration error, a failed migration), the
 //     supervisor ends with its exit code.
 //   - SIGTERM/SIGINT: the processes 2 … n get the signal first and drain
-//     (Next.js stops accepting, finishes its requests, Flowplan its shutdown
+//     (the HTTP server stops accepting, finishes requests, Flowplan its shutdown
 //     tasks); then process 1; then the supervisor exits with 143/130.
 //     Bounded by FLOWPLAN_SHUTDOWN_SECONDS (default 20) plus 5 s.
 // FLOWPLAN_WORKERS (worker threads) is a figure for the host here: each

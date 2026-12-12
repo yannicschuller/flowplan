@@ -63,7 +63,6 @@ function Picture({ src }: { src: string }) {
         <ImageBroken size={18} aria-hidden /> {t("Dieses Bild kann die Vorschau nicht zeigen.", "The preview cannot show this picture.")}
       </p>
     );
-  // eslint-disable-next-line @next/next/no-img-element
   return <img className="office-image block max-w-full max-h-105 my-[0.6em] mx-auto rounded-[0.375rem] object-contain" src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }
 

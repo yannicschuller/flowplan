@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = process.cwd();
-
+const defaultBuild = process.env.FLOWPLAN_START_DIST || "dist";
 export const freePort = () =>
   new Promise((resolve, reject) => {
     const srv = createServer();
@@ -21,32 +21,23 @@ export const freePort = () =>
     });
   });
 
-// `distDir`: the build's folder – ".next" (`pnpm run build`) or ".next-e2e"
-// (`pnpm run build:e2e`; scripts/feature-media takes either).
-export function hasBuild(distDir = ".next") {
-  return existsSync(join(root, distDir, "standalone/server.js"));
+export function hasBuild(distDir = defaultBuild) {
+  return existsSync(join(root,distDir,"server.js"));
 }
 
 // The server with its own temporary data directory; stop() ends it and
 // removes both the copy of the server and the data.
-export async function startProductionServer({ env = {}, distDir = ".next" } = {}) {
+export async function startProductionServer({ env = {}, distDir = defaultBuild } = {}) {
   if (!hasBuild(distDir)) throw new Error("No standalone build – run `pnpm run build` first.");
   const work = mkdtempSync(join(tmpdir(), "flowplan-prod-"));
   const app = join(work, "app");
   const data = join(work, "data");
   mkdirSync(data);
-  // server.js serves .next/static and public next to itself (the Docker
-  // image copies them there); links are enough here.
-  // The traced node_modules (most of the 300 MB) are only read: linked.
-  const standalone = join(root, distDir, "standalone");
+  const standalone = join(root,distDir);
   mkdirSync(app);
   for (const entry of readdirSync(standalone))
     if (entry === "node_modules") symlinkSync(join(standalone, entry), join(app, entry), "dir");
     else cpSync(join(standalone, entry), join(app, entry), { recursive: true });
-  for (const dir of [`${distDir}/static`, "public"]) {
-    rmSync(join(app, dir), { recursive: true, force: true });
-    symlinkSync(join(root, dir), join(app, dir), "dir");
-  }
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   // FLOWPLAN_PROCESSES > 1 (in `env` or the environment): several
@@ -62,7 +53,6 @@ export async function startProductionServer({ env = {}, distDir = ".next" } = {}
       HOSTNAME: "127.0.0.1",
       FLOWPLAN_DATA_DIR: data,
       APP_URL: origin,
-      NEXT_TELEMETRY_DISABLED: "1",
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],

@@ -9,7 +9,8 @@
 // kept in the account (modules/document-model/page-view-prefs.ts, command
 // database.collapseRelated).
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
+import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { CaretRight, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
@@ -43,19 +44,18 @@ export function RelatedPages({
   const bodyId = useId();
   const [toggled, setToggled] = useState<boolean | null>(null);
   const collapsed = !!fold && (toggled ?? foldChoices.get(pageId) ?? fold.choice ?? true);
-  const [data, setData] = useState<{ items: RelatedItem[]; semantic: boolean } | null>(null);
-  useEffect(() => {
-    let live = true;
-    setData(null);
+  const { data } = usePanelQuery(["related", pageId, rowId], async (signal) => {
+    type Related = { items: RelatedItem[]; semantic: boolean };
     const params = new URLSearchParams({ page: pageId, ...(rowId ? { row: rowId } : {}) });
-    const own = () => fetch(`/api/related?${params}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
-    (rowId ? recordPart<{ items: RelatedItem[]; semantic: boolean } | null>(pageId, rowId, "related", own) : own())
-      .then((d) => live && setData(d && Array.isArray(d.items) ? d : { items: [], semantic: false }))
-      .catch(() => live && setData({ items: [], semantic: false }));
-    return () => {
-      live = false;
+    const own = async (): Promise<Related | null> => {
+      signal.throwIfAborted();
+      const response = await fetch(`/api/related?${params}`, { cache: "no-store", signal });
+      return response.ok ? response.json() : null;
     };
-  }, [pageId, rowId]);
+    // The shared record request can still serve other panels after this one closes.
+    const related = rowId ? await recordPart(pageId, rowId, "related", own) : await own();
+    return Array.isArray(related?.items) ? related : null;
+  });
   if (!data?.items.length) return null;
   const reason = (r: RelatedReason) =>
     ({
@@ -160,29 +160,24 @@ export function DuplicateHint({
   onOpen?: (pageId: string, rowId?: string) => void;
 }) {
   const t = useT();
-  const [items, setItems] = useState<SimilarItem[]>([]);
-  useEffect(() => {
-    const text = title.trim();
-    if (text.length < 4) return setItems([]);
-    let live = true;
-    const timer = setTimeout(() => {
+  const text = title.trim().slice(0, 300);
+  const { data: items = [] } = usePanelQuery<SimilarItem[]>(
+    ["duplicate", workspaceId, text, databaseId, excludePageId, excludeRowId],
+    async (signal) => {
+      await waitForInput(signal, 400);
       const params = new URLSearchParams({
         workspace: workspaceId,
-        title: text.slice(0, 300),
+        title: text,
         ...(databaseId ? { database: databaseId } : {}),
         ...(excludePageId ? { exclude: excludePageId } : {}),
         ...(excludeRowId ? { excludeRow: excludeRowId } : {}),
       });
-      fetch(`/api/related?${params}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => live && setItems(Array.isArray(d?.items) ? d.items : []))
-        .catch(() => live && setItems([]));
-    }, 400);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [workspaceId, title, databaseId, excludePageId, excludeRowId]);
+      const response = await fetch(`/api/related?${params}`, { cache: "no-store", signal });
+      const result = response.ok ? await response.json() : null;
+      return Array.isArray(result?.items) ? result.items : [];
+    },
+    text.length >= 4,
+  );
   if (!items.length) return null;
   return (
     <div className="duplicate-hint flex flex-wrap items-center gap-fixed-4 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] text-secondary-text [font-size:var(--text-md)]" role="status">

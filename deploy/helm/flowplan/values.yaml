@@ -282,10 +282,8 @@ serviceAccount:
 podAnnotations: {}
 podLabels: {}
 
-# The image runs as the user "node" (uid/gid 1000, USER in the image).
-# Another runAsUser works as well: it writes only to /app/data, /tmp, HOME
-# and /app/.next/cache – all of them volumes here, so the root file system
-# stays read-only.
+# The pod runs as node (UID/GID 1000) and supports another runAsUser.
+# Only /app/data, /tmp and HOME need writable volumes.
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000
@@ -303,10 +301,9 @@ securityContext:
   readOnlyRootFilesystem: true
 
 # Writable scratch space for the read-only root file system (emptyDir):
-# /tmp (OCR, imports, exports), Next.js's cache and HOME.
+# /tmp (OCR, imports, exports) and HOME.
 scratch:
   tmpSizeLimit: 2Gi
-  nextCacheSizeLimit: 512Mi
   homeSizeLimit: 64Mi
 
 # Per pod, from the sizing guide (docs.flowplan.org/sizing): one dedicated

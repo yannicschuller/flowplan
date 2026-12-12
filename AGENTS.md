@@ -12,6 +12,11 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 - Bringing in upstream changes: the `sync-upstream` skill (`.claude/skills/sync-upstream/SKILL.md`).
 - Package manager: pnpm. `package-lock.json` stays deleted.
 
+## Application runtime
+
+- Add file routes under `src/routes/` and SSR-only projections under `src/server/`. Keep feature UI and data access in their existing modules. Generate the route tree with `pnpm build` or `pnpm dev`.
+- Preserve request isolation in `app/http-entry.ts` and `src/router.tsx`, including the CSP nonce, session cookies and QueryClient. Test the packaged runtime with `pnpm test:contracts` after a build.
+
 ## Code review
 
 - OCR lists the files and rules, codegraph impact finds callers outside the diff. Name it in every review brief.
@@ -70,13 +75,3 @@ Gotcha lines from code review (format in [Code review](#code-review)), newest fi
 - 2026-12-09 Tailwind prefix guard: a converted class written as an unquoted hex-escaped attribute value (`[class~=\68 tml-x]`) or in an `@scope` nested inside a style rule → no prefix violation is reported (`.claude/skills/sync-upstream/css-rules.mjs`, `classesOf`).
 - 2026-12-09 Tailwind lint guard: an `.oxlintrc.json` override with a basename-only `files` entry (`card.tsx`), or an `ignorePatterns` entry with a trailing space or matching dot files, turns lint off (also `shadcn/no-restyle`) in a converted folder → the guard still reports agreement (`scripts/modules/tailwind-converted.mjs`, `lintFolders`, `ignoredConverted`, `restyleProblems`).
 - 2026-12-09 table ownership check: SQL whose table name is built by string concatenation (`"SELECT 1 FROM " + "card_states"`) → `tests/table-owners.test.ts` passes although a lower or peer module uses the table (`scripts/modules/table-users.mjs`, `isSqlOn`).
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

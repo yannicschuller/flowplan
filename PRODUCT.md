@@ -46,7 +46,7 @@ text.
 
 - **Open source under AGPL-3.0**: [github.com/anhdd-kuro/knote](https://github.com/anhdd-kuro/knote).
 - **Hosted** at [app.flowplan.org](https://app.flowplan.org) on servers in
-  Germany, or **self-hosted**: one container per organisation (Next.js,
+  Germany, or **self-hosted**: one container per organisation (TanStack Start,
   SQLite, optional S3 backup), image `ghcr.io/anhdd-kuro/flowplan`
   (`latest` for releases, `beta` for the newest state).
 - Three repositories, three sites: the app (this repository,

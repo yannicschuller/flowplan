@@ -23,7 +23,7 @@ const pool = (): Pool => (holder.flowplanPdfPool ??= { worker: null, pending: ne
 
 // The worker scripts are plain JavaScript next to the sources (copied into
 // the standalone build by next.config.ts), found from the working directory.
-export const workerDir = () => join(/*turbopackIgnore: true*/ process.cwd(), "modules", "platform", "workers");
+export const workerDir = () => join(/* @vite-ignore */ process.cwd(), "modules", "platform", "workers");
 
 function failAll(p: Pool, error: Error) {
   for (const job of p.pending.values()) {
@@ -95,7 +95,7 @@ async function inWorker<T>(job: Omit<Job, "id">, here: () => Promise<T>): Promis
   });
 }
 type Core = { pdfText: (data: Uint8Array) => Promise<string>; pdfScanImages: (data: Uint8Array, maxPages?: number) => Promise<Buffer[]> };
-const core = async () => (await import(/*turbopackIgnore: true*/ pathToFileURL(join(workerDir(), "pdf-core.mjs")).href)) as Core;
+const core = async () => (await import(/* @vite-ignore */ pathToFileURL(join(workerDir(), "pdf-core.mjs")).href)) as Core;
 
 // The visible text layer of a PDF (no OCR), capped for the index.
 export async function pdfText(data: Uint8Array): Promise<string> {

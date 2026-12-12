@@ -23,7 +23,7 @@ test("a guest can publish a record comment typed before hydration without retypi
   const scripts = new Promise<void>((resolve) => { release = resolve; });
   try {
     const guest = await visitor.newPage();
-    await guest.route("**/_next/static/**", async (route) => {
+    await guest.route("**/assets/**", async (route) => {
       if (route.request().resourceType() === "script") await scripts;
       await route.continue();
     });

@@ -14,7 +14,7 @@
 // composes.
 import { EmojiSuggestController, emojiSuggestKey } from "@/modules/ui/ui/emoji-suggest-controller";
 export { type EmojiRow, EmojiSuggestController } from "@/modules/ui/ui/emoji-suggest-controller";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Extension } from "@tiptap/core";
 import { Plugin, type EditorState } from "@tiptap/pm/state";

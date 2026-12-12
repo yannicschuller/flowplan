@@ -4,6 +4,7 @@
 // list, JSON import/export and the NetBox import. Racks, devices and cables
 // are ordinary board elements (modules/whiteboards/whiteboard-rack.ts), so everything here
 // is a normal, undoable board edit that collaborators see live.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -432,27 +433,27 @@ const LIB_DEVICE =
 const LIB_ACTION = "button inline-flex items-center gap-1.25 text-sm py-1.25 px-2.25";
 
 type OwnTemplate = { id: string; name: string; device: DeviceData; fill?: string; canDelete: boolean };
+function useRackTemplates(board: BoardApi) {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (board.guest) return;
+    const reload = () => setRevision((n) => n + 1);
+    window.addEventListener("flowplan-rack-templates", reload);
+    return () => window.removeEventListener("flowplan-rack-templates", reload);
+  }, [board.guest]);
+  const { data } = usePanelQuery(
+    ["rack-templates", board.pageId, !!board.guest, revision],
+    (signal) => api<{ templates: OwnTemplate[] }>(`/api/whiteboards/${board.pageId}/rack-templates`, undefined, {}, signal),
+    !board.guest,
+  );
+  return data?.templates ?? [];
+}
+
 export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClose: () => void; title: string }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [own, setOwn] = useState<OwnTemplate[]>([]);
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    let live = true;
-    if (board.guest) return;
-    api<{ templates: OwnTemplate[] }>(`/api/whiteboards/${board.pageId}/rack-templates`)
-      .then((r) => live && setOwn(r.templates))
-      .catch(() => {});
-    const reload = () =>
-      api<{ templates: OwnTemplate[] }>(`/api/whiteboards/${board.pageId}/rack-templates`)
-        .then((r) => live && setOwn(r.templates))
-        .catch(() => {});
-    window.addEventListener("flowplan-rack-templates", reload);
-    return () => {
-      live = false;
-      window.removeEventListener("flowplan-rack-templates", reload);
-    };
-  }, [board.pageId]);
+  const own = useRackTemplates(board);
   const found = useMemo(() => searchTemplates(query, t), [query, t]);
   const ownFound = own.filter((o) => !query.trim() || `${o.name} ${o.device.model || ""} ${o.device.manufacturer || ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const after = () => board.dock && onClose();
@@ -561,7 +562,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
                         if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the own device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
                         try {
                           await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "delete", templateId: o.id });
-                          setOwn((list) => list.filter((x) => x.id !== o.id));
+                          window.dispatchEvent(new Event("flowplan-rack-templates"));
                         } catch (error) {
                           board.onError(serverMessage((error as Error).message));
                         }

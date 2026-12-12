@@ -118,7 +118,6 @@ export function IconImagePicker({
               disabled={busy}
               onClick={() => void choose(image.url)}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image.url} alt="" />
             </button>
           ))}

@@ -1,4 +1,5 @@
 "use client";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarBlank, Crosshair, MapPin } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -37,30 +38,19 @@ export function JournalDayBar({
   const [coords, setCoords] = useState(
     entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null,
   );
-  const [events, setEvents] = useState<DayEvent[] | null>(null);
-  const [calendarError, setCalendarError] = useState("");
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data } = usePanelQuery(
+    ["journal-events", pageId, zone, options.events],
+    (signal) => api<{ events: DayEvent[]; calendarError: string }>(`/api/journals/${pageId}/events?zone=${encodeURIComponent(zone)}`, undefined, {}, signal),
+    options.events,
+  );
+  const events = data?.events;
+  const calendarError = data?.calendarError;
   useEffect(() => {
     setValues(entry.values);
     setPlace(entry.place);
     setCoords(entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null);
   }, [entry]);
-  useEffect(() => {
-    if (!options.events) return setEvents([]);
-    let live = true;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    api<{ events: DayEvent[]; calendarError: string }>(
-      `/api/journals/${pageId}/events?zone=${encodeURIComponent(zone)}`,
-    )
-      .then((r) => {
-        if (!live) return;
-        setEvents(r.events);
-        setCalendarError(r.calendarError);
-      })
-      .catch(() => live && setEvents([]));
-    return () => {
-      live = false;
-    };
-  }, [pageId, options.events]);
   const save = useCallback(
     async (patch: Partial<Omit<EntryData, "values">> & { values?: Record<string, number | boolean | null> }) => {
       try {

@@ -299,7 +299,7 @@ import {
   unitFormat,
 } from "@/modules/database-model/field-format";
 import { DraftInput } from "@/modules/databases/ui/draft-input";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
@@ -340,7 +340,7 @@ import type {
   FieldType,
   View,
   Page,
-  User,
+  MemberProfile,
   Comment,
 } from "@/modules/shared/types";
 import type { RelationPair } from "@/modules/database-model/relation-sync";
@@ -597,7 +597,7 @@ function DatabaseViewBody({
   page: Page;
   userId: string;
   onRefresh: () => Promise<unknown>;
-  members: User[];
+  members: MemberProfile[];
   pages: Page[];
   editable: boolean;
   viewEditable?: boolean;
@@ -3214,7 +3214,6 @@ function DatabaseViewBody({
                 {data.files
                   ?.find((x) => x.url === url)
                   ?.mime.startsWith("image/") && (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={url} alt="" />
                 )}
                 <span className="file-chip-name min-w-[0] overflow-hidden text-ellipsis">{fileLabel(url, names)}</span>
@@ -3260,7 +3259,7 @@ function DatabaseViewBody({
       // One person or several ("Mehrere Personen", #535): each with the avatar.
       const people = personIds(v)
         .map((id) => members.find((m) => m.id === id))
-        .filter((u): u is User => !!u);
+        .filter((u): u is MemberProfile => !!u);
       if (!people.length) return <span className="muted">—</span>;
       if (people.length === 1)
         return (
@@ -3424,7 +3423,6 @@ function DatabaseViewBody({
         {fileUrls(v).map((url) => (
           <a key={url} className="file-chip inline-flex items-center gap-fixed-4 min-w-[0] p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-6)] overflow-hidden whitespace-nowrap" href={url} target="_blank" rel="noreferrer noopener" {...fileImageProps(data.files?.find((x) => x.url === url)?.mime)}>
             {data.files?.find((x) => x.url === url)?.mime.startsWith("image/") && (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={url} alt="" />
             )}
             <span className="file-chip-name min-w-[0] overflow-hidden text-ellipsis">{fileLabel(url, names)}</span>

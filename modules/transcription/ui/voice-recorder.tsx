@@ -1,6 +1,7 @@
 "use client";
 // Records a voice note in the browser (MediaRecorder); the recording is
 // uploaded as audio and, if the server has Whisper, turned into text.
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatTimestamp } from "@/modules/shared/format-timestamp";
@@ -10,7 +11,7 @@ import { Microphone, Stop, Trash } from "@phosphor-icons/react";
 import { Modal } from "@/modules/ui/ui/ui";
 import type { AiAvailability } from "@/modules/ui/ui/ai-context";
 import { transcriptionQuota } from "@/modules/transcription/transcribe-client";
-import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/modules/transcription/transcription-quota-text";
+import { minutesLeftText, minutesUsedUp } from "@/modules/transcription/transcription-quota-text";
 import { TRANSCRIBE_MAX_SECONDS } from "@/modules/shared/transcription";
 
 function pickType() {
@@ -51,15 +52,8 @@ export function VoiceRecorder({
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [quota, setQuota] = useState<TranscriptionQuotaInfo | null>(null);
-  useEffect(() => {
-    if (!open || !transcription) return;
-    let live = true;
-    void transcriptionQuota().then((q) => live && setQuota(q));
-    return () => {
-      live = false;
-    };
-  }, [open, transcription]);
+  const showQuota = open && transcription;
+  const { data: quota = null } = usePanelQuery(["transcription-quota", showQuota], transcriptionQuota, showQuota);
   const usedUp = transcription && minutesUsedUp(quota);
   const maxSeconds = transcription && quota ? Math.max(1, Math.min(TRANSCRIBE_MAX_SECONDS, quota.recordingMaxSeconds || TRANSCRIBE_MAX_SECONDS)) : TRANSCRIBE_MAX_SECONDS;
   const maxRef = useRef(maxSeconds);

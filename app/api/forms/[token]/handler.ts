@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { claimFormReceipt } from "@/modules/platform/idempotency";
 import { IDEMPOTENCY_HEADER, REPLAYED_HEADER } from "@/modules/platform/idempotency-key";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { requireBodySize, sanitizeFileName, stripLocation, uploadMime } from "@/modules/files/upload-safety";
 import { z } from "zod";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -233,12 +232,12 @@ async function handlePOST(
         Date.now(),
       );
     });
-    if (replayed) return NextResponse.json({ ok: true }, { headers: { [REPLAYED_HEADER]: "true" } });
-    return NextResponse.json(ticket ? { ok: true, ticket: ticket.token, mailed: ticket.mailed } : { ok: true });
+    if (replayed) return Response.json({ ok: true }, { headers: { [REPLAYED_HEADER]: "true" } });
+    return Response.json(ticket ? { ok: true, ticket: ticket.token, mailed: ticket.mailed } : { ok: true });
   } catch (e) {
     // Counted after the transaction rolled back, so the count stays.
     if (e instanceof BlockedAnswer && blockedFor) await recordBlocked(blockedFor, e.reason).catch(() => {});
-    return NextResponse.json(
+    return Response.json(
       {
         error:
           e instanceof HttpError
@@ -269,16 +268,16 @@ function draftHandler(kind: "get" | "put" | "delete") {
       const { token } = await params;
       const user = await activeUserFromRequest(req);
       if (kind !== "get") refuseReadToken(user);
-      if (kind === "get") return NextResponse.json({ draft: await formDraft(token, user) });
-      if (kind === "delete") return NextResponse.json(await deleteFormDraft(token, user));
+      if (kind === "get") return Response.json({ draft: await formDraft(token, user) });
+      if (kind === "delete") return Response.json(await deleteFormDraft(token, user));
       requireBodySize(req, 110_000, "Entwurf zu groß.");
       const raw = await readTextLimited(req, 110_000, "Entwurf zu groß.");
       if (raw.length > 110_000) throw new HttpError(413, "Entwurf zu groß.");
-      return NextResponse.json(await saveFormDraft(token, user, JSON.parse(raw)));
+      return Response.json(await saveFormDraft(token, user, JSON.parse(raw)));
     } catch (e) {
       const known = e instanceof HttpError,
         input = e instanceof z.ZodError || e instanceof SyntaxError;
-      return NextResponse.json(
+      return Response.json(
         { error: known ? e.message : input ? "Bitte Eingaben prüfen." : "Entwurf konnte nicht gespeichert werden." },
         { status: known ? e.status : input ? 400 : serverError(e) },
       );

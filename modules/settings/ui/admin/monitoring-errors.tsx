@@ -23,7 +23,7 @@
 import { detailSubhead } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { monitoringRange } from "./monitoring-toolbar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
 import type { ErrorDetails, UpstreamFailures } from "@/modules/platform/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/modules/platform/error-report";
@@ -31,6 +31,7 @@ import { disclosure } from "./monitoring-disclosure";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
+import { useSettingsResource } from "../panel-resource";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, ResponsiveTable, SaveState, StatusBadge, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -80,21 +81,12 @@ function trend(g: ErrorGroupView, since: number, now: number) {
 export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: Range; refreshKey: number; slot: ErrorSlot | null; onSlot: (slot: ErrorSlot | null) => void }) {
   const t = useT();
   const { onError } = useAdmin();
-  const [data, setData] = useState<ErrorDetails | null>(null);
-  const [failed, setFailed] = useState("");
+  const { query, replace: setData } = useSettingsResource<ErrorDetails>(`/api/admin/monitoring?view=errors&range=${range}`, { refreshKey });
+  const { refetch: load } = query;
+  const data = query.isError ? undefined : query.data;
+  const failed = query.error?.message;
   const [sort, setSort] = useState<"last" | "count">("last");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<ErrorDetails>(`/api/admin/monitoring?view=errors&range=${range}`));
-      setFailed("");
-    } catch (e) {
-      setFailed((e as Error).message);
-    }
-  }, [range]);
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
   const clear = async () => {
     if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
     setBusy(true);
@@ -422,19 +414,10 @@ const serviceName = (service: string, t: T) =>
 
 export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refreshKey: number }) {
   const t = useT();
-  const [data, setData] = useState<UpstreamFailures | null>(null);
-  const [failed, setFailed] = useState("");
-  const load = useCallback(async () => {
-    try {
-      setData(await api<UpstreamFailures>(`/api/admin/monitoring?view=upstream&range=${range}`));
-      setFailed("");
-    } catch (e) {
-      setFailed((e as Error).message);
-    }
-  }, [range]);
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+  const { query } = useSettingsResource<UpstreamFailures>(`/api/admin/monitoring?view=upstream&range=${range}`, { refreshKey });
+  const { refetch: load } = query;
+  const data = query.isError ? undefined : query.data;
+  const failed = query.error?.message;
   const now = Date.now();
   return (
     <section className="setting-group mon-card" id="upstream" aria-labelledby="upstream-title">

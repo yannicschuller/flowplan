@@ -5,7 +5,7 @@
 // and three or four on wide screens; each column stacks upward, so short
 // widgets next to a tall one leave no gap (#218, modules/home/ui/use-masonry.ts). Editing loads on demand
 // (modules/home/ui/home-editor.tsx).
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "@phosphor-icons/react";

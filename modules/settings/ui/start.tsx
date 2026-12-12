@@ -21,7 +21,7 @@ import { displayDate, displayTime } from "@/modules/shared/display-date";
 // history exists. Phones stack it and the list of all sections follows
 // (modules/settings/ui/nav.tsx).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import {
   ArrowDown,
   ArrowsClockwise,

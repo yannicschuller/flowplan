@@ -6,7 +6,8 @@ import type { Range } from "@/modules/settings/ui/admin/monitoring-range";
 export type { Range } from "@/modules/settings/ui/admin/monitoring-range";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { monitoringRange, monitoringToolbar } from "./monitoring-toolbar";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useSettingsResource } from "../panel-resource";
 import { CheckCircle, Info, WarningCircle, XCircle, type Icon } from "@phosphor-icons/react";
 import type { MonitoringEvent } from "@/modules/admin-console/admin-monitoring";
 import type { OpsOverview } from "@/modules/admin/admin-ops";
@@ -185,15 +186,10 @@ export const eventTone = (e: MonitoringEvent): Tone => (e.level === "error" ? "e
 export function useOps(load = true) {
   const t = useT();
   const { onError } = useAdmin();
-  const [data, setData] = useState<OpsOverview | null>(null);
+  const { query, replace: setData } = useSettingsResource<OpsOverview>("/api/admin/operations", { enabled: load, onError });
+  const data = query.isError ? null : query.data ?? null;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  useEffect(() => {
-    if (!load) return;
-    api<OpsOverview>("/api/admin/operations")
-      .then(setData)
-      .catch((e) => onError((e as Error).message));
-  }, [onError, load]);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     setNote("");

@@ -593,11 +593,37 @@ test("offline the service worker shows the stored page only with all its files",
   assert.equal(await (await online("/", "navigate")).text(), "live");
 });
 
+test("a hydrated Start page needs no framework global and recognizes failed Vite assets", async () => {
+  const p = page({ next: false });
+  p.root.setAttribute("data-flowplan-runtime", "tanstack");
+  p.root.setAttribute("data-flowplan-ready", "1");
+  await p.load();
+  assert.deepEqual(p.fetched, []);
+  p.fire("error", { target: element("script", { src: "/assets/old.js" }) });
+  await p.flush();
+  assert.equal(p.replaced.length, 1);
+});
+
+test("the service worker uses the stored root only for valid workspace paths", async () => {
+  const handle = worker({
+    network: () => new TypeError("offline"),
+    stored: {
+      "flowplan-settings": MARKER,
+      "flowplan-data-v1": { "/": html('<script src="/assets/app.js"></script>') },
+      "flowplan-static-A": { "/assets/app.js": new Response("ready") },
+    },
+  });
+  assert.equal(await (await handle("/assets/app.js")).text(), "ready");
+  assert.match(await (await handle("/w/page/5a1e3c2d-0000-4000-8000-0000000000a1", "navigate")).text(), /app.js/);
+  await assert.rejects(handle("/w/page/token", "navigate"), /is answered by the worker/);
+  await assert.rejects(handle("/share/token", "navigate"), /is answered by the worker/);
+});
+
 test("every page and answer names the running build", () => {
-  const layout = readFileSync("app/layout.tsx", "utf8");
+  const layout = readFileSync("src/routes/__root.tsx", "utf8");
   assert.match(layout, /<meta name=\{BUILD_META\} content=\{build\} \/>/);
   assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: selfHealScript\(build\) \}\} \/>/);
-  assert.match(readFileSync("proxy.ts", "utf8"), /response\.headers\.set\(BUILD_HEADER, build\)/);
+  assert.match(readFileSync("app/http-entry.ts", "utf8"), /response\.headers\.set\(BUILD_HEADER, build\)/);
   assert.match(readFileSync("app/globals.css", "utf8"), /--flowplan-styles: 1;/);
   // The script survives a build id with quotes or a closing tag.
   assert.ok(!selfHealScript('x"</script>').includes("</script>"));

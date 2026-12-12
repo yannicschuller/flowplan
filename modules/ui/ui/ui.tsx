@@ -111,7 +111,6 @@ export function PageIcon({
   // Uploaded page images; public pages pass their share URL instead.
   if (/^\/api\/(?:files|share\/[\w-]+\/files)\/[\w-]+$/.test(name || ""))
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={name}
         alt=""
@@ -708,7 +707,6 @@ export function Avatar({
       }}
     >
       {src && broken !== src ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" loading={eager ? "eager" : "lazy"} onError={() => setBroken(src)} {...placeholder.imgProps} />
       ) : (
         initials
@@ -810,6 +808,7 @@ export async function api<T = Record<string, unknown>>(
   url: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<T> {
   // Every change carries an Idempotency-Key (modules/platform/idempotency-key.ts): the
   // body's own when the action already has one (retries, the offline queue).
@@ -821,6 +820,7 @@ export async function api<T = Record<string, unknown>>(
         body: JSON.stringify(body),
       }
     : { cache: "no-store", headers };
+  if (signal) init.signal = signal;
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
   // A change of one's own: a rule or workflow it sets off makes no sound
   // (#401). Noted again with the answer –

@@ -9,8 +9,6 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { decideReport, reportDetail, reportList, requireReportAdmin } from "@/modules/publishing/content-reports";
 import { readJsonLimited } from "@/modules/platform/request-body";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function failure(e: unknown) {

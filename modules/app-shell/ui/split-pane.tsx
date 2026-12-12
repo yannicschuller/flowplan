@@ -18,7 +18,7 @@
 // the middle; the share's hook and the drop zones at the edges stay in the
 // shell (modules/app-shell/ui/split-edge.tsx).
 import { cn } from "@/modules/ui/cn";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,7 +42,7 @@ import type { PageImage } from "@/modules/ui/page-appearance";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import type { WorkspaceTaxonomy } from "@/modules/document-model/page-properties";
-import type { Page, Role, User } from "@/modules/shared/types";
+import type { Page, Role, MemberProfile } from "@/modules/shared/types";
 import type { AiStatus } from "@/modules/shared/features";
 import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirection, type SplitLimits } from "@/modules/app-shell/split-layout";
 
@@ -190,7 +190,7 @@ export function SplitPane({
   userName: string;
   demo: boolean;
   pages: Page[];
-  members: (User & { role?: Role })[];
+  members: (MemberProfile & { role?: Role })[];
   ai?: AiStatus;
   transcription: boolean;
   // The frame's tabs (modules/app-shell/ui/frame-tabs.tsx).

@@ -10,22 +10,18 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { previewForBoard } from "@/modules/whiteboards/link-pictures";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type Context = { params: Promise<{ id: string }> };
 
 function error(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -48,7 +44,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       throw new HttpError(400, "Ungültige Eingabe.");
     }
     const body = z.object({ url: z.string().min(8).max(2000) }).strict().parse(raw);
-    return NextResponse.json(await previewForBoard(user, pageId, body.url), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await previewForBoard(user, pageId, body.url), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return error(e);
   }

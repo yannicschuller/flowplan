@@ -4,10 +4,10 @@
 // depend on fonts or anti-aliasing, so it works on any machine as long as
 // both snapshots come from the same one.
 //
-//   node --import tsx scripts/style-snapshot.mjs snap --out <file.json.gz> [--dist .next] [--only a,b] [--any-build]
+//   node --import tsx scripts/style-snapshot.mjs snap --out <file.json.gz> [--dist dist] [--only a,b] [--any-build]
 //   node scripts/style-snapshot.mjs diff <a.json.gz> <b.json.gz> [--max 20]
 //
-// snap starts the production build in --dist (`pnpm run build` → .next,
+// snap starts the production build in --dist (`pnpm run build` → dist,
 // default) with an empty data directory (scripts/production-server.mjs)
 // and the states' services (startServices: an LDAP directory), seeds an account (scripts/style-snapshot-states.mjs) and opens each state
 // in Chromium (scripts/chromium.mjs): the clock stands still, motion is
@@ -151,7 +151,7 @@ async function snap(opts) {
   const unknown = typeof opts.only === "string" ? unknownStates(opts.only, STATES) : [];
   if (unknown.length) throw new Error(`--only: no state ${unknown.map((n) => JSON.stringify(n)).join(", ")}; states: ${STATES.map((s) => s.name).join(", ")}`);
   const only = typeof opts.only === "string" ? new Set(opts.only.split(",")) : null;
-  const distDir = typeof opts.dist === "string" ? opts.dist : ".next";
+  const distDir = typeof opts.dist === "string" ? opts.dist : "dist";
   const build = buildInfo(distDir);
   const head = git(["rev-parse", "HEAD"]);
   const stale = staleBuild(build, head);
@@ -174,7 +174,7 @@ async function snap(opts) {
     await services.stop();
     throw new Error(`No Chromium: ${error}`);
   }
-  const headers = { "Accept-Language": "de-DE,de;q=0.9" };
+  const headers = { "Accept-Language": "ja-JP,ja;q=0.9" };
   const api = await request.newContext({ baseURL: server.origin, extraHTTPHeaders: headers });
   const result = { meta: { commit: build.commit.slice(0, 12), buildId: build.buildId, builtAt: build.builtAt, dirty: build.dirty, head: head.slice(0, 12), distDir, at: new Date().toISOString() }, states: {} };
   try {
@@ -206,6 +206,8 @@ async function snap(opts) {
 }
 
 async function record(browser, state, ctx) {
+  // Keep the baseline browser's number and date formats. Select Japanese
+  // explicitly for the UI, even on test builds that also offer German.
   const locale = state.locale ?? "de-DE";
   const context = await browser.newContext({
     ...(state.phone ? PHONE : DESKTOP),
@@ -219,6 +221,7 @@ async function record(browser, state, ctx) {
     extraHTTPHeaders: { "Accept-Language": `${locale},${locale.slice(0, 2)};q=0.9` },
     storageState: state.signedOut ? { cookies: [], origins: [] } : ctx.signedIn,
   });
+  if (!state.locale) await context.addCookies([{ name: "flowplan-lang", value: "ja", url: ctx.origin }]);
   // The server's uptime ("läuft seit 2 Min.", settings) depends on when the
   // state comes in the run: answered as a fixed 10 minutes.
   await context.route(/\/api\/(command|health)\b/, async (route) => {
@@ -301,11 +304,10 @@ function git(argv) {
   }
 }
 
-// What the server runs: the standalone build's commit (FLOWPLAN_COMMIT,
-// next.config.ts, taken at build time), id and time – not the checkout's
-// HEAD, which a rebase or checkout after the build moves.
+// Read the metadata packaged by scripts/package-start.mjs. The checkout
+// may have moved to a different commit since this build was made.
 export function buildInfo(distDir, root = process.cwd()) {
-  const dir = join(root, distDir, "standalone", distDir);
+  const dir = join(root, distDir);
   const read = (file) => {
     try {
       return readFileSync(join(dir, file), "utf8");
@@ -313,8 +315,8 @@ export function buildInfo(distDir, root = process.cwd()) {
       return "";
     }
   };
-  const env = JSON.parse(read("required-server-files.json") || "{}").config?.env ?? {};
-  return { commit: env.FLOWPLAN_COMMIT ?? "", buildId: read("BUILD_ID").trim(), builtAt: env.FLOWPLAN_BUILT_AT ?? "", dirty: env.FLOWPLAN_SOURCE_DIRTY === "1" };
+  const meta = JSON.parse(read("start-build.json") || "{}");
+  return { commit: meta.commit ?? "", buildId: read("BUILD_ID").trim(), builtAt: meta.builtAt ?? "", dirty: meta.dirty === "1" };
 }
 
 // Why the build does not belong to the checkout (null when it does).
@@ -452,6 +454,6 @@ if (command === "snap") {
   const max = Number(opts.max) || 20;
   process.exit(printDiff(await load(files[0]), await load(files[1]), max) ? 1 : 0);
 } else if (command) {
-  console.error("Usage: snap --out <file> [--dist .next] [--only a,b] [--any-build] | diff <a> <b> [--max n]");
+  console.error("Usage: snap --out <file> [--dist dist] [--only a,b] [--any-build] | diff <a> <b> [--max n]");
   process.exit(2);
 }

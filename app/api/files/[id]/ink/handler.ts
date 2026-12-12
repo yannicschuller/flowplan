@@ -7,7 +7,6 @@
 //                                         version (page → text), modules/notebooks/ink/recognition.ts
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -15,16 +14,13 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { fileInkVersion, fileInkVersions, readFileInk, saveFileInk, saveFileRecognized } from "@/modules/pdf/ink-store";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ id: string }> };
 
 function failure(e: unknown) {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -35,10 +31,10 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
     const url = new URL(req.url);
-    if (url.searchParams.has("versions")) return NextResponse.json({ versions: await fileInkVersions(user, fileId) }, noStore);
+    if (url.searchParams.has("versions")) return Response.json({ versions: await fileInkVersions(user, fileId) }, noStore);
     const version = url.searchParams.get("version");
-    if (version !== null) return NextResponse.json(await fileInkVersion(user, fileId, z.coerce.number().int().min(1).parse(version)), noStore);
-    return NextResponse.json(await readFileInk(user, fileId), noStore);
+    if (version !== null) return Response.json(await fileInkVersion(user, fileId, z.coerce.number().int().min(1).parse(version)), noStore);
+    return Response.json(await readFileInk(user, fileId), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -53,8 +49,8 @@ async function save(req: Request, { params }: Context) {
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
     if (body && typeof body === "object" && body.doc === undefined && body.recognized !== undefined)
-      return NextResponse.json(await saveFileRecognized(user, fileId, body), noStore);
-    return NextResponse.json(await saveFileInk(user, fileId, body), noStore);
+      return Response.json(await saveFileRecognized(user, fileId, body), noStore);
+    return Response.json(await saveFileInk(user, fileId, body), noStore);
   } catch (e) {
     return failure(e);
   }

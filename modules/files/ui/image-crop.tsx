@@ -165,7 +165,6 @@ export function ImageCropDialog({
       <div className="image-crop-stage flex justify-center p-fixed-12 rounded-fixed-8 bg-crop-stage">
         <div className="image-crop-frame relative w-fit max-w-full touch-none select-none" hidden={!natural}>
           <span ref={box} className="image-crop-box">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={img}
               src={src}

@@ -3,7 +3,7 @@
 // step "Instanz einrichten"): a traffic light per part of the instance
 // (modules/admin/admin-setup-status.ts) from the administration's summary
 // (GET /api/admin/summary), each with the section where it is set up.
-import { useEffect, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { adminSetupStatus, type Light, type SetupFacts, type SetupItem } from "@/modules/admin/admin-setup-status";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
@@ -12,24 +12,14 @@ import { useT } from "@/modules/i18n/ui/i18n";
 
 export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) => void }) {
   const t = useT();
-  const [items, setItems] = useState<SetupItem[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      try {
-        const response = await fetch("/api/admin/summary", { cache: "no-store" });
-        const data = (await response.json()) as SetupFacts & { error?: string };
-        if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
-        if (live) setItems(adminSetupStatus(data));
-      } catch (e) {
-        if (live) setError((e as Error).message);
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
+  const summary = usePanelQuery(["admin-summary"], async (signal) => {
+    const response = await fetch("/api/admin/summary", { cache: "no-store", signal });
+    const data: SetupFacts & { error?: string } = await response.json();
+    if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
+    return data;
+  });
+  const error = summary.error?.message;
+  const items = summary.data && adminSetupStatus(summary.data);
   const title: Record<SetupItem["id"], string> = {
     https: t("Adresse und HTTPS (APP_URL)", "Address and HTTPS (APP_URL)"),
     mail: t("E-Mail-Versand", "E-mail delivery"),

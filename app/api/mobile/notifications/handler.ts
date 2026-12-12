@@ -1,5 +1,4 @@
 import { readTextLimited } from "@/modules/platform/request-body";
-import { NextResponse } from "next/server";
 import { HttpError } from "@/modules/platform/http-error";
 import { withContentLocale } from "@/modules/platform/content-locale";
 import { pickLocale } from "@/modules/i18n/i18n";
@@ -8,9 +7,6 @@ import { notificationAction } from "@/modules/notifications/notification-actions
 import { widgetLocale } from "@/modules/mobile/mobile-widgets";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { deviceFailure, refuseDeviceWrite } from "@/modules/mobile/mobile-device-route";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // The buttons on the apps' push notifications (modules/notifications/notification-actions.ts),
 // only with the device token (Bearer fpd_…):
@@ -34,7 +30,7 @@ async function handlePOST(req: Request) {
     try {
       await refuseDeviceWrite(req);
       const text = await readTextLimited(req, 10_000);
-      return NextResponse.json(await notificationAction(user, JSON.parse(text || "{}"), device), { headers });
+      return Response.json(await notificationAction(user, JSON.parse(text || "{}"), device), { headers });
     } catch (e) {
       return deviceFailure(e, locale);
     }

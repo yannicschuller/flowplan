@@ -5,16 +5,12 @@
 //   GET  the content (413 above the preview limit, 415 for a .ppt, a .doc
 //        or a file that is no presentation or text document, 422 unreadable)
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { readableFile } from "@/modules/files/file-access";
 import { officePreviewResponse } from "@/modules/viewers/office-preview";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -24,9 +20,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const fileId = z.uuid().parse((await params).id);
     return await officePreviewResponse(req, await readableFile(user, fileId));
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Datei fehlt." }, { status: 404 });
+    if (e instanceof z.ZodError) return Response.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
+    return Response.json(
       { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
       { status: e instanceof HttpError ? e.status : serverError(e) },
     );

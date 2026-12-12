@@ -4935,8 +4935,8 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleW
 const captureStartSplash = async (page, ctx) => {
   // The splash as the server sends it, before the scripts take over: the
   // chunks are held back (tests/browser/brand-mark-loading.spec.ts).
-  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, () => {});
-  await page.goto(`${ctx.origin}/`, { waitUntil: "domcontentloaded" });
+  await page.route(/\/assets\/.*\.js(\?.*)?$/, () => {});
+  await page.goto(`${ctx.origin}/`, { waitUntil: "commit" });
   await visible(page.locator(".start-splash"));
 };
 const captureStartScreen = async (page, ctx) => {
@@ -5421,7 +5421,7 @@ export const STATES = [
     name: "viewer-loading",
     open: async (p, c) => {
       await openDocument(p, c, c.ids.filesId);
-      await p.route("**/_next/static/**", () => {});
+      await p.route("**/assets/**", () => {});
       await p.getByRole("button", { name: ja("Open preview of “{0}”", "bericht.html") }).click();
       await visible(p.getByRole("dialog", { name: "bericht.html" }).getByRole("status"));
     },
@@ -5432,7 +5432,7 @@ export const STATES = [
     alert: { dialog: "bericht.html", text: `${ja("This part of the app could not be loaded.")}${ja("Try again")}` },
     open: async (p, c) => {
       await openDocument(p, c, c.ids.filesId);
-      await p.route("**/_next/static/**", (route) => route.abort());
+      await p.route("**/assets/**", (route) => route.abort());
       await p.getByRole("button", { name: ja("Open preview of “{0}”", "bericht.html") }).click();
       await visible(p.getByRole("dialog", { name: "bericht.html" }).getByRole("button", { name: ja("Try again") }));
     },

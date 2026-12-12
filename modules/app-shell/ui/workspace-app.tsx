@@ -1,4 +1,6 @@
 "use client";
+import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
+import { useQueryClient } from "@tanstack/react-query";
 import { displayDateTime, setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import type { EntryData } from "@/modules/journal/journal-extras";
@@ -171,7 +173,7 @@ import { routePendingDone } from "@/modules/app-shell/route-pending";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
 import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
-import dynamic from "next/dynamic";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
@@ -446,10 +448,8 @@ function Loading({ what }: { what: "document" | "whiteboard" }) {
     />
   );
 }
-// The views a page made offline opens (#370), loaded through one function
-// each: next/dynamic gives an import() written inside its call a loader of
-// its own (with a wrapper chunk), so the code loaded ahead below
-// (preloadOfflineViews) would not be the code the view then asks for.
+// Share each import between preloadOfflineViews and the lazy view so
+// a page created offline can use the already cached chunk (#370).
 const loadEditor = () => import("@/modules/screens/ui/editor");
 const loadDatabaseView = () => import("@/modules/screens/ui/database-view");
 const loadWhiteboard = () => import("@/modules/whiteboards/ui/whiteboard");
@@ -874,8 +874,9 @@ export default function WorkspaceApp({
     [templateTitle, setTemplateTitle] = useState("");
   // The tab's cache of recent pages belongs to this person (another one
   // empties it) – before the first page opens.
+  const queryClient = useQueryClient();
   useState(() => {
-    if (typeof window !== "undefined") appCache().scope(initial.user.id);
+    if (typeof window !== "undefined") appCache().scope(initial.user.id, queryClient, locale);
   });
   // Changes shown before the server answered (modules/tasks/optimistic.ts): each
   // request's layer over the workspace and the open page, dropped once the
@@ -1526,7 +1527,7 @@ export default function WorkspaceApp({
         const page = bootRef.current.pages.find((p) => p.id === id && !p.deleted_at);
         return page ? { version: page.updated_at, kind: page.kind } : null;
       },
-      // The code of the view loads ahead too (the chunks next/dynamic loads).
+      // The code of the view loads ahead too (the chunks lazyView loads).
       preload: (kind) => {
         const load =
           kind === "whiteboard"
@@ -5703,6 +5704,7 @@ export default function WorkspaceApp({
       </>
     ) : null;
   return (
+    <WorkspaceQueryScope value={boot.workspace.id}>
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
@@ -9577,6 +9579,7 @@ export default function WorkspaceApp({
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
     </AiProvider>
+    </WorkspaceQueryScope>
   );
 }
 // Who else has the page open: avatars pop in when someone arrives and

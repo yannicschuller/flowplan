@@ -462,7 +462,6 @@ export function MediaLibrary({
                 data-office={isPreviewableOffice(item.name) ? item.name : undefined}
               >
                 {item.kind === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={item.url} alt="" loading="lazy" />
                 ) : item.kind === "video" ? (
                   <FileVideo size={36} />

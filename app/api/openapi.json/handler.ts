@@ -5,10 +5,6 @@ import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { apiDocsAllowed, publicApiDocs } from "@/modules/admin/instance-disclosure";
 import { openApiDocument } from "@/modules/api/openapi";
 
-export const runtime = "nodejs";
-// The server address comes from APP_URL at runtime.
-export const dynamic = "force-dynamic";
-
 // The OpenAPI description of the API (modules/api/openapi.ts): for signed-in people
 // and API tokens, so tools and the SDK generators fetch it with a token.
 // Instances that want it public set FLOWPLAN_PUBLIC_API_DOCS=true; visitors
@@ -28,8 +24,7 @@ export async function GET(request: Request) {
   return new Response(JSON.stringify(openApiDocument({ exactVersion: signedIn }), null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      // The answer depends on who asks (exact version or not); next.config.ts
-      // marks every API answer private anyway.
+      // The exact version depends on the signed-in session.
       "Cache-Control": "private, no-store",
       ...(open ? { "Access-Control-Allow-Origin": "*" } : {}),
     },

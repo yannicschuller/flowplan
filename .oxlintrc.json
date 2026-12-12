@@ -451,14 +451,13 @@
 // has no-restyle off, as @shadcn/lint's setup says; the other rules are on.
 // Values in px are refused by scripts/modules/tailwind-converted.mjs (`pxValues`), also inside
 // calc() or a var() fallback, as the globs cannot tell `[1rem+2px]` apart.
-// Plugins, ignorePatterns and --type-aware follow the Next.js with-oxlint example
-// (examples/with-oxlint). integrations/n8n is ignored: its tsconfig uses
+// integrations/n8n is ignored: its tsconfig uses
 // moduleResolution=node10, which tsgolint rejects.
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "react", "unicorn", "oxc", "typescript", "nextjs"],
+  "plugins": ["eslint", "react", "unicorn", "oxc", "typescript"],
   "jsPlugins": ["@shadcn/lint"],
-  "ignorePatterns": ["node_modules/**", ".next/**", "dist/**", "build/**", "integrations/n8n/**"],
+  "ignorePatterns": ["node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**", "integrations/n8n/**"],
   "settings": {
     "shadcn": {
       "componentImports": ["^@/modules/ui/ui/(dropdown-menu|ui)$"]

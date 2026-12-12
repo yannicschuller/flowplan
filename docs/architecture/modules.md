@@ -11,8 +11,9 @@ All sources live in `modules/<module>/`, one folder per module (57 today):
 modules/<module>/          what was lib/  (server and shared code)
 modules/<module>/ui/       what was components/  (React components), and the
                            style sheet a component imports, next to it
-app/                       Next.js routes and the global style sheets;
-                           imports modules, nothing imports it
+src/routes/                TanStack Start file routes and document shell
+src/server/                request-scoped data loaders and resource dispatch
+app/                       Web Request handlers and global style sheets
 ```
 
 `lib/` and `components/` must stay empty: upstream still uses them, and a
@@ -89,7 +90,7 @@ Every entry point that opens the database loads the file first:
 
 | Entry point | Registration |
 |---|---|
-| Next server (`next dev`, `next start`, the standalone `server.js`, each process of `scripts/processes.mjs`) | `instrumentation.ts`, before `startInstance` and before the `!primary` return |
+| Start server (`pnpm dev`, `pnpm start`, the standalone `server.js`, each process of `scripts/processes.mjs`) | `instrumentation.ts`, before `startInstance` and before the `!primary` return |
 | the tests (`pnpm test`, `test:db`, `fuzz`, children started with `cleanup.mjs`) | `tests/helpers/cleanup.mjs`: loads the file when the database opens |
 | test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate-fixture.ts` |
 | scripts | `scripts/marketplace-official.mjs`, `push-relay-key.mjs`, `db-pg-schema.mjs`, `db-bench.mjs`, `bench-import.ts` |
@@ -140,7 +141,7 @@ the registration and needs none. The entry imports the job list itself.
 
 | Entry point | Registration |
 |---|---|
-| Next server (`next dev`, `next start`, the standalone `server.js` of the image, each process of `scripts/processes.mjs`) | `instrumentation.ts`, next to the data steps, before `startInstance` and before the `!primary` return |
+| Start server (`pnpm dev`, `pnpm start`, the standalone `server.js` of the image, each process of `scripts/processes.mjs`) | `instrumentation.ts`, next to the data steps, before `startInstance` and before the `!primary` return |
 | the tests (`pnpm test`, `test:db`, `fuzz`, children started with `cleanup.mjs`) | `tests/helpers/cleanup.mjs`, in the test's main thread |
 | test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate-fixture.ts` |
 | scripts | `scripts/bench-import.ts`, `marketplace-official.mjs`, `push-relay-key.mjs`, `db-pg-schema.mjs`, `db-bench.mjs` |
@@ -165,7 +166,7 @@ that load it are the ones that run steps:
 | Entry point | Registration |
 |---|---|
 | the workflow worker (every instance, started by `instrumentation.ts`) | `modules/workflows/queue.ts` imports `./nodes/index` |
-| everything that opens the database (the Next server, the tests through `tests/helpers/cleanup.mjs`, the test children and the scripts of "Data steps") | `modules/api/data-steps.ts` imports it; no step runs before the database is opened |
+| everything that opens the database (the Start server, the tests through `tests/helpers/cleanup.mjs`, the test children and the scripts of "Data steps") | `modules/api/data-steps.ts` imports it; no step runs before the database is opened |
 | a worker thread (`modules/platform/worker-pool.ts`) | `modules/api/workers/job-worker.ts` imports it (a job may write a record and run a workflow's inline part there) |
 
 The two journal steps (`action.journal.append`, `action.journal.read`) are
@@ -318,20 +319,17 @@ goes through `workspace-app.tsx` (runtime import graph, static imports and
 
 | Entry point | Reaches a host | Without `workspace-app.tsx` |
 |---|---|---|
-| `app/page.tsx` (the workspace) | yes: `app-shell/ui/app-entry.tsx` → `import("./workspace-app")` (also through `capture/ui/start-capture.tsx`) | none of the seven files |
-| `app/share/[token]/page.tsx`, `app/share/[token]/[pageId]/page.tsx` (published and shared pages, `read-only-document.tsx`, `public-record-peek.tsx`) | no | – |
-| `app/templates/page.tsx`, `app/templates/[id]/page.tsx` (template gallery and preview) | no | – |
-| `app/forms/[token]`, `app/ticket/[token]`, `app/meet/…`, `app/presenter`, `app/share-target`, sign-in and account pages (`login`, `register`, `reset`, `reactivate`, `email-change`, `link-account`, `passkey-add`, `welcome`, `demo`, `report`), `app/api/docs` | no | – |
-| `app/layout.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, metadata routes, every `app/**/route.ts` and `handler.ts` (the three under `app/.well-known/` included), `proxy.ts`, `instrumentation.ts` | no | – |
+| `src/routes/index.tsx` (the workspace) | yes: `app-shell/ui/app-entry.tsx` → `import("./workspace-app")` (also through `capture/ui/start-capture.tsx`) | none of the seven files |
+| `src/routes/share.$token.index.tsx`, `src/routes/share.$token.$pageId.tsx` (published and shared pages, `read-only-document.tsx`, `public-record-peek.tsx`) | no | – |
+| `src/routes/templates.index.tsx`, `src/routes/templates.$id.tsx` (template gallery and preview) | no | – |
+| Forms, tickets, meeting links, presenter, share target, sign-in, account pages, reports and API docs in `src/routes/` | no | – |
+| `src/routes/__root.tsx`, metadata, resource and API handlers, `proxy.ts`, `instrumentation.ts` | no | – |
 
-There is no print or embed route of its own. The walk covers 138 entry
-points: the 136 code files under `app/` and the two root files. The
-boundary check's own scan skips folders whose name starts with a dot, so it
-sees 133 of the `app/` files, not the three handlers under
-`app/.well-known/` (`apple-app-site-association`, `assetlinks.json`,
-`flowplan-push`); the walk for this table reads them as well (they import
-`mobile/app-site-links.ts` and `notifications/push-*`, nothing that reaches
-a host). Only `app/page.tsx` reaches a host. A new entry point that shows a
+The Node adapter invokes `src/server.ts` for dynamic requests. `app/http-entry.ts` applies the HTTP policy and request-local cookie store before dispatch. A fresh Router and QueryClient are created for each SSR request. The browser reuses its QueryClient within a session. Cache entries are scoped to the account and cleared when signing out. Pages, records and live documents retain their revision, offline and Yjs synchronization rules.
+
+The workspace accepts legacy fragments and validated `/w/` links. These links resolve to fragments while older clients still generate them. The server sends the workspace shell and the application authorizes each subsequent read. Published pages use the public data projection in `src/server/share.ts`.
+
+Only `src/routes/index.tsx` reaches a host. A new entry point that shows a
 host without `workspace-app.tsx` imports the registration file itself.
 
 ## 3. Rules

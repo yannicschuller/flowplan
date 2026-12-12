@@ -9,8 +9,6 @@ import { requireOpsAdmin } from "@/modules/admin/admin-ops";
 import { adminSummaryFor } from "@/modules/admin/admin-summary";
 import { updateStatus } from "@/modules/admin/update-check";
 import { warmPushChecks } from "@/modules/notifications/push-status";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export const GET = withRequestLocale(async () => {
   try {

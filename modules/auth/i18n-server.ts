@@ -1,5 +1,5 @@
 // The reader's language on the server (pages, layouts, API answers).
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/modules/platform/http-context";
 import { LOCALE_COOKIE, pickLocale, type Locale } from "@/modules/i18n/i18n";
 import { translatorFor } from "@/modules/i18n/i18n-labels";
 import { currentUser } from "./auth";

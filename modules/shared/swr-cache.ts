@@ -18,6 +18,7 @@
 // This is not the offline copy (modules/offline/ui/offline.ts): it holds a few
 // recent things for speed, not the whole workspace for offline use.
 
+import { QueryClient } from "@tanstack/react-query";
 import { isAccountTabKey, SWR_STORAGE_PREFIX } from "./tab-storage";
 
 export type CachePolicy = "none" | "memory" | "persist";
@@ -28,6 +29,8 @@ type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | 
 // loading this module.
 export const STORAGE_PREFIX = SWR_STORAGE_PREFIX;
 const OWNER_KEY = `${STORAGE_PREFIX}owner`;
+
+export const snapshotKey = (accountId: string, key: string, locale = "") => ["snapshot", accountId, locale, key] as const;
 
 export function createSwrCache({
   storage = null,
@@ -42,8 +45,22 @@ export function createSwrCache({
   maxStoredBytes?: number;
   now?: () => number;
 } = {}) {
-  const memory = new Map<string, CacheEntry<unknown>>();
+  // The QueryClient owns the snapshots. This index holds only the eviction
+  // order. Refreshes and visits still run through the workspace lifecycle.
+  const order = new Set<string>();
+  let client: QueryClient | undefined;
   let owner: string | null = null;
+  let locale = "";
+  function forgetSnapshots() {
+    if (owner) client?.removeQueries({ queryKey: ["snapshot", owner] });
+    order.clear();
+  }
+  function remember(key: string, entry: CacheEntry<unknown>) {
+    if (!owner || !client) return;
+    order.delete(key);
+    order.add(key);
+    client.setQueryData(snapshotKey(owner, key, locale), entry, { updatedAt: entry.at });
+  }
   const listeners = new Set<(key: string) => void>();
   const storageKey = (key: string) => `${STORAGE_PREFIX}${owner}:${key}`;
   const safe = <R>(run: () => R, fallback: R): R => {
@@ -69,13 +86,15 @@ export function createSwrCache({
     if (storage) safe(() => storage.removeItem(OWNER_KEY), undefined);
   }
   function evict() {
-    while (memory.size > maxEntries) {
-      const oldest = memory.keys().next().value as string;
-      remove(oldest);
+    while (order.size > maxEntries) {
+      const oldest = order.values().next();
+      if (oldest.done) break;
+      remove(oldest.value);
     }
   }
   function remove(key: string) {
-    const had = memory.delete(key);
+    const had = order.delete(key);
+    if (owner) client?.removeQueries({ queryKey: snapshotKey(owner, key, locale), exact: true });
     if (storage && owner) safe(() => storage.removeItem(storageKey(key)), undefined);
     if (had) listeners.forEach((l) => l(key));
   }
@@ -101,14 +120,23 @@ export function createSwrCache({
   }
   const cache = {
     // The signed-in person. Another one (or none) empties everything.
-    scope(userId: string | null) {
-      if (userId === owner) return;
-      memory.clear();
+    scope(userId: string | null, queryClient?: QueryClient, language = "") {
+      if (userId === owner && locale === language && (!queryClient || queryClient === client)) return;
+      forgetSnapshots();
+      client = queryClient ?? client ?? new QueryClient();
+      client.setQueryDefaults(["snapshot"], {
+        gcTime: Infinity, staleTime: "static", structuralSharing: false,
+        retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+      });
       const stored = storage ? safe(() => storage.getItem(OWNER_KEY), null) : null;
-      if (stored !== userId) wipeStorage();
+      // A language change reloads this tab. Do not restore translated
+      // titles from a previous locale, including pre-migration entries.
+      const scope = userId && JSON.stringify([userId, language]);
+      if (stored !== scope) wipeStorage();
       owner = userId;
-      if (!userId || !storage) return;
-      safe(() => storage.setItem(OWNER_KEY, userId), undefined);
+      locale = language;
+      if (!userId || !storage || !scope) return;
+      safe(() => storage.setItem(OWNER_KEY, scope), undefined);
       // Back from the tab's storage (after a reload): oldest first, so
       // the newest stay when there are more than fit.
       const restored: [string, CacheEntry<unknown>][] = [];
@@ -124,13 +152,13 @@ export function createSwrCache({
           safe(() => storage.removeItem(key), undefined);
         }
       }
-      restored.sort((a, b) => a[1].at - b[1].at).forEach(([key, entry]) => memory.set(key, entry));
+      restored.sort((a, b) => a[1].at - b[1].at).forEach(([key, entry]) => remember(key, entry));
       evict();
     },
     owner: () => owner,
     get<T>(key: string): CacheEntry<T> | undefined {
       if (!owner) return undefined;
-      return memory.get(key) as CacheEntry<T> | undefined;
+      return client?.getQueryData<CacheEntry<T>>(snapshotKey(owner, key, locale));
     },
     // Whether a copy of this version exists and is younger than maxAge.
     fresh(key: string, version: string | undefined, maxAge: number) {
@@ -139,10 +167,16 @@ export function createSwrCache({
     },
     set<T>(key: string, value: T, { version = "", policy }: { version?: string; policy: CachePolicy }) {
       if (!owner) return;
+      if (key.startsWith("page:") && (policy === "none" || (policy === "memory" && cache.get(key)?.persist))) {
+        const rowPrefix = `row:${key.slice(5)}:`;
+        cache.invalidate((candidate) => candidate.startsWith(rowPrefix));
+      }
       if (policy === "none") {
         remove(key);
         return;
       }
+      // A memory-only replacement also revokes the previous stored copy.
+      if (policy === "memory" && storage) safe(() => storage.removeItem(storageKey(key)), undefined);
       let persist = policy === "persist" && !!storage;
       const entry: CacheEntry<T> = { value, version, at: now(), persist };
       if (persist) {
@@ -158,9 +192,7 @@ export function createSwrCache({
         if (!persist) safe(() => storage!.removeItem(storageKey(key)), undefined);
         entry.persist = persist;
       }
-      // Newest last: Map order is the eviction order.
-      memory.delete(key);
-      memory.set(key, entry);
+      remember(key, entry);
       evict();
       if (persist) trimStorage();
       listeners.forEach((l) => l(key));
@@ -168,7 +200,7 @@ export function createSwrCache({
     delete: remove,
     // Drops every entry whose key matches (e.g. a page and its records).
     invalidate(match: (key: string) => boolean) {
-      for (const key of [...memory.keys()]) if (match(key)) remove(key);
+      for (const key of order) if (match(key)) remove(key);
       for (const key of storedKeys()) {
         const short = key.slice(`${STORAGE_PREFIX}${owner}:`.length);
         if (key.startsWith(`${STORAGE_PREFIX}${owner}:`) && match(short)) safe(() => storage!.removeItem(key), undefined);
@@ -176,11 +208,11 @@ export function createSwrCache({
     },
     // Sign-out, another person, an ended session: nothing stays.
     clear() {
-      memory.clear();
+      forgetSnapshots();
       wipeStorage();
       owner = null;
     },
-    keys: () => [...memory.keys()],
+    keys: () => [...order.keys()],
     subscribe(listener: (key: string) => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -238,11 +270,18 @@ export function appCache(): SwrCache {
     });
   return shared;
 }
+const clearListeners = new Set<() => void>();
+export function onAppCacheClear(listener: () => void) {
+  clearListeners.add(listener);
+  return () => { clearListeners.delete(listener); };
+}
+
 // Sign-out and the sign-in page: nothing of the last person stays in this
 // tab – the page cache, the Ask-AI conversation and the history titles
 // (modules/shared/tab-storage.ts).
 export function clearAppCache() {
   appCache().clear();
+  clearListeners.forEach((listener) => listener());
   try {
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
       const key = sessionStorage.key(i);

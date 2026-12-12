@@ -10,7 +10,6 @@
 // page; #812, through the record's permissions).
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -18,16 +17,13 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { pageInkHistory, pageInkVersion, pageInkVersions, readPageInk, savePageInk, savePageRecognized } from "@/modules/notebooks/page-ink-store";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ id: string }> };
 
 function failure(e: unknown) {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -41,13 +37,13 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const pageId = z.uuid().parse((await params).id);
     const url = new URL(req.url);
     const row = rowOf(url);
-    if (!url.searchParams.has("surface")) return NextResponse.json({ versions: await pageInkVersions(user, pageId, row) }, noStore);
+    if (!url.searchParams.has("surface")) return Response.json({ versions: await pageInkVersions(user, pageId, row) }, noStore);
     const surface = surfaceOf(url);
-    if (url.searchParams.has("versions")) return NextResponse.json({ versions: await pageInkHistory(user, pageId, surface, row) }, noStore);
+    if (url.searchParams.has("versions")) return Response.json({ versions: await pageInkHistory(user, pageId, surface, row) }, noStore);
     const version = url.searchParams.get("version");
-    if (version !== null) return NextResponse.json(await pageInkVersion(user, pageId, surface, z.coerce.number().int().min(1).parse(version), row), noStore);
+    if (version !== null) return Response.json(await pageInkVersion(user, pageId, surface, z.coerce.number().int().min(1).parse(version), row), noStore);
     const from = url.searchParams.get("from");
-    return NextResponse.json(await readPageInk(user, pageId, surface, from && /^[0-9a-f-]{36}\/[\w-]{1,40}$/i.test(from) ? from : null, row), noStore);
+    return Response.json(await readPageInk(user, pageId, surface, from && /^[0-9a-f-]{36}\/[\w-]{1,40}$/i.test(from) ? from : null, row), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -66,8 +62,8 @@ async function save(req: Request, { params }: Context) {
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
     if (body && typeof body === "object" && body.doc === undefined && body.recognized !== undefined)
-      return NextResponse.json(await savePageRecognized(user, pageId, surface, body, row), noStore);
-    return NextResponse.json(await savePageInk(user, pageId, surface, body, Date.now(), row), noStore);
+      return Response.json(await savePageRecognized(user, pageId, surface, body, row), noStore);
+    return Response.json(await savePageInk(user, pageId, surface, body, Date.now(), row), noStore);
   } catch (e) {
     return failure(e);
   }

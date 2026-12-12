@@ -6,10 +6,11 @@
 // beside them the current load (monitoring counters). The AI tokens per
 // workflow and day (#1049) also show the limit in force and go back to the
 // server's default with a button.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useSettingsResource } from "../panel-resource";
+import { useId } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, reportError } from "@/modules/ui/ui/ui";
+import { api } from "@/modules/ui/ui/ui";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -40,16 +41,10 @@ const NUMBERS: [string, string, string, string, string, number, number, string][
 
 export function WorkflowLimits() {
   const t = useT();
-  const [data, setData] = useState<Answer | null>(null);
+  const { query, replace: setData } = useSettingsResource<Answer>("/api/admin/workflows");
+  const data = query.data;
   const [status, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Answer>("/api/admin/workflows"));
-    } catch (e) {
-      reportError(e);
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  if (query.isError) return <p role="alert">{query.error.message}</p>;
   const save = (patch: Record<string, number | boolean | null>) =>
     void run(async () => {
       setData(await api<Answer>("/api/command", { action: "admin.workflowLimits", limits: patch }));

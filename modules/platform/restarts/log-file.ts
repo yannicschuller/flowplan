@@ -44,7 +44,7 @@ const holder = globalThis as unknown as { flowplanRunId?: string };
 // This process's id in the lines (6 hex characters).
 export const runId = () => (holder.flowplanRunId ??= randomBytes(3).toString("hex"));
 
-// ANSI colours (Next.js colours some of its lines) are not kept.
+// ANSI colours are not kept.
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 

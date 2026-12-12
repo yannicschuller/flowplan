@@ -1,12 +1,9 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { watchPrefix } from "@/modules/document-model/document-live";
 import { onShutdown } from "@/modules/platform/cluster/runtime";
 import { shareAccess } from "@/modules/publishing/share-presence";
 import { shareCookieOf, withShareCookie } from "@/modules/publishing/share-access";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Push channel for guest editors: "check" when the page or record changed
 // (members or other guests), "presence" when cursors moved. The link is
@@ -66,6 +63,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 400;
-    return NextResponse.json({ error: e instanceof HttpError ? e.message : "Ungültige Anfrage." }, { status });
+    return Response.json({ error: e instanceof HttpError ? e.message : "Ungültige Anfrage." }, { status });
   }
 }

@@ -13,7 +13,9 @@
 // budget is tight.
 import { detailSubhead } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { usePanelKey } from "@/modules/ui/ui/query-boundary";
 import { ArrowClockwise, CheckCircle, DownloadSimple } from "@phosphor-icons/react";
 import type { RestartDetail, RestartFilter, RestartHistory, RestartRow } from "@/modules/admin/restarts/history";
 import { disclosure } from "./monitoring-disclosure";
@@ -39,42 +41,36 @@ const PAGE = 20;
 
 export function RestartsCard() {
   const t = useT();
-  const [data, setData] = useState<RestartHistory | null>(null);
-  const [only, setOnly] = useState<RestartFilter>("all");
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState("");
-  const asked = useRef(0);
-  // offset 0 replaces the list (filter, reload), a later one adds a page.
-  const load = useCallback(async (filter: RestartFilter, offset: number, limit: number) => {
-    const ask = ++asked.current;
-    setLoading(true);
-    try {
-      const query = new URLSearchParams({ view: "restarts", offset: String(offset), limit: String(limit), only: filter });
-      const answer = await api<RestartHistory>(`/api/admin/monitoring?${query}`);
-      if (ask !== asked.current) return;
-      setData((before) => (offset && before ? { ...answer, restarts: [...before.restarts, ...answer.restarts] } : answer));
-      setFailed("");
-    } catch (e) {
-      if (ask === asked.current) setFailed((e as Error).message);
-    } finally {
-      if (ask === asked.current) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load("all", 0, PAGE);
-  }, [load]);
+  const [{ only, initialLimit, revision }, setRequest] = useState<{ only: RestartFilter; initialLimit: number; revision: number }>({ only: "all", initialLimit: PAGE, revision: 0 });
+  const queryKey = usePanelKey(["admin-restarts", only, initialLimit, revision]);
+  const history = useInfiniteQuery({
+    queryKey,
+    enabled: !!queryKey[1],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) => {
+      const query = new URLSearchParams({ view: "restarts", offset: String(pageParam), limit: String(pageParam ? PAGE : initialLimit), only });
+      return api<RestartHistory>(`/api/admin/monitoring?${query}`, undefined, {}, signal);
+    },
+    getNextPageParam: (last, _pages, offset) => last.more && last.restarts.length ? offset + last.restarts.length : undefined,
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const data = history.data?.pages.at(-1);
+  const rows = history.data?.pages.flatMap((page) => page.restarts) ?? [];
+  const failed = history.error?.message;
+  const loading = history.isFetching;
   const choose = (filter: RestartFilter) => {
-    if (filter === only) return;
-    setOnly(filter);
-    void load(filter, 0, PAGE);
+    if (filter !== only) setRequest({ only: filter, initialLimit: PAGE, revision: 0 });
   };
   // Reload keeps as many rows as are shown (at most the server's 100).
-  const reload = () => void load(only, 0, Math.min(100, Math.max(PAGE, data?.restarts.length ?? 0)));
+  const reload = () => setRequest({ only, initialLimit: Math.min(100, Math.max(PAGE, rows.length)), revision: revision + 1 });
   const segments = [
     ["all", t("Alle", "All"), data?.counts.all ?? null],
     ["unexpected", t("Nur unerwartete", "Unexpected only"), data?.counts.unexpected ?? null],
   ] as const;
-  const rows = data?.restarts ?? [];
   return (
     <section className="setting-group mon-card mon-errors-card" id="restarts" aria-labelledby="restarts-title" data-testid="restarts-card">
       <header>
@@ -128,8 +124,8 @@ export function RestartsCard() {
                 ))}
               </ul>
             )}
-            {data.more && (
-              <button type="button" className="button security-more" disabled={loading} onClick={() => void load(only, rows.length, PAGE)} data-testid="restarts-more">
+            {history.hasNextPage && (
+              <button type="button" className="button security-more" disabled={loading} onClick={() => history.fetchNextPage()} data-testid="restarts-more">
                 {loading ? t("Wird geladen …", "Loading …") : t("Weitere laden", "Load more")}
               </button>
             )}

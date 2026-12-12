@@ -19,7 +19,7 @@ function sources(dir: string): string[] {
   }
   return out;
 }
-const server = [...sources("app"), ...sources("modules"), "instrumentation.ts", "proxy.ts", "next.config.ts"];
+const server = [...sources("app"), ...sources("modules"), ...sources("src"), "instrumentation.ts", "proxy.ts", "vite.config.ts"];
 
 test("no blocking bridge to PostgreSQL in the server code", () => {
   assert.equal(existsSync(join(root, "modules/platform/db-driver/pg-sync.ts")), false);

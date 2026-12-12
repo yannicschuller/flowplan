@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
 import { printSnapshot } from "@/modules/import-export/print-snapshots";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // A stored print view (modules/import-export/print-snapshots.ts), opened in Safari. Its only
 // script is the print button, allowed by its hash (no nonce that markup
 // could take over); the view itself was cleaned when it was stored.

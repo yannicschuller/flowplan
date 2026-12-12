@@ -43,8 +43,6 @@ import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/modules/ad
 import { litestreamActions, litestreamAdminAction } from "@/modules/admin/litestream-health";
 import { restartsForAdmin } from "@/modules/admin/restarts/history";
 import { commsStatsFor, COMMS_RANGES, type CommsRange } from "@/modules/admin/comms-stats";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function failure(e: unknown) {

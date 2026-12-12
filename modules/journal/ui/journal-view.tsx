@@ -434,7 +434,6 @@ export function JournalView({
             {memories.map(({ label, day }) => (
               <button key={day.id} type="button" className="journal-memory [display:grid] grid-cols-[auto_1fr] gap-fixed-10 [align-items:start] p-fixed-10 text-left" onClick={() => onOpen(day.id)}>
                 {day.image && (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={day.image} alt="" loading="lazy" />
                 )}
                 <span>
@@ -481,7 +480,6 @@ export function JournalView({
                         )}
                       </span>
                       {day.image && (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img className="journal-day-thumb w-fixed-44 h-fixed-44 object-cover rounded-[theme(--spacing-fixed-8)]" src={day.image} alt="" loading="lazy" />
                       )}
                       <span className="journal-day-when">

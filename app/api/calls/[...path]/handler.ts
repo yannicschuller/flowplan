@@ -94,8 +94,7 @@
 // tokens are refused; a session's changes also need the origin check. The
 // feature switch "calls" (off by default) is checked with the rights of
 // the context on every request.
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { cookies } from "@/modules/platform/http-context";
 import { z } from "zod";
 import { checkOrigin, cookieName, hash, refuseWhileReadOnly, sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -144,9 +143,6 @@ import * as recording from "@/modules/calls/recording";
 import { noteMediaServerVersion } from "@/modules/instance/media-status";
 import { noteIceReport } from "@/modules/admin/comms-stats";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
@@ -173,12 +169,12 @@ async function signedIn(req: Request) {
 }
 function error(e: unknown) {
   if (e instanceof z.ZodError)
-    return NextResponse.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
-  if (e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+    return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
+  if (e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
   // Already in the call on another device: the choice (code, options, devices).
   const extra = e instanceof CallJoinChoice ? e.extra : {};
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...extra },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -208,18 +204,18 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     if (path.length === 1 && path[0] === "state") {
       const context = parseContext({ kind: url.searchParams.get("kind"), id: url.searchParams.get("id") });
       if (app) checkCallTokenScope(app.token, "state", { context });
-      return NextResponse.json(await callState(user, context), noStore);
+      return Response.json(await callState(user, context), noStore);
     }
     if (path.length === 1 && (path[0] === "call-log" || path[0] === "attendance")) {
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
       const history = await import("@/modules/calls/history");
-      if (path[0] === "attendance") return NextResponse.json({ calls: await history.meetingAttendance(user, url.searchParams.get("meeting")) }, noStore);
-      return NextResponse.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(url.searchParams.get("channel") ? { channelId: url.searchParams.get("channel") } : {}) }), noStore);
+      if (path[0] === "attendance") return Response.json({ calls: await history.meetingAttendance(user, url.searchParams.get("meeting")) }, noStore);
+      return Response.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(url.searchParams.get("channel") ? { channelId: url.searchParams.get("channel") } : {}) }), noStore);
     }
     if (path.length === 1 && path[0] === "guest-link") {
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
       const { callGuestLink } = await import("@/modules/calls/call-guest-link");
-      return NextResponse.json(await callGuestLink(user, uuid.parse(url.searchParams.get("call"))), noStore);
+      return Response.json(await callGuestLink(user, uuid.parse(url.searchParams.get("call"))), noStore);
     }
     if (path.length === 1 && path[0] === "stream") {
       const callId = uuid.parse(url.searchParams.get("call"));
@@ -290,9 +286,9 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       const device = await appDevice(authorization);
       if (!device) throw new HttpError(401, "Bitte melde dich an.");
       const b = z.object({ ticket: z.string().max(100) }).parse(JSON.parse((await readTextLimited(req, 4096)) || "{}"));
-      if (action === "answer") return NextResponse.json(await redeemAnswerTicket(device, b.ticket), noStore);
+      if (action === "answer") return Response.json(await redeemAnswerTicket(device, b.ticket), noStore);
       const { callId } = await declineTicket(device, b.ticket);
-      return NextResponse.json(await declineRing(device.user, callId, device.deviceId), noStore);
+      return Response.json(await declineRing(device.user, callId, device.deviceId), noStore);
     }
     const app = await appCaller(req);
     // A bearer token is no cookie a browser sends by itself: no origin check.
@@ -309,17 +305,17 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "app-token": {
         if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
         const b = z.object({ kind: z.string(), id: z.string() }).parse(body);
-        return NextResponse.json(await issueCallToken(user, sessionHash(req), parseContext(b)), noStore);
+        return Response.json(await issueCallToken(user, sessionHash(req), parseContext(b)), noStore);
       }
       case "decline": {
         const b = z.object({ call: uuid }).parse(body);
-        return NextResponse.json(await declineRing(user, b.call), noStore);
+        return Response.json(await declineRing(user, b.call), noStore);
       }
       case "refresh": {
         if (!app) throw new HttpError(404, "Nicht gefunden.");
         const b = callBody.parse(body);
         await participant(user, b.call, b.client);
-        return NextResponse.json(await refreshCallToken(app.token), noStore);
+        return Response.json(await refreshCallToken(app.token), noStore);
       }
       case "join": {
         const b = z
@@ -328,179 +324,179 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, device: b.device, deviceId: app?.token.device_id ?? null });
         // The token now belongs to this call and this client only.
         if (app) await bindCallToken(app.token, joined.call.id, b.client);
-        return NextResponse.json(joined, noStore);
+        return Response.json(joined, noStore);
       }
       case "leave": {
         const b = callBody.parse(body);
-        return NextResponse.json(await leaveCall(user, b.call, b.client), noStore);
+        return Response.json(await leaveCall(user, b.call, b.client), noStore);
       }
       case "signal": {
         const { call, client, ...signal } = callBody.passthrough().parse(body);
-        return NextResponse.json(await relaySignal(user, call, client, signal), noStore);
+        return Response.json(await relaySignal(user, call, client, signal), noStore);
       }
       case "media": {
         const b = callBody.extend({ media: z.unknown() }).parse(body);
-        return NextResponse.json(await setMedia(user, b.call, b.client, b.media), noStore);
+        return Response.json(await setMedia(user, b.call, b.client, b.media), noStore);
       }
       case "hand": {
         const b = callBody.extend({ up: z.boolean() }).parse(body);
-        return NextResponse.json(await raiseHand(user, b.call, b.client, b.up), noStore);
+        return Response.json(await raiseHand(user, b.call, b.client, b.up), noStore);
       }
       case "speak": {
         const b = callBody.extend({ user: uuid, allow: z.boolean() }).parse(body);
-        return NextResponse.json(await allowSpeaking(user, b.call, b.client, b.user, b.allow), noStore);
+        return Response.json(await allowSpeaking(user, b.call, b.client, b.user, b.allow), noStore);
       }
       case "failed": {
         const b = callBody.extend({ peer: z.string() }).parse(body);
-        return NextResponse.json({ counted: await noteCallFailure(user, b.call, b.client, b.peer) }, noStore);
+        return Response.json({ counted: await noteCallFailure(user, b.call, b.client, b.peer) }, noStore);
       }
       case "ring": {
         const b = callBody.extend({ users: z.array(z.string()).max(20) }).parse(body);
-        return NextResponse.json(await ringCall(user, b.call, b.client, b.users), noStore);
+        return Response.json(await ringCall(user, b.call, b.client, b.users), noStore);
       }
       case "ice": {
         const b = callBody.extend({ relay: z.boolean(), transport: z.enum(["mesh", "livekit"]) }).parse(body);
         await participant(user, b.call, b.client);
-        return NextResponse.json({ noted: await noteIceReport(b.call, { relay: b.relay, transport: b.transport }) }, noStore);
+        return Response.json({ noted: await noteIceReport(b.call, { relay: b.relay, transport: b.transport }) }, noStore);
       }
       case "server-info": {
         // The media server's version as the browser learned it (monitoring).
         const b = callBody.extend({ version: z.string().max(40) }).parse(body);
         await participant(user, b.call, b.client);
-        return NextResponse.json({ noted: await noteMediaServerVersion(b.version) }, noStore);
+        return Response.json({ noted: await noteMediaServerVersion(b.version) }, noStore);
       }
       case "token": {
         const b = callBody.parse(body);
-        return NextResponse.json(await mediaToken(user, b.call, b.client), noStore);
+        return Response.json(await mediaToken(user, b.call, b.client), noStore);
       }
       case "record": {
         const { call, client, ...rest } = callBody.passthrough().parse(body);
-        return NextResponse.json(await recording.requestRecording(user, call, client, rest), noStore);
+        return Response.json(await recording.requestRecording(user, call, client, rest), noStore);
       }
       case "consent": {
         const b = callBody.extend({ recording: z.string(), agree: z.boolean() }).parse(body);
-        return NextResponse.json(await recording.answerConsent(user, b.call, b.client, b.recording, b.agree), noStore);
+        return Response.json(await recording.answerConsent(user, b.call, b.client, b.recording, b.agree), noStore);
       }
       case "record-stop": {
         const b = callBody.parse(body);
-        return NextResponse.json(await recording.stopRecording(user, b.call, b.client), noStore);
+        return Response.json(await recording.stopRecording(user, b.call, b.client), noStore);
       }
       case "mute-all": {
         const b = callBody.parse(body);
-        return NextResponse.json(await media.muteAll(user, b.call, b.client), noStore);
+        return Response.json(await media.muteAll(user, b.call, b.client), noStore);
       }
       case "lower-hands": {
         const b = callBody.parse(body);
-        return NextResponse.json(await media.lowerHands(user, b.call, b.client), noStore);
+        return Response.json(await media.lowerHands(user, b.call, b.client), noStore);
       }
       case "remove": {
         const b = callBody.extend({ user: z.string() }).parse(body);
-        return NextResponse.json(await media.removeParticipant(user, b.call, b.client, b.user), noStore);
+        return Response.json(await media.removeParticipant(user, b.call, b.client, b.user), noStore);
       }
       case "webinar": {
         const b = callBody.extend({ on: z.boolean() }).parse(body);
-        return NextResponse.json(await media.setWebinar(user, b.call, b.client, b.on), noStore);
+        return Response.json(await media.setWebinar(user, b.call, b.client, b.on), noStore);
       }
       case "breakout": {
         const { call, client, ...rest } = callBody.passthrough().parse(body);
-        return NextResponse.json(await media.openBreakouts(user, call, client, rest), noStore);
+        return Response.json(await media.openBreakouts(user, call, client, rest), noStore);
       }
       case "breakout-move": {
         const b = callBody.extend({ user: z.string(), room: z.number() }).parse(body);
-        return NextResponse.json(await media.moveToRoom(user, b.call, b.client, b.user, b.room), noStore);
+        return Response.json(await media.moveToRoom(user, b.call, b.client, b.user, b.room), noStore);
       }
       case "breakout-close": {
         const b = callBody.parse(body);
-        return NextResponse.json(await media.closeBreakouts(user, b.call, b.client), noStore);
+        return Response.json(await media.closeBreakouts(user, b.call, b.client), noStore);
       }
       case "broadcast": {
         const b = callBody.extend({ text: z.string() }).parse(body);
-        return NextResponse.json(await media.broadcast(user, b.call, b.client, b.text), noStore);
+        return Response.json(await media.broadcast(user, b.call, b.client, b.text), noStore);
       }
       case "question": {
         const b = callBody.extend({ text: z.string() }).parse(body);
-        return NextResponse.json(await media.askQuestion(user, b.call, b.client, b.text), noStore);
+        return Response.json(await media.askQuestion(user, b.call, b.client, b.text), noStore);
       }
       case "question-vote": {
         const b = callBody.extend({ question: z.string(), on: z.boolean() }).parse(body);
-        return NextResponse.json(await media.voteQuestion(user, b.call, b.client, b.question, b.on), noStore);
+        return Response.json(await media.voteQuestion(user, b.call, b.client, b.question, b.on), noStore);
       }
       case "question-answer": {
         const b = callBody.extend({ question: z.string(), on: z.boolean() }).parse(body);
-        return NextResponse.json(await media.answerQuestion(user, b.call, b.client, b.question, b.on), noStore);
+        return Response.json(await media.answerQuestion(user, b.call, b.client, b.question, b.on), noStore);
       }
       case "guest-link": {
         if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
         const { call, ...rest } = z.object({ call: uuid }).passthrough().parse(body);
         const { setCallGuestLink } = await import("@/modules/calls/call-guest-link");
-        return NextResponse.json(await setCallGuestLink(user, call, rest), noStore);
+        return Response.json(await setCallGuestLink(user, call, rest), noStore);
       }
       case "guest-admit": {
         if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
         const b = z.object({ call: uuid, guest: uuid, allow: z.boolean() }).parse(body);
         const { admitCallGuest } = await import("@/modules/calls/call-guest-link");
-        return NextResponse.json(await admitCallGuest(user, b.call, b.guest, b.allow), noStore);
+        return Response.json(await admitCallGuest(user, b.call, b.guest, b.allow), noStore);
       }
       case "spotlight": {
         const b = callBody.extend({ tile: z.string().max(80).nullable() }).parse(body);
         const { setSpotlight } = await import("@/modules/calls/spotlight");
-        return NextResponse.json(await setSpotlight(user, b.call, b.client, b.tile), noStore);
+        return Response.json(await setSpotlight(user, b.call, b.client, b.tile), noStore);
       }
       case "captions": {
         const b = callBody.extend({ on: z.boolean() }).parse(body);
         const { setCaptions } = await import("@/modules/calls/captions");
-        return NextResponse.json(await setCaptions(user, b.call, b.client, b.on), noStore);
+        return Response.json(await setCaptions(user, b.call, b.client, b.on), noStore);
       }
       case "caption": {
         const { call, client, ...rest } = callBody.passthrough().parse(body);
         const { memberCaption } = await import("@/modules/calls/captions");
-        return NextResponse.json(await memberCaption(user, call, client, rest), noStore);
+        return Response.json(await memberCaption(user, call, client, rest), noStore);
       }
       case "poll": {
         const { call, client, ...rest } = callBody.passthrough().parse(body);
         const { startPoll } = await import("@/modules/calls/polls");
-        return NextResponse.json(await startPoll(user, call, client, rest), noStore);
+        return Response.json(await startPoll(user, call, client, rest), noStore);
       }
       case "poll-vote": {
         const b = callBody.extend({ poll: z.string(), choices: z.unknown() }).parse(body);
         const { votePoll } = await import("@/modules/calls/polls");
-        return NextResponse.json(await votePoll(user, b.call, b.client, b.poll, b.choices), noStore);
+        return Response.json(await votePoll(user, b.call, b.client, b.poll, b.choices), noStore);
       }
       case "poll-close": {
         const b = callBody.extend({ poll: z.string() }).parse(body);
         const { closePoll } = await import("@/modules/calls/polls");
-        return NextResponse.json(await closePoll(user, b.call, b.client, b.poll), noStore);
+        return Response.json(await closePoll(user, b.call, b.client, b.poll), noStore);
       }
       case "co-moderator": {
         const b = callBody.extend({ user: z.string(), on: z.boolean() }).parse(body);
         const { setCoModerator } = await import("@/modules/calls/roles");
-        return NextResponse.json(await setCoModerator(user, b.call, b.client, b.user, b.on), noStore);
+        return Response.json(await setCoModerator(user, b.call, b.client, b.user, b.on), noStore);
       }
       case "ask": {
         const b = callBody.extend({ user: z.string(), what: z.string() }).parse(body);
         const { askToSwitchOn } = await import("@/modules/calls/roles");
-        return NextResponse.json(await askToSwitchOn(user, b.call, b.client, b.user, b.what), noStore);
+        return Response.json(await askToSwitchOn(user, b.call, b.client, b.user, b.what), noStore);
       }
       case "page-share": {
         if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
         const { call, client, ...rest } = callBody.passthrough().parse(body);
         const { startPageShare } = await import("@/modules/calls/page-share");
-        return NextResponse.json(await startPageShare(user, call, client, rest), noStore);
+        return Response.json(await startPageShare(user, call, client, rest), noStore);
       }
       case "share-pages": {
         if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
         const b = callBody.extend({ q: z.string().max(100).optional(), current: z.string().max(40).optional() }).parse(body);
         const { shareCandidates } = await import("@/modules/calls/page-share");
-        return NextResponse.json({ pages: await shareCandidates(user, b.call, b.client, b.q, b.current) }, noStore);
+        return Response.json({ pages: await shareCandidates(user, b.call, b.client, b.q, b.current) }, noStore);
       }
       case "page-share-stop": {
         const b = callBody.parse(body);
         const { stopPageShare } = await import("@/modules/calls/page-share");
-        return NextResponse.json(await stopPageShare(user, b.call, b.client), noStore);
+        return Response.json(await stopPageShare(user, b.call, b.client), noStore);
       }
       case "question-remove": {
         const b = callBody.extend({ question: z.string() }).parse(body);
-        return NextResponse.json(await media.removeQuestion(user, b.call, b.client, b.question), noStore);
+        return Response.json(await media.removeQuestion(user, b.call, b.client, b.question), noStore);
       }
     }
     throw new HttpError(404, "Nicht gefunden.");

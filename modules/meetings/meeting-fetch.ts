@@ -15,5 +15,5 @@ export async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
   }
   return data as T;
 }
-export const postJson = <T>(url: string, body: unknown) => call<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-export const getJson = <T>(url: string) => call<T>(url, { cache: "no-store" });
+export const postJson = <T>(url: string, body: object, signal?: AbortSignal) => call<T>(url, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const getJson = <T>(url: string, signal?: AbortSignal) => call<T>(url, { cache: "no-store", signal });

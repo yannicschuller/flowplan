@@ -10,15 +10,11 @@
 import { readTextLimited } from "@/modules/platform/request-body";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { boardMentionTitles, MENTION_KEYS_LIMIT, notifyBoardMentions, trashBoardCommentFiles } from "@/modules/whiteboards/whiteboard-comments-server";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
@@ -31,9 +27,9 @@ async function signedIn(req: Request) {
   return user;
 }
 function error(e: unknown) {
-  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
-  return NextResponse.json(
+  return Response.json(
     { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
@@ -44,7 +40,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const user = await signedIn(req);
     const pageId = z.uuid().parse((await params).id);
     const keys = (new URL(req.url).searchParams.get("mentions") || "").split(",").filter(Boolean).slice(0, MENTION_KEYS_LIMIT);
-    return NextResponse.json({ titles: await boardMentionTitles(user, pageId, keys) }, noStore);
+    return Response.json({ titles: await boardMentionTitles(user, pageId, keys) }, noStore);
   } catch (e) {
     return error(e);
   }
@@ -74,9 +70,9 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     // message; files of deleted ones still go to the trash.
     if ("notify" in body) {
       await requireModule("comments");
-      return NextResponse.json({ notified: await notifyBoardMentions(user, pageId, body.notify.item, body.notify.message) }, noStore);
+      return Response.json({ notified: await notifyBoardMentions(user, pageId, body.notify.item, body.notify.message) }, noStore);
     }
-    return NextResponse.json({ trashed: await trashBoardCommentFiles(user, pageId, body.trash) }, noStore);
+    return Response.json({ trashed: await trashBoardCommentFiles(user, pageId, body.trash) }, noStore);
   } catch (e) {
     return error(e);
   }

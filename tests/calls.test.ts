@@ -356,10 +356,9 @@ test("failed connections are counted per day, once per pair, only by participant
 });
 
 test("camera, microphone and screen are allowed for Flowplan itself only, never for frames", async () => {
-  const { readFileSync } = await import("node:fs");
-  const config = readFileSync("next.config.ts", "utf8");
-  assert.match(config, /const PERMISSIONS_POLICY = "camera=\(self\), microphone=\(self\), display-capture=\(self\)";/);
-  assert.match(config, /\{ key: "Permissions-Policy", value: PERMISSIONS_POLICY \}/);
+  const { handleHttp } = await import("../app/http-entry");
+  const result = await handleHttp(new Request("http://127.0.0.1/"), () => new Response("page"));
+  assert.equal(result.headers.get("Permissions-Policy"), "camera=(self), microphone=(self), display-capture=(self)");
 });
 
 test("the workspace's live signal: who may read the page hears of its call; a ring reaches only its person", async () => {

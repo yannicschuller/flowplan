@@ -4,7 +4,7 @@
 // icon library, drawn in the tag's colour (modules/ui/ui/icon-choice.tsx, the
 // tabs of the page icon without "Bild"). Each choice is saved at once
 // (tag.save); a chosen colour stays when the tag is renamed. Loaded when it
-// opens (next/dynamic): Settings → Tags and the tag view.
+// opens (lazyView): Settings → Tags and the tag view.
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";

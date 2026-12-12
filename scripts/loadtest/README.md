@@ -14,7 +14,7 @@ own dependencies. Nothing to install.
 ## What it does
 
 - `serve.mjs` starts the production build the way the Docker image does
-  (`node server.js` from `.next/standalone`) with an empty data directory,
+  (`node server.js` from `dist`) with an empty data directory,
   `FLOWPLAN_METRICS_TOKEN` and `FLOWPLAN_METRICS_LOOP=1`.
 - `seed.mjs` fills the instance: the first account (admin) creates spaces,
   documents with a few KB of text, a task database with views that filter

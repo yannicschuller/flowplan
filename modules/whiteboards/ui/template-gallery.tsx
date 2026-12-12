@@ -3,6 +3,7 @@
 // preview and a search, and the workspace's own templates – saved from the
 // whole board or the selection, for everyone in the workspace or only for
 // oneself (modules/whiteboards/whiteboard-user-templates.ts).
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useEffect, useMemo, useState } from "react";
 import { MagnifyingGlass, Storefront, Trash } from "@phosphor-icons/react";
 import { PublishDialog, useMarketplace } from "@/modules/editor-kit/ui/marketplace";
@@ -43,7 +44,7 @@ export function TemplateGallery({
   const [tab, setTab] = useState<"gallery" | "own" | "save">(initialTab);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState<GalleryCategory | "">(""),
-    [own, setOwn] = useState<Own[] | null>(null),
+    [revision, setRevision] = useState(0),
     [name, setName] = useState(""),
     [scope, setScope] = useState<"selection" | "board">("board"),
     [mine, setMine] = useState(false),
@@ -53,18 +54,16 @@ export function TemplateGallery({
     setTab(initialTab);
     setScope(selection.size ? "selection" : "board");
   }, [open, initialTab, selection.size]);
-  const load = async () => {
+  const showOwn = open && tab !== "gallery";
+  const templates = usePanelQuery(["board-templates", pageId, revision, showOwn], async (signal) => {
     try {
-      setOwn((await api<{ templates: Own[] }>(`/api/whiteboards/${pageId}/templates`)).templates);
-    } catch (e) {
-      setOwn([]);
-      onError((e as Error).message);
+      return await api<{ templates: Own[] }>(`/api/whiteboards/${pageId}/templates`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
+      throw error;
     }
-  };
-  useEffect(() => {
-    if (open && tab !== "gallery" && own === null) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, tab]);
+  }, showOwn);
+  const own = templates.isLoading ? null : templates.data?.templates ?? [];
   const found = findTemplates(query, t, category);
   const ownShown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase("de");
@@ -78,7 +77,7 @@ export function TemplateGallery({
     try {
       await api(`/api/whiteboards/${pageId}/templates`, { action: "save", name: name.trim(), items: drafts, private: mine });
       setName("");
-      await load();
+      setRevision((n) => n + 1);
       setTab("own");
     } catch (e) {
       onError((e as Error).message);
@@ -184,7 +183,7 @@ export function TemplateGallery({
                     onClick={async () => {
                       try {
                         await api(`/api/whiteboards/${pageId}/templates`, { action: "delete", templateId: template.id });
-                        await load();
+                        setRevision((n) => n + 1);
                       } catch (e) {
                         onError((e as Error).message);
                       }

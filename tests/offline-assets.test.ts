@@ -5,55 +5,48 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import * as assets from "../modules/offline/offline-assets";
-import { buildOfflineAssets, distDir, listStaticAssets, readBuildId } from "../modules/offline/offline-assets-server";
+import { buildOfflineAssets, readBuildId } from "../modules/offline/offline-assets-server";
 import { storeApp } from "../modules/offline/ui/offline";
 import type { OfflineApp } from "../modules/ui/offline-marker";
 
-// A build directory like .next: static files, a source map, a font in
-// three formats and one only as .ttf, the build's manifest folder.
+// Only public client assets listed by the Start packager can go offline.
 function fakeBuild(buildId?: string) {
   const dir = mkdtempSync(join(tmpdir(), "offline-assets-"));
-  const file = (path: string, bytes: number) => {
-    mkdirSync(join(dir, path, ".."), { recursive: true });
-    writeFileSync(join(dir, path), "x".repeat(bytes));
-  };
-  file("static/chunks/0abc.js", 100);
-  file("static/chunks/0abc.js.map", 900);
-  file("static/chunks/1def.css", 20);
-  file("static/media/KaTeX_Main-Regular.1ryv.woff2", 30);
-  file("static/media/KaTeX_Main-Regular.15u8.woff", 40);
-  file("static/media/KaTeX_Main-Regular.0sym.ttf", 50);
-  file("static/media/Only.9zz.ttf", 60);
-  file("static/media/pdf.worker.min.35m0.mjs", 70);
-  file("static/Bld123/_buildManifest.js", 5);
-  if (buildId) writeFileSync(join(dir, "BUILD_ID"), `${buildId}\n`);
+  mkdirSync(join(dir, "client/assets"), { recursive: true });
+  const assets = [
+    ["assets/main-0abc.js", 100],
+    ["assets/base-1def.css", 20],
+    ["assets/font-1ryv.woff2", 30],
+    ["assets/pdf.worker.min-35m0.mjs", 70],
+    ["assets/a space.png", 5],
+  ] as const;
+  for (const [name, size] of assets) writeFileSync(join(dir, "client", name), "x".repeat(size));
+  writeFileSync(join(dir, "client/assets/main-0abc.js.map"), "private");
+  writeFileSync(join(dir, "start-build.json"), JSON.stringify({ assets: [...assets.map(([name]) => name), "sw.js"] }));
+  if (buildId) writeFileSync(join(dir, "BUILD_ID"), buildId + "\n");
   return dir;
 }
 
-test("the asset list holds every file of the build except source maps and font fallbacks", (t) => {
+test("the asset list names the deployed client files and omits source maps and server metadata", (t) => {
   const dir = fakeBuild("Bld123");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  assert.deepEqual(listStaticAssets(join(dir, "static")), [
-    { path: "/_next/static/Bld123/_buildManifest.js", size: 5 },
-    { path: "/_next/static/chunks/0abc.js", size: 100 },
-    { path: "/_next/static/chunks/1def.css", size: 20 },
-    { path: "/_next/static/media/KaTeX_Main-Regular.1ryv.woff2", size: 30 },
-    // No .woff2 of this font: the .ttf is what the browser loads.
-    { path: "/_next/static/media/Only.9zz.ttf", size: 60 },
-    { path: "/_next/static/media/pdf.worker.min.35m0.mjs", size: 70 },
-  ]);
   const list = buildOfflineAssets(dir, "0.6.0");
+  assert.deepEqual(list.files, [
+    { path: "/assets/main-0abc.js", size: 100 },
+    { path: "/assets/base-1def.css", size: 20 },
+    { path: "/assets/font-1ryv.woff2", size: 30 },
+    { path: "/assets/pdf.worker.min-35m0.mjs", size: 70 },
+    { path: "/assets/a%20space.png", size: 5 },
+  ]);
   assert.equal(list.build, "Bld123");
   assert.equal(list.version, "0.6.0");
-  assert.equal(list.bytes, 5 + 100 + 20 + 30 + 60 + 70);
-  // No build directory (a development server before its first page): empty.
-  assert.deepEqual(listStaticAssets(join(dir, "missing")), []);
+  assert.equal(list.bytes, 5 + 100 + 20 + 30 + 70);
 });
 
 test("without BUILD_ID the build is named after its files", (t) => {
   const dir = fakeBuild();
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const files = listStaticAssets(join(dir, "static"));
+  const files = buildOfflineAssets(dir, "0.6.0").files;
   const id = readBuildId(dir, files);
   assert.match(id, /^files-[0-9a-z]+$/);
   assert.equal(readBuildId(dir, files), id);
@@ -61,26 +54,6 @@ test("without BUILD_ID the build is named after its files", (t) => {
   // An unusable BUILD_ID counts as none.
   writeFileSync(join(dir, "BUILD_ID"), "../../etc");
   assert.equal(readBuildId(dir, files), id);
-});
-
-test("the build is found where the server runs: standalone config, FLOWPLAN_DIST_DIR or .next", () => {
-  const saved = { config: process.env.__NEXT_PRIVATE_STANDALONE_CONFIG, dist: process.env.FLOWPLAN_DIST_DIR };
-  try {
-    delete process.env.__NEXT_PRIVATE_STANDALONE_CONFIG;
-    delete process.env.FLOWPLAN_DIST_DIR;
-    assert.equal(distDir("/app"), "/app/.next");
-    process.env.FLOWPLAN_DIST_DIR = ".next-e2e";
-    assert.equal(distDir("/app"), "/app/.next-e2e");
-    process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify({ distDir: "./.next" });
-    assert.equal(distDir("/app"), "/app/.next");
-  } finally {
-    for (const [key, value] of [
-      ["__NEXT_PRIVATE_STANDALONE_CONFIG", saved.config],
-      ["FLOWPLAN_DIST_DIR", saved.dist],
-    ] as const)
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-  }
 });
 
 test("caches of other builds and the shared one before #47 are stale", () => {
@@ -276,6 +249,20 @@ for (const [name, store] of [
     assert.equal(await copy.match("/_next/static/chunks/shared.js?dpl=v2-bbb").then((r) => r?.text()), "shared", "under the address the page asks for");
   });
 
+  test(`${name} rejects a truncated Vite asset and retains the previous build`, async () => {
+    const caches = new FakeCaches();
+    await (await caches.open("flowplan-static-old")).put("/assets/old.js", new Response("old"));
+    const app = await store(
+      { build: "new", version: "1", files: [{ path: "/assets/main.js", size: 20 }], bytes: 20 },
+      true,
+      { caches, fetch: async () => new Response("short") },
+    );
+    assert.equal(app?.complete, false);
+    assert.equal(app?.stored, 0);
+    assert.ok(await caches.match("/assets/old.js"));
+    assert.equal(await caches.match("/assets/main.js"), undefined);
+  });
+
   test(`${name} stores nothing when the device lacks room`, async () => {
     const caches = new FakeCaches();
     const fetched: string[] = [];
@@ -301,10 +288,9 @@ for (const [name, store] of [
 
 test("the public fonts and icons the app's page loads are listed after the build's files", (t) => {
   const dir = fakeBuild("Bld123");
-  const pub = mkdtempSync(join(tmpdir(), "offline-public-"));
+  const pub = join(dir, "client");
   t.after(() => {
     rmSync(dir, { recursive: true, force: true });
-    rmSync(pub, { recursive: true, force: true });
   });
   mkdirSync(join(pub, "fonts"));
   mkdirSync(join(pub, "icons"));
@@ -313,7 +299,7 @@ test("the public fonts and icons the app's page loads are listed after the build
   writeFileSync(join(pub, "fonts", "LICENSE.txt"), "x");
   writeFileSync(join(pub, "icons", "icon-192.png"), "x".repeat(13));
   writeFileSync(join(pub, "sw.js"), "x");
-  const list = buildOfflineAssets(dir, "0.6.0", pub);
+  const list = buildOfflineAssets(dir, "0.6.0");
   assert.deepEqual(list.files.slice(-3), [
     { path: "/fonts.css", size: 7 },
     { path: "/fonts/sans%20normal.woff2", size: 11 },
@@ -321,15 +307,8 @@ test("the public fonts and icons the app's page loads are listed after the build
   ]);
   // The build id stays the build's.
   assert.equal(list.build, "Bld123");
-  assert.equal(list.bytes, 5 + 100 + 20 + 30 + 60 + 70 + 7 + 11 + 13);
-  assert.deepEqual(buildOfflineAssets(dir, "0.6.0", join(pub, "missing")).files.length, 6);
-  // With a deployment id (next.config.ts) the build's files carry it, as the
-  // page asks for them; public files and the build id do not.
-  const deployed = buildOfflineAssets(dir, "0.6.0", pub, "v0-6-0-abc123");
-  assert.equal(deployed.build, "Bld123");
-  assert.equal(deployed.files[0].path, "/_next/static/Bld123/_buildManifest.js?dpl=v0-6-0-abc123");
-  assert.ok(deployed.files.filter((f) => f.path.startsWith("/_next/static/")).every((f) => f.path.endsWith("?dpl=v0-6-0-abc123")));
-  assert.deepEqual(deployed.files.slice(-3).map((f) => f.path), ["/fonts.css", "/fonts/sans%20normal.woff2", "/icons/icon-192.png"]);
+  assert.equal(list.bytes, 5 + 100 + 20 + 30 + 70 + 7 + 11 + 13);
+  // Legacy deployments may still carry ?dpl in their cached addresses.
   assert.equal(assets.withoutDeployment("/_next/static/chunks/a.js?dpl=v0-6-0-abc123"), "/_next/static/chunks/a.js");
   assert.equal(assets.withoutDeployment("/_next/static/chunks/a.js?v=1&dpl=x"), "/_next/static/chunks/a.js?v=1");
   assert.equal(assets.withoutDeployment("/fonts.css"), "/fonts.css");

@@ -31,7 +31,7 @@ const { values: opt } = parseArgs({
 });
 if (!opt.work) throw new Error("--work <directory> is required");
 const root = process.cwd();
-const standalone = join(root, ".next/standalone");
+const standalone = join(root, "dist");
 if (!existsSync(join(standalone, "server.js"))) throw new Error("No standalone build – run `pnpm run build` first.");
 const work = resolve(opt.work),
   app = join(work, "app"),
@@ -44,15 +44,10 @@ if (opt["data-from"]) {
 }
 if (!existsSync(app)) {
   mkdirSync(app);
-  // Like the image: server.js with .next/static and public next to it; the
-  // traced node_modules are only read, a link is enough.
+  // dist/client includes static assets. The packaged dependencies are read-only.
   for (const entry of readdirSync(standalone))
     if (entry === "node_modules") symlinkSync(join(standalone, entry), join(app, entry), "dir");
     else cpSync(join(standalone, entry), join(app, entry), { recursive: true });
-  for (const dir of [".next/static", "public"]) {
-    rmSync(join(app, dir), { recursive: true, force: true });
-    symlinkSync(join(root, dir), join(app, dir), "dir");
-  }
 }
 const origin = `http://127.0.0.1:${opt.port}`;
 const several = opt.processes !== "1";
@@ -63,7 +58,6 @@ const child = spawn(process.execPath, args, {
   env: {
     ...process.env,
     NODE_ENV: "production",
-    NEXT_TELEMETRY_DISABLED: "1",
     PORT: opt.port,
     HOSTNAME: "127.0.0.1",
     FLOWPLAN_DATA_DIR: data,

@@ -1,8 +1,6 @@
 import { exportPrintHtml } from "@/modules/import-export/export-pdf";
 import { exportRoute, selection } from "@/modules/import-export/export-route";
 import { printOptionsFromQuery } from "@/modules/shared/print-options";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // A page with its sub-pages (?page=<id>&children=1) or a whole space
 // (?space=<id>) as one print view with a cover and a table of contents. The
 // browser turns it into a PDF (modules/ui/ui/print-page.ts, printDocument);

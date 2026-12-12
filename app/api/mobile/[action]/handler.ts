@@ -1,7 +1,6 @@
+import { cookies, headers } from "@/modules/platform/http-context";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
-import { NextResponse } from "next/server";
-import { cookies, headers } from "next/headers";
 import { ZodError } from "zod";
 import { activeUser, checkOrigin, cookieName, hash, refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -19,9 +18,6 @@ import {
   unregisterMobileDevice,
 } from "@/modules/mobile/mobile-devices";
 import { isInstanceAdmin, mobileAdminSummary, widgetUpdate } from "@/modules/mobile/mobile-admin";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // The apps for iPhone, iPad and Android (modules/mobile/mobile-devices.ts):
 // POST /api/mobile/register    from the app's web view, with the session cookie
@@ -43,7 +39,7 @@ export const dynamic = "force-dynamic";
 //                              (modules/mobile/mobile-admin.ts): 403 for everyone else
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  return NextResponse.json(
+  return Response.json(
     { error: status === 500 ? "Fehler" : e instanceof ZodError ? "Ungültige Anfrage." : (e as Error).message },
     { status, headers: { "Cache-Control": "no-store" } },
   );
@@ -60,10 +56,10 @@ async function handleGET(req: Request, { params }: { params: Promise<{ action: s
       // Checked on every call: the admin group of the device's session now.
       if (!isInstanceAdmin(user)) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
       // The stored result of the update check: GitHub is asked in the background (#1055).
-      return NextResponse.json(await mobileAdminSummary(Date.now(), await widgetUpdate()), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await mobileAdminSummary(Date.now(), await widgetUpdate()), { headers: { "Cache-Control": "no-store" } });
     }
     const query = new URL(req.url).searchParams;
-    return NextResponse.json(await mobileSummary(user, query.get("today"), query.get("zone")), {
+    return Response.json(await mobileSummary(user, query.get("today"), query.get("zone")), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {
@@ -81,13 +77,13 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
     // Browsers never send this header by themselves: no origin check needed.
     const authorization = req.headers.get("authorization");
     if (action === "unregister" && authorization?.startsWith("Bearer fpd_"))
-      return NextResponse.json({ ok: await unregisterByDeviceToken(authorization) });
+      return Response.json({ ok: await unregisterByDeviceToken(authorization) });
     if (action === "live-activity" || action === "widget-push" || action === "device") {
       const text = await readTextLimited(req, 4_000);
       const body = JSON.parse(text || "{}");
       const answer =
         action === "live-activity" ? await setLiveActivityToken(authorization, body) : action === "widget-push" ? await setWidgetPushToken(authorization, body) : await setDevicePush(authorization, body);
-      return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
     }
     await checkOrigin(req);
     const user = await activeUser();
@@ -96,12 +92,12 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
     const body = JSON.parse(text || "{}");
     if (action === "register") {
       const sessionToken = hash((await cookies()).get(cookieName)?.value || "");
-      return NextResponse.json(
+      return Response.json(
         { ...(await registerMobileDevice(user, sessionToken, body)), pushAvailable: mobilePushEnabled(), pushRelay: pushRelayInfo() },
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    if (action === "unregister") return NextResponse.json(await unregisterMobileDevice(user, body.installationId));
+    if (action === "unregister") return Response.json(await unregisterMobileDevice(user, body.installationId));
     throw new HttpError(404, "Nicht gefunden");
   } catch (e) {
     return failure(e);
@@ -115,7 +111,7 @@ async function handleDELETE(req: Request, { params }: { params: Promise<{ action
     const { action } = await params;
     if (action !== "widget-push") throw new HttpError(404, "Nicht gefunden");
     await refuseWhileReadOnly(req);
-    return NextResponse.json(await setWidgetPushToken(req.headers.get("authorization"), { relayToken: null }), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await setWidgetPushToken(req.headers.get("authorization"), { relayToken: null }), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return failure(e);
   }

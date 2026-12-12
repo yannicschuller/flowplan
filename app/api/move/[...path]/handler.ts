@@ -15,8 +15,6 @@ import { serverError } from "@/modules/platform/request-context";
 import { HttpError } from "@/modules/platform/http-error";
 import { authorizeMove, envReport, finishSource, freezeSource, moveManifest, movePath, serveMoveFile, serveMoveUpload, snapshotPath } from "@/modules/admin/instance-move";
 import { localCacheMode } from "@/modules/platform/storage";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const failure = (e: unknown) => {

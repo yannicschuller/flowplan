@@ -74,11 +74,52 @@ async function offlineReady() {
 }
 // Pages post this after switching offline use on or off.
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "flowplan-build-ready") {
+    staticCache = undefined;
+    event.waitUntil(retireBuilds(event.data.build, event.source?.id));
+  }
   if (event.data?.type === "flowplan-offline") {
     offlineEnabled = undefined;
     staticCache = undefined;
   }
 });
+// A second tab may still lazy-load code from its original build.
+async function retireBuilds(build, sourceId) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (windows.some((client) => client.id !== sourceId)) return;
+  const app = (await offlineMarker())?.app;
+  if (!app?.complete || !app.shell || app.build !== build) return;
+  for (const stale of offlineAssets.staleStaticCaches(await caches.keys(), build)) await caches.delete(stale);
+}
+function workspaceSection(pathname) {
+  if (/^\/w\/(?:home|inbox|tasks|graph|trash|media|tags|study|library|chat|meetings|search|new|capture|(?:admin|settings)(?:\/[a-z0-9-]{1,64}){0,3})$/.test(pathname)) return true
+  if (!pathname.startsWith("/w/")) return false
+  const [section, ...ids] = pathname.slice(3).split("/")
+  const depth = section === "library" ? 3 : section === "chat" ? 2 : /^(?:tags|collection|space|meetings?)$/.test(section) ? 1 : 0
+  return ids.length > 0 && ids.length <= depth && ids.every(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
+}
+// Mirrors workspaceFragment and parsePageLocation for links that must
+// work before any client JavaScript has loaded.
+function workspaceNavigation(path, search) {
+  if (path === "/") return true;
+  if (!search && workspaceSection(path)) return true;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!path.startsWith("/w/page/") || !uuid.test(path.slice(8))) return false;
+  if (!search) return true;
+  const params = new URLSearchParams(search);
+  for (const [key, value] of params) {
+    if (params.getAll(key).length !== 1) return false;
+    if (key === "row" || key === "thread") {
+      if (!uuid.test(value)) return false;
+    } else if (["item", "block", "view"].includes(key)) {
+      if (!/^[\w-]{1,64}$/.test(value)) return false;
+    } else if (!["full", "study", "edit", "properties"].includes(key) || value !== "1") return false;
+  }
+  if (params.has("edit") || params.has("properties")) return params.size === 1;
+  if (params.has("full") && !params.has("row")) return false;
+  if (params.has("study") && !params.has("view")) return false;
+  return !(params.has("row") && params.has("view"));
+}
 function offlineKind(request, url) {
   if (request.method !== "GET" || url.origin !== self.location.origin)
     return null;
@@ -86,8 +127,9 @@ function offlineKind(request, url) {
   if (request.headers.get("x-flowplan-offline") === "1") return null;
   // draw.io's page (the editor's frame, a navigation) and files.
   if (drawioOffline.drawioRequest(url.pathname)) return "drawio";
-  if (request.mode === "navigate") return url.pathname === "/" ? "data" : null;
+  if (request.mode === "navigate") return workspaceNavigation(url.pathname, url.search) ? "data" : null;
   if (
+    url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/i18n/") ||
     url.pathname.startsWith("/icons/") ||
@@ -108,14 +150,10 @@ function offlineKind(request, url) {
 }
 // The sign-in page (session expired) must not replace the stored app.
 const SIGNED_OUT = "data-signed-out=\"\"";
-async function signedOut(request, response) {
-  if (request.mode !== "navigate") return false;
-  return (await response.clone().text()).includes(SIGNED_OUT);
-}
 // The app's files a stored page loads (its scripts, style sheets and
 // preloads), as the refresh finds them (components/offline.ts).
 function pageAssets(html) {
-  return [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
+  return [...new Set([...html.matchAll(/(?:src|href)="(\/(?:assets|_next\/static)\/[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
 }
 // A stored page is shown only with every file it loads (#61): one of an
 // older build whose files are gone would be a white page without styles.
@@ -158,6 +196,10 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       const cached = await (await caches.open(cacheName)).match(key);
       if (cached && (await pageComplete(cached))) return cached;
     }
+    // Only an authenticated refresh may replace the shared root shell,
+    // after every file of that build has been stored. A live page or a
+    // login redirect must never overwrite it.
+    if (request.mode === "navigate") return response;
     // Protected pages (#950): never in the offline copy, not even while
     // unlocked – a copy kept earlier goes.
     if (response.headers.get("X-Flowplan-No-Copy") === "1") {
@@ -168,7 +210,7 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     }
     const rows = appRows(key);
     const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-    if (response.ok && response.type === "basic" && keptAs && !(await signedOut(request, response))) await store(cacheName, keptAs, response);
+    if (response.ok && response.type === "basic" && keptAs) await store(cacheName, keptAs, response);
     return response;
   } catch (error) {
     const rows = appRows(key);
@@ -238,6 +280,12 @@ self.addEventListener("fetch", (event) => {
   );
 });
 function notificationTarget(value) {
+  if (typeof value === "string" && value.startsWith("/w/")) {
+    const query = value.indexOf("?");
+    const path = query < 0 ? value : value.slice(0, query);
+    const search = query < 0 ? "" : value.slice(query);
+    return workspaceNavigation(path, search) ? value : "/#inbox";
+  }
   if (typeof value !== "string" || !value.startsWith("/#")) return "/#inbox";
   // The test notification (lib/push-test.ts) opens the push settings.
   if (value === "/#inbox" || value === "/#settings/notifications/push") return value;
@@ -387,6 +435,7 @@ async function storeApp(assets, shell, owner) {
   // Unchanged files of an older build, also under its own deployment id
   // (?dpl=…, the only query of the app's files): found by the name.
   const reused = async (path) => {
+    if (!path.startsWith("/assets/") && !path.startsWith("/_next/static/")) return null;
     for (const other of others) {
       const hit = await (await caches.open(other)).match(path, { ignoreSearch: true });
       if (hit) return hit;
@@ -397,24 +446,29 @@ async function storeApp(assets, shell, owner) {
   for (const file of missing) if (!(await reused(file.path))) needed += file.size;
   const estimate = await self.navigator.storage?.estimate?.().catch(() => null);
   if (!offlineAssets.fitsQuota(needed, estimate)) return { ...app, space: true };
-  const list = missing.map((file) => file.path);
+  const list = [...missing];
   await Promise.all(Array.from({ length: 4 }, async () => {
-    for (let path = list.shift(); path; path = list.shift()) {
+    for (let file = list.shift(); file; file = list.shift()) {
+      const { path, size } = file;
       try {
         if (!(await owner())) return;
         const old = await reused(path);
         if (old) await cache.put(path, old);
         else {
-          const response = await fetch(path, { credentials: "same-origin" });
-          if (!response.ok) throw new Error(String(response.status));
-          await cache.put(path, response);
+          const signal = typeof AbortSignal !== "undefined" ? AbortSignal.timeout(30000) : undefined;
+          const response = await fetch(path, { credentials: "same-origin", redirect: "error", signal });
+          if (response.status !== 200) continue;
+          const bytes = await response.arrayBuffer();
+          if ((path.startsWith("/assets/") || response.headers.has("content-length")) && bytes.byteLength !== size) continue;
+          if (!(await owner())) return;
+          await cache.put(path, new Response(bytes, { headers: response.headers }));
         }
         app.stored++;
       } catch {}
     }
   }));
   app.complete = app.stored >= app.total;
-  if (app.complete && shell)
+  if (app.complete && shell && !(await self.clients?.matchAll({ type: "window", includeUncontrolled: true }))?.length)
     for (const stale of offlineAssets.staleStaticCaches(await caches.keys(), assets.build)) await caches.delete(stale);
   staticCache = undefined;
   return app;
@@ -504,32 +558,30 @@ async function backgroundRefresh() {
   const pages = offlinePlan.planPages({ keys, readable: changes.pages, changed: changes.changed, full: changes.full });
   for (const key of pages.drop) await data.delete(key);
   await queue(pages.fetch);
-  // The app itself carries the page tree.
-  let shell = false;
-  // Stored again without its whole catalogue: the old marker no longer holds.
-  let shellLost = false;
-  if (newBuild || pages.fetch.length || pages.drop.length) {
-    const response = await fetch("/", { cache: "no-store", credentials: "same-origin", headers: { "x-flowplan-offline": "1" } }).catch(() => null);
-    const html = response?.ok ? await response.text() : "";
+  // Keep the previous root until every file of the new build is ready.
+  let staged;
+  if (assets?.files?.length && (newBuild || pages.fetch.length || pages.drop.length)) {
+    const response = await fetch("/", {
+      cache: "no-store", credentials: "same-origin", headers: { "x-flowplan-offline": "1" },
+      redirect: "error", signal: AbortSignal.timeout(30000),
+    }).catch(() => null);
+    const html = response?.ok && response.headers.get("X-Flowplan-No-Copy") !== "1" ? await response.text() : "";
     if (html.includes(SIGNED_OUT)) throw new Error("signed-out");
-    if (html && (await owner())) {
-      // With the scripts and styles it needs (a new version of the app).
-      const statics = await caches.open(assets ? offlineAssets.staticCacheName(assets.build) : LEGACY_STATIC_CACHE);
-      const found = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
-      for (const asset of found) if (!(await statics.match(asset))) await statics.add(asset).catch(() => undefined);
-      const parts = await offlineCatalog.store(statics, html);
-      await data.put("/", new Response(html, { headers: response.headers }));
-      // Stored only with its whole catalogue; otherwise again next time.
-      if (parts) shell = true;
-      else {
-        shellLost = true;
-        incomplete = true;
-      }
-    }
+    const build = response?.headers.get("X-Flowplan-Build");
+    const statics = await caches.open(offlineAssets.staticCacheName(assets.build));
+    const sameBuild = build ? build === assets.build : !assets.files.some(({ path }) => path.startsWith("/assets/"));
+    if (html && sameBuild && (await owner()) && (await offlineCatalog.store(statics, html))) {
+      staged = new Response(html, { headers: response.headers });
+    } else incomplete = true;
   }
   const app = assets?.files?.length
-    ? await storeApp(assets, shell || (!shellLost && marker.app?.build === assets.build && !!marker.app?.shell), owner)
+    ? await storeApp(assets, marker.app?.build === assets.build && !!marker.app?.shell, owner)
     : marker.app;
+  if (app?.complete && staged && (await owner())) {
+    await data.put("/", staged);
+    app.shell = true;
+  }
+  if (app && !app.shell) app.complete = false;
   if (app && !app.complete && !app.space) incomplete = true;
   keys = (await data.keys()).map(cacheKey);
   const rows = {};
@@ -573,6 +625,7 @@ async function backgroundRefresh() {
     ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
   };
   await (await caches.open(SETTINGS_CACHE)).put(OFFLINE_MARKER, new Response(JSON.stringify(next)));
+  if (app?.complete && app.shell) await retireBuilds(app.build);
 }
 self.addEventListener("periodicsync", (event) => {
   if (event.tag !== "flowplan-offline") return;
