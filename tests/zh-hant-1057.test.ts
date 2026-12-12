@@ -110,7 +110,7 @@ test("its catalogue lists every text; missing translations show in English, neve
   const simplified = translate("zh")("Anmelden", "Sign in");
   assert.notEqual(simplified, "Sign in");
   // Untranslated: English.
-  registerCatalog("zh-Hant", { ...loaded, "Sign in": "" });
+  registerCatalog("zh-Hant", { ...loaded, "Sign in": "", "Open||status": "" });
   const t = translate("zh-Hant");
   assert.equal(t("Anmelden", "Sign in"), "Sign in");
   assert.equal(t("Offen", "Open||status"), "Open");
