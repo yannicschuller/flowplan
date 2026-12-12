@@ -1,5 +1,5 @@
 // Traditional Chinese (zh-Hant) as an interface language of its own (#1057):
-// browser matching, its own texts (not Simplified), English for what is not
+// browser matching (only once translated), its own texts (not Simplified), English for what is not
 // translated yet, dates in zh-Hant-TW.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,10 +8,55 @@ import { LANGUAGES, aiLocale, docsLanguage, isLocale, localeTag, pickLocale, tex
 import { registerCatalog, registeredCatalog } from "../lib/i18n-catalogs";
 import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import { noteText } from "../lib/update-notes-pref";
+import { ZH_HANT_AUTO_SHARE, zhHantCatalogComplete } from "../lib/zh-hant-auto";
 
-test("browsers in Taiwan, Hong Kong and Macau or with zh-Hant get Traditional Chinese", () => {
-  for (const header of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-hant-hk", "zh_TW", "zh-TW,zh;q=0.9,en;q=0.8", "fr;q=0.5,zh-HK"])
-    assert.equal(pickLocale(undefined, header), "zh-Hant", header);
+const TRADITIONAL_HEADERS = ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-hant-hk", "zh_TW", "zh-TW,zh;q=0.9,en;q=0.8", "fr;q=0.5,zh-HK"];
+
+// The build's answer of lib/zh-hant-auto.ts, as next.config.ts bakes it in.
+function withAutoDetect<T>(on: boolean, run: () => T): T {
+  const before = process.env.FLOWPLAN_ZH_HANT_AUTO;
+  process.env.FLOWPLAN_ZH_HANT_AUTO = on ? "1" : "";
+  try {
+    return run();
+  } finally {
+    if (before === undefined) delete process.env.FLOWPLAN_ZH_HANT_AUTO;
+    else process.env.FLOWPLAN_ZH_HANT_AUTO = before;
+  }
+}
+
+test("until zh-Hant is translated, Taiwan, Hong Kong and Macau get Simplified Chinese; zh-Hant only by choice", () => {
+  withAutoDetect(false, () => {
+    for (const header of TRADITIONAL_HEADERS) assert.equal(pickLocale(undefined, header), "zh", header);
+    // An explicit choice (cookie or profile) still gets Traditional Chinese.
+    assert.equal(pickLocale("zh-Hant", "zh-TW"), "zh-Hant");
+    assert.equal(pickLocale("zh-Hant", "de-DE"), "zh-Hant");
+  });
+  // Outside a Next.js build the variable is unset: the same.
+  assert.equal(process.env.FLOWPLAN_ZH_HANT_AUTO ?? "", "");
+  assert.equal(pickLocale(undefined, "zh-TW"), "zh");
+});
+
+test("once zh-Hant is translated, browsers in Taiwan, Hong Kong and Macau or with zh-Hant get Traditional Chinese", () => {
+  withAutoDetect(true, () => {
+    for (const header of TRADITIONAL_HEADERS) assert.equal(pickLocale(undefined, header), "zh-Hant", header);
+    assert.equal(pickLocale(undefined, "zh-CN,zh-TW;q=0.9"), "zh");
+    assert.equal(pickLocale("zh", "zh-TW"), "zh");
+  });
+});
+
+test("the build switches detection on only for a complete catalogue, and next.config.ts bakes it in", () => {
+  const catalog = (share: number) => Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`Text ${i}`, i < share ? `文字 ${i}` : ""]));
+  assert.equal(zhHantCatalogComplete({}), false);
+  assert.equal(zhHantCatalogComplete(catalog(0)), false);
+  assert.equal(zhHantCatalogComplete(catalog(Math.ceil(ZH_HANT_AUTO_SHARE * 100) - 1)), false);
+  assert.equal(zhHantCatalogComplete(catalog(Math.ceil(ZH_HANT_AUTO_SHARE * 100))), true);
+  assert.equal(zhHantCatalogComplete(catalog(100)), true);
+  assert.equal(zhHantCatalogComplete({ a: "  ", b: "" }), false);
+  // The real catalogue decides the build's answer.
+  const config = readFileSync("next.config.ts", "utf8");
+  assert.match(config, /FLOWPLAN_ZH_HANT_AUTO: zhHantCatalogComplete\(JSON\.parse\(readFileSync\("\.\/locales\/zh-Hant\.json"/);
+  const current = zhHantCatalogComplete(JSON.parse(readFileSync("locales/zh-Hant.json", "utf8")));
+  assert.equal(typeof current, "boolean");
 });
 
 test("Simplified Chinese stays for zh, zh-CN, zh-SG and zh-Hans", () => {
@@ -25,7 +70,6 @@ test("other languages and choices are unchanged", () => {
   assert.equal(pickLocale(undefined, "de-DE,zh-TW;q=0.8"), "de");
   // A choice (cookie or profile) wins over the browser.
   assert.equal(pickLocale("zh", "zh-TW"), "zh");
-  assert.equal(pickLocale("zh-Hant", "de-DE"), "zh-Hant");
   assert.ok(isLocale("zh-Hant"));
   assert.ok(!isLocale("zh-hant") && !isLocale("zh-TW"));
 });

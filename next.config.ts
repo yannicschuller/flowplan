@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { zhHantCatalogComplete } from "./lib/zh-hant-auto";
 
 // What is running, shown in the administration: the version from
 // package.json and the commit – from the build (GIT_COMMIT in our Docker
@@ -77,6 +78,9 @@ const config: NextConfig = {
     // Always defined, also as "" – then the server's code holds the literal,
     // not a lookup of the variable at runtime (lib/e2e-build.ts).
     FLOWPLAN_E2E_BUILD: e2eBuild ? "1" : "",
+    // Browser detection of Traditional Chinese only once its catalogue is
+    // translated (lib/zh-hant-auto.ts, #1057): "1" or "".
+    FLOWPLAN_ZH_HANT_AUTO: zhHantCatalogComplete(JSON.parse(readFileSync("./locales/zh-Hant.json", "utf8")) as Record<string, unknown>) ? "1" : "",
   },
   // A second development server (e.g. for isolated browser tests) needs its
   // own build directory.
