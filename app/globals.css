@@ -41733,6 +41733,12 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .home-widget-head .home-more {
   margin-left: auto;
 }
+/* A heading with a link ("Einstellungen: Instanz ↗") in a narrow widget:
+   the link goes to its own line instead of covering the wrapped title. */
+.home-widget-head:has(> .home-more) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
 .home-widget-head h2 + .home-more {
   margin-left: auto;
 }
