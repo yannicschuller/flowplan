@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 202;
+export const SCHEMA_VERSION = 199;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1922,10 +1922,9 @@ function migrate(d: DatabaseSync) {
   // Also schema 198 (unreleased with it) – an index files(page_id) for the
   // storage of a workspace, upload quotas and deleting pages (#1055).
   migrateFilesPageIndex(d);
-  // Schema 202 – "Auf Whiteboards" (#1072, lib/whiteboard-backlinks.ts):
+  // Schema 199 – "Auf Whiteboards" (#1072, lib/whiteboard-backlinks.ts):
   // whiteboard_cards, the page and record cards of every board, and
-  // whiteboard_card_dirty with its triggers. (199–201 are taken by
-  // parallel branches.)
+  // whiteboard_card_dirty with its triggers.
   migrateWhiteboardCards(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
@@ -3497,11 +3496,11 @@ export function migratePageReminderPaused(d: DatabaseSync) {
 // Schema 198 – files(page_id) (#1055): workspaceBytes() (every upload's quota
 // check), workspaceUsage() and deleting a page (its files cascade) read the
 // files of some pages; without an index each read the whole table.
-// Schema 202 – the cards of whiteboards (#1072, lib/whiteboard-backlinks.ts):
+// Schema 199 – the cards of whiteboards (#1072, lib/whiteboard-backlinks.ts):
 // whiteboard_cards per board and card element the page and record ('' for
 // a page) it shows, looked up by (page_id,row_id); whiteboard_card_dirty the
 // boards to read again, marked by the triggers whenever a board's state is
-// written and cleared with the board. The data step whiteboard-cards-202
+// written and cleared with the board. The data step whiteboard-cards-199
 // (lib/data-steps.ts) marks every board once. An older version would leave
 // the index behind the boards, hence the number.
 export function migrateWhiteboardCards(d: DatabaseSync) {

@@ -3,15 +3,15 @@
 // at that card (#page=<board>&item=<card>, components/whiteboard/
 // board-extras.tsx flies there and lights it up).
 //
-// whiteboard_cards (schema 202) is the index: per board and card element
+// whiteboard_cards (schema 199) is the index: per board and card element
 // the page and record it shows, looked up by (page_id,row_id) – no board is
 // read when a page opens. Triggers (lib/db.ts migrateWhiteboardCards) only
 // mark a board in whiteboard_card_dirty whenever its stored state is
 // written – syncs, guests' edits, copies, imports, restored versions,
 // private mode's reveal, anything that writes whiteboards.state – and
 // drainBoardCards() reads the marked boards again before a lookup, like
-// text_links (lib/text-links.ts). Schema 202's data step (lib/data-steps.ts
-// whiteboard-cards-202) marks every board once.
+// text_links (lib/text-links.ts). Schema 199's data step (lib/data-steps.ts
+// whiteboard-cards-199) marks every board once.
 //
 // Only what the reader may see: the page or record itself (else nothing),
 // and of the boards only those they may open (not in the trash, not behind

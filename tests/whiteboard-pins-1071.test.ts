@@ -257,7 +257,7 @@ test("the data step reads the cards of existing boards; the index follows every 
   await c.sync();
   await drainBoardCards();
   assert.ok(await one("SELECT 1 AS found FROM whiteboard_cards WHERE board_id=? AND item_id='x'", sea));
-  // As before schema 202: an empty index, nothing marked.
+  // As before schema 199: an empty index, nothing marked.
   await run("DELETE FROM whiteboard_cards");
   await run("DELETE FROM whiteboard_card_dirty");
   assert.deepEqual(await boardBacklinks(owner, places, ruin), []);

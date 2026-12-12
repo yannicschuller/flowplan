@@ -53,7 +53,7 @@ async function markAllBoardCards() {
 // #1051: "apple\\_red" in formatted text cells becomes "apple_red".
 export const INTRAWORD_UNDERSCORE_STEP = "intraword-underscore-1051";
 // #1072: the cards of every existing board into whiteboard_cards.
-export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-202";
+export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-199";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
