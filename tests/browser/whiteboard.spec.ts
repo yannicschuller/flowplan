@@ -274,7 +274,7 @@ test("pen, frames, emoji, page cards, images, undo and export work", async ({
   await expect(wb.locator(".wb-emoji")).toContainText("🚀");
   await boardInsert(wb, "Seite verknüpfen");
   const cards = page.getByRole("dialog", { name: "Seite verknüpfen" });
-  await cards.getByLabel("Seiten suchen").fill(`Zielseite ${tag}`);
+  await cards.getByLabel("Seiten und Einträge suchen").fill(`Zielseite ${tag}`);
   await cards
     .getByRole("button", { name: new RegExp(`Zielseite ${tag}`) })
     .click();

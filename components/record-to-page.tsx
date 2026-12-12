@@ -1,5 +1,7 @@
 "use client";
-// "Turn into page": a record becomes a document page at a chosen place.
+// "Turn into page": a record leaves its database and becomes a standalone
+// document page at a chosen place (#1086: the dialog says so plainly and
+// points to linking or mentioning for showing a record elsewhere).
 // Like "Move into database …" the dialog says first what changes: what
 // comes along, the properties (kept as a list at the top, or dropped),
 // access set on the record that ends, and relations to it.
@@ -84,8 +86,15 @@ export function RecordToPage({
         >
           <p>
             {t(
-              `„${title}“ wird eine Seite – mit Titel, Symbol, Titelbild, Inhalt, Dateien, ${plan.comments} Kommentar(en) und ${plan.versions} Version(en). Links auf den Eintrag zeigen danach auf die Seite.`,
-              `“${title}” becomes a page – with its title, icon, cover, content, files, ${plan.comments} comment(s) and ${plan.versions} version(s). Links to the record then point to the page.`,
+              `„${title}“ verlässt seine Datenbank und wird eine eigenständige Seite – mit Titel, Symbol, Titelbild, Inhalt, Dateien, ${plan.comments} Kommentar(en) und ${plan.versions} Version(en). Links auf den Eintrag führen danach zur neuen Seite.`,
+              `“${title}” leaves its database and becomes a standalone page – with its title, icon, cover, content, files, ${plan.comments} comment(s) and ${plan.versions} version(s). Links to the record then lead to the new page.`,
+            )}
+          </p>
+          {/* #1086: to show a record elsewhere, it stays in its database. */}
+          <p className="muted small">
+            {t(
+              "Du willst den Eintrag nur auf einem Whiteboard oder anderswo zeigen? Dann verknüpfe oder erwähne ihn, statt ihn umzuwandeln – auf Whiteboards mit „Seite verknüpfen“.",
+              "Only want to show the record on a whiteboard or elsewhere? Link or mention it instead of turning it into a page – on whiteboards with “Link page”.",
             )}
           </p>
           <label>

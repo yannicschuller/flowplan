@@ -4,6 +4,11 @@
     {
       "de": "Monitoring und Startseite: Die Kennzahl-Kacheln verteilen sich nach dem verfügbaren Platz auf mehrere Reihen, Mini-Diagramme rutschen unter den Text, und der Link der Kachel „Instanz-Status“ steht unter dem Titel – nichts liegt mehr übereinander.",
       "en": "Monitoring and start page: the key figure tiles wrap into rows by the space they have, small charts move below the text, and the “Instance status” widget's link sits below its title, so nothing overlaps any more."
+    },
+    {
+      "de": "Whiteboards: „Seite verknüpfen“ findet jetzt auch Datenbankeinträge direkt über ihren Titel – mit Datenbank und Symbol. Erwähnungen in Notizen und Texten zeigen das Symbol der Seite oder des Eintrags, auch im Export. „In Seite umwandeln“ sagt klarer, dass der Eintrag seine Datenbank verlässt.",
+      "en": "Whiteboards: “Link page” now also finds database records directly by their title, with their database and icon. Mentions in notes and texts show the page's or record's icon, in exports too. “Turn into page” says more clearly that the record leaves its database.",
+      "issues": [1086]
     }
   ],
   "fixes": [
