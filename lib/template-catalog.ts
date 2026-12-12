@@ -694,14 +694,5 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
 export type TemplateKey = keyof typeof templateCatalog;
 export const templateKeys = Object.keys(templateCatalog) as [TemplateKey, ...TemplateKey[]];
 
-// "@+3" → date in three days (YYYY-MM-DD), relative to `today`.
-export function resolveCatalogDates(cells: Record<string, unknown>, today = new Date()) {
-  return Object.fromEntries(
-    Object.entries(cells).map(([key, value]) => {
-      const match = typeof value === "string" ? /^@([+-]\d+)$/.exec(value) : null;
-      if (!match) return [key, value];
-      const date = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + Number(match[1])));
-      return [key, date.toISOString().slice(0, 10)];
-    }),
-  );
-}
+// "@+3" → date in three days (lib/catalog-dates.ts).
+export { resolveCatalogDates } from "./catalog-dates";
