@@ -172,6 +172,15 @@
       "issues": [
         1070
       ]
+    },
+    {
+      "de": "Der Browser-Tab zeigt jetzt, was offen ist: den Titel der Seite, Datenbank, des Whiteboards, Journaltags oder Eintrags (sonst den Namen der Ansicht), dahinter den Arbeitsbereich. In Ende-zu-Ende-verschlüsselten Bereichen steht dort nur der Name des Bereichs.",
+      "en": "The browser tab now shows what is open: the title of the page, database, whiteboard, journal day or record (otherwise the view's name), followed by the workspace. In end-to-end encrypted spaces it shows only the space's name.",
+      "fr": "L’onglet du navigateur affiche ce qui est ouvert : le titre de la page, base, tableau blanc, jour du journal ou fiche (sinon le nom de la vue), suivi de l’espace de travail. Dans les espaces chiffrés de bout en bout, seul le nom de l’espace apparaît.",
+      "zh": "浏览器标签页现在会显示当前打开的内容：页面、数据库、白板、日记日期或记录的标题（否则显示视图名称），后跟工作区名称。在端到端加密的空间中只显示空间名称。",
+      "issues": [
+        1083
+      ]
     }
   ],
   "fixes": [

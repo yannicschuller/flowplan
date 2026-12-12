@@ -376,6 +376,8 @@ import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
 import { textSizeOf } from "@/lib/text-size-pref";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { WorkspaceFavicon } from "./workspace-favicon";
+import { DocumentTitle } from "./document-title";
+import { tabTitle, type TabPlace } from "@/lib/tab-title";
 import { shownLook as lookShown } from "@/lib/workspace-theme";
 import { setAutoLinkRules } from "@/lib/auto-link-active";
 import { setTextMenuPrefLocal } from "@/lib/text-menu-pref-client";
@@ -3142,6 +3144,64 @@ export default function WorkspaceApp({
   const [recordView, setRecordView] = useState<{ rowId: string; title: string; icon: string; full: boolean } | null>(null);
   const recordFull = screen === "page" && data?.page.kind === "database" && !!recordView?.full;
   const e2eeState = useE2ee();
+  // The browser tab's title (#1083, lib/tab-title.ts): the open page's or
+  // record's title as shown, a screen's name; in end-to-end encrypted
+  // spaces only the space's name.
+  const tabSpace = (id: string | null | undefined) => (id ? (boot.spaces.find((sp) => sp.id === id) as { name: string; encrypted?: number } | undefined) : undefined);
+  const tabPlaceNow = ((): TabPlace | null => {
+    const view = (name: string): TabPlace => ({ kind: "view", name });
+    switch (screen) {
+      case "page": {
+        if (!data) return null;
+        const space = tabSpace(data.encrypted?.spaceId || data.page.space_id);
+        if (data.encrypted || space?.encrypted) return { kind: "page", encrypted: true, spaceName: space?.name || "" };
+        if (data.page.kind === "database" && recordView) return { kind: "page", title: recordView.title };
+        return { kind: "page", title: data.page.title };
+      }
+      case "library": {
+        const space = tabSpace(libraryPlace?.spaceId);
+        if (space?.encrypted) return { kind: "page", encrypted: true, spaceName: space.name };
+        const book = libraryPlace?.bookId ? titledPages.find((p) => p.id === (libraryPlace.chapterId || libraryPlace.bookId)) : undefined;
+        return book ? { kind: "page", title: book.title } : view(space?.name || t("Bibliothek", "Library"));
+      }
+      case "subspace": {
+        const space = tabSpace(subspaceId);
+        return view(space?.name || t("Unterbereich", "Sub-space"));
+      }
+      case "collection":
+        return view(boot.collections?.find((c) => c.id === collectionId)?.name || t("Sammlung", "Collection"));
+      case "settings":
+        return view(t("Einstellungen", "Settings"));
+      case "inbox":
+        return view(t("Posteingang", "Inbox"));
+      case "tasks":
+        return view(t("Meine Aufgaben", "My tasks"));
+      case "tags":
+        return view(t("Tags", "Tags"));
+      case "graph":
+        return view(t("Graph", "Graph"));
+      case "media":
+        return view(t("Medien", "Media"));
+      case "study":
+        return view(t("Lernen", "Study"));
+      case "trash":
+        return view(t("Papierkorb", "Trash"));
+      case "chat":
+        return view(t("Chat", "Chat"));
+      case "meetings":
+        return view(t("Meetings", "Meetings"));
+      case "home":
+        return view(t("Startseite", "Home"));
+      default:
+        return null;
+    }
+  })();
+  const browserTabTitle = tabTitle(tabPlaceNow, {
+    workspaceName: boot.workspace.name,
+    multipleWorkspaces: boot.workspaces.length > 1,
+    untitled: t("Ohne Titel", "Untitled"),
+    encryptedSpace: t("Verschlüsselter Bereich", "Encrypted space"),
+  });
   // The library shown (#329) and the library the open page belongs to (its
   // book navigation): only spaces switched to "Als Bibliothek anzeigen".
   const librarySpace = screen === "library" && libraryPlace ? boot.spaces.find((sp) => sp.id === libraryPlace.spaceId && !sp.deleted_at) : undefined;
@@ -5734,6 +5794,8 @@ export default function WorkspaceApp({
       {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
       <WorkspaceThemeStyle look={shownLook} />
       <WorkspaceFavicon theme={shownLook?.theme} />
+      {/* The tab's title: what is open (#1083). */}
+      <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
       {/* This person's text size (#857) for pages, records and comments. */}
