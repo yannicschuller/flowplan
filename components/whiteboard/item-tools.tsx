@@ -59,7 +59,10 @@ type Props = {
 // on the board, below the selection), and within the board's right edge –
 // within what is visible of the board when it reaches past the window, as
 // an embedded board does. Hung from the bar's edge, not from the button's
-// row: a wrapped bar would cover a menu of its first row otherwise.
+// row: a wrapped bar would cover a menu of its first row otherwise. While
+// a text is edited, the menu opens on the side of the bar away from the
+// text field where it fits there, so the text being formatted stays in
+// view (#1084, "Mehr").
 // Phones keep theirs below the bar at the top (.wb-layout-dock).
 export function fitBarMenu(menu: HTMLElement | null) {
   const anchor = menu?.offsetParent;
@@ -76,7 +79,15 @@ export function fitBarMenu(menu: HTMLElement | null) {
     right = Math.min(b.right, innerWidth) - margin;
   const below = bottom - (r.bottom + gap),
     above = r.top - gap - top;
-  const up = menu.offsetHeight > below && above > below;
+  const field = board.querySelector("textarea.wb-editor")?.getBoundingClientRect();
+  const fieldBelow = !!field && field.bottom > r.bottom && field.top >= r.top,
+    fieldAbove = !!field && field.top < r.top && field.bottom <= r.bottom;
+  const up =
+    fieldBelow && menu.offsetHeight <= above
+      ? true
+      : fieldAbove && menu.offsetHeight <= below
+        ? false
+        : menu.offsetHeight > below && above > below;
   menu.style.maxHeight = `${Math.max(120, up ? above : below)}px`;
   menu.style.overflowY = "auto";
   if (up) {
@@ -332,6 +343,8 @@ export function ItemTools(props: Props) {
 }
 
 // "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover.
+// Every choice closes it, as a menu does: left open, it stayed over the
+// board – over the text being written – after a size or a typeface.
 function MoreMenu(props: Props & { close: () => void }) {
   const t = useT();
   const { textStyle, selected } = props;
@@ -357,7 +370,15 @@ function MoreMenu(props: Props & { close: () => void }) {
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (
-          <button key={size || "m"} {...keep} className={`wb-size-choice wb-size-choice-${size || "m"}`} onClick={() => textStyle.onSize(size)}>
+          <button
+            key={size || "m"}
+            {...keep}
+            className={`wb-size-choice wb-size-choice-${size || "m"}`}
+            onClick={() => {
+              textStyle.onSize(size);
+              props.close();
+            }}
+          >
             {label}
           </button>
         ))}
@@ -370,7 +391,10 @@ function MoreMenu(props: Props & { close: () => void }) {
             {...keep}
             className={`wb-font-choice${value ? ` wb-font-${value}` : ""}${font === value ? " active" : ""}`}
             aria-pressed={font === value}
-            onClick={() => textStyle.onFont(value)}
+            onClick={() => {
+              textStyle.onFont(value);
+              props.close();
+            }}
           >
             {label}
           </button>

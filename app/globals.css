@@ -16507,6 +16507,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: 12px;
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
+/* A menu of the bar (arrange, link, tags, "Mehr") is above the text field
+   being edited (.wb-editor, z-index 5): under it, the field took the clicks
+   meant for the menu's buttons (#1084). */
+.wb-style-bar:has(.wb-arrange-menu) {
+  z-index: 6;
+}
 .wb-style-bar .fp-select {
   padding: 4px 8px;
   font-size: 12px;
