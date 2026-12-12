@@ -6,7 +6,8 @@
 // The import routes are the ones of Settings → Import & Export, nothing of
 // their own: "zip" is POST /api/import/zip (lib/zip-import.ts: Markdown,
 // CSV and Notion's HTML export), "source" POST /api/import/source
-// (lib/importers: AFFiNE, Confluence, Evernote, Google Docs, Word, Obsidian)
+// (lib/importers: AFFiNE, Anytype, Confluence, Evernote, Google Docs, Word,
+// Obsidian)
 // as a background job (components/import-client.ts); "bookstack" is no
 // file but BookStack's API with an API token (POST /api/import/bookstack,
 // components/import-bookstack.tsx, #329).
@@ -21,7 +22,7 @@ import type { OnboardingSource } from "./getting-started-items";
 type Text = { de: string; en: string };
 export type ImportRoute =
   | { kind: "zip" }
-  | { kind: "source"; source: "auto" | "affine" | "confluence" | "evernote" | "gdocs" | "obsidian" | "word" }
+  | { kind: "source"; source: "auto" | "affine" | "anytype" | "confluence" | "evernote" | "gdocs" | "obsidian" | "word" }
   | { kind: "bookstack" };
 
 export type MigrationSource = {
@@ -83,6 +84,26 @@ export const MIGRATION_SOURCES: MigrationSource[] = [
     file: {
       de: "Die .affine-Datei (mit Ordnern, Sammlungen, Datenbanken, Whiteboards und Journal) oder die Snapshot-ZIP.",
       en: "The .affine file (with folders, collections, databases, whiteboards and journal) or the snapshot ZIP.",
+    },
+  },
+  {
+    id: "anytype",
+    name: "Anytype",
+    route: { kind: "source", source: "anytype" },
+    accept: ".zip,application/zip",
+    steps: [
+      {
+        de: "In Anytype: Einstellungen des Bereichs → Exportieren → „Any-Block“.",
+        en: "In Anytype: space settings → Export → “Any-Block”.",
+      },
+      {
+        de: "Format „JSON“ wählen, „Zip“ und „Dateien einschließen“ an, dann exportieren.",
+        en: "Choose the format “JSON”, turn on “Zip” and “Include files”, then export.",
+      },
+    ],
+    file: {
+      de: "Die ZIP des Any-Block-Exports. Seiten, Notizen, Relationen, Tags, Sets und Sammlungen (als Datenbanken), Vorlagen, Bilder und Dateien werden übernommen.",
+      en: "The Any-Block export's ZIP. Pages, notes, relations, tags, sets and collections (as databases), templates, images and files come along.",
     },
   },
   {
