@@ -1,4 +1,5 @@
 // Imports from other tools: AFFiNE (workspace file .affine or snapshot ZIP),
+// Anytype (the space export "Any-Block" as JSON, lib/importers/anytype.ts),
 // Anki (.apkg/.colpkg as flashcard databases, lib/importers/anki.ts),
 // Confluence (space export), Evernote (.enex), Google Docs (Takeout with
 // .html or .docx), GoodNotes (PDF exports, several in a ZIP, as notebooks –
@@ -12,7 +13,7 @@
 // person chose), turned into an import tree and then previewed or written.
 // A large upload arrives as a file on disk (lib/importers/upload.ts): an
 // AFFiNE workspace file is opened there in place, Obsidian and Confluence
-// ZIPs are read there with their attachments left in the file until they
+// ZIPs (and Anytype exports) are read there with their attachments left in the file until they
 // are written (#673); everything else is read into memory and therefore
 // stays within the ZIP limit.
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
@@ -28,6 +29,7 @@ import { isGoogleTakeout, parseGoogleDocs, resolveDocx } from "./google-docs";
 import { isGoodNotesPackage, isPdf, isPdfArchive, parseGoodNotesUpload, refuseGoodNotes } from "./goodnotes";
 import { isObsidianVault, parseObsidian, type ObsidianOptions } from "./obsidian";
 import { isAnkiPackage } from "./anki-read";
+import { isAnytypeExport, parseAnytype } from "./anytype";
 import { isPagesPackage, isWordArchive, parseWord, refuseLegacyOffice } from "./word";
 import { previewImport, requireSpace, writeImport, type ImportMode, type ImportPreview, type ImportResult } from "./write";
 import { importFileSize, maxImportEntries, type ImportSource, type ImportTree } from "./types";
@@ -61,7 +63,7 @@ export async function zipEntries(bytes: Buffer, budget = { left: 512 * 1024 * 10
 // Confluence read their files so; the other sources need the bytes of
 // their documents (Word, PDFs, ENEX) and read the upload into memory.
 const TEXT_ENTRY = /\.(md|markdown|txt|json|canvas|base|html?|xml|enex|csv|css|ya?ml)$/i;
-const DISK_SOURCES: ImportSource[] = ["obsidian", "confluence"];
+const DISK_SOURCES: ImportSource[] = ["obsidian", "confluence", "anytype"];
 export async function zipFileEntries(path: string) {
   return withoutTopFolder(await readZipFile(path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), largeEntries: LARGE_ENTRIES }));
 }
@@ -75,6 +77,7 @@ export function detectSource(name: string, bytes: Buffer, entries?: Map<string, 
   if (names.includes("word/document.xml") || isPagesPackage(entries) || /\.pages$/i.test(name)) return "word";
   if (isAnkiPackage(entries)) return "anki";
   if (isSnapshotZip(entries)) return "affine";
+  if (isAnytypeExport(entries)) return "anytype";
   if (isConfluence(entries)) return "confluence";
   if (isObsidianVault(entries)) return "obsidian";
   if (isWordArchive(entries)) return "word";
@@ -129,11 +132,12 @@ export async function parseImport(name: string, input: Buffer | { path: string }
       // usual case: the import assistant sends the raw body).
       if (source === "obsidian") return parseObsidian(disk, importTitle(name), { dailyNotes: affine.dailyNotes, templates: affine.templates, embeds: affine.embeds });
       if (source === "confluence") return parseConfluence(disk);
+      if (source === "anytype") return parseAnytype(disk, importTitle(name), { nestLinked: affine.nestLinked });
     }
     if (statSync(input.path).size > MEMORY_IMPORT_LIMIT)
       throw new HttpError(
         413,
-        "Exporte dürfen höchstens 100 MB groß sein; größer dürfen die AFFiNE-Arbeitsbereichsdatei (.affine) und ZIPs von Obsidian und Confluence sein.",
+        "Exporte dürfen höchstens 100 MB groß sein; größer dürfen die AFFiNE-Arbeitsbereichsdatei (.affine) und ZIPs von Obsidian, Confluence und Anytype sein.",
       );
     input = readFileSync(input.path);
   }
@@ -162,6 +166,9 @@ export async function parseImport(name: string, input: Buffer | { path: string }
     case "confluence":
       if (!entries) throw new HttpError(400, "Bitte den Confluence-Export als ZIP hochladen.");
       return parseConfluence(entries);
+    case "anytype":
+      if (!entries) throw new HttpError(400, "Bitte den Anytype-Export (Any-Block, JSON) als ZIP hochladen.");
+      return parseAnytype(entries, title, { nestLinked: affine.nestLinked });
     case "obsidian":
       if (!entries) throw new HttpError(400, "Bitte den Obsidian-Tresor als ZIP hochladen.");
       return parseObsidian(entries, title, { dailyNotes: affine.dailyNotes, templates: affine.templates, embeds: affine.embeds });

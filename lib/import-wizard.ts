@@ -3,7 +3,7 @@
 // before it is sent, and the defaults of the options. Pure and client-safe;
 // the imports themselves are the existing ones:
 //
-//   source     POST /api/import/source (lib/importers: AFFiNE, Confluence,
+//   source     POST /api/import/source (lib/importers: AFFiNE, Anytype, Confluence,
 //              Evernote, Google Docs, GoodNotes, PDF, Word, Obsidian) –
 //              with a preview (dryRun) and the importer's options
 //   zip        POST /api/import/zip (lib/zip-import.ts: Markdown, CSV,
@@ -19,6 +19,7 @@
 //   anki       the Anki import's own dialog (note type mapping)
 //   slack      Settings → Import & Export → Slack (owners, chat on)
 import { SHEET_MAX_ROWS, SHEET_PREVIEW_LIMIT } from "./sheet-files";
+import { isAnytypeNames } from "./importers/anytype-names";
 
 export type ImportRoute = "source" | "zip" | "files" | "sheet" | "tracker" | "notion" | "bookstack" | "anki" | "slack";
 export type ImportSourceId =
@@ -28,6 +29,7 @@ export type ImportSourceId =
   | "files"
   | "obsidian"
   | "affine"
+  | "anytype"
   | "confluence"
   | "evernote"
   | "gdocs"
@@ -47,7 +49,7 @@ export type ImportSourceDef = {
   // "file": a file to upload; "api": a connection with a token.
   kind: "file" | "api";
   // The `source` of POST /api/import/source.
-  server?: "auto" | "affine" | "confluence" | "evernote" | "gdocs" | "goodnotes" | "obsidian" | "word";
+  server?: "auto" | "affine" | "anytype" | "confluence" | "evernote" | "gdocs" | "goodnotes" | "obsidian" | "word";
   accept?: string;
   multiple?: boolean;
   // The tool's own name where it has one (not translated).
@@ -63,6 +65,7 @@ export const IMPORT_SOURCES: readonly ImportSourceDef[] = [
   { id: "files", route: "files", kind: "file", accept: ".md,.markdown,.txt,.html,.htm", multiple: true, keywords: "markdown text html datei file md txt" },
   { id: "obsidian", route: "source", server: "obsidian", kind: "file", accept: ".zip,application/zip", name: "Obsidian", keywords: "obsidian vault tresor" },
   { id: "affine", route: "source", server: "affine", kind: "file", accept: ".affine,.zip,application/zip", name: "AFFiNE", keywords: "affine snapshot whiteboard" },
+  { id: "anytype", route: "source", server: "anytype", kind: "file", accept: ".zip,application/zip", name: "Anytype", keywords: "anytype any-block anyblock space bereich set collection sammlung" },
   { id: "confluence", route: "source", server: "confluence", kind: "file", accept: ".zip,application/zip", name: "Confluence", keywords: "confluence atlassian wiki space" },
   { id: "evernote", route: "source", server: "evernote", kind: "file", accept: ".enex,.zip,application/zip", name: "Evernote", keywords: "evernote enex notizbuch notebook" },
   { id: "gdocs", route: "source", server: "gdocs", kind: "file", accept: ".zip,.html,.htm,.docx,application/zip", name: "Google Docs", keywords: "google docs takeout drive" },
@@ -213,6 +216,8 @@ export function zipSource(names: readonly string[]): { source: ImportSourceId; s
   if (has(/(^|\/)collection\.anki2[01]?$/)) return { source: "anki", sure: true };
   if (names.some((n) => /(^|\/)\.obsidian\//.test(n))) return { source: "obsidian", sure: true };
   if (has(/\.snapshot\.json$/i)) return { source: "affine", sure: true };
+  // Anytype's "Any-Block" export: one snapshot per object (#1063).
+  if (isAnytypeNames(list)) return { source: "anytype", sure: true };
   if (list.includes("entities.xml") || (list.includes("index.html") && has(/^attachments\/\d+\//))) return { source: "confluence", sure: true };
   if (all(/\.enex$/i)) return { source: "evernote", sure: true };
   const markdown = has(/\.(md|markdown)$/i);

@@ -2376,7 +2376,7 @@ async function handlePOST(
           z.uuid().parse(fields.get("spaceId")),
           file,
           {
-            source: z.enum(["auto", "affine", "anki", "confluence", "evernote", "gdocs", "goodnotes", "obsidian", "word"]).catch("auto").parse(fields.get("source") || "auto"),
+            source: z.enum(["auto", "affine", "anki", "anytype", "confluence", "evernote", "gdocs", "goodnotes", "obsidian", "word"]).catch("auto").parse(fields.get("source") || "auto"),
             mode: fields.get("mode") === "database" ? "database" : "pages",
             dryRun,
             // AFFiNE (#167): "0" keeps documents linked from one other
