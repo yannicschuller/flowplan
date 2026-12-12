@@ -264,81 +264,83 @@ function Kpis({ d }: { d: MonitoringOverviewTab }) {
   const errorsDelta = e.previous ? e.errors - e.previous.errors : null;
   const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "±");
   return (
-    <div className="mon-kpis" id="kpis" role="group" aria-label={t("Kennzahlen", "Key figures")}>
-      <KpiTile
-        href="#settings/instance/monitoring/people"
-        icon={Users}
-        label={t("Aktiv 24 Std.", "Active 24 h")}
-        value={num(k.active24h)}
-        unit={k.active24h === 1 ? t("Person", "person") : t("Personen", "people")}
-        note={t(`${num(k.activeNow)} gerade aktiv · ${num(k.activeToday)} seit Mitternacht`, `${num(k.activeNow)} active now · ${num(k.activeToday)} since midnight`)}
-      >
-        <Sparkline values={d.active.slice(-24).map((p) => p.people)} label={t("Aktive Personen je Stunde, 24 Std.", "Active people per hour, 24 h")} height={26} />
-      </KpiTile>
-      <KpiTile
-        href="#settings/instance/monitoring/storage"
-        icon={HardDrives}
-        label={t("Speicher", "Storage")}
-        value={storageValue}
-        unit={storageUnit}
-        delta={
-          d.storage.weekDelta === null ? undefined : (
-            <Delta direction={d.storage.weekDelta > 0 ? "up" : d.storage.weekDelta < 0 ? "down" : "same"}>
-              {t(`${d.storage.weekDelta >= 0 ? "+" : "−"}${bytes(Math.abs(d.storage.weekDelta))} in 7 Tagen`, `${d.storage.weekDelta >= 0 ? "+" : "−"}${bytes(Math.abs(d.storage.weekDelta))} in 7 days`)}
-            </Delta>
-          )
-        }
-        note={diskShare === null ? undefined : <span className={diskShare >= 0.9 ? "mon-kpi-bad" : undefined}>{t(`Datenträger ${percent(diskShare)} belegt`, `disk ${percent(diskShare)} used`)}</span>}
-      >
-        {diskShare !== null ? (
-          <ShareBar share={diskShare} className={`mon-kpi-meter${diskShare >= 0.9 ? " bad" : ""}`} />
-        ) : (
-          <Sparkline values={d.storage.trend.map((p) => p.bytes)} label={t("Speicher je Tag, 30 Tage", "Storage per day, 30 days")} height={26} />
-        )}
-      </KpiTile>
-      <KpiTile
-        href="#settings/instance/monitoring/deliveries"
-        icon={PaperPlaneTilt}
-        label={t("Zustellungen 7 Tage", "Deliveries 7 days")}
-        value={num(sum(delivered))}
-        note={<span className={d.deliveries.failed ? "mon-kpi-bad" : undefined}>{t(`${num(d.deliveries.failed)} aufgegeben`, `${num(d.deliveries.failed)} given up`)}</span>}
-      >
-        <Sparkline values={delivered} label={t("Zustellungen je Tag, 7 Tage", "Deliveries per day, 7 days")} height={26} />
-      </KpiTile>
-      <KpiTile
-        href="#settings/instance/monitoring/ai"
-        icon={Sparkle}
-        label={t("KI-Tokens 14 Tage", "AI tokens 14 days")}
-        value={compact(tokensTotal)}
-        delta={
-          tokensDelta === null ? undefined : (
-            <Delta direction={tokensDelta > 0 ? "up" : tokensDelta < 0 ? "down" : "same"} title={t("Letzte 7 Tage im Vergleich zu den 7 Tagen davor", "Last 7 days compared with the 7 days before")}>
-              {t(`${sign(tokensDelta)}${compact(Math.abs(tokensDelta))} zur Vorwoche`, `${sign(tokensDelta)}${compact(Math.abs(tokensDelta))} vs. last week`)}
-            </Delta>
-          )
-        }
-        note={!d.health.ai.enabled ? t("KI ausgeschaltet", "AI switched off") : t(`${num(sum(d.ai.days.map((x) => x.requests)))} Anfragen`, `${num(sum(d.ai.days.map((x) => x.requests)))} requests`)}
-      >
-        <Sparkline values={tokens} label={t("KI-Tokens je Tag, 14 Tage", "AI tokens per day, 14 days")} height={26} />
-      </KpiTile>
-      <KpiTile
-        href="#settings/instance/monitoring/errors"
-        icon={WarningCircle}
-        tone={on && e.errors ? "error" : undefined}
-        label={t("Fehler 24 Std.", "Errors 24 h")}
-        value={on ? num(e.errors) : "–"}
-        unit="5xx"
-        delta={
-          !on || errorsDelta === null ? undefined : (
-            <Delta direction={errorsDelta > 0 ? "up" : errorsDelta < 0 ? "down" : "same"} bad={errorsDelta > 0} good={errorsDelta < 0}>
-              {errorsDelta ? t(`${sign(errorsDelta)}${num(Math.abs(errorsDelta))} zum Vortag`, `${sign(errorsDelta)}${num(Math.abs(errorsDelta))} vs. the day before`) : t("wie am Vortag", "same as the day before")}
-            </Delta>
-          )
-        }
-        note={on ? t(`Quote ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} Anfragen`, `rate ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} requests`) : t("Statistik aus", "statistics off")}
-      >
-        <Sparkline values={e.hourly} label={t("Fehler (5xx) je Stunde, 24 Std.", "Errors (5xx) per hour, 24 h")} tone={2} height={26} />
-      </KpiTile>
+    <div className="mon-kpis-frame">
+      <div className="mon-kpis" id="kpis" role="group" aria-label={t("Kennzahlen", "Key figures")}>
+        <KpiTile
+          href="#settings/instance/monitoring/people"
+          icon={Users}
+          label={t("Aktiv 24 Std.", "Active 24 h")}
+          value={num(k.active24h)}
+          unit={k.active24h === 1 ? t("Person", "person") : t("Personen", "people")}
+          note={t(`${num(k.activeNow)} gerade aktiv · ${num(k.activeToday)} seit Mitternacht`, `${num(k.activeNow)} active now · ${num(k.activeToday)} since midnight`)}
+        >
+          <Sparkline values={d.active.slice(-24).map((p) => p.people)} label={t("Aktive Personen je Stunde, 24 Std.", "Active people per hour, 24 h")} height={26} />
+        </KpiTile>
+        <KpiTile
+          href="#settings/instance/monitoring/storage"
+          icon={HardDrives}
+          label={t("Speicher", "Storage")}
+          value={storageValue}
+          unit={storageUnit}
+          delta={
+            d.storage.weekDelta === null ? undefined : (
+              <Delta direction={d.storage.weekDelta > 0 ? "up" : d.storage.weekDelta < 0 ? "down" : "same"}>
+                {t(`${d.storage.weekDelta >= 0 ? "+" : "−"}${bytes(Math.abs(d.storage.weekDelta))} in 7 Tagen`, `${d.storage.weekDelta >= 0 ? "+" : "−"}${bytes(Math.abs(d.storage.weekDelta))} in 7 days`)}
+              </Delta>
+            )
+          }
+          note={diskShare === null ? undefined : <span className={diskShare >= 0.9 ? "mon-kpi-bad" : undefined}>{t(`Datenträger ${percent(diskShare)} belegt`, `disk ${percent(diskShare)} used`)}</span>}
+        >
+          {diskShare !== null ? (
+            <ShareBar share={diskShare} className={`mon-kpi-meter${diskShare >= 0.9 ? " bad" : ""}`} />
+          ) : (
+            <Sparkline values={d.storage.trend.map((p) => p.bytes)} label={t("Speicher je Tag, 30 Tage", "Storage per day, 30 days")} height={26} />
+          )}
+        </KpiTile>
+        <KpiTile
+          href="#settings/instance/monitoring/deliveries"
+          icon={PaperPlaneTilt}
+          label={t("Zustellungen 7 Tage", "Deliveries 7 days")}
+          value={num(sum(delivered))}
+          note={<span className={d.deliveries.failed ? "mon-kpi-bad" : undefined}>{t(`${num(d.deliveries.failed)} aufgegeben`, `${num(d.deliveries.failed)} given up`)}</span>}
+        >
+          <Sparkline values={delivered} label={t("Zustellungen je Tag, 7 Tage", "Deliveries per day, 7 days")} height={26} />
+        </KpiTile>
+        <KpiTile
+          href="#settings/instance/monitoring/ai"
+          icon={Sparkle}
+          label={t("KI-Tokens 14 Tage", "AI tokens 14 days")}
+          value={compact(tokensTotal)}
+          delta={
+            tokensDelta === null ? undefined : (
+              <Delta direction={tokensDelta > 0 ? "up" : tokensDelta < 0 ? "down" : "same"} title={t("Letzte 7 Tage im Vergleich zu den 7 Tagen davor", "Last 7 days compared with the 7 days before")}>
+                {t(`${sign(tokensDelta)}${compact(Math.abs(tokensDelta))} zur Vorwoche`, `${sign(tokensDelta)}${compact(Math.abs(tokensDelta))} vs. last week`)}
+              </Delta>
+            )
+          }
+          note={!d.health.ai.enabled ? t("KI ausgeschaltet", "AI switched off") : t(`${num(sum(d.ai.days.map((x) => x.requests)))} Anfragen`, `${num(sum(d.ai.days.map((x) => x.requests)))} requests`)}
+        >
+          <Sparkline values={tokens} label={t("KI-Tokens je Tag, 14 Tage", "AI tokens per day, 14 days")} height={26} />
+        </KpiTile>
+        <KpiTile
+          href="#settings/instance/monitoring/errors"
+          icon={WarningCircle}
+          tone={on && e.errors ? "error" : undefined}
+          label={t("Fehler 24 Std.", "Errors 24 h")}
+          value={on ? num(e.errors) : "–"}
+          unit="5xx"
+          delta={
+            !on || errorsDelta === null ? undefined : (
+              <Delta direction={errorsDelta > 0 ? "up" : errorsDelta < 0 ? "down" : "same"} bad={errorsDelta > 0} good={errorsDelta < 0}>
+                {errorsDelta ? t(`${sign(errorsDelta)}${num(Math.abs(errorsDelta))} zum Vortag`, `${sign(errorsDelta)}${num(Math.abs(errorsDelta))} vs. the day before`) : t("wie am Vortag", "same as the day before")}
+              </Delta>
+            )
+          }
+          note={on ? t(`Quote ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} Anfragen`, `rate ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} requests`) : t("Statistik aus", "statistics off")}
+        >
+          <Sparkline values={e.hourly} label={t("Fehler (5xx) je Stunde, 24 Std.", "Errors (5xx) per hour, 24 h")} tone={2} height={26} />
+        </KpiTile>
+      </div>
     </div>
   );
 }

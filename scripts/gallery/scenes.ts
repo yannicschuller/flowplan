@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
-import type { Scene, SceneContext } from "./types";
+import type { Device, Scene, SceneContext } from "./types";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -360,6 +360,50 @@ async function openMeetings(page: Page, ctx: SceneContext) {
 }
 
 // ------------------------------------------------------------------- scenes
+
+// Scenes that replace the start page's layout for a moment take turns:
+// variants run in parallel, and one's reset must not land before another's
+// screenshot.
+let homeLayoutTurn: Promise<unknown> = Promise.resolve();
+async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => Promise<void>) {
+  const turn = homeLayoutTurn.then(async () => {
+    await ctx.command({
+      action: "home.save",
+      workspaceId: ctx.ids.workspaceId,
+      layout: { version: 1, widgets, appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" } },
+    });
+    try {
+      await show();
+    } finally {
+      // The seeded start page again for the scenes after this one.
+      await ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId });
+    }
+  });
+  homeLayoutTurn = turn.catch(() => {});
+  await turn;
+}
+
+// Überwachung's overview as on a busy instance: the server's own answer
+// with the key figures' numbers and trends replaced (deterministic).
+async function busyMonitoring(page: Page) {
+  const wave = (n: number, base: number, swing: number) => Array.from({ length: n }, (_, i) => Math.round(base + swing * Math.sin(i * 1.3) + (i % 3) * swing * 0.2));
+  await page.route("**/api/admin/monitoring?view=overview*", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    d.collecting = { ...d.collecting, enabled: true, since: 0 };
+    d.kpis = { ...d.kpis, active24h: 83, activeNow: 16, activeToday: 74 };
+    const people = wave(24, 30, 18);
+    d.active = (d.active?.length ? d.active : people.map((_, i) => ({ at: i }))).slice(-24).map((p: object, i: number) => ({ ...p, people: people[i] }));
+    d.storage = { ...d.storage, total: 1.8 * 1024 ** 3, weekDelta: 1.1 * 1024 ** 3, disk: { free: 77 * 1024 ** 3, total: 100 * 1024 ** 3 } };
+    const sent = wave(7, 22, 9);
+    d.deliveries = { failed: 0, days: d.deliveries.days.map((x: object, i: number) => ({ ...x, webhooks: sent[i], push: 0, mail: 0 })) };
+    const tokens = wave(14, 46_000, 20_000);
+    d.ai = { ...d.ai, days: d.ai.days.map((x: object, i: number) => ({ ...x, tokensIn: Math.round(tokens[i] * 0.8), tokensOut: Math.round(tokens[i] * 0.2), requests: 12 + (i % 4) })) };
+    d.health = { ...d.health, ai: { ...d.health.ai, enabled: true } };
+    d.errorsDay = { errors: 0, previous: { errors: 2 }, requests: 117_903, hourly: Array.from({ length: 24 }, () => 0) };
+    await route.fulfill({ response, json: d });
+  });
+}
 
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
@@ -938,6 +982,50 @@ const pages: Scene[] = [
     },
   },
   { id: "admin-home", group: "Pages", title: "Settings start page: instance at a glance", path: "#settings/instance" },
+  // The key figures of Überwachung with the numbers of a busy instance
+  // (the seeded server has hardly any): long notes, deltas and full
+  // trends, so a row too narrow for them shows (3 + 2 beside the settings'
+  // list, 2 + 2 + 1 in a narrower window, five in a wide one; the phone).
+  ...[
+    { id: "admin-monitoring-kpis", title: "Monitoring: key figures of a busy instance" },
+    { id: "admin-monitoring-kpis-narrow", title: "Monitoring: key figures, narrower window", viewport: { width: 1180, height: 800 }, devices: ["desktop"] as Device[] },
+    { id: "admin-monitoring-kpis-wide", title: "Monitoring: key figures, wide window", viewport: { width: 1920, height: 900 }, devices: ["desktop"] as Device[] },
+  ].map(
+    (s): Scene => ({
+      ...s,
+      group: "Admin",
+      covers: ["components/settings/admin/monitoring-overview.tsx"],
+      steps: async (page, ctx) => {
+        await busyMonitoring(page);
+        await ctx.open("#settings/instance/monitoring");
+        await page.locator("#kpis .mon-kpi .sparkline").first().waitFor();
+        await page.locator("#kpis").scrollIntoViewIfNeeded();
+      },
+    }),
+  ),
+  // "Instance status" among three other small widgets: the heading's link
+  // goes below the title instead of over it.
+  {
+    id: "home-instance-widget",
+    group: "Pages",
+    title: "Start page: instance status in a small widget",
+    covers: ["components/home/widgets.tsx"],
+    steps: async (page, ctx) => {
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "instance", kind: "instance", size: "s", config: {} },
+          { id: "inbox", kind: "inbox", size: "s", config: {} },
+          { id: "links", kind: "links", size: "s", config: {} },
+          { id: "notes", kind: "notes", size: "s", config: {} },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-instance").waitFor();
+        },
+      );
+    },
+  },
   { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady },
   {
     id: "document-reading",
@@ -2062,19 +2150,10 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1");
       for (const [title, back] of [["hola", "hello"], ["perro", "dog"], ["gato", "cat"]]) await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
-      await ctx.command({
-        action: "home.save",
-        workspaceId: ctx.ids.workspaceId,
-        layout: {
-          version: 1,
-          widgets: [{ id: "cards", kind: "study", size: "m", config: {} }],
-          appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" },
-        },
+      await withHomeLayout(ctx, [{ id: "cards", kind: "study", size: "m", config: {} }], async () => {
+        await ctx.open("#home");
+        await page.locator(".home-study-total").waitFor();
       });
-      await ctx.open("#home");
-      await page.locator(".home-study-total").waitFor();
-      // The seeded start page again for the scenes after this one.
-      await ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId });
     },
   },
   {

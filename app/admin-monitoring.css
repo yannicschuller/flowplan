@@ -98,17 +98,24 @@
 }
 
 /* ---------- Key figures ---------- */
+/* The row's own width decides the columns (a container of its own: the
+   settings' sidebar sits inside the main area, so "main" is wider than the
+   row): five tiles from about 200 px each, else 3 + 2, 2 + 2 + 1, one. */
+.mon-kpis-frame {
+  container: mon-kpis / inline-size;
+  margin: 0 0 14px;
+}
 .mon-kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  margin: 0 0 14px;
 }
 .mon-kpi {
   display: grid;
   grid-template-rows: auto auto 1fr;
   gap: 2px;
   min-width: 0;
+  container: mon-kpi / inline-size;
   padding: 12px 14px 11px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -183,17 +190,34 @@
 .mon-kpi-meter.bad .mon-share-fill {
   fill: #d1544f;
 }
+/* A narrow tile: the trend or meter across the tile below the text, never
+   beside a line that runs under it. */
+@container mon-kpi (max-width: 250px) {
+  .mon-kpi-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .mon-kpi-trend {
+    width: auto;
+  }
+  .mon-kpi-meter {
+    margin-bottom: 2px;
+  }
+}
+/* One line of text with the arrow in it: when it wraps, it wraps under
+   the value, not into a column beside the arrow. */
 .mon-delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  display: block;
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 .mon-delta svg {
-  flex: none;
+  display: inline-block;
+  vertical-align: -1px;
+  margin-inline-end: 3px;
 }
 .mon-delta.good {
   color: var(--ok);
@@ -456,7 +480,7 @@
 }
 
 /* ---------- Narrower main columns ---------- */
-@container main (max-width: 1040px) {
+@container mon-kpis (max-width: 1040px) {
   /* 3 + 2 tiles */
   .mon-kpis {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -466,6 +490,24 @@
   }
   .mon-kpi:nth-child(n + 4) {
     grid-column: span 3;
+  }
+}
+@container mon-kpis (max-width: 620px) {
+  /* 2 + 2 + 1 tiles, the last one across both. */
+  .mon-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mon-kpi,
+  .mon-kpi:nth-child(n + 4) {
+    grid-column: auto;
+  }
+  .mon-kpi:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container mon-kpis (max-width: 340px) {
+  .mon-kpis {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container main (max-width: 875px) {
@@ -495,24 +537,12 @@
   .mon-health li:last-child {
     grid-column: 1 / -1;
   }
-  /* 2 + 2 + 1 tiles, the last one across both. */
-  .mon-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mon-kpi,
-  .mon-kpi:nth-child(n + 4) {
-    grid-column: auto;
-  }
-  .mon-kpi:last-child {
-    grid-column: 1 / -1;
-  }
   .mon-kpi-value {
     font-size: 21px;
   }
 }
 @container main (max-width: 340px) {
-  .mon-health ul,
-  .mon-kpis {
+  .mon-health ul {
     grid-template-columns: minmax(0, 1fr);
   }
 }
