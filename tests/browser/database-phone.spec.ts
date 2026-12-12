@@ -145,7 +145,8 @@ test("cards and table show the same view chips and tools; the phone fields as on
       };
       return { height: box.height, input: mid("input"), svg: mid("svg"), span: mid("span"), left: el.querySelector("input")!.getBoundingClientRect().left - box.left };
     });
-    expect(m.height).toBeGreaterThanOrEqual(40);
+    // Rounded: Chromium lays the row out at sub-pixel heights (39.9999).
+    expect(Math.round(m.height)).toBeGreaterThanOrEqual(40);
     expect(m.height).toBeLessThan(56);
     expect(Math.abs(m.input - m.svg)).toBeLessThan(4);
     expect(Math.abs(m.input - m.span)).toBeLessThan(4);

@@ -134,7 +134,8 @@ test("token colours stay readable, light and dark", async ({ page }, info) => {
     // #714: calendar chips readable; the period dialog's footer.
     on(await styleOf(page, "s-cal", "color"), await styleOf(page, "s-cal", "background-color"), 4.5, "calendar chip");
     expect(await styleOf(page, "s-dialog-actions", "display")).toBe("flex");
-    expect(await styleOf(page, "s-dialog-actions", "justify-content")).toBe("flex-end");
+    // Newer Chromium reports the computed `flex-end` as "flow-end".
+    expect(["flex-end", "flow-end"]).toContain(await styleOf(page, "s-dialog-actions", "justify-content"));
 
     // #724: the notebook's error notice from the danger tokens.
     expect(await styleOf(page, "s-notice", "background-color")).toBe(await page.evaluate(() => {
