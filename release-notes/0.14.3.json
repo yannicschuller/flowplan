@@ -1,0 +1,16 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "Monitoring und Startseite: Die Kennzahl-Kacheln verteilen sich nach dem verfügbaren Platz auf mehrere Reihen, Mini-Diagramme rutschen unter den Text, und der Link der Kachel „Instanz-Status“ steht unter dem Titel – nichts liegt mehr übereinander.",
+      "en": "Monitoring and start page: the key figure tiles wrap into rows by the space they have, small charts move below the text, and the “Instance status” widget's link sits below its title, so nothing overlaps any more."
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Widgets: Einträge einer Datenbank ohne Status oder Erledigt-Kästchen (etwa Termine mit Datum und Teilnehmern) zählen nicht mehr als Aufgaben – wie in „Meine Aufgaben“. Das gestrige Meeting erscheint nicht mehr als überfällig.",
+      "en": "Widgets: records of a database without a status or done checkbox (such as events with a date and participants) no longer count as tasks, as in My tasks. Yesterday's meeting no longer shows as overdue.",
+      "issues": [1085]
+    }
+  ]
+}

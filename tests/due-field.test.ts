@@ -131,6 +131,25 @@ test("My tasks, notifications and widgets use the guessed due date; closed vouch
   assert.deepEqual(dates.map((p) => [p.id, p.due]), [["buy", false], ["end", true]]);
 });
 
+test("assigned records of a database without a done state are no tasks in the widgets either (#1085)", async () => {
+  const events = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine" })).id as string;
+  await act({
+    action: "database.update",
+    pageId: events,
+    version: (await database(events)).version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "who", name: "Teilnehmer", type: "person" },
+      { id: "when", name: "Datum", type: "date" },
+    ],
+    views: (await database(events)).views,
+  });
+  await act({ action: "row.create", pageId: events, cells: { title: "Meeting gestern", who: me.id, when: "2020-01-01" } });
+  assert.deepEqual((await crossRecords(me, wid, { tasks: true, mine: true })).records.map((r) => r.title), ["Bon cadeau"]);
+  assert.deepEqual((await widgetDue()).map(([text]) => text), ["Bon cadeau"]);
+  await act({ action: "page.delete", pageId: events });
+});
+
 test("the explicit setting changes them all", async () => {
   await settings({ due: { field: "buy" } });
   assert.deepEqual(await dueOf(), [["Bon cadeau", "2020-01-01"]]);

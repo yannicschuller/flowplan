@@ -522,14 +522,13 @@ test("my tasks include open records I am assigned to, with the web's rights", as
   await assert.rejects(act(V, { action: "task.complete", source: "row", pageId: db, rowId: fix, done: true }), (e: { status: number }) => e.status === 403);
 
   // A read rule on the person property: nothing counts as "mine" any more.
-  // On the "done" property: shown, but not ticked off from the phone.
+  // On the "done" property: as in My tasks, the database holds no tasks for
+  // the person any more (#1085).
   const fields = (await database(db)).fields as Field[];
   const withRule = (id: string) => fields.map((f) => (f.id === id ? { ...f, access: { read: "owners" } } : f)) as Field[];
   const update = async (list: Field[]) => command(owner.user, { action: "database.update", pageId: db, version: (await database(db)).version, fields: list, views: (await database(db)).views });
   await update(withRule("status"));
-  const hiddenDone = await records();
-  assert.ok(hiddenDone.length >= 3);
-  assert.ok(hiddenDone.every((t) => t.canEdit === false));
+  assert.deepEqual(await records(), []);
   await update(withRule("who"));
   assert.deepEqual(await records(), []);
   await update(fields);
