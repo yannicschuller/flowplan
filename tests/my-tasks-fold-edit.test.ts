@@ -97,6 +97,34 @@ test("the list's headers are buttons with aria-expanded; folded rows are hidden,
   assert.match(src, /foldGroup\(name, !isFolded/);
 });
 
+/* ---------- #1115: the search unfolds the groups with hits ---------- */
+
+test("shownFolded: a search opens every group, a fold during it lasts only for it, clearing restores the stored folds", () => {
+  const stored = fold.foldedGroupsOf(["Ohne Datum", "Erledigt"]);
+  // Not searching: the stored folds.
+  assert.deepEqual(fold.shownFolded(stored, null), ["Ohne Datum", "Erledigt"]);
+  // Searching: all open, the stored folds untouched.
+  let during = fold.withGroupFolded([], "Heute", false);
+  assert.deepEqual(fold.shownFolded(stored, during), []);
+  // Folded by hand during the search: only for the search.
+  during = fold.withGroupFolded(during, "Heute", true);
+  assert.deepEqual(fold.shownFolded(stored, during), ["Heute"]);
+  during = fold.withGroupFolded(during, "Heute", false);
+  assert.deepEqual(fold.shownFolded(stored, during), []);
+  // Cleared: exactly the stored folds again.
+  assert.deepEqual(fold.shownFolded(stored, null), stored);
+  assert.deepEqual(stored, ["Ohne Datum", "Erledigt"]);
+});
+
+test("My tasks: while searching, a header's click folds only for the search and never stores", () => {
+  const src = read("components/my-tasks.tsx");
+  assert.match(src, /shownFolded\(folded, searching \? searchFolded : null\)/);
+  assert.match(src, /const isFolded = foldable && shownFolds\.includes\(name\)/);
+  assert.match(src, /searching\s+\? setSearchFolded\(\(list\) => withGroupFolded\(list, name, !isFolded\)\)\s+: void foldGroup\(/);
+  // Forgotten when the search ends (and starts empty with the next one).
+  assert.match(src, /if \(foldSearching !== searching\) \{\s+setFoldSearching\(searching\);\s+setSearchFolded\(\[\]\);/);
+});
+
 /* ---------- #962: editing a task's line ---------- */
 
 const schema = documentSchema();
