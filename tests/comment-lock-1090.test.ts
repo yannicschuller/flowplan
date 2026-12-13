@@ -113,17 +113,63 @@ test("on: authors can neither edit nor delete a record comment (app and API); ne
   await command(editor, { action: "comment.resolve", pageId: db, commentId: cid, resolved: true });
   assert.equal((await shown(editor, cid)).resolved, 1);
   // The refusal reads in English as well (a queued edit sent after the switch).
-  assert.equal(englishMessage(COMMENT_LOCKED), "In this database comments can't be changed after sending. For a correction, write a new comment.");
+  assert.equal(englishMessage(COMMENT_LOCKED), "This comment can't be changed after sending. For a correction, write a new comment.");
   // Comments on the database page itself and in other databases are not records' comments here.
   const pageNote = await comment(editor, "About the database", db, null);
   await command(editor, { action: "comment.edit", pageId: db, commentId: pageNote, version: 1, body: "About the database (edited)" });
   assert.equal((await shown(editor, pageNote)).locked, undefined);
   const elsewhere = await comment(editor, "Elsewhere", other, otherRow);
   await command(editor, { action: "comment.delete", pageId: other, commentId: elsewhere, version: 1 });
-  // Off again: the author may edit again.
+  // Switching it on stamped the comments there were; new ones are stamped as written.
+  assert.ok((await one<{ locked_at: string | null }>("SELECT locked_at FROM comments WHERE id=?", cid))!.locked_at);
+  assert.ok((await one<{ locked_at: string | null }>("SELECT locked_at FROM comments WHERE id=?", fix))!.locked_at);
+  assert.equal((await one<{ locked_at: string | null }>("SELECT locked_at FROM comments WHERE id=?", pageNote))!.locked_at, null);
+  // Off again: what was sent under the setting stays locked (tamper-proof);
+  // a comment written afterwards can be changed.
   await lock(owner, false);
-  await command(editor, { action: "comment.edit", pageId: db, commentId: cid, version: 2, body: "Edited when off" });
-  assert.equal((await shown(editor, cid)).locked, undefined);
+  for (const action of ["comment.edit", "comment.delete"])
+    assert.deepEqual(await failure(() => command(editor, { action, pageId: db, commentId: cid, version: 2, body: "Edited when off" })), { status: 403, message: COMMENT_LOCKED });
+  assert.equal((await shown(editor, cid)).locked, true);
+  const later = await comment(editor, "Written when off");
+  await command(editor, { action: "comment.edit", pageId: db, commentId: later, version: 1, body: "Written when off (edited)" });
+  assert.equal((await shown(editor, later)).locked, undefined);
+});
+
+test("locked comments stay locked when the record moves to an unlocked database, becomes a page or goes through the trash", async () => {
+  await lock(owner, true);
+  const mover = await create(owner, { action: "row.create", pageId: db, cells: { title: "Moves away" } });
+  const moved = await comment(editor, "Logged before the move", db, mover);
+  await lock(owner, false);
+  // Into a database without the setting.
+  await command(editor, { action: "rows.transfer", pageId: db, rowIds: [mover], targetPageId: other, mode: "move" });
+  assert.equal((await one<{ page_id: string }>("SELECT page_id FROM comments WHERE id=?", moved))!.page_id, other);
+  for (const action of ["comment.edit", "comment.delete"])
+    assert.deepEqual(await failure(() => command(editor, { action, pageId: other, commentId: moved, version: 1, body: "Changed elsewhere" })), { status: 403, message: COMMENT_LOCKED });
+  assert.equal((await shown(editor, moved, other)).locked, true);
+  // Back again: still the same.
+  await command(editor, { action: "rows.transfer", pageId: other, rowIds: [mover], targetPageId: db, mode: "move" });
+  assert.deepEqual(await failure(() => command(editor, { action: "comment.edit", pageId: db, commentId: moved, version: 1, body: "Back" })), { status: 403, message: COMMENT_LOCKED });
+  // Through the trash and back.
+  await command(editor, { action: "row.delete", pageId: db, rowId: mover });
+  assert.equal(await one("SELECT 1 FROM comments WHERE id=?", moved), undefined);
+  await command(owner, { action: "row.trash.restore", trashId: mover });
+  assert.ok((await one<{ locked_at: string | null }>("SELECT locked_at FROM comments WHERE id=?", moved))!.locked_at);
+  assert.deepEqual(await failure(() => command(editor, { action: "comment.edit", pageId: db, commentId: moved, version: 1, body: "Restored" })), { status: 403, message: COMMENT_LOCKED });
+  // A record that becomes a page: its comments become page comments, still locked.
+  const convert = await create(owner, { action: "row.create", pageId: db, cells: { title: "Becomes a page" } });
+  await lock(owner, true);
+  const kept = await comment(editor, "Logged before the conversion", db, convert);
+  await lock(owner, false);
+  const pageId = String(((await command(owner, { action: "record.toPage", pageId: db, rowId: convert, spaceId: space, parentId: null, keepProperties: true })) as { id: string }).id);
+  assert.deepEqual(await one<{ page_id: string; row_id: string | null }>("SELECT page_id,row_id FROM comments WHERE id=?", kept), { page_id: pageId, row_id: null });
+  for (const action of ["comment.edit", "comment.delete"])
+    assert.deepEqual(await failure(() => command(editor, { action, pageId, commentId: kept, version: 1, body: "On the page" })), { status: 403, message: COMMENT_LOCKED });
+  const onPage = await shown(owner, kept, pageId);
+  assert.equal(onPage.locked, true);
+  // The owner may still remove it there.
+  assert.equal(onPage.removable, true);
+  await command(owner, { action: "comment.remove", pageId, commentId: kept });
+  assert.equal((await shown(editor, kept, pageId)).removed?.by, "Olga Owner");
 });
 
 test("MCP has no tool that edits or deletes comments", async () => {
@@ -165,7 +211,7 @@ test("workspace owners remove a locked comment: text, files and reactions go, a 
   assert.deepEqual({ body: marker.body, content: marker.content, reactions: marker.reactions, by: marker.removed?.by }, { body: "", content: null, reactions: [], by: "Olga Owner" });
   assert.equal(marker.removable, undefined);
   // Logged once, naming comment, record and author – not the text.
-  const logged = await all<{ actor_id: string; resource_id: string; detail: string }>("SELECT actor_id,resource_id,detail FROM audit WHERE action='comment.remove'");
+  const logged = await all<{ actor_id: string; resource_id: string; detail: string }>("SELECT actor_id,resource_id,detail FROM audit WHERE action='comment.remove' AND detail LIKE ?", `comment=${cid} %`);
   assert.equal(logged.length, 1);
   assert.equal(logged[0].actor_id, owner.id);
   assert.equal(logged[0].resource_id, db);
@@ -173,7 +219,7 @@ test("workspace owners remove a locked comment: text, files and reactions go, a 
   assert.doesNotMatch(logged[0].detail, /Personal/);
   // Again: nothing changes, nothing more logged.
   await command(owner, { action: "comment.remove", pageId: db, commentId: cid });
-  assert.equal((await all("SELECT 1 FROM audit WHERE action='comment.remove'")).length, 1);
+  assert.equal((await all("SELECT 1 FROM audit WHERE action='comment.remove' AND detail LIKE ?", `comment=${cid} %`)).length, 1);
   // The marker can't be edited, deleted or reacted to – also once the switch is off.
   await lock(owner, false);
   for (const input of [

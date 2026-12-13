@@ -1247,8 +1247,8 @@ const exact: Record<string, string> = {
   "Bitte ein Emoji auswählen.": "Please choose an emoji.",
   "Nur eigene Kommentare können geändert werden.": "Only your own comments can be changed.",
   // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090, lib/comment-lock.ts).
-  "In dieser Datenbank lassen sich Kommentare nach dem Absenden nicht mehr ändern. Für eine Korrektur schreib einen neuen Kommentar.":
-    "In this database comments can't be changed after sending. For a correction, write a new comment.",
+  "Dieser Kommentar lässt sich nach dem Absenden nicht mehr ändern. Für eine Korrektur schreib einen neuen Kommentar.":
+    "This comment can't be changed after sending. For a correction, write a new comment.",
   "Dieser Kommentar wurde entfernt.": "This comment was removed.",
   "Nur Eigentümer des Arbeitsbereichs können Kommentare entfernen.": "Only owners of the workspace can remove comments.",
   "Entfernen gibt es nur für Kommentare, die sich nicht mehr ändern lassen. Hier löscht die Verfasserin oder der Verfasser selbst.":

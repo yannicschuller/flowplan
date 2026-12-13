@@ -843,7 +843,7 @@ export type Comment = {
   version?: number;
   /** When the author last edited the comment (null: never) */
   edited_at?: string | null;
-  /** A record's comment in a database with `lockComments`: can't be edited or deleted */
+  /** Written under `lockComments` of its database (it stays so wherever the record goes and when the setting is off again), or a record's comment in a database with it: can't be edited or deleted */
   locked?: boolean;
   /** Locked, and the reader is an owner of the workspace: `comment.remove` takes it */
   removable?: boolean;
@@ -3286,7 +3286,7 @@ export type CommandRowRepeatResult = {
   ok: true;
 };
 
-/** Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Earlier edits stay as they are. Text comments on passages of a record's content are not affected. */
+/** Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. */
 export type CommandDatabaseSettings = {
   action: "database.settings";
   pageId: string;
@@ -4652,7 +4652,7 @@ export type CommandCommentResolveResult = {
   ok: true;
 };
 
-/** Edit a page or record comment. Only the comment's author, with read access to the page (and the record). `version` is the comment's `version` as last read; a comment changed meanwhile is refused (409) and stays as it is. Takes `body` or `content` as `comment.create` does and replaces both; files and link previews the comment already had stay allowed. The comment gets `edited_at`. People mentioned anew are notified (and the `mention` webhook fires), nobody else; attachments the edit removes go to the file trash when nothing else uses them. Guests' comments cannot be edited. A record's comment in a database with `lockComments` can't be edited (403), a removed comment neither (409). */
+/** Edit a page or record comment. Only the comment's author, with read access to the page (and the record). `version` is the comment's `version` as last read; a comment changed meanwhile is refused (409) and stays as it is. Takes `body` or `content` as `comment.create` does and replaces both; files and link previews the comment already had stay allowed. The comment gets `edited_at`. People mentioned anew are notified (and the `mention` webhook fires), nobody else; attachments the edit removes go to the file trash when nothing else uses them. Guests' comments cannot be edited. A locked comment (`locked`: written under `lockComments` of its database, or a record's comment in a database with it) can't be edited (403), a removed comment neither (409). */
 export type CommandCommentEdit = {
   action: "comment.edit";
   pageId: string;
@@ -4667,7 +4667,7 @@ export type CommandCommentEditResult = {
   version: number;
 };
 
-/** Delete a page or record comment. Only the comment's author, with read access to the page (and the record), and the comment's current `version` (409 otherwise). Removes the comment with its reactions; its attachments go to the file trash when nothing else uses them. Notifies nobody. A record's comment in a database with `lockComments` can't be deleted (403), a removed comment neither (409). */
+/** Delete a page or record comment. Only the comment's author, with read access to the page (and the record), and the comment's current `version` (409 otherwise). Removes the comment with its reactions; its attachments go to the file trash when nothing else uses them. Notifies nobody. A locked comment (see `comment.edit`) can't be deleted (403), a removed comment neither (409). */
 export type CommandCommentDelete = {
   action: "comment.delete";
   pageId: string;
@@ -4679,7 +4679,7 @@ export type CommandCommentDeleteResult = {
   ok: true;
 };
 
-/** Remove a record comment that can't be changed (workspace owners). Only for a record's comment in a database with `lockComments` (400 otherwise) and only by an owner of the workspace (403 otherwise), with read access to the page and the record – e.g. for legal reasons. Text, formatted content and reactions are removed, its attachments go to the file trash when nothing else uses them; the comment keeps its place with `removed` (`by`: the owner's name, `at`), and the audit log records who removed which comment of whom (not its text). Removing a removed comment again changes nothing. */
+/** Remove a record comment that can't be changed (workspace owners). Only for a locked comment (`locked`, see `comment.edit`; 400 otherwise) and only by an owner of the workspace (403 otherwise), with read access to the page and the record – e.g. for legal reasons. Text, formatted content and reactions are removed, its attachments go to the file trash when nothing else uses them; the comment keeps its place with `removed` (`by`: the owner's name, `at`), and the audit log records who removed which comment of whom (not its text). Removing a removed comment again changes nothing. */
 export type CommandCommentRemove = {
   action: "comment.remove";
   pageId: string;

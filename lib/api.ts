@@ -103,7 +103,7 @@ import { restoreBlock } from "./restore-block";
 import { saveSurvey } from "./survey-server";
 import { transferRows } from "./row-transfer";
 import { clientSettings, databaseSettings, updateDatabaseSettings } from "./database-settings";
-import { commentLocked, mayRemoveComments } from "./comment-lock-server";
+import { commentLocked, lockStampFor, mayRemoveComments, stampLockedComments } from "./comment-lock-server";
 import { COMMENT_LOCKED, COMMENT_REMOVED, COMMENT_REMOVE_OWNERS, COMMENT_REMOVE_UNLOCKED, commentsLockedBy } from "./comment-lock";
 import {
   restoreWhiteboardSnapshot,
@@ -824,16 +824,17 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // lib/comment-lock.ts): a record comment of such a database is `locked`,
   // `removable` for the workspace's owners; a removed one shows only who
   // removed it and when.
-  const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid)),
-    remover = locking && (await mayRemoveComments(user, p.workspace_id));
-  const comments = await mapAsync((await all<{ id: string; row_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null }>(
-    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,u.name,c.version,c.edited_at,c.removed_by,c.removed_at FROM comments c JOIN users u ON u.id=c.author_id WHERE page_id=?
-     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at FROM shared_comments WHERE page_id=? ORDER BY created_at`,
+  const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid));
+  let remover: boolean | undefined;
+  const comments = await mapAsync((await all<{ id: string; row_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null }>(
+    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,u.name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at FROM comments c JOIN users u ON u.id=c.author_id WHERE page_id=?
+     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at FROM shared_comments WHERE page_id=? ORDER BY created_at`,
     pid,
     pid,
   ))
-    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, ...c }) => {
-      const locked = locking && !!c.row_id && !!(c as { author_id?: string | null }).author_id;
+    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, locked_at, ...c }) => {
+      const locked = !!(c as { author_id?: string | null }).author_id && (!!locked_at || (locking && !!c.row_id));
+      if (locked && !removed_at) remover ??= await mayRemoveComments(user, p.workspace_id);
       if (removed_at) return { ...c, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
       return {
         ...c,
@@ -3988,7 +3989,11 @@ async function runCommand(
         const p = await write();
         await autoDatabaseSnapshot(user, p);
         const before = (await database(p.id)).fields;
+        const wasLocked = commentsLockedBy(await databaseSettings(p.id));
         const saved = await updateDatabaseSettings(user, p, before, b.settings);
+        // Switched on (#1090): the existing record comments are stamped and
+        // stay so, also when it is switched off again.
+        if (!wasLocked && commentsLockedBy(saved)) await stampLockedComments(p.id);
         // Progress properties follow the done rule.
         const fieldsNow = prepareSubtaskFields(p, structuredClone(before), saved);
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
@@ -4211,13 +4216,16 @@ async function runCommand(
         const body = formatted ? formatted.body : z.string().trim().min(1).max(5000).parse(b.body);
         const commentId = id();
         await run(
-          "INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at) VALUES(?,?,?,?,?,?,?)",
           commentId,
           p.id,
           b.rowId ? uuid.parse(b.rowId) : null,
           user.id,
           body,
           formatted?.serialized ?? null,
+          // Can't be changed after sending (#1090): stamped, so it stays so
+          // wherever the record goes.
+          await lockStampFor(p.id, b.rowId ? uuid.parse(b.rowId) : null),
         );
         result = { id: commentId };
         const attachments = commentAttachments(formatted?.content).length;
@@ -4286,8 +4294,8 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number; removed_at: string | null }>(
-          "SELECT row_id,author_id,body,rich_body,version,removed_at FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number; removed_at: string | null; locked_at: string | null }>(
+          "SELECT row_id,author_id,body,rich_body,version,removed_at,locked_at FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
@@ -4295,11 +4303,12 @@ async function runCommand(
         if (comment.row_id) await requireRow(user, p.id, comment.row_id);
         if (comment.author_id !== user.id) throw new HttpError(403, "Nur eigene Kommentare können geändert werden.");
         // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
-        // lib/comment-lock.ts): a record comment of such a database stays
-        // as sent – also when the edit was queued before the switch; a
-        // removed one stays a marker, even after the switch is off again.
+        // lib/comment-lock.ts): a stamped comment stays as sent wherever its
+        // record lives and after the switch is off again, a record comment
+        // of a locked database too – also when the edit was queued before
+        // the switch; a removed one stays a marker.
         if (comment.removed_at) throw new HttpError(409, COMMENT_REMOVED);
-        if (await commentLocked(p.id, comment.row_id)) throw new HttpError(403, COMMENT_LOCKED);
+        if (await commentLocked(p.id, comment)) throw new HttpError(403, COMMENT_LOCKED);
         if (Number(comment.version) !== z.number().int().positive().parse(b.version))
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
@@ -4354,8 +4363,8 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null }>(
-          "SELECT row_id,author_id,rich_body,removed_at FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null; locked_at: string | null }>(
+          "SELECT row_id,author_id,rich_body,removed_at,locked_at FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
@@ -4366,7 +4375,7 @@ async function runCommand(
           result = { ok: true };
           break;
         }
-        if (!(await commentLocked(p.id, comment.row_id))) throw new HttpError(400, COMMENT_REMOVE_UNLOCKED);
+        if (!(await commentLocked(p.id, comment))) throw new HttpError(400, COMMENT_REMOVE_UNLOCKED);
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
         await run("DELETE FROM comment_reactions WHERE comment_id=?", commentId);
         await run(

@@ -117,6 +117,10 @@ export function DatabaseTools({
               <Dropdown.CheckboxItem
                 className="dropdown-item"
                 checked={commentsLocked}
+                title={t(
+                  "Gilt für Kommentare zu Einträgen. Was gesendet ist, bleibt fest – auch nach dem Ausschalten und wenn der Eintrag die Datenbank verlässt.",
+                  "For comments on records. What was sent stays locked, also after switching this off and when the record leaves the database.",
+                )}
                 onCheckedChange={(on) => void act({ action: "database.settings", settings: { lockComments: on === true ? true : null } })}
               >
                 <LockSimple />

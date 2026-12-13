@@ -49,8 +49,8 @@ export function PageComment({
   const removed = comment.removed;
   // Locked (#1090): the author sees why pencil and bin are gone.
   const lockedHint = t(
-    "Nicht mehr änderbar: In dieser Datenbank bleiben Kommentare, wie sie gesendet wurden. Für eine Korrektur schreib einen neuen Kommentar.",
-    "Can't be changed: in this database comments stay as they were sent. For a correction, write a new comment.",
+    "Nicht mehr änderbar: Dieser Kommentar bleibt, wie er gesendet wurde. Für eine Korrektur schreib einen neuen Kommentar.",
+    "Can't be changed: this comment stays as it was sent. For a correction, write a new comment.",
   );
   const [removing, setRemoving] = useState(false);
   if (removed)
@@ -164,8 +164,8 @@ export function PageComment({
         <Modal sheet open={removing} onClose={() => setRemoving(false)} title={t("Kommentar entfernen", "Remove comment")}>
           <p>
             {t(
-              "Kommentare dieser Datenbank lassen sich nach dem Absenden nicht mehr ändern. Als Eigentümer des Arbeitsbereichs kannst du diesen trotzdem entfernen, etwa aus rechtlichen Gründen: Text, Anhänge und Reaktionen verschwinden, an seiner Stelle steht „Kommentar entfernt von“ mit deinem Namen. Das Entfernen wird im Protokoll vermerkt.",
-              "Comments in this database can't be changed after sending. As an owner of the workspace you can still remove this one, for example for legal reasons: its text, attachments and reactions go, and “Comment removed by” with your name takes its place. The removal is recorded in the audit log.",
+              "Dieser Kommentar lässt sich nach dem Absenden nicht mehr ändern. Als Eigentümer des Arbeitsbereichs kannst du diesen trotzdem entfernen, etwa aus rechtlichen Gründen: Text, Anhänge und Reaktionen verschwinden, an seiner Stelle steht „Kommentar entfernt von“ mit deinem Namen. Das Entfernen wird im Protokoll vermerkt.",
+              "This comment can't be changed after sending. As an owner of the workspace you can still remove this one, for example for legal reasons: its text, attachments and reactions go, and “Comment removed by” with your name takes its place. The removal is recorded in the audit log.",
             )}
           </p>
           <button
