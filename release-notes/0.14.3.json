@@ -93,6 +93,13 @@
       "issues": [
         1088
       ]
+    },
+    {
+      "de": "Marketplace: Eine heruntergeladene Vorlage, der der Browser „.zip“ angehängt hat (Safari, Firefox), lässt sich unter „Deine Vorlagen → Vorlage importieren“ übernehmen – vorher endete das etwa bei der Rezeptsammlung mit „Keine gültige Flowplan-Vorlage“.",
+      "en": "Marketplace: a downloaded template that the browser saved with “.zip” appended (Safari, Firefox) can be imported under Your templates → Import template; before, the recipe collection, for example, ended in “Not a valid Flowplan template”.",
+      "issues": [
+        1097
+      ]
     }
   ]
 }

@@ -43,7 +43,7 @@ import { exportLook, FONT_LIMITS, importLook, sniffFont } from "./workspace-font
 import { themeCustomFonts, workspaceThemeSchema } from "./workspace-theme";
 import { importLinkRules, workspaceLinkRules } from "./auto-link-rules";
 import { AUTO_LINK_LIMITS, autoLinkRuleSchema, ruleProblems } from "./auto-link";
-import { packageMinVersion } from "./marketplace-config";
+import { packageMinVersion, requireMarketplace } from "./marketplace-config";
 import { referenceGaps, workflowMeta, workflowMetaBytes, WORKFLOW_META_PATH } from "./marketplace-workflow-meta";
 import { MAX_PACKAGE_BYTES, packageFileName, packageTitle } from "./marketplace-handover";
 import { STUDY_META_PATH, studyMetaBytes, templateStudyMeta } from "./marketplace-study-meta";
@@ -650,3 +650,18 @@ export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarge
   await audit(user.id, "marketplace.import", wid, `${pkg.manifest.kind}: ${pkg.manifest.title}`.slice(0, 300));
   return { kind: pkg.manifest.kind, ...result };
 }
+
+// A marketplace package given to the plain template import
+// (POST /api/templates/import, lib/template-exchange.ts importTemplate):
+// read and imported like the marketplace import does (marketplace switched
+// on, the package's checks, the kind's own import, the audit entry). Only
+// documents and databases – what that import creates; the other kinds go
+// through "Vorlage aus Datei importieren" (#1097).
+export async function importPackageAsTemplate(user: Identity, workspaceId: string, bytes: Buffer, visibility: "private" | "workspace", spaceId: string | null) {
+  await requireMarketplace();
+  const pkg = await readPackage(bytes);
+  if (pkg.payload.kind !== "document" && pkg.payload.kind !== "database") throw fail(NOT_A_PAGE_TEMPLATE);
+  const result = await importPackage(user, pkg, { workspaceId, spaceId, private: visibility === "private" });
+  return { id: result.templateId! };
+}
+export const NOT_A_PAGE_TEMPLATE = "Diese Marketplace-Vorlage ist keine Seiten- oder Datenbankvorlage – übernimm sie mit „Vorlage aus Datei importieren“.";

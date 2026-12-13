@@ -474,6 +474,7 @@ const exact: Record<string, string> = {
   "Für einen Workflow braucht es Bearbeitungsrechte in einem Bereich.": "A workflow needs edit rights in a space.",
   "Alle Linkregeln gibt es im Arbeitsbereich schon.": "Every link rule is already in the workspace.",
   "Der Marketplace ist auf dieser Instanz ausgeschaltet.": "The marketplace is switched off on this instance.",
+  "Diese Marketplace-Vorlage ist keine Seiten- oder Datenbankvorlage – übernimm sie mit „Vorlage aus Datei importieren“.": "This marketplace template is not a page or database template – take it over with “Import template from file”.",
   "Bitte eine Kurzbeschreibung angeben.": "Please enter a summary.",
   "Bitte einen englischen Titel angeben.": "Please enter an English title.",
   "Bitte einen Bereich wählen.": "Please choose a space.",
