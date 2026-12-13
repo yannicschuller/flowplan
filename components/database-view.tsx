@@ -214,6 +214,7 @@ import { CellInput, FieldLabel } from "./cell-input";
 import { CellPopover } from "./cell-popover";
 import { InlineCellEditor } from "./inline-cell-editor";
 import { useTableScrollWidth } from "./table-scroll-width";
+import { useStickyTableFoot } from "./sticky-table-foot";
 import { isMultiPerson, personIds, recordsWithSeveralPeople } from "@/lib/person-values";
 import { FieldAccessEditor, FieldLock } from "./field-access-editor";
 import { FieldDefaultEditor } from "./field-default-editor";
@@ -657,12 +658,16 @@ function DatabaseViewBody({
   const stickyHead = useStickyTableHead();
   // Group headers and the footer stay in view while it scrolls sideways (#718).
   const scrollWidth = useTableScrollWidth();
+  // The footer and the sideways scrollbar stay at the bottom while a long
+  // table goes on below it (#1099).
+  const stickyFoot = useStickyTableFoot();
   const tableRef = useCallback(
     (el: HTMLTableElement | null) => {
       stickyHead(el);
       scrollWidth(el);
+      stickyFoot(el);
     },
-    [stickyHead, scrollWidth],
+    [stickyHead, scrollWidth, stickyFoot],
   );
   // "Mit KI zusammenfassen" for the view's records or one record.
   const aiSummarize = useAiAvailability("summarize", page.id);
@@ -5413,6 +5418,14 @@ function DatabaseViewBody({
       {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
+          after={
+            // A stand-in for the table's scrollbar while that is below the
+            // visible bottom (#1099): a mouse can still drag it sideways.
+            // Hidden from assistive technology – the table scrolls itself.
+            <div className="table-hscroll" aria-hidden="true" tabIndex={-1}>
+              <div className="table-hscroll-track" />
+            </div>
+          }
           onScroll={(e) => {
             // Scrolled sideways: the pinned first column casts a shadow.
             const el = e.currentTarget;

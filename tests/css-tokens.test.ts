@@ -62,6 +62,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/mobile-tab-bar.tsx", ["--keyboard-inset", "--keyboard-visible-end", "--shell-height"], "the on-screen keyboard; the shell height from the visual viewport in Safari (#777)"],
   ["components/new-page-dialog.tsx", ["--np-height"], "the new-page sheet's height"],
   ["components/sticky-table-head.ts", ["--sticky-head-y"], "a table head kept in view"],
+  ["components/sticky-table-foot.ts", ["--sticky-foot-y", "--sticky-foot-room", "--sticky-bar-y", "--table-hscroll-width"], "a long table's footer and stand-in scrollbar kept in view (#1099)"],
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
   ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
   ["components/row-timer.tsx", ["--timer-right", "--timer-bottom"], "the running timer's place on a dragged card's preview (#1039)"],

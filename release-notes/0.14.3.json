@@ -77,6 +77,13 @@
         1092,
         1064
       ]
+    },
+    {
+      "de": "Lange Tabellen: Anzahl der Einträge, Berechnungen und die waagerechte Scrollleiste bleiben unten im Blick, solange die Tabelle weiter nach unten geht – seitlich scrollen geht auch ohne Umschalt+Mausrad. Am Ende der Tabelle steht die Fußzeile wie gewohnt unter der letzten Zeile.",
+      "en": "Long tables: the record count, the calculations and the horizontal scrollbar stay in view at the bottom while the table goes on below – scrolling sideways no longer needs Shift+wheel. At the end of the table the footer sits below the last row as before.",
+      "issues": [
+        1099
+      ]
     }
   ],
   "fixes": [

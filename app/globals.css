@@ -3196,21 +3196,25 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   scrollbar-gutter: stable;
 }
 .data-table-scroll::-webkit-scrollbar,
+.table-hscroll::-webkit-scrollbar,
 .board::-webkit-scrollbar {
   height: 9px;
 }
 .data-table-scroll::-webkit-scrollbar-thumb,
+.table-hscroll::-webkit-scrollbar-thumb,
 .board::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 5px;
   border: 2px solid var(--bg);
 }
 .data-table-scroll::-webkit-scrollbar-track,
+.table-hscroll::-webkit-scrollbar-track,
 .board::-webkit-scrollbar-track {
   background: transparent;
 }
 @supports not selector(::-webkit-scrollbar) {
   .data-table-scroll,
+  .table-hscroll,
   .board {
     scrollbar-width: thin;
   }
@@ -23073,6 +23077,16 @@ button.task-assignee {
   padding: 4px 0;
   background: none;
 }
+/* In a table scrolled sideways the button stays at the visible left edge
+   (#1099): it is also what loads more while scrolling down, and the
+   scroller clips it out of the IntersectionObserver's sight otherwise. */
+.pinned-table-scroll .more-rows-row > td {
+  overflow: visible;
+}
+.pinned-table-scroll .more-rows-row .more-rows {
+  position: sticky;
+  left: 0;
+}
 /* A large database's records on their way (components/row-window.ts). */
 .database-loading {
   margin: 16px 10px;
@@ -35935,6 +35949,64 @@ td.ai-filled {
   .configurable-table thead[data-stuck] th {
     transform: none;
     box-shadow: none;
+  }
+}
+/* Sticky footer (#1099): while a long table goes on below the visible
+   bottom, its footer – "New row", the count, the calculations – moves up
+   to it (--sticky-foot-y, components/sticky-table-foot.ts), over the rows,
+   with the stand-in scrollbar below it (.table-hscroll). The cells stay the
+   real ones and scroll sideways with the body. Collapsed borders stay where
+   the row was, so the line above and a soft shadow come from the cells.
+   When the table ends in view (and on phones) nothing of this applies. */
+.configurable-table tfoot[data-stuck] td {
+  position: relative;
+  z-index: 3;
+  transform: translateY(var(--sticky-foot-y, 0px));
+  /* Its own layer: painted in place, a hairline of the rows under the
+     footer showed between its two rows otherwise. */
+  will-change: transform;
+  background: var(--bg);
+}
+.configurable-table tfoot[data-stuck] .table-footer-row > td {
+  box-shadow:
+    inset 0 1px 0 var(--border),
+    0 -6px 8px -6px #00000030;
+}
+/* A row reached with the keyboard scrolls into view above the stuck footer. */
+.configurable-table tbody tr {
+  scroll-margin-bottom: var(--sticky-foot-room, 0px);
+}
+/* The stand-in for the table's sideways scrollbar while that is below the
+   visible bottom: as wide as the table's box, its track as wide as the
+   table, kept in step with it (components/sticky-table-foot.ts). It keeps
+   its size while hidden, so the footer's room above it is known. */
+.table-hscroll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  height: 10px;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  visibility: hidden;
+  background: var(--bg);
+  transform: translateY(var(--sticky-bar-y, 0px));
+}
+.table-hscroll[data-shown] {
+  visibility: visible;
+}
+.table-hscroll-track {
+  width: var(--table-hscroll-width, 100%);
+  height: 1px;
+}
+@media print {
+  .configurable-table tfoot[data-stuck] td {
+    transform: none;
+    box-shadow: none;
+  }
+  .table-hscroll {
+    display: none;
   }
 }
 /* Phones (also turned sideways): what stays pinned takes at most about 40 %
