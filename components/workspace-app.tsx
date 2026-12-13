@@ -161,6 +161,9 @@ import { announceLock } from "@/lib/unlock-signal";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { clearAccountData } from "./sign-out";
 import { workspaceCookie } from "@/lib/last-workspace";
+import { deviceZone, zoneCookie, zoneFromCookies } from "@/lib/person-day";
+import { localToday } from "@/lib/task-due";
+import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
 import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "./skeleton";
@@ -2169,6 +2172,22 @@ export default function WorkspaceApp({
   // A page just created from the dialog: the caret goes into its title.
   // My tasks opened (#208): the badge of new tasks goes at once.
   const markTasksSeen = useCallback(() => setBoot((b) => (b.newTasks ? { ...b, newTasks: 0 } : b)), []);
+  // "Meine Aufgaben" counts the person's day (#1112, lib/person-day.ts):
+  // the device's time zone goes to the server in a cookie – written when it
+  // differs (first load, after travelling) – and a count made for another
+  // day than the device's is fetched again once. Around midnight the timed
+  // refresh brings the new day's count (lib/kept-answers.ts keeps nothing
+  // across a quarter hour).
+  const dayChecked = useRef("");
+  useEffect(() => {
+    const zone = deviceZone();
+    if (!zone) return;
+    if (zoneFromCookies(document.cookie) !== zone) document.cookie = zoneCookie(zone);
+    const day = localToday();
+    if (!boot.taskDay || boot.taskDay === day || dayChecked.current === `${boot.taskDay}|${day}`) return;
+    dayChecked.current = `${boot.taskDay}|${day}`;
+    refresh({ page: false }).catch(() => {});
+  }, [boot.taskDay, refresh]);
   const focusTitleOf = useRef<string | null>(null);
   useEffect(() => {
     if (!shownPage || focusTitleOf.current !== shownPage) return;
@@ -5934,9 +5953,15 @@ export default function WorkspaceApp({
             {boot.newTasks > 99 ? "99+" : boot.newTasks}
           </span>
         )}
+        {/* Due today or overdue on the person's day; red while anything
+            is overdue, the tooltip names both parts (#1112). */}
         {!!boot.dueTasks && (
-          <span className="notification-count" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
-            {boot.dueTasks}
+          <span
+            className={`notification-count due-tasks${boot.overdueTasks ? " overdue" : ""}`}
+            title={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+            aria-label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+          >
+            {boot.dueTasks > 99 ? "99+" : boot.dueTasks}
           </span>
         )}
       </button>

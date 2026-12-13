@@ -895,6 +895,14 @@ export type Bootstrap = {
     announcement?: string;
     [key: string]: unknown;
   };
+  /** My tasks: your open tasks and records due today or overdue (on `taskDay`) */
+  dueTasks?: number;
+  /** Of `dueTasks`, those due before `taskDay` */
+  overdueTasks?: number;
+  /** Open tasks given to you by others since you last opened My tasks */
+  newTasks?: number;
+  /** The day `dueTasks` and `overdueTasks` count from: today in the time zone of the browser's `flowplan-zone` cookie, else the server's day */
+  taskDay?: string;
   [key: string]: unknown;
 };
 

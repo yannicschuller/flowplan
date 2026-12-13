@@ -190,6 +190,13 @@
       "issues": [
         1109
       ]
+    },
+    {
+      "de": "Seitenleiste: Die Zahl bei „Meine Aufgaben“ zählt Fälliges jetzt nach deinem Tag in deiner Zeitzone statt nach dem des Servers. Ihr Tooltip nennt beides, etwa „1 heute fällig · 2 überfällig“, und ist etwas überfällig, wird sie rot.",
+      "en": "Sidebar: the count next to “My tasks” now goes by your day in your time zone instead of the server's. Its tooltip names both parts, e.g. “1 due today · 2 overdue”, and it turns red while anything is overdue.",
+      "issues": [
+        1112
+      ]
     }
   ]
 }

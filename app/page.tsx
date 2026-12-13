@@ -17,6 +17,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { WORKSPACE_COOKIE, lastWorkspace } from "@/lib/last-workspace";
 import { LAYOUT_COOKIE, parseLayout } from "@/lib/layout-cookie";
+import { ZONE_COOKIE, parseZone } from "@/lib/person-day";
 import { sourceUrl } from "@/lib/about";
 import { maintenanceNotice } from "@/lib/admin-ops";
 import { instanceSettings } from "@/lib/instance-settings";
@@ -70,7 +71,7 @@ export default async function Home({
   const jar = await cookies();
   const remembered = lastWorkspace(jar.get(WORKSPACE_COOKIE)?.value);
   const head = await headers();
-  const initial = (await bootstrap(user, invited || (joined && joined.status !== "refused" ? joined.workspaceId : null) || remembered, head.get("user-agent"))) as unknown as Bootstrap;
+  const initial = (await bootstrap(user, invited || (joined && joined.status !== "refused" ? joined.workspaceId : null) || remembered, head.get("user-agent"), parseZone(jar.get(ZONE_COOKIE)?.value))) as unknown as Bootstrap;
   // "Beim Öffnen auf dem Handy: Schnellerfassung" (lib/start-screen.ts): on
   // a phone the capture may come first – components/start-capture.tsx
   // decides on the device and loads the workspace only when it is needed

@@ -125,6 +125,7 @@ import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed,
 import { saveSidebarState, sidebarState } from "./sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
 import { taskBadges } from "./task-badges";
+import { dayIn } from "./person-day";
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
@@ -471,7 +472,9 @@ async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: s
   const list = rows.filter((r) => r.workspace_id && names.has(r.workspace_id) && Number(r.n) > 0).map((r) => ({ id: r.workspace_id!, name: names.get(r.workspace_id!)!, bytes: Number(r.n) }));
   return list.length > 1 ? list.sort((a, b) => b.bytes - a.bytes) : [];
 }
-export async function bootstrap(user: Identity, wid?: string, agent?: string | null) {
+// `zone`: the browser's time zone (lib/person-day.ts, the cookie
+// `flowplan-zone`), for the person's "today" of the task count.
+export async function bootstrap(user: Identity, wid?: string, agent?: string | null, zone?: string | null) {
   if (!user.demo && !user.apiScope) await acceptPendingInvites(user.id);
   // In the person's own order (#991, lib/user-workspace-order.ts): the
   // workspace menu, its shortcuts and the apps list them so.
@@ -493,6 +496,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
   )).map(({ theme: _theme, link_rules: _rules, print_presets: _print, navigation: _navigation, ...w }) => w));
   const workspace = workspaces.find((w) => w.id === wid) || workspaces[0];
   if (!workspace) throw new HttpError(404, "Kein Arbeitsbereich.");
+  const personDay = dayIn(zone);
   // Workflow pages are not for guests (#168).
   const guestHere = !!workspace.guest;
   // The roles of all pages at once (#383); pageRole() below and in the
@@ -640,7 +644,11 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // (lib/page-properties-server.ts).
     taxonomy: await workspaceTaxonomy(user, workspace.id, pages),
     recentVisits: await recentVisits(user, workspace.id, 8),
-    ...(await taskBadges(user, workspace.id).then((b) => ({ dueTasks: b.due, newTasks: b.fresh }))),
+    // "Meine Aufgaben": due today or overdue (`dueTasks`, the number shown),
+    // of them overdue (`overdueTasks`), counted on `taskDay` – the person's
+    // day (#1112, lib/person-day.ts) – and new (#208).
+    taskDay: personDay,
+    ...(await taskBadges(user, workspace.id, personDay).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
     ...(user.isAdmin ? { incidentThreshold: await incidentThreshold(user.id) } : {}),
     weeklyDigest: await weeklyDigestPrefs(user),

@@ -21572,6 +21572,12 @@ button.task-assignee {
   background: var(--blue);
   color: #fff;
 }
+/* "Meine Aufgaben" with something overdue (#1112): the danger tint and
+   text of both themes (4.5:1 and more, the tokens' own promise). */
+.notification-count.due-tasks.overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 /* Phones: the choices in the sheet "Filter" (touch sizes in
    app/mobile-ux.css). */
 @media (max-width: 600px) {
