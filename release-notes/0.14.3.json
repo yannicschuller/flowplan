@@ -197,6 +197,13 @@
       "issues": [
         1113
       ]
+    },
+    {
+      "de": "Meine Aufgaben und das Widget auf der Startseite: Datenbank-Einträge stehen jetzt bündig mit Aufgaben aus Dokumenten – Titel und Quelle gleich eingerückt, Fälligkeit und Person in der Zeile der Quelle statt darunter, das Datum rechts an derselben Kante.",
+      "en": "My tasks and its start page widget: database records now line up with document tasks – title and source indented alike, due date and person on the source's line instead of below it, the date ending at the same right edge.",
+      "issues": [
+        1110
+      ]
     }
   ]
 }

@@ -87,8 +87,9 @@ export const statusChipClass = (r: Pick<TaskRecord, "status" | "statusColor">) =
   choiceChipClass({ type: "select", optionColors: r.statusColor ? { [r.status]: r.statusColor } : undefined }, r.status);
 
 // One record among the tasks: the box ticks it off (its status or checkbox,
-// as the widgets do), the title opens it; its database, status, due date
-// and people follow.
+// as the widgets do), the title opens it; its database, status, people and
+// due date follow, then the bell – the date last and the bell in its own
+// grid column, as in a task's row, so both line up (#1110).
 //
 // #962: with `editTitle`, a double click on the title (mouse and pen)
 // edits it in place. A single click on the title then opens the record
@@ -137,7 +138,8 @@ export function RecordRow({
   editTitle?: TitleEditing;
   // "In Seite verschieben …" (#969): only when the person may move it.
   onSource?: () => void;
-  // Its reminder's bell (#973, components/task-bell.tsx).
+  // Its reminder's bell (#973, components/task-bell.tsx): a child of the
+  // row, in the column of a task's bell (#1110).
   bell?: ReactNode;
   children?: ReactNode;
 }) {
@@ -247,12 +249,6 @@ export function RecordRow({
       )}
       <span className="my-record-meta">
         {r.status && !settling && <span className={`${statusChipClass(r)} my-record-status`}>{r.status}</span>}
-        {r.due && (
-          <span className={`task-due task-due-${dueState(r.due, checked)}`}>
-            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
-            {dueLabel(r.due)}
-          </span>
-        )}
         {r.people.length > 0 && (
           <span className="my-record-people">
             {r.people.slice(0, 3).map((p) => (
@@ -261,8 +257,14 @@ export function RecordRow({
             {r.people.length > 3 && <span className="my-record-more">+{r.people.length - 3}</span>}
           </span>
         )}
-        {bell}
+        {r.due && (
+          <span className={`task-due task-due-${dueState(r.due, checked)}`}>
+            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+            {dueLabel(r.due)}
+          </span>
+        )}
       </span>
+      {bell}
       {properties}
       {children}
     </li>
