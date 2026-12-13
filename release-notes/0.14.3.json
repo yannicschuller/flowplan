@@ -155,6 +155,13 @@
       "issues": [
         1103
       ]
+    },
+    {
+      "de": "Unterseiten- und „Zuletzt geändert“-Blöcke zeigen bei jeder Seite nur noch ihr eigenes Symbol (oder das ihrer Art). Vorher stand davor zusätzlich ein graues Seitensymbol in einem Rahmen. Das galt auch für Abfrage-Ergebnisse und die Köpfe eingebetteter Seiten und synchronisierter Blöcke.",
+      "en": "Sub-page and “Recently updated” blocks now show only each page's own icon (or its kind's). Before, a grey page symbol in a frame stood in front of it. The same went for query results and the heads of embedded pages and synced blocks.",
+      "issues": [
+        1104
+      ]
     }
   ]
 }
