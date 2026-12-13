@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { fixedToolbarTest as test } from "./fixed-toolbar";
 
 // A line keeps its text when its type changes (heading → text → list → heading).
 test("turn a line into another block type from the text menu", async ({ page }, info) => {

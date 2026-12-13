@@ -55,16 +55,19 @@ function registerAfter(outgoing, fn) {
 export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
   const assets = new Map(publicFiles.map((file) => ["/" + file.split("/").map(encodeURIComponent).join("/"), file]))
   const compressed = new Set(gzipFiles)
+  const keepAliveTimeout = Number.parseInt(process.env.KEEP_ALIVE_TIMEOUT, 10)
   return createAdaptorServer({
+    serverOptions: Number.isFinite(keepAliveTimeout) && keepAliveTimeout > 0 ? { keepAliveTimeout } : {},
     overrideGlobalObjects: false,
     async fetch(request, { incoming, outgoing }) {
       securityHeaders(outgoing)
       // installPeerStamp writes to Node's headers. A Fetch adapter may
       // materialize rawHeaders instead, so explicitly carry the TCP peer.
+      const peer = incoming.socket.remoteAddress
       const stamp = globalThis[Symbol.for("flowplan.peerHeader")]
       if (stamp) {
         request.headers.delete(stamp)
-        if (incoming.socket.remoteAddress) request.headers.set(stamp, incoming.socket.remoteAddress)
+        if (peer) request.headers.set(stamp, peer)
       }
       const url = new URL(request.url)
       if (request.method === "GET" || request.method === "HEAD") {
@@ -82,6 +85,12 @@ export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
         duplex: "half",
         signal: request.signal,
       })
+      // Refusal tracking reads Node headers, while the app reads Fetch headers.
+      // Leave proxy selection (including zero trusted hops) to clientAddress.
+      if (peer && !/[^,\s]/.test(forwarded.headers.get("x-forwarded-for") || "") && !forwarded.headers.get("x-real-ip")) {
+        incoming.headers["x-forwarded-for"] = peer
+        forwarded.headers.set("x-forwarded-for", peer)
+      }
       forwarded[Symbol.for("flowplan.registerAfter")] = (fn) => registerAfter(outgoing, fn)
       return entry.fetch(forwarded)
     },

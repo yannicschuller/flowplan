@@ -345,14 +345,16 @@ test("a broken link: a clear error and nothing else", async ({ browser }, info) 
     await page.goto(`${origin}/`);
     await expect(page.locator(".sidebar").first()).toBeAttached({ timeout: LOAD });
     const dialog = page.getByRole("dialog", { name: "Einrichtungslink" });
+    const secret = "sk-123";
     for (const [code, text] of [
-      [raw({ level: "default-hidden", apiKey: "sk-123" }), "Dieser Einrichtungslink enthält ein Feld für ein Geheimnis („apiKey“)."],
-      [`v2.${Buffer.from("{}").toString("base64url")}`, "Dieser Einrichtungslink stammt aus einer neueren Flowplan-Version (Format v2)."],
+      [raw({ level: "default-hidden", apiKey: secret }), "Dieser Einrichtungslink enthält ein Feld für ein Geheimnis („apiKey“)."],
+      [`v2.${Buffer.from("{}").toString("base64url")}`, "Dieser Einrichtungslink stammt aus einer neueren K-Note-Version (Format v2). Aktualisiere K-Note, um ihn zu öffnen."],
       ["v1.%%%", "Dieser Einrichtungslink ist beschädigt"],
       [`v1.${"A".repeat(2100)}`, "Dieser Einrichtungslink ist zu lang (höchstens 2048 Zeichen)"],
     ] as const) {
       await open(page, code);
       await expect(dialog.getByRole("alert")).toContainText(text, { timeout: LOAD });
+      await expect(dialog).not.toContainText(secret);
       await linkGone(page);
       await expect(page.getByRole("dialog", { name: "Was braucht deine Instanz?" })).toHaveCount(0);
       if (code.includes("v2.")) await shot(page, info, "839-broken-link");

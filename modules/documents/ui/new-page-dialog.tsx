@@ -44,7 +44,8 @@ type Choice = PageKind | "template";
 function trackSheetHeight(form: HTMLFormElement | null) {
   const sheet = form?.closest<HTMLElement>(".modal");
   if (!sheet || typeof ResizeObserver === "undefined") return;
-  const measure = () => sheet.style.setProperty("--np-height", `${Math.ceil(sheet.getBoundingClientRect().height)}px`);
+  // Rounding a fractional height up leaves a gap under the docked sheet.
+  const measure = () => sheet.style.setProperty("--np-height", `${sheet.getBoundingClientRect().height}px`);
   const observer = new ResizeObserver(measure);
   observer.observe(sheet);
   measure();

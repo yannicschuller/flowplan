@@ -76,7 +76,8 @@ test("dialogs stay clear of the status bar and home indicator; related pages fit
   expect(await entry.evaluate((d) => parseFloat(getComputedStyle(d).paddingBottom))).toBeGreaterThanOrEqual(34 + 8);
   expect(await entry.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   const title = entry.locator(".related-title");
-  expect(await title.evaluate((t) => getComputedStyle(t).fontSize)).toBe("13px");
+  // The title inherits .related-page's --text-md on a touch phone.
+  await expect(title).toHaveCSS("font-size", "16px");
   expect(await title.evaluate((t) => t.scrollWidth > t.clientWidth)).toBe(true); // ends in "…"
   // The empty date field says what it is for – in the date's editor, a
   // bottom sheet opened on the value (#519).

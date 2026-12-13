@@ -153,7 +153,8 @@ export function ImageTools({
       moveFrame = 0;
       const target = moved;
       moved = null;
-      if (!target || editor.isDestroyed || layer.current?.contains(target)) return;
+      // Keep the opener mounted while the pointer moves over the viewer.
+      if (!target || editor.isDestroyed || layer.current?.contains(target) || target.closest?.(".image-viewer")) return;
       const image = target.closest?.("[data-resize-container], img") ? imageAtDom(editor, target) : null;
       setHovered((prev) => (image ? (prev?.pos === image.pos && prev.src === image.src ? prev : image) : null));
     };
@@ -289,7 +290,11 @@ export function ImageTools({
   // on the picture as before.
   const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
   const shownImg = element ? (element.matches("img") ? (element as HTMLImageElement) : element.querySelector("img")) : null;
-  const expandable = !!shownImg && expandableImage(shownImg);
+  const expandable = shownImg && expandableImage(shownImg);
+  // With both Comment and Expand, reserve one more touch button and its
+  // gap (36 + 2 px in .image-tools) before spelling out “Markieren”.
+  const extraTouchButton = comments && expandable && window.matchMedia("(pointer: coarse)").matches;
+  const labelMin = MARKUP_LABEL_MIN + (extraTouchButton ? 38 : 0);
   narrowMenu.current = narrow;
   return (
     <div ref={layer} className="image-tools-layer">
@@ -336,9 +341,7 @@ export function ImageTools({
           {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => download(shown))}
           {/* Expand (#1046): the viewer of the document's images and
               diagrams; not on a picture too small to gain anything. */}
-          {expandable &&
-            element &&
-            button(t("Bild vergrößern", "Expand image"), <ArrowsOut size={16} />, () => requestExpand({ from: shownImg ?? element }))}
+          {expandable && button(t("Bild vergrößern", "Expand image"), <ArrowsOut size={16} />, (e) => requestExpand({ from: e.currentTarget, image: shownImg }))}
           {editable && (
             <button
               type="button"
@@ -351,7 +354,7 @@ export function ImageTools({
             >
               <PencilSimpleLine size={16} />
               {/* Narrow images (phones) keep the bar on the picture: the icon alone. */}
-              {box.width >= MARKUP_LABEL_MIN && <span>{t("Markieren", "Mark up")}</span>}
+              {box.width >= labelMin && <span>{t("Markieren", "Mark up")}</span>}
             </button>
           )}
           {editable &&

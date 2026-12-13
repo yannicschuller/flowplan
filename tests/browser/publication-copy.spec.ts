@@ -18,10 +18,12 @@ test("published pages show metadata and can be copied into a workspace", async (
     return response.json();
   };
   const title = `Leitfaden ${testInfo.project.name} ${Date.now()}`;
+  // A private library can be the default destination. Its books open on an overview, without a title field.
+  const space = boot.spaces.find((s: { library?: number }) => !s.library);
   const p = await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
-    spaceId: boot.spaces[0].id,
+    spaceId: space.id,
     title,
   });
   await command({ action: "page.publish", pageId: p.id, enabled: true });
@@ -48,9 +50,9 @@ test("published pages show metadata and can be copied into a workspace", async (
   await page
     .getByRole("button", { name: "In meinen Arbeitsbereich kopieren" })
     .click();
-  await expect(
-    page.getByRole("combobox", { name: "Bereich", exact: true }),
-  ).toBeVisible();
+  const destination = page.getByRole("combobox", { name: "Bereich", exact: true });
+  await expect(destination).toBeVisible();
+  await destination.selectOption(space.id);
   await page.screenshot({
     path: `test-results/publication-copy-verification/${testInfo.project.name}-copy.png`,
   });

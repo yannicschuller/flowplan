@@ -92,20 +92,22 @@ test("desktop: drag and Alt + arrow to arrange, Ctrl + Shift + 2 to switch, numb
   await expect.poll(() => entries(page)).toEqual([third, second, first]);
   await expect(item(first)).toBeFocused();
   await expect.poll(names).toEqual([third, second, first]);
-  await expect(item(first)).toHaveAttribute("aria-keyshortcuts", /Control\+Shift\+3/);
+  const mod = await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "Meta" : "Control");
+  await expect(item(first)).toHaveAttribute("aria-keyshortcuts", new RegExp(`\\b${mod}\\+Shift\\+3\\b`));
 
-  // Holding Ctrl + Shift shows the numbers in the open menu.
-  await page.keyboard.down("Control");
+  // Holding the advertised shortcut's modifiers shows the numbers in the open menu.
+  await page.keyboard.down(mod);
   await page.keyboard.down("Shift");
   for (const [i, name] of [third, second, first].entries())
     await expect(item(name).locator(".shortcut-badge")).toHaveText(String(i + 1));
   await expect(item(first).locator(".shortcut-badge")).toHaveAttribute("aria-hidden", "true");
   await page.keyboard.up("Shift");
-  await page.keyboard.up("Control");
+  await page.keyboard.up(mod);
   await expect(menu.locator(".shortcut-badge")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
 
+  // Ctrl + Shift also works on macOS to avoid system screenshot shortcuts.
   // In the sidebar next to the current workspace (now the 3rd).
   await page.keyboard.down("Control");
   await page.keyboard.down("Shift");
@@ -126,8 +128,8 @@ test("desktop: drag and Alt + arrow to arrange, Ctrl + Shift + 2 to switch, numb
   await expect(page.locator(".shortcut-badge")).toHaveCount(0);
   await page.keyboard.up("Control");
 
-  // Ctrl + Shift + 1: the first in the order.
-  await page.keyboard.press("Control+Shift+Digit1");
+  // The primary shortcut opens the first in the order.
+  await page.keyboard.press(`${mod}+Shift+Digit1`);
   await expect(sidebar(page).locator(".workspace-switch")).toContainText(third);
 });
 

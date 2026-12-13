@@ -8,8 +8,9 @@ import { tr } from "@/modules/i18n/locale-tag";
 
 export const EXPAND_EVENT = "flowplan:expand";
 // `from`: the element it opens from (an image, a diagram block or a button
-// in it); the items are those of its document. `items` instead: exactly these.
-export type ExpandRequest = { from: Element; items?: ExpandItem[]; index?: number };
+// in it). The editor's toolbar is outside the image, so it passes the
+// image separately and keeps the button as the focus target.
+export type ExpandRequest = { from: Element; image?: HTMLImageElement; items?: ExpandItem[]; index?: number };
 export type ExpandOpen = { items: ExpandItem[]; index: number; from: Element };
 
 export function requestExpand(request: ExpandRequest) {
@@ -108,7 +109,7 @@ export function collectExpandItems(root: Element) {
 export function resolveExpand(request: ExpandRequest): ExpandOpen | null {
   const { from } = request;
   if (request.items?.length) return { items: request.items, index: Math.min(request.index ?? 0, request.items.length - 1), from };
-  const target = from.closest("[data-mermaid]") || (from instanceof HTMLImageElement ? from : from.closest(".expand-frame")?.querySelector("img")) || from;
+  const target = request.image || from.closest("[data-mermaid]") || (from instanceof HTMLImageElement ? from : from.closest(".expand-frame")?.querySelector("img")) || from;
   const own = itemOf(target);
   if (!own) return null;
   const root = documentRoot(target);

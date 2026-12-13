@@ -171,7 +171,7 @@ test.describe("iPhone (app)", () => {
 
   test("on a phone the open sidebar follows the finger to the left; scrolling its tree leaves it open (#621)", async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
-    await setUp(page, true);
+    const { pageId } = await setUp(page, true);
     await page.goto("/#home");
     await swipeReady(page);
     await swipe(page, 3, 300);
@@ -182,25 +182,43 @@ test.describe("iPhone (app)", () => {
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    // The shared demo tree can fit without scrolling. If it overflows, wait
+    // for the fling to end before moving the title into view. Otherwise the
+    // first sideways touchmove can still belong to the scroll (not cancelable).
+    const title = sidebar(page).locator(`.page-nav[data-page-id="${pageId}"] .page-nav-title`);
+    await expect(title).toBeVisible();
+    const scroll = await sidebar(page).locator(".sidebar-scroll").evaluateHandle((tree) => {
+      const state = { settled: tree.scrollHeight <= tree.clientHeight };
+      tree.addEventListener("scrollend", () => { state.settled = true; }, { once: true });
+      return state;
+    });
     await touch("touchStart", 200, 600);
     for (let i = 1; i <= 8; i++) {
       await touch("touchMove", 200 - i * 3, 600 - i * 30);
       await page.waitForTimeout(16);
     }
     await touch("touchEnd", 0, 0);
-    await page.waitForTimeout(400);
+    await expect.poll(() => scroll.evaluate((state) => state.settled)).toBe(true);
     await expectOverlay(page, true);
 
-    // Half way to the left the sidebar is half way out, under the finger.
-    await touch("touchStart", 250, 420);
+    // Start on a page title. The adjacent reorder handle has data-no-edge-swipe.
+    await title.scrollIntoViewIfNeeded();
+    const { x, y } = await title.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.right - 12;
+      const y = box.top + box.height / 2;
+      if (!el.contains(document.elementFromPoint(x, y))) throw new Error("Swipe missed the page title");
+      return { x, y };
+    });
+    await touch("touchStart", x, y);
     for (let i = 1; i <= 10; i++) {
-      await touch("touchMove", 250 - i * 15, 420);
+      await touch("touchMove", x - i * 15, y);
       await page.waitForTimeout(16);
     }
     await expect.poll(async () => Math.round((await sidebar(page).boundingBox())!.x)).toBe(-150);
     // Back to the right before letting go: it settles open again.
     for (let i = 1; i <= 10; i++) {
-      await touch("touchMove", 100 + i * 15, 420);
+      await touch("touchMove", x - 150 + i * 15, y);
       await page.waitForTimeout(16);
     }
     await page.waitForTimeout(150);

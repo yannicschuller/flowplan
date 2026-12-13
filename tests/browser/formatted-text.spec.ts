@@ -5,6 +5,8 @@ import { test, expect, type Page } from "@playwright/test";
 // stars show literally; nothing in a value becomes HTML or a script link;
 // the record edits the same text with Enter as a line break.
 const shots = process.env.RT126_SHOTS;
+// Chromium on macOS scrolls on Home/End. Command + arrows move the caret.
+const mac = process.platform === "darwin";
 // The editor reads the browser's selection after each key, as for a person
 // typing; keys a few milliseconds apart would outrun it.
 const press = async (page: Page, key: string, times = 1) => {
@@ -13,6 +15,20 @@ const press = async (page: Page, key: string, times = 1) => {
     await page.waitForTimeout(60);
   }
 };
+
+// Select the preceding word in one keystroke so a delayed selection update
+// cannot drop a letter between successive Shift+Left presses.
+async function selectPreviousWord(page: Page, word: string) {
+  // Read the caret after the browser processes the typing selectionchange.
+  await expect.poll(() => page.evaluate(async (length) => {
+    await new Promise(requestAnimationFrame);
+    const caret = document.getSelection();
+    if (caret?.isCollapsed) return caret.focusNode?.textContent?.slice(0, caret.focusOffset).slice(-length);
+  }, word.length)).toBe(word);
+  await page.keyboard.press(mac ? "Alt+Shift+ArrowLeft" : "Control+Shift+ArrowLeft");
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(word);
+  await expect(page.getByRole("toolbar", { name: "Formatieren" })).toBeVisible();
+}
 
 async function setup(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -69,14 +85,14 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   const editor = page.getByRole("textbox", { name: "Notiz" });
   await expect(editor).toBeFocused({ timeout: 30_000 });
   await page.keyboard.type("Hello world");
-  await press(page, "Shift+ArrowLeft", 5);
+  await selectPreviousWord(page, "world");
   // The format bar over the selection.
   const bar = page.getByRole("toolbar", { name: "Formatieren" });
-  await expect(bar).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/table-format-bar.png` });
   await press(page, "ControlOrMeta+b");
   await expect(editor.locator("strong")).toHaveText("world");
-  await press(page, "End");
+  await press(page, mac ? "Meta+ArrowRight" : "End");
+  await expect(bar).toBeHidden();
   await press(page, "Shift+Enter");
   // Bold goes on after the bold word, as in any editor: off again.
   await press(page, "ControlOrMeta+b");
@@ -96,8 +112,10 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   // The caret is placed at the end once the editor is ready.
   await page.waitForTimeout(300);
   await expect(editor.locator("br")).not.toHaveCount(0);
-  await press(page, "ControlOrMeta+Home");
+  await press(page, mac ? "Meta+ArrowUp" : "Control+Home");
   await press(page, "Shift+ArrowRight", 5);
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe("Hello");
+  await expect(bar).toBeVisible();
   await press(page, "ControlOrMeta+k");
   const address = page.getByLabel("Link-Adresse");
   await expect(address).toBeFocused();
@@ -108,15 +126,18 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   await address.fill("example.com/docs");
   // On a busy machine the next frame comes late: the keys still go back to
   // the text at once, and the Enter right after the link ends the edit.
-  await page.evaluate(() => {
+  const restoreFrames = await page.evaluateHandle(() => {
     const raf = window.requestAnimationFrame;
     window.requestAnimationFrame = (cb) => raf.call(window, (t) => void setTimeout(() => cb(t), 300));
-    setTimeout(() => (window.requestAnimationFrame = raf), 1000);
+    return () => { window.requestAnimationFrame = raf; };
   });
   await address.press("Enter");
   await expect(editor.locator("a")).toHaveText("Hello");
   await page.keyboard.press("Enter");
   await expect.poll(() => notes("Alpha")).toBe("[Hello](https://example.com/docs) **world**\nsecond line");
+  // The delayed frames belong to link editing only. The record and its
+  // phone sheet each schedule their own focus when opening.
+  await restoreFrames.evaluate((restore) => restore());
   const link = row("Alpha").getByRole("link", { name: "Hello" });
   await expect(link).toHaveAttribute("href", "https://example.com/docs");
   await expect(link).toHaveAttribute("target", "_blank");
@@ -131,19 +152,20 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   await expect(value.locator("strong")).toHaveText("world", { timeout: 30_000 });
   await expect(value).toContainText("Hello");
   await value.click();
-  const property = page.getByRole("textbox", { name: "Notiz" });
+  const panel = page.getByRole("dialog", { name: "Notiz ändern" });
+  const property = panel.getByRole("textbox", { name: "Notiz" });
   await expect(property.locator("a")).toHaveText("Hello");
   await expect(property).toBeFocused();
   // As in the cell: the caret is placed at the end once the editor is ready.
   await page.waitForTimeout(300);
-  await press(page, "ControlOrMeta+End");
+  await press(page, mac ? "Meta+ArrowDown" : "Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("third");
-  await press(page, "Shift+ArrowLeft", 5);
+  await selectPreviousWord(page, "third");
   await press(page, "ControlOrMeta+i");
   if (shots) await entry.screenshot({ path: `${shots}/record-dialog.png` });
   // Leaving the field saves (a click beside it: in the panel's sheet on phones).
-  if (info.project.name === "mobile") await page.getByRole("dialog", { name: "Notiz ändern" }).getByRole("heading").click();
+  if (info.project.name === "mobile") await panel.getByRole("heading").click();
   else await entry.getByRole("heading").first().click();
   await expect.poll(() => notes("Alpha")).toBe("[Hello](https://example.com/docs) **world**\nsecond line\n_third_");
   expect(errors).toEqual([]);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { gzipSync } from "node:zlib"
+import { clientAddress } from "../modules/platform/client-address"
 import { createStartServer, drainServer } from "../scripts/start-server.mjs"
 
 const after = Symbol.for("flowplan.registerAfter")
@@ -29,6 +30,45 @@ async function start(t: TestContext, handler: (request: NodeRequest) => Response
   assert.ok(address instanceof Object)
   return "http://127.0.0.1:" + address.port
 }
+
+test("Start honors the standalone keep-alive timeout in milliseconds", (t) => {
+  const previous = process.env.KEEP_ALIVE_TIMEOUT
+  t.after(() => {
+    if (previous === undefined) delete process.env.KEEP_ALIVE_TIMEOUT
+    else process.env.KEEP_ALIVE_TIMEOUT = previous
+  })
+  const timeout = () => {
+    const server = createStartServer({ fetch: () => new Response() }, "", [])
+    assert.ok("keepAliveTimeout" in server)
+    return server.keepAliveTimeout
+  }
+  delete process.env.KEEP_ALIVE_TIMEOUT
+  const defaultTimeout = timeout()
+  process.env.KEEP_ALIVE_TIMEOUT = "65000"
+  assert.equal(timeout(), 65_000)
+  for (const invalid of ["0", "-1", "invalid"]) {
+    process.env.KEEP_ALIVE_TIMEOUT = invalid
+    assert.equal(timeout(), defaultTimeout)
+  }
+})
+
+test("Start keeps proxy hop selection and the zero-trust setting for direct requests", async (t) => {
+  const previous = process.env.FLOWPLAN_TRUSTED_PROXIES
+  t.after(() => {
+    if (previous === undefined) delete process.env.FLOWPLAN_TRUSTED_PROXIES
+    else process.env.FLOWPLAN_TRUSTED_PROXIES = previous
+  })
+  const url = await start(t, (request) => new Response(clientAddress(request.headers)))
+  const read = async (headers: Record<string, string>) => (await fetch(url, { headers })).text()
+  const proxy = { "x-forwarded-for": "192.0.2.1, 192.0.2.2, 192.0.2.3", "x-real-ip": "192.0.2.4" }
+  process.env.FLOWPLAN_TRUSTED_PROXIES = "2"
+  assert.equal(await read(proxy), "192.0.2.2")
+  assert.equal(await read({ "x-real-ip": "192.0.2.4" }), "")
+  assert.equal(await read({ "x-forwarded-for": ", ", "x-real-ip": "" }), "127.0.0.1")
+  process.env.FLOWPLAN_TRUSTED_PROXIES = "0"
+  assert.equal(await read(proxy), "")
+  assert.equal(await read({}), "")
+})
 
 test("Start serves only allowlisted client assets with MIME, ETag and HEAD support", async (t) => {
   const url = await start(t, () => new Response("route"))

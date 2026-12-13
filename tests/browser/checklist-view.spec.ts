@@ -72,11 +72,13 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   const done = list.getByRole("button", { name: "Erledigt (1)" });
   await expect(done).toHaveAttribute("aria-expanded", "false");
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toHaveCount(0);
+  const foldSaved = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "database.feedFolds");
   await done.click();
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toBeChecked();
-  await page.screenshot({ path: `test-results/checklist-view/${testInfo.project.name}-done.png` });
+  await list.screenshot({ path: `test-results/checklist-view/${testInfo.project.name}-done.png` });
 
   // The opened "Erledigt" stays open after a reload.
+  expect((await foldSaved).ok()).toBe(true);
   await page.reload();
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toBeVisible();
 
@@ -100,18 +102,36 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
 
   // "Alle wieder öffnen" after asking.
   await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
-  await list.getByRole("checkbox", { name: "Joghurt abhaken" }).click();
-  await list.getByRole("button", { name: "Alle wieder öffnen" }).click();
+  // The tick is optimistic. Neither bulk command can use the old row version.
+  const tick = Promise.withResolvers<void>();
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.action === "row.update") await tick.promise;
+    await route.continue();
+  });
+  const reopen = list.getByRole("button", { name: "Alle wieder öffnen" });
+  const remove = list.getByRole("button", { name: "Erledigte löschen" });
+  try {
+    await list.getByRole("checkbox", { name: "Joghurt abhaken" }).click();
+    await expect(list.getByRole("button", { name: "Erledigt (2)" })).toBeVisible();
+    await expect(reopen).toBeDisabled();
+    await expect(remove).toBeDisabled();
+  } finally {
+    tick.resolve();
+  }
+  await reopen.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Wieder öffnen" }).click();
   await expect(list.getByRole("checkbox", { name: "Butter abhaken" })).not.toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Joghurt abhaken" })).not.toBeChecked();
 
   // "Erledigte löschen" moves the done records to the trash.
   await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
-  await list.getByRole("button", { name: "Erledigte löschen" }).click();
+  await remove.click();
+  const deleted = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.request().postDataJSON()?.operation === "delete");
   await page.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
+  expect((await deleted).ok()).toBe(true);
   await expect(list.getByText("Butter")).toHaveCount(0);
   await expect(list.getByText("Joghurt")).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Erledigt \(/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

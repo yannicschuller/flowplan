@@ -22,7 +22,7 @@ import { securityEvent } from "@/modules/auth/security-events";
 import { enterRequest, newRequestId, roleOf, upstreamFailure, REQUEST_ID_HEADER, type RequestContext } from "@/modules/platform/request-context";
 import { captureError, captureUpstream } from "@/modules/platform/error-details";
 
-const SKIP = /^\/(?:_next\/(?:static|image|webpack-hmr)|__nextjs|fonts\/|icons\/|favicon\.ico|sw\.js|manifest\.webmanifest|icon\.svg|fonts\.css|api\/health(?:[/?]|$)|api\/metrics(?:[/?]|$))/;
+const SKIP = /^\/(?:assets\/|_next\/(?:static|image|webpack-hmr)|__nextjs|fonts\/|icons\/|favicon\.ico|sw\.js|manifest\.webmanifest|icon\.svg|fonts\.css|api\/health(?:[/?]|$)|api\/metrics(?:[/?]|$))/;
 
 export function countedPath(url: string | undefined) {
   return !SKIP.test(url || "/");

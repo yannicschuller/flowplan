@@ -48,7 +48,11 @@ export function keepCaretAboveKeyboard(view: EditorView) {
       caret = { ...caret, left: caret.left - moved, right: caret.right - moved };
     }
   }
-  const toolbar = view.dom.closest(".editor-wrapper")?.querySelector<HTMLElement>(".editor-toolbar");
+  // In phone focus mode the word count replaces the docked editor toolbar.
+  const focusBar = pane.matches(".app-shell.focus-mode .main-scroll") && !window.matchMedia(TABLET_UP_MEDIA).matches
+    ? pane.closest(".app-shell")?.querySelector<HTMLElement>(".focus-bar")
+    : null;
+  const toolbar = focusBar ?? view.dom.closest(".editor-wrapper")?.querySelector<HTMLElement>(".editor-toolbar");
   const toolbarTop = toolbar && getComputedStyle(toolbar).position === "fixed" ? toolbar.getBoundingClientRect().top : null;
   const box = pane.getBoundingClientRect();
   // Over a workspace pane, the top bar (and what sits above the pane) follows

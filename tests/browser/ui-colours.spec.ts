@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED } from "../../modules/forms/ui/survey-parts";
+import { sampleClasses } from "./colour-samples";
 
 // Colours of the design tokens as the browser renders them (#678, #679,
 // #692, #700): destructive buttons and error texts in the danger red with
@@ -24,8 +25,8 @@ async function openApp(page: Page) {
       <button type="button" class="button danger-solid" id="s-danger-solid">Löschen</button>
       <button type="button" class="button danger" id="s-danger">Entfernen</button>
       <button type="button" class="button primary" id="s-primary">Speichern</button>
-      <p class="lifecycle-error" id="s-error">Fehler</p>
-      <p class="chip-panel-alert" id="s-alert">Ungültiger Filter</p>
+      <p role="alert" class="${c.lifecycleError}" id="s-error">Fehler</p>
+      <p role="alert" class="${c.chipAlert}" id="s-alert">Ungültiger Filter</p>
       <fieldset class="${c.FORM_QUESTION}"><legend class="${c.FORM_QUESTION_LEGEND}">Name <span class="${c.FORM_REQUIRED}" id="s-required">*</span></legend></fieldset>
       <input id="s-input" aria-label="Feld">
       <span class="tag tag-blue" id="t-blue">a</span><span class="page-tag page-tag-blue" id="p-blue">a</span>
@@ -37,7 +38,11 @@ async function openApp(page: Page) {
     for (const [property, value] of Object.entries({ position: "fixed", inset: "0 auto auto 0", "z-index": "100000", padding: "16px", background: "var(--bg)" }))
       box.style.setProperty(property, value);
     document.body.append(box);
-  }, { FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED });
+  }, {
+    FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED,
+    lifecycleError: sampleClasses("workspaces/ui/workspace-lifecycle", "lifecycle-error"),
+    chipAlert: sampleClasses("databases/ui/database-toolbar", "chip-panel-alert"),
+  });
   await page.waitForTimeout(500);
   await expect(page.locator("#colour-samples")).toBeAttached();
 }

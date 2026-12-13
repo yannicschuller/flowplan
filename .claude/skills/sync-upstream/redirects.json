@@ -5269,6 +5269,16 @@
       "from": "@radix-ui/react-dropdown-menu",
       "to": "modules/ui/ui/dropdown-menu.tsx",
       "note": "Base UI menu behind Radix DropdownMenu's API and DOM (docs/refactor-plan.md, Bước 5); call sites change only the import line."
+    },
+    {
+      "from": "next/dynamic",
+      "to": "modules/ui/ui/lazy-view.tsx",
+      "note": "Use the React lazy and Suspense adapter for the default dynamic import and its loading and SSR options."
+    },
+    {
+      "from": "next/headers",
+      "to": "modules/platform/http-context.ts",
+      "note": "Read cookies and headers from the asynchronous HTTP request scope."
     }
   ]
 }

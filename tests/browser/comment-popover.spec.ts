@@ -93,17 +93,6 @@ async function selectWord(page: Page, word: string) {
     editor.commands.setTextSelection({ from: at, to: at + word.length });
   }, word);
 }
-async function selectImage(page: Page) {
-  await page.locator(".tiptap.document-editor").evaluate((el) => {
-    const editor = (el as HTMLElement & { editor: any }).editor;
-    let at = -1;
-    editor.state.doc.descendants((node: any, pos: number) => {
-      if (at < 0 && /image/i.test(node.type.name)) at = pos;
-    });
-    editor.commands.focus();
-    editor.commands.setNodeSelection(at);
-  });
-}
 
 const mark = (page: Page, word: string) => page.locator(".tiptap .inline-comment-mark", { hasText: word }).first();
 const popover = (page: Page) => page.locator(".comment-popover");
@@ -205,7 +194,10 @@ test.describe("comments beside their passage (#450)", () => {
     await open(page, `#page=${f.doc.id}`);
     const image = page.locator(".tiptap img:not(.ProseMirror-separator)").first();
     await expect(image).toBeVisible({ timeout: LOAD });
-    await selectImage(page);
+    // Select the rendered image, after its resizable node view has loaded.
+    await expect(image).toHaveJSProperty("naturalWidth", 360);
+    await image.click();
+    await expect(page.locator(".tiptap [data-resize-container].ProseMirror-selectednode img")).toHaveAttribute("alt", "Picture");
     await page.keyboard.press("ControlOrMeta+Alt+m");
     const form = page.locator(".comment-margin .inline-comment-new");
     await expect(form).toBeVisible();
@@ -224,19 +216,28 @@ test.describe("comments beside their passage (#450)", () => {
       .toBe(true);
     // The count at the block's corner.
     await expect(page.locator(".tiptap [data-resize-wrapper][data-comment-count='1']")).toBeVisible();
-    await page.screenshot({ path: `${shots}/media-margin.png` });
+    const picture = (await image.boundingBox())!;
+    const mediaClip = (a: typeof picture, b: typeof picture) => {
+      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+      return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+    };
+    await page.screenshot({ path: `${shots}/media-margin.png`, clip: mediaClip(picture, (await card.boundingBox())!) });
 
     await page.setViewportSize({ width: 1000, height: 860 });
     await expect(page.locator(".comment-margin")).toHaveCount(0);
     await page.locator(".tiptap img.inline-comment-mark").click();
     await expect(popover(page)).toContainText("About the picture");
+    // Opening the thread can scroll the selection. Move the picture up
+    // afterwards and check the popover follows it on the next layout.
+    await image.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(popover(page)).toHaveAttribute("data-side", "below");
     const p = (await popover(page).boundingBox())!,
       now = (await image.boundingBox())!;
-    // At the picture: beside it or right below it, not at the document's end.
-    expect(p.y).toBeGreaterThanOrEqual(now.y - 4);
+    // The thread starts just below the picture without covering it.
+    expect(p.y).toBeGreaterThanOrEqual(now.y + now.height);
     expect(p.y).toBeLessThan(now.y + now.height + 40);
     await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
-    await page.screenshot({ path: `${shots}/media-popover.png` });
+    await page.screenshot({ path: `${shots}/media-popover.png`, clip: mediaClip(now, p) });
     expect(f.errors).toEqual([]);
   });
 

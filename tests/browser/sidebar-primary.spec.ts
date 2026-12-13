@@ -40,7 +40,9 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   expect(end).toBeLessThanOrEqual(bar.x + bar.width);
   const checkRows = async () => {
     let previousBottom: number | undefined;
-    for (const row of [home, inbox, tasks]) {
+    // Scheduling and library spaces add rows between Home and Inbox.
+    const optional = await nav.getByRole("button", { name: /^(Meetings|Bibliothek)$/ }).all();
+    for (const row of [home, ...optional, inbox, tasks]) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
       expect(box).toMatchObject({ x: field.x, width: field.width });

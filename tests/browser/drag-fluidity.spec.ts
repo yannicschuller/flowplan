@@ -270,5 +270,7 @@ test("a home widget held near the bottom edge keeps the page scrolling while the
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   // Not a single move meanwhile, and still the page went on scrolling.
   expect(later - resting).toBeGreaterThan(40);
+  // The widget moved in the DOM before release. The drag must still end.
+  await expect(page.locator(".home-grid")).not.toHaveClass(/\bdragging\b/);
   expect(errors).toEqual([]);
 });

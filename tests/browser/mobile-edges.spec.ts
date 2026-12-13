@@ -139,7 +139,7 @@ test("fields are 16 px on phones and touch screens, so iOS does not zoom into th
   for (const [width, height, touch, expected] of [
     [390, 844, true, "16px"],
     [810, 1080, true, "16px"],
-    [1280, 800, false, "13px"],
+    [1280, 800, false, "14px"], // Desktop TOOL_FIELD uses --text-md.
   ] as const) {
     const ctx = await context(browser, width, height, touch);
     const page = await ctx.newPage();

@@ -167,6 +167,11 @@ test("a page dragged by its handle with a finger lands where it is let go, witho
   // The drawer stayed open: the drag was not the swipe that closes it.
   await expect(page.locator(".app-shell.nav-open")).toBeVisible();
 
+  // The DOM order changes before the rows finish sliding into place.
+  await sidebar(page).locator(".page-nav[data-page-id]").evaluateAll(async (rows) => {
+    await Promise.all(rows.flatMap((row) => row.getAnimations().map((animation) => animation.finished)));
+  });
+
   // Cancelled by the browser half way: nothing moves, nothing stays marked.
   target = await center(page, `.page-nav[data-page-id="${b}"]`);
   await liftAndMove(page, hand, a, target.x, target.top + target.height * 0.9);

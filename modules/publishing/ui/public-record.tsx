@@ -29,7 +29,7 @@ import { publicPluginIds } from "@/modules/document-model/public-plugins";
 import { cleanHtml } from "@/modules/document-model/document-server";
 import { workspaceLook } from "@/modules/appearance/workspace-fonts";
 import { one } from "@/modules/platform/db";
-import { sharedContent } from "@/modules/publishing/shared-content";
+import { sharedInteractionProps } from "@/modules/publishing/shared-content";
 import { mapAsync } from "@/modules/shared/each-async";
 import { withInkPictures } from "@/modules/notebooks/ink-export";
 import { InlineText } from "@/modules/ui/ui/inline-text";
@@ -212,7 +212,7 @@ export async function renderPublicRecord(scope: RecordScope) {
         </>
       )}
       {/* A publication only reads: no permission line, no guest comments. */}
-      {!scope.publication && <SharedInteractions key={row.id} token={token} initial={await sharedContent(token, page.id, row.id)} />}
+      {!scope.publication && <SharedInteractions key={row.id} {...await sharedInteractionProps(token, page.id, row.id)} />}
       <footer className="home-footnote">{t("Mit K-Note geteilt", "Shared with K-Note")}</footer>
     </main>
   );

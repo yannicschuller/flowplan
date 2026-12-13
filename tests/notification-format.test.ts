@@ -132,7 +132,7 @@ test("channels: plain text for push, escaped HTML for e-mails, mentions of forme
   assert.match(shown, new RegExp(`<span class="mention" data-mention="${ANNA}"[^>]*>@Anna Neu</span>`));
   assert.ok(!shown.includes(`data-mention="${BEN}"`));
   assert.match(shown, /@Ben/);
-  assert.match(shown, /<span class="math-inline" data-math="x\^2"[^>]*>x\^2<\/span>/);
+  assert.match(shown, /<span class="math-inline max-phone:pointer-coarse:text-lg" data-math="x\^2" role="math" aria-label="x\^2">x\^2<\/span>/);
   assert.match(shown, /<a href="https:\/\/example.org" target="_blank" rel="noopener noreferrer">l<\/a>/);
   assert.ok(!shown.includes("javascript"));
 });

@@ -13,7 +13,8 @@ export function numbersFile(sheets: { name: string; rows: unknown[][]; origin?: 
   const book = XLSX.utils.book_new();
   for (const sheet of sheets) {
     const ws = XLSX.utils.aoa_to_sheet([], { cellDates: true });
-    XLSX.utils.sheet_add_aoa(ws, sheet.rows, { origin: sheet.origin ?? "A1", cellDates: true });
+    // The fixture uses Date.UTC. Otherwise SheetJS writes the host's local clock time.
+    XLSX.utils.sheet_add_aoa(ws, sheet.rows, { origin: sheet.origin ?? "A1", cellDates: true, UTC: true });
     XLSX.utils.book_append_sheet(book, ws, sheet.name);
   }
   // The template as an ES module (node, tsx) or through CommonJS interop

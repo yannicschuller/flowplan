@@ -36,7 +36,7 @@ test("footnotes: inserted with /fußnote, numbered in order, listed at the end",
   await editor.locator("p").first().click({ position: { x: 2, y: 5 } });
   await page.keyboard.press("Home");
   await page.keyboard.type("Erster");
-  await page.keyboard.press("Control+Alt+f");
+  await page.keyboard.press("ControlOrMeta+Alt+f");
   await page.getByRole("dialog", { name: "Fußnote einfügen" }).getByLabel("Text der Fußnote").fill("Erste Quelle https://example.test");
   await page.keyboard.press("Enter");
   const markers = editor.locator("sup.footnote-ref");
@@ -56,7 +56,7 @@ test("footnotes: inserted with /fußnote, numbered in order, listed at the end",
   await expect(notes).toHaveCount(1);
   // Undo brings it back as number 2.
   await editor.click();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(markers).toHaveCount(2);
   await page.screenshot({ path: "test-results/footnotes.png" });
   expect(errors).toEqual([]);
@@ -119,7 +119,7 @@ test("Markdown source view: edit, apply as one undoable change, kept blocks", as
   await expect(editor.locator("sup.footnote-ref")).toHaveAttribute("data-footnote", "Fußnote aus Markdown");
   // One undo step takes the whole change back.
   await editor.click();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(editor.locator("h2")).toHaveText("Titel");
   await expect(editor.locator("ul")).toHaveCount(0);
   await page.screenshot({ path: "test-results/markdown-source.png" });

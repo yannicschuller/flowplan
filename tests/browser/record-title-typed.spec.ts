@@ -70,19 +70,22 @@ test("#529: a date title takes 23.11.2026 and explains what is no date", async (
   await titleInput.press("Tab");
   await expect(record.getByRole("alert")).toHaveCount(0);
   await expect.poll(titles).toEqual(["2026-11-23"]);
-  await expect(titleInput).toHaveValue("23.11.2026");
+  // Legacy EU fields display ISO dates and keep their numeric editing format.
+  await expect(titleInput).toHaveValue("2026-11-23");
   await expect(page.getByText("Ungültiges Datum.")).toHaveCount(0);
 
   // Typed again in another writing, with the record still open.
+  await titleInput.focus();
+  await expect(titleInput).toHaveValue("23.11.2026");
   await titleInput.fill("2026-11-24");
   await titleInput.press("Enter");
   await expect.poll(titles).toEqual(["2026-11-24"]);
 
   await page.keyboard.press("Escape");
   await expect(record).toBeHidden();
-  await expect(page.locator("tbody tr").first()).toContainText("24.11.2026");
+  await expect(page.locator("tbody tr").first()).toContainText("2026-11-24");
   await page.reload();
-  await expect(page.locator("tbody tr").first()).toContainText("24.11.2026", { timeout: 30_000 });
+  await expect(page.locator("tbody tr").first()).toContainText("2026-11-24", { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 

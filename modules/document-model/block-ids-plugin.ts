@@ -112,10 +112,11 @@ export function blockIdsPlugin() {
         if (!ranges.length || timer) return;
         const since = Date.now();
         const run = () => {
-          timer = null;
           if (view.isDestroyed) return;
-          // Not in the middle of a composition (IME, dictation).
-          if (view.composing) {
+          const { domObserver } = view as EditorView & { domObserver?: { flush(): void; flushingSoon: number } };
+          // Leave compositions and deliberately deferred DOM reads (Android
+          // Backspace) alone. flush() would skip the latter.
+          if (view.composing || (domObserver && domObserver.flushingSoon >= 0)) {
             timer = setTimeout(run, 200);
             return;
           }
@@ -125,6 +126,15 @@ export function blockIdsPlugin() {
           if (Date.now() - since < 2000 && gliding(view.dom)) {
             timer = setTimeout(run, 50);
             return;
+          }
+          // An arrow key can move the DOM caret before selectionchange. Let
+          // ProseMirror read it and any pending input before ids redraw the
+          // block. Keep the timer set while flush dispatches and remaps ranges.
+          try {
+            domObserver?.flush();
+            if (!timer || view.isDestroyed) return;
+          } finally {
+            timer = null;
           }
           const change = blockIdTransaction(view.state, ranges);
           const joinLastStep = tracked && !undone;

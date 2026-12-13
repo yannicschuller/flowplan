@@ -25,7 +25,8 @@ fixedToolbarTest("suggest changes, then accept and reject them", async ({ page }
   await expect(page.getByRole("button", { name: "Vorschlagen" })).toHaveAttribute("aria-pressed", "true");
   // Replace "Montag" by "Dienstag": delete with Backspace, then type.
   await editor.getByText("Das Treffen ist am Montag.").click();
-  await page.keyboard.press("End");
+  // The last word can wrap onto a second line on phones.
+  await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("ArrowLeft");
   for (let i = 0; i < 6; i++) await page.keyboard.press("Backspace");
   await page.keyboard.type("Dienstag");

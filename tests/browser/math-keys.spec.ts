@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+const lineStart = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
+
 // Formulas from the keyboard (#541): Backspace after a formula opens it at
 // the formula with the caret at the end of its LaTeX, the arrow keys leave
 // it at its edges (saving) and enter it from beside it, Esc cancels, and an
@@ -65,6 +67,7 @@ test("Backspace and the arrow keys edit an inline formula in place", async ({ pa
   await expect(latex).toBeFocused();
   await expect.poll(() => latex.evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(3);
   await page.keyboard.type("9");
+  await expect(latex).toHaveValue("a<09");
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
   await expect(editor).toBeFocused();
@@ -75,7 +78,8 @@ test("Backspace and the arrow keys edit an inline formula in place", async ({ pa
   await page.keyboard.press("ArrowLeft");
   await expect(popover).toBeVisible();
   await expect(latex).toBeFocused();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(lineStart);
+  expect(await latex.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 0]);
   await page.keyboard.press("ArrowLeft");
   await expect(popover).toBeHidden();
   await page.keyboard.press("ArrowRight");
@@ -131,7 +135,7 @@ test("Backspace and the arrow keys edit a formula block in place", async ({ page
   const block = editor.locator(".math-block");
   await expect(block).toHaveAttribute("data-math", "x^2");
   await editor.locator("p", { hasText: "below" }).click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(lineStart);
   await page.keyboard.press("Backspace");
   const popover = page.getByRole("dialog", { name: "Mathematische Formel" });
   await expect(popover).toBeVisible();
@@ -150,8 +154,11 @@ test("Backspace and the arrow keys edit a formula block in place", async ({ page
   await page.keyboard.press("ArrowUp");
   await expect(popover).toBeVisible();
   await expect.poll(() => latex.evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(6);
+  await page.keyboard.type("9");
+  await expect(latex).toHaveValue("x^2\n+19");
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
+  await expect(editor).toBeFocused();
   await expect(block).toHaveAttribute("data-math", "x^2\n+1");
   await expect(editor.locator("p", { hasText: "below" })).toHaveCount(1);
   expect(errors).toEqual([]);

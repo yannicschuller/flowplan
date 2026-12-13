@@ -106,7 +106,7 @@ test("a table turns into a database below the document; undo brings the table ba
 
   // Undo: the table is back, the database stays.
   await editor.locator("p", { hasText: "Danach." }).click();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(table).toHaveCount(1);
   await expect(embed).toHaveCount(0);
   await expect(table.locator("td").first()).toHaveText("Lesen");

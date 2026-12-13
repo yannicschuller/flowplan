@@ -107,7 +107,7 @@ const PLAIN_TONE = "text-secondary-text bg-surface";
 const CRITICAL_TONE = "text-inbox-red bg-inbox-red-bg";
 const WARN_TONE = "text-inbox-amber bg-inbox-amber-bg";
 const toneOf = (category: NotificationCategory, severity?: string) => (severity === "critical" ? CRITICAL_TONE : TONES[category] || PLAIN_TONE);
-const SEVERITY = "inline-flex items-center mr-1.5 px-1.5 rounded-control text-2xs font-bold tracking-[0.03em] uppercase";
+const SEVERITY = "inline-flex items-center mr-1.5 px-1.5 rounded-control text-xs font-bold tracking-[0.03em] uppercase";
 const CTA =
   "flex-none flex gap-1.5 inbox-narrow:order-3 inbox-narrow:basis-full inbox-narrow:-mt-0.5 inbox-narrow:pt-0 inbox-narrow:pr-0 inbox-narrow:pb-2 inbox-narrow:pl-17 pointer-coarse:[&>button]:min-h-11";
 // The filter (All, Unread) and its count (a badge of a fixed size, #639).

@@ -3,10 +3,12 @@
 // Like "Move into database …" the dialog says first what changes: what
 // comes along, the properties (kept as a list at the top, or dropped),
 // access set on the record that ends, and relations to it.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { hasPendingUploads, isPendingRow } from "@/modules/ui/offline-pending";
 import { Select } from "@/modules/ui/ui/select";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, deviceOffline, Modal, offlineNotice } from "@/modules/ui/ui/ui";
 
 type Target = { spaceId: string; parentId: string | null; title: string; space: string };
 type Plan = {
@@ -39,6 +41,7 @@ export function RecordToPage({
   const [target, setTarget] = useState("");
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   useEffect(() => {
     api<Plan>(`/api/pages/${pageId}/rows/${rowId}/to-page`)
       .then((p) => {
@@ -53,8 +56,13 @@ export function RecordToPage({
   }, [pageId, rowId]);
   const chosen = plan?.targets.find((x) => keyOf(x) === target);
   const title = plan?.title || t("Ohne Titel", "Untitled");
+  function checkReady() {
+    if (deviceOffline()) throw new Error(offlineNotice());
+    if (isPendingRow(pageId, rowId)) throw new Error(t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced."));
+    if (hasPendingUploads(pageId)) throw new Error(t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded."));
+  }
   return (
-    <Modal sheet open onClose={onClose} title={t("In Seite umwandeln", "Turn into page")}>
+    <Modal sheet open onClose={() => !submitting.current && onClose()} title={t("In Seite umwandeln", "Turn into page")}>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.targets.length ? (
@@ -64,9 +72,14 @@ export function RecordToPage({
           className="page-to-record"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!chosen) return;
+            if (!chosen || submitting.current) return;
+            submitting.current = true;
             setBusy(true);
             try {
+              // The command copies the server document and trashes the record.
+              checkReady();
+              await flushOpenDocuments([pageId], rowId);
+              checkReady();
               const r = await api<{ id: string }>("/api/command", {
                 action: "record.toPage",
                 pageId,
@@ -77,8 +90,9 @@ export function RecordToPage({
               });
               onMoved(r.id);
             } catch (error) {
-              onError((error as Error).message);
+              submitting.current = false;
               setBusy(false);
+              onError((error as Error).message);
             }
           }}
         >
@@ -90,7 +104,7 @@ export function RecordToPage({
           </p>
           <label>
             {t("Ort", "Location")}
-            <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <Select disabled={busy} value={target} onChange={(e) => setTarget(e.target.value)}>
               {plan.targets.map((x) => (
                 <option key={keyOf(x)} value={keyOf(x)}>
                   {x.parentId ? x.title || t("Ohne Titel", "Untitled") : t(`${x.title} (oberste Ebene)`, `${x.title} (top level)`)}
@@ -102,7 +116,7 @@ export function RecordToPage({
           {plan.properties.length > 0 && (
             <>
               <label className="checkbox-label">
-                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                <input type="checkbox" disabled={busy} checked={keep} onChange={(e) => setKeep(e.target.checked)} />
                 {t("Eigenschaften als Liste oben auf der Seite behalten", "Keep the properties as a list at the top of the page")}
               </label>
               <ul className={`record-to-page-properties m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)_theme(--spacing-fixed-8)_theme(--spacing-fixed-28)] [font-size:var(--text-md)]${keep ? "" : " dropped"}`}>
@@ -134,7 +148,7 @@ export function RecordToPage({
             )}
           </p>
           <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
+            <button type="button" className="button" disabled={busy} onClick={onClose}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy || !chosen}>

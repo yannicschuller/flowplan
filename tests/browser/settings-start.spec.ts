@@ -147,7 +147,10 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   await expect(page.locator(".settings-breadcrumb")).toContainText("Instanz › Dienste");
 
   // Old addresses: replaced in place, no step of their own.
-  await open(page, "#home");
+  // On desktop a fresh #home load restores the last active tab.
+  const home = page.locator(".sidebar").getByRole("button", { name: "Startseite", exact: true });
+  if (info.project.name === "desktop") await home.click();
+  else await open(page, "#home");
   await expect(page.locator(".home-grid, .home-screen").first()).toBeVisible({ timeout: 30_000 });
   // (A hash changed while the page still hydrates is undone by Next.js.)
   await page.waitForTimeout(2_000);
@@ -172,7 +175,7 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
 
   // The command palette's entry for the instance.
   if (info.project.name === "desktop") {
-    await open(page, "#home");
+    await home.click();
     await expect(page.locator(".home-grid, .home-screen").first()).toBeVisible({ timeout: 30_000 });
     const input = page.getByLabel("Suchen oder Befehl");
     await expect(async () => {

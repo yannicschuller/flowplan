@@ -8,6 +8,8 @@ type Calls = { shortcuts: { action: string; title: string; input: string; modifi
 
 async function asIPadApp(page: Page) {
   await page.addInitScript(() => {
+    // The bridge alone leaves Mod bound to the runner's OS (device-os.ts).
+    Object.defineProperty(navigator, "userAgentData", { value: { platform: "iPadOS" } });
     const calls: Calls = { shortcuts: [], windows: [] };
     (window as unknown as { __app: Calls }).__app = calls;
     (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
@@ -34,6 +36,7 @@ test("the shortcuts become the app's key commands and run when the app reports t
   // Titles in the page's language, combinations as key commands.
   expect(list).toContainEqual({ action: "search", title: "Suchen und Befehle", input: "k", modifiers: expect.any(Array) });
   expect(list.find((c) => c.action === "shortcuts")).toMatchObject({ title: "Tastenkürzel", input: "/" });
+  expect(list.find((c) => c.action === "sidebar")).toMatchObject({ input: "b", modifiers: ["alternate", "command"] });
   // "?" stays with the page.
   expect(list.some((c) => c.input === "?")).toBe(false);
 
@@ -51,13 +54,13 @@ test("the shortcuts become the app's key commands and run when the app reports t
   await expect(shell).not.toHaveClass(/desktop-collapsed/);
   await page.evaluate(() => {
     (window as unknown as { FlowplanShortcuts: { run: (a: string) => boolean } }).FlowplanShortcuts.run("sidebar");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "b", code: "KeyB", ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "b", code: "KeyB", metaKey: true, altKey: true, bubbles: true, cancelable: true }));
   });
   await expect(shell).toHaveClass(/desktop-collapsed/);
   await page.waitForTimeout(400);
   await expect(shell).toHaveClass(/desktop-collapsed/);
   // A later press is a new one.
-  await page.keyboard.press("Control+Alt+B");
+  await page.keyboard.press("Meta+Alt+B");
   await expect(shell).not.toHaveClass(/desktop-collapsed/);
 });
 

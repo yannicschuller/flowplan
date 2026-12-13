@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "@/modules/i18n/ui/i18n";
 import { FormFiles } from "./form-questions";
@@ -95,13 +96,15 @@ export function SurveyRunner({
 }) {
   const t = useT();
   const locale = useLocale();
+  const hydrated = useHydrated();
   const [started, setStarted] = useState(!survey.welcome.enabled || !!initial);
   const [values, setValues] = useState<Record<string, unknown>>(initial?.cells || {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
-  const seed = useMemo(() => Math.random().toString(36), []);
+  // Keep the same option order through hydration, then shuffle once before editing.
+  const seed = useMemo(() => hydrated ? Math.random().toString(36) : "", [hydrated]);
   const invalid = useFocusFirstError();
   // After the welcome screen the survey's title heads the questions and
   // takes the focus (#716), so the move to the first page is announced.
@@ -154,13 +157,15 @@ export function SurveyRunner({
           {titled ? <h1 className={WELCOME_TITLE}>{survey.welcome.title || texts.title}</h1> : <h2 className={WELCOME_TITLE}>{survey.welcome.title || texts.title}</h2>}
           {(survey.welcome.text || texts.description) && <p className="form-description">{survey.welcome.text || <FormText value={texts.description} />}</p>}
           <button
+            type="button"
+            disabled={!hydrated}
             className={cn("button primary", PRIMARY)}
             onClick={() => {
               setStarted(true);
               setWelcomed(true);
             }}
           >
-            {survey.welcome.button || t("Los geht's", "Start||survey")} <ArrowRight />
+            {hydrated ? survey.welcome.button || t("Los geht's", "Start||survey") : t("Wird geladen …", "Loading …")} <ArrowRight />
           </button>
         </div>
       ) : done ? (
@@ -179,14 +184,17 @@ export function SurveyRunner({
           <form
             className="display-grid gap-5.5"
             ref={invalid.root}
+            method={hydrated ? undefined : "dialog"}
+            aria-busy={!hydrated || busy}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
+              if (!hydrated || busy) return;
               void next();
             }}
           >
             {(current?.items || []).map((item) => (
-              <Item key={item.id} item={item} fields={fields} values={values} errors={errors} seed={seed} disabled={busy} onChange={set} />
+              <Item key={item.id} item={item} fields={fields} values={values} errors={errors} seed={seed} disabled={!hydrated || busy} onChange={set} />
             ))}
             {error && (
               <p className="error" role="alert">
@@ -198,6 +206,7 @@ export function SurveyRunner({
               pageCount={pages.length}
               last={last}
               busy={busy}
+              disabled={!hydrated}
               submitLabel={texts.submitLabel}
               primaryClassName={PRIMARY}
               onBack={() => go(at - 1)}

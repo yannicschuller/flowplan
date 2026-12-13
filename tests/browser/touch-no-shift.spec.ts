@@ -85,7 +85,10 @@ test("rows and cards stay where they are under a finger (#377)", async ({ page }
   };
 
   // The home page: the recently edited cards and the list of pages.
-  await check("recent card", page.locator(".recent-card", { hasText: title }).first());
+  const recent = page.locator(".recent-card", { hasText: title }).first();
+  // Start both measurements after hydration has added the greeting date.
+  await expect(recent).toBeEnabled();
+  await check("recent card", recent);
   const homeRow = page.locator(".home-page-row").first();
   if (await homeRow.isVisible()) await check("home page row", homeRow);
   // The page in the sidebar (on a phone opened over the home page).

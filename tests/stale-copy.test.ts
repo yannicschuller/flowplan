@@ -87,9 +87,8 @@ function page({
   const net = { server };
   const desktopCleared: number[] = [];
   const listeners = new Map<string, ((event: unknown) => void)[]>();
-  // Timers run when the test flushes; the 5 s limit of the server's answer
-  // never comes first.
-  const timers: (() => void)[] = [];
+  // Flush short timers automatically. Advance to the boot deadline explicitly.
+  const timers = new Map<() => void, number>();
   const stored = new Map<string, string>();
   if (lastHeal !== null) stored.set(HEAL_KEY, String(lastHeal));
   const posted: unknown[] = [];
@@ -97,13 +96,34 @@ function page({
   const fetched: string[] = [];
   const assigned: string[] = [];
   const root = Object.assign(element("html"), { lang: "de" });
+  const observers = new Map<() => void, MutationObserverInit>();
+  const setAttribute = root.setAttribute;
+  root.setAttribute = (name, value) => {
+    setAttribute(name, value);
+    for (const [notify, options] of observers) {
+      if (options.attributes && (!options.attributeFilter || options.attributeFilter.includes(name))) queueMicrotask(notify);
+    }
+  };
   const sheet = element("link", { rel: "stylesheet", href: "/_next/static/chunks/app.css" });
   sheet.sheet = sheetLoaded ? {} : null;
   const state = { url };
   const window: Record<string, unknown> = {
     addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, [...(listeners.get(type) || []), listener]),
-    setTimeout: (callback: () => void, ms = 0) => (ms < 5000 ? timers.push(callback) : 0),
-    clearTimeout() {},
+    setTimeout: (callback: () => void, ms = 0) => {
+      timers.set(callback, ms);
+      return callback;
+    },
+    clearTimeout: (callback: () => void) => timers.delete(callback),
+    MutationObserver: class {
+      constructor(private notify: () => void) {}
+      observe(target: Element, options: MutationObserverInit) {
+        assert.equal(target, root);
+        observers.set(this.notify, options);
+      }
+      disconnect() {
+        observers.delete(this.notify);
+      }
+    },
     getComputedStyle: () => ({ getPropertyValue: (name: string) => (styled && name === "--flowplan-styles" ? " 1" : "") }),
     location: {
       get href() {
@@ -169,10 +189,15 @@ function page({
   const fire = (type: string, event: unknown = {}) => {
     for (const listener of listeners.get(type) || []) listener(event);
   };
-  const flush = async () => {
+  const flush = async (through = 4999) => {
     for (let round = 0; round < 5; round++) {
       await tick();
-      while (timers.length) timers.shift()!();
+      // Let fetch settle before firing timeouts scheduled by these callbacks.
+      for (const [callback, ms] of [...timers]) {
+        if (ms > through) continue;
+        timers.delete(callback);
+        callback();
+      }
     }
     await tick();
   };
@@ -593,6 +618,33 @@ test("offline the service worker shows the stored page only with all its files",
   assert.equal(await (await online("/", "navigate")).text(), "live");
 });
 
+test("Start hydration after load finishes the boot check immediately and cancels the deadline", async () => {
+  const url = `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x`;
+  const p = page({ next: false, worker: true, server: "A", url });
+  p.root.setAttribute("data-flowplan-runtime", "tanstack");
+  await p.load();
+  assert.equal(p.state.url, url);
+  assert.deepEqual(p.fetched, []);
+
+  p.root.setAttribute("data-flowplan-ready", "1");
+  await tick();
+  assert.equal(p.state.url, `${ORIGIN}/?w=1#page=x`);
+  assert.equal(p.fetched.length, 1);
+  await p.flush(15_000);
+  assert.equal(p.fetched.length, 1);
+  assert.deepEqual(p.replaced, []);
+  assert.equal(p.message(), undefined);
+});
+
+test("Start still recovers at the boot deadline if hydration never finishes", async () => {
+  const p = page({ next: false });
+  p.root.setAttribute("data-flowplan-runtime", "tanstack");
+  await p.load();
+  assert.deepEqual(p.fetched, []);
+  await p.flush(15_000);
+  assert.equal(p.replaced.length, 1);
+});
+
 test("a hydrated Start page needs no framework global and recognizes failed Vite assets", async () => {
   const p = page({ next: false });
   p.root.setAttribute("data-flowplan-runtime", "tanstack");
@@ -602,6 +654,20 @@ test("a hydrated Start page needs no framework global and recognizes failed Vite
   p.fire("error", { target: element("script", { src: "/assets/old.js" }) });
   await p.flush();
   assert.equal(p.replaced.length, 1);
+});
+
+test("the service worker passes through opaque navigation redirects even with a complete cached shell", async () => {
+  // Response.error() supplies the browser's status 0 and empty headers.
+  const redirect = Object.defineProperty(Response.error(), "type", { value: "opaqueredirect" });
+  const stored = {
+    "flowplan-settings": MARKER,
+    "flowplan-data-v1": { "/": html(pageA) },
+    "flowplan-static-A": { "/_next/static/chunks/a.css": new Response("css"), "/_next/static/chunks/a.js": new Response("js") },
+  };
+  const handle = worker({ network: () => redirect, stored });
+  assert.equal(await handle("/", "navigate"), redirect);
+  const proxyError = worker({ network: () => new Response(null, { status: 502 }), stored });
+  assert.equal(await (await proxyError("/", "navigate")).text(), pageA);
 });
 
 test("the service worker uses the stored root only for valid workspace paths", async () => {

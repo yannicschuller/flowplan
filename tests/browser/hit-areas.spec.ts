@@ -56,9 +56,9 @@ type Small = { name: string; width: number; height: number };
 // together than 44 px – there a side of the area may also end where the
 // area of a neighbouring control begins (never with room in between that
 // hits nothing), and no neighbour's area lies over the control's own box.
-async function smallTargets(page: Page, scope = "body", dense = false): Promise<Small[]> {
+async function smallTargets(page: Page, scope = "body", dense = false, required = ""): Promise<Small[]> {
   return page.evaluate(
-    async ({ scope, selector, allowed, min, dense, seam, fields }) => {
+    async ({ scope, selector, allowed, min, dense, seam, fields, required }) => {
       const root = document.querySelector(scope);
       if (!root) return [{ name: `missing scope ${scope}`, width: 0, height: 0 }];
       const name = (el: Element) => {
@@ -74,6 +74,10 @@ async function smallTargets(page: Page, scope = "body", dense = false): Promise<
         return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05 && style.pointerEvents !== "none";
       };
       const out: { name: string; width: number; height: number }[] = [];
+      // A control under test must actually be hit, even if its centre
+      // is covered or the dialog changes while scrolling.
+      const pending = new Set(required ? root.querySelectorAll(required) : []);
+      if (required && !pending.size) return [{ name: `missing target ${required}`, width: 0, height: 0 }];
       const seen = new Set<Element>();
       const list = [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => !allowed.some((a) => el.matches(a)));
       for (const el of list) {
@@ -95,6 +99,7 @@ async function smallTargets(page: Page, scope = "body", dense = false): Promise<
         const hit = (x: number, y: number) => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || owns(document.elementFromPoint(x, y));
         // Covered by something else at its middle: not a target now.
         if (!owns(document.elementFromPoint(cx, cy))) continue;
+        pending.delete(el);
         const reach = (dx: number, dy: number) => {
           let d = 0;
           while (d < min && hit(cx + dx * (d + 1), cy + dy * (d + 1))) d++;
@@ -158,9 +163,10 @@ async function smallTargets(page: Page, scope = "body", dense = false): Promise<
             height,
           });
       }
+      for (const el of pending) out.push({ name: `not measured: ${name(el)}`, width: 0, height: 0 });
       return out;
     },
-    { scope, selector: INTERACTIVE, allowed: [...ALLOWED, ...(dense ? ALLOWED_DENSE : [])].map((a) => a.selector), min: MIN, dense, seam: SEAM, fields: NEIGHBOURS },
+    { scope, required, selector: INTERACTIVE, allowed: [...ALLOWED, ...(dense ? ALLOWED_DENSE : [])].map((a) => a.selector), min: MIN, dense, seam: SEAM, fields: NEIGHBOURS },
   );
 }
 
@@ -178,8 +184,11 @@ async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   // The welcome page has headings, a link and a task list.
   const doc = (boot.pages as { id: string; kind: string; title: string }[]).find((p) => p.kind === "document" && /Willkommen|Welcome/.test(p.title))!;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title });
-  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot schreiben" } });
-  return { doc, db, row };
+  const rowTitle = `Angebot für ${title}`;
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: rowTitle } });
+  // A real unlinked mention, independent of documents left by other specs.
+  await command({ action: "page.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notizen ${Date.now()}`, format: "html", content: `<p>${rowTitle}</p>` });
+  return { doc, db, row, rowTitle };
 }
 
 // A saved page template with seven page properties of different types
@@ -210,6 +219,8 @@ async function templateWithProperties(page: Page) {
     values[id] = type === "number" ? 1 : type === "select" ? "Anfrage" : type === "multiselect" ? ["A"] : type === "date" ? "2026-12-01" : type === "checkbox" ? true : type === "person" ? boot.user.id : "ACME";
   }
   const source = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vorlage ${stamp}` });
+  // Two similar titles make the duplicate hint wrap onto separate rows.
+  await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vorlage ${stamp} B` });
   await command({ action: "page.properties", pageId: source.id, values });
   const template = await command({ action: "template.save", pageId: source.id, name: `Vorlage ${stamp}` });
   return {
@@ -225,7 +236,7 @@ const report = (screen: string, small: Small[]) => small.map((s) => `${screen}: 
 // The app's screens one after another; on a phone the navigation drawer as
 // well (wider screens show the sidebar beside the page, measured with it).
 async function measureScreens(page: Page, prefix = "") {
-  const { doc, db, row } = await setup(page);
+  const { doc, db, row, rowTitle } = await setup(page);
   const found: string[] = [];
   const phone = (page.viewportSize()?.width ?? 0) < 768;
   const dense = !phone;
@@ -240,7 +251,7 @@ async function measureScreens(page: Page, prefix = "") {
   found.push(...report(`${prefix}document`, await smallTargets(page, "body", dense)));
 
   await page.goto(`/#page=${db.id}`);
-  await expect(page.getByText("Angebot schreiben").first()).toBeVisible();
+  await expect(page.locator(".data-table").getByText(rowTitle, { exact: true }).first()).toBeVisible();
   found.push(...report(`${prefix}database`, await smallTargets(page, "body", dense)));
 
   await page.goto(`/#page=${db.id}&row=${row.id}`);
@@ -248,8 +259,8 @@ async function measureScreens(page: Page, prefix = "") {
   await expect(record).toBeVisible();
   // The formatting tools above the record's text come with its editor.
   await expect(record.locator(".editor-toolbar")).toBeAttached();
-  await page.waitForTimeout(400);
-  found.push(...report(`${prefix}record`, await smallTargets(page, '[role="dialog"]', dense)));
+  await expect(record.locator(".unlinked-toggle")).toBeVisible();
+  found.push(...report(`${prefix}record`, await smallTargets(page, '[role="dialog"]', dense, ".unlinked-toggle")));
   await page.keyboard.press("Escape");
 
   await page.goto("/#settings");
@@ -274,8 +285,9 @@ async function measureScreens(page: Page, prefix = "") {
     await page.goto(`/?useTemplate=${template.id}#home`);
     const dialog = page.getByRole("dialog", { name: "Neue Seite" });
     await expect(dialog.locator(".np-prop")).toHaveCount(7, { timeout: 30_000 });
-    await page.waitForTimeout(300);
-    found.push(...report(`${prefix}new page with property values`, await smallTargets(page, '[role="dialog"]', dense)));
+    const duplicates = ".duplicate-hint .text-button";
+    await expect(dialog.locator(duplicates).nth(1)).toBeVisible();
+    found.push(...report(`${prefix}new page with property values`, await smallTargets(page, '[role="dialog"]', dense, duplicates)));
     await template.cleanup();
   }
   return found;
@@ -364,7 +376,7 @@ fixedToolbarTest("on a touch screen of desktop width the controls keep their dra
     const context = await touchContext(browser, 810, 1080, touch);
     const page = await context.newPage();
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(touch);
-    const { doc, db, row } = await setup(page, title);
+    const { doc, db, row, rowTitle } = await setup(page, title);
     const all: Record<string, string> = {};
     let sidebarCount = 0;
     await page.goto(`/#page=${doc.id}`);
@@ -399,7 +411,7 @@ fixedToolbarTest("on a touch screen of desktop width the controls keep their dra
     await checkSidebar();
     Object.assign(all, await drawnSizes(page));
     await page.goto(`/#page=${db.id}`);
-    await expect(page.getByText("Angebot schreiben").first()).toBeVisible();
+    await expect(page.locator(".data-table").getByText(rowTitle, { exact: true }).first()).toBeVisible();
     // The mouse toolbar uses compact icon-only chips; coarse pointers show
     // their labels and are checked for reachable areas in measureScreens.
     await checkSidebar();

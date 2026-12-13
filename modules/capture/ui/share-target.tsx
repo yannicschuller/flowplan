@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@tanstack/react-router";
 import { cn } from "@/modules/ui/cn";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -17,6 +18,7 @@ type Boot = {
 // Preview of shared text or link with a choice where it goes.
 export function ShareTarget({ title, text, url }: { title: string; text: string; url: string }) {
   const t = useT();
+  const hydrated = useHydrated();
   const [boot, setBoot] = useState<Boot | null>(null),
     [workspace, setWorkspace] = useState(""),
     [space, setSpace] = useState(""),
@@ -120,26 +122,27 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
         >
           <label>
             {t("Titel", "Title")}
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Wird aus dem Inhalt gebildet", "Taken from the content")} maxLength={200} />
+            <input disabled={!hydrated} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Wird aus dem Inhalt gebildet", "Taken from the content")} maxLength={200} />
           </label>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Speichern als", "Save as")}>
-            <button type="button" role="radio" aria-checked={as === "page"} className={cn("chip rounded-control border px-3.25 py-1.5 text-md", as === "page" ? "[background:var(--blue-light)] border-primary text-primary" : "[background:transparent] border-border text-foreground")} onClick={() => choose("page")}>
+            <button type="button" role="radio" disabled={!hydrated} aria-checked={as === "page"} className={cn("chip rounded-control border px-3.25 py-1.5 text-md", as === "page" ? "[background:var(--blue-light)] border-primary text-primary" : "[background:transparent] border-border text-foreground")} onClick={() => choose("page")}>
               {t("Als Seite", "As a page")}
             </button>
+            {link && (
+              <button type="button" role="radio" disabled={!hydrated} aria-checked={as === "bookmark"} className={cn("chip rounded-control border px-3.25 py-1.5 text-md", as === "bookmark" ? "[background:var(--blue-light)] border-primary text-primary" : "[background:transparent] border-border text-foreground")} onClick={() => choose("bookmark")}>
+                {t("Als Lesezeichen", "As a bookmark")}
+              </button>
+            )}
+            {/* Append late targets so the bookmark stays under the pointer during a click. */}
             {(targets?.databases.length || 0) > 0 && (
               <button type="button" role="radio" aria-checked={as === "record"} className={cn("chip rounded-control border px-3.25 py-1.5 text-md", as === "record" ? "[background:var(--blue-light)] border-primary text-primary" : "[background:transparent] border-border text-foreground")} onClick={() => choose("record")}>
                 {t("Als Eintrag", "As a record")}
               </button>
             )}
-            {link && (
-              <button type="button" role="radio" aria-checked={as === "bookmark"} className={cn("chip rounded-control border px-3.25 py-1.5 text-md", as === "bookmark" ? "[background:var(--blue-light)] border-primary text-primary" : "[background:transparent] border-border text-foreground")} onClick={() => choose("bookmark")}>
-                {t("Als Lesezeichen", "As a bookmark")}
-              </button>
-            )}
           </div>
           {link && (
             <label className="share-target-article flex flex-row items-center gap-2 text-md font-normal">
-              <input type="checkbox" className="m-0" checked={withArticle} disabled={clipping} onChange={(e) => void loadArticle(e.target.checked)} />
+              <input type="checkbox" className="m-0" checked={withArticle} disabled={!hydrated || clipping} onChange={(e) => void loadArticle(e.target.checked)} />
               {t("Artikeltext übernehmen", "Include article text")}
               {clipping && <small className="text-muted-foreground"> {t("wird geladen …", "loading …")}</small>}
               {withArticle && article && <small className="text-muted-foreground"> {article.words.toLocaleString(LOCALE_TAG)} {t("Wörter", "words")}</small>}

@@ -86,12 +86,14 @@ test("upload an image as space symbol, see it in the sidebar, remove it again", 
     const image = row.locator(".space-toggle .space-icon.has-image img");
     await expect(image).toHaveAttribute("src", created.icon);
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128);
-    const box = await row.locator(".space-toggle .space-icon").boundingBox();
-    // The sidebar's square at the size of the space's name (#588).
-    expect(Math.round(box!.width)).toBe(22);
-    expect(Math.round(box!.height)).toBe(22);
-    await row.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `test-results/${info.project.name}-space-icon-image.png`, animations: "disabled" });
+    // Uploaded images fill the same square as other sidebar icons (#588).
+    const symbol = row.locator(".space-toggle .space-icon");
+    const size = await row.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--sidebar-list-icon-size")));
+    for (const part of [symbol, image]) {
+      await expect(part).toBeVisible();
+      expect(await part.boundingBox()).toMatchObject({ width: size, height: size });
+    }
+    await row.locator(".space-toggle").screenshot({ path: `test-results/${info.project.name}-space-icon-image.png`, animations: "disabled" });
 
     // "Entfernen" goes back to the default folder symbol.
     await page.getByRole("button", { name: `Bereich ${name} verwalten`, exact: true }).click();

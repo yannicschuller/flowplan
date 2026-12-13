@@ -20,12 +20,17 @@ async function fixture(page: Page, title: string, html: string) {
   return { host, command, read };
 }
 const handle = (page: Page, text: string, kind = "[^·]+") => page.getByRole("button", { name: new RegExp(`^Blockaktionen: ${kind} · ${text}$`) });
+// The previous drop can still be sliding after the DOM order changes.
+// Wait before measuring the next target, and ignore the outgoing save label.
+async function readyForDrag(page: Page) {
+  await expect(page.locator(".save-status[title='Gespeichert']").getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByLabel("Dokumentinhalt", { exact: true }).evaluate(async (editor) => {
+    await Promise.all(editor.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+}
 // Grab a block's handle and move to (x, y), step by step; returns the drop line.
 async function dragTo(page: Page, text: string, x: number, y: number, kind?: string) {
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  // A change arriving during a drag cancels it: the last drop is saved first.
-  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(300);
   await editor.getByText(text, { exact: true }).first().hover();
   await expect(handle(page, text, kind)).toHaveClass(/hovered/);
   const grip = (await handle(page, text, kind).boundingBox())!;
@@ -50,6 +55,7 @@ test("the drop line follows the pointer's level; ⌥ copies", async ({ page }, i
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 20_000 });
+  await readyForDrag(page);
   const einsText = editor.locator("li", { hasText: "Eins" }).locator(":scope > p");
   const eins = (await einsText.boundingBox())!;
   const list = (await editor.locator(":scope > ul").boundingBox())!;
@@ -72,7 +78,7 @@ test("the drop line follows the pointer's level; ⌥ copies", async ({ page }, i
   await expect(editor.locator(":scope > ul > li")).toHaveCount(2);
 
   // The nested "Drei" out again: left of the list, below it – the parent level.
-  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await readyForDrag(page);
   const nestedDrei = editor.locator("li li", { hasText: "Drei" });
   await expect(nestedDrei).toBeVisible();
   const drei = (await nestedDrei.boundingBox())!;
@@ -83,12 +89,14 @@ test("the drop line follows the pointer's level; ⌥ copies", async ({ page }, i
   await expect(editor.locator("li ul")).toHaveCount(0);
 
   // A paragraph into a toggle: below its content, to the right.
+  await readyForDrag(page);
   const drin = (await editor.getByText("Drin").boundingBox())!;
   await dragTo(page, "Absatz", drin.x + 80, drin.y + drin.height + 4);
   await page.mouse.up();
   await expect(editor.locator("details p")).toHaveText(["Drin", "Absatz"]);
 
   // ⌥ while dropping: a copy, the original stays; the cursor shows it.
+  await readyForDrag(page);
   const oben = (await editor.getByText("Oben").boundingBox())!;
   const ende = (await editor.getByText("Ende").boundingBox())!;
   await dragTo(page, "Oben", oben.x + 80, ende.y + ende.height - 2);

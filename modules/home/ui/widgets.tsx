@@ -354,7 +354,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       {config.style === "cards" ? (
         <div className="recent-grid [display:grid]">
           {shown.map(({ page: p, at }, i) => (
-            <button key={p.id} type="button" className="recent-card" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
+            <button key={p.id} type="button" className="recent-card" disabled={env.clock === null} data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
               <div className={`recent-illustration illustration-${i % 4}`}>
                 <PageIcon name={shownPageIcon(p.icon, p.kind)} size={38} />
                 {p.kind === "database" ? (
@@ -383,7 +383,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       ) : (
         <div className="visited-list flex flex-wrap">
           {shown.map(({ page: p, at }) => (
-            <button key={p.id} type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
+            <button key={p.id} type="button" disabled={env.clock === null} data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
               <PageIcon name={p.icon} size={16} />
               <span>{p.title || t("Ohne Titel", "Untitled")}</span>
               <small>{when(at)}</small>
@@ -652,6 +652,7 @@ function NotesWidget({ widget, config }: Props<"notes">) {
       </Heading>
       <textarea
         className="home-notes w-full min-h-fixed-130 [line-height:1.55]"
+        disabled={env.clock === null}
         value={text}
         maxLength={4000}
         aria-label={widgetName(widget, t)}

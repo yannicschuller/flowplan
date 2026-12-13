@@ -189,5 +189,7 @@ test("app: the new-page sheet fits above a keyboard that resizes the web view", 
   expect(l.visibleTop).toBe(0);
   expect(l.footer.bottom).toBeCloseTo(HEIGHT - KEYBOARD, 0);
   await page.setViewportSize({ width: 390, height: HEIGHT });
-  await expect.poll(async () => Math.round((await layout(page)).sheet.bottom)).toBe(HEIGHT);
+  // At its natural height the sheet can be a fractional number of pixels tall.
+  await expect.poll(async () => (await layout(page)).sheet.bottom).toBeCloseTo(HEIGHT, 1);
+  expect((await layout(page)).footer.bottom).toBeCloseTo(HEIGHT, 1);
 });

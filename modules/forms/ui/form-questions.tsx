@@ -2,6 +2,7 @@
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { CellInput } from "@/modules/databases/ui/cell-input";
 import { FormText } from "@/modules/ui/ui/inline-text";
@@ -178,6 +179,7 @@ export function FormFiles({
   onChange: (files: File[]) => void;
 }) {
   const t = useT();
+  const hydrated = useHydrated();
   const files = Array.isArray(value)
     ? value.filter((v): v is File => v instanceof File)
     : [];
@@ -215,10 +217,10 @@ export function FormFiles({
             type="button"
             className="button compact files-input-choose"
             disabled={disabled}
-            aria-label={t(`${name}: Dateien auswählen`, `${name}: choose files`)}
+            aria-label={hydrated ? t(`${name}: Dateien auswählen`, `${name}: choose files`) : undefined}
             onClick={() => picker.current?.click()}
           >
-            {t("Dateien auswählen", "Choose files")}
+            {hydrated ? t("Dateien auswählen", "Choose files") : t("Wird geladen …", "Loading …")}
           </button>
           <input
             ref={picker}

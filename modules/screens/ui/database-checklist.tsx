@@ -72,10 +72,10 @@ export default function DatabaseChecklist({
   readOnlyFields?: string[];
   display: (row: Row, field: Field) => ReactNode;
   onOpen: (id: string) => void;
-  onTick: (row: Row, ticked: boolean) => void;
+  onTick: (row: Row, ticked: boolean) => Promise<void>;
   // A new record from a group's add line (title and group value).
   onAdd: (title: string, section: ChecklistSection | null) => void;
-  onBulk: (kind: ChecklistBulk, rows: Row[]) => void;
+  onBulk: (kind: ChecklistBulk, rows: Row[]) => Promise<void>;
   // People who may change the properties: add a checkbox "Erledigt".
   onAddDoneProperty?: () => void;
   orderHandle: (row: Row, groupKey?: string) => ReactNode;
@@ -83,6 +83,27 @@ export default function DatabaseChecklist({
 }) {
   const t = useT();
   const fold = usePhoneGroupFolds(databaseId, view.id, folds, checklistFoldedByDefault);
+  // Ticks show optimistically, but rows.bulk needs the saved versions.
+  // Allow several ticks together and keep them separate from a bulk change.
+  const [pendingTicks, setPendingTicks] = useState(0);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkDisabled = pendingTicks > 0 || bulkBusy;
+  async function tick(row: Row, checked: boolean) {
+    setPendingTicks((n) => n + 1);
+    try {
+      await onTick(row, checked);
+    } finally {
+      setPendingTicks((n) => n - 1);
+    }
+  }
+  async function bulk(kind: ChecklistBulk, list: Row[]) {
+    setBulkBusy(true);
+    try {
+      await onBulk(kind, list);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
   if (!rule)
     return (
       <div className="empty-state text-center items-center checklist-no-rule" role="note">
@@ -125,9 +146,9 @@ export default function DatabaseChecklist({
           <input
             type="checkbox"
             checked={ticked}
-            disabled={!tickable}
+            disabled={!tickable || bulkBusy}
             aria-label={ticked ? t(`${title} wieder öffnen`, `Mark ${title} as open`) : t(`${title} abhaken`, `Tick off ${title}`)}
-            onChange={(e) => onTick(row, e.target.checked)}
+            onChange={(e) => void tick(row, e.target.checked)}
           />
         </label>
         <button type="button" className="checklist-title flex justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" onClick={() => onOpen(row.id)}>
@@ -179,12 +200,12 @@ export default function DatabaseChecklist({
         {(changeable.length > 0 || deletable.length > 0) && (
           <div className="checklist-bulk flex flex-wrap gap-fixed-6">
             {changeable.length > 0 && (
-              <button type="button" className="button compact" onClick={() => onBulk("reopen", changeable)}>
+              <button type="button" className="button compact" disabled={bulkDisabled} onClick={() => void bulk("reopen", changeable)}>
                 <ArrowCounterClockwise size={14} aria-hidden /> {t("Alle wieder öffnen", "Mark all as open")}
               </button>
             )}
             {deletable.length > 0 && (
-              <button type="button" className="button compact danger" onClick={() => onBulk("delete", deletable)}>
+              <button type="button" className="button compact danger" disabled={bulkDisabled} onClick={() => void bulk("delete", deletable)}>
                 <Trash size={14} aria-hidden /> {t("Erledigte löschen", "Delete completed")}
               </button>
             )}

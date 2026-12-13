@@ -45,6 +45,9 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("option").first()).toBeVisible({ timeout: 15_000 });
 
+    // The phone sheet translates while opening. Measure all boxes at rest.
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+
     // No sideways scrolling, inside the window.
     const overflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);

@@ -1,6 +1,7 @@
 "use client";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { customerTicket } from "../service-desk";
@@ -11,12 +12,13 @@ type Ticket = Awaited<ReturnType<typeof customerTicket>>;
 // conversation with the team, with a reply box.
 export default function TicketClient({ token, initial }: { token: string; initial: Ticket }) {
   const t = useT();
+  const hydrated = useHydrated();
   const [ticket, setTicket] = useState(initial),
     [body, setBody] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const date = (at: number) =>
-    displayDateTime(new Date(at));
+  // The server and the visitor can be in different time zones.
+  const date = (at: number) => hydrated ? displayDateTime(at) : `${displayDateTime(at, "UTC")} UTC`;
   return (
     <main className="public-page max-w-[42.5rem]">
       <a href="/" className="public-brand flex items-center gap-fixed-8 font-bold">
@@ -55,9 +57,12 @@ export default function TicketClient({ token, initial }: { token: string; initia
         </ol>
         <form
           className="display-grid gap-2"
+          method={hydrated ? undefined : "dialog"}
+          aria-busy={!hydrated || busy}
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!body.trim()) return;
+            const reply = body.trim();
+            if (!hydrated || busy || !reply) return;
             setBusy(true);
             setError("");
             try {
@@ -66,8 +71,19 @@ export default function TicketClient({ token, initial }: { token: string; initia
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ body }),
               });
-              const data = await response.json().catch(() => ({}));
-              if (!response.ok) throw new Error(serverMessage(data.error) || t("Nachricht konnte nicht gesendet werden.", "The message could not be sent."));
+              const data: (Ticket & { error?: string }) | null = await response.json().catch(() => null);
+              // A stale thread can already contain the same text. Only clear
+              // this draft when the response includes a new customer message.
+              const previous = new Set(ticket.messages.map((m) => m.id));
+              if (
+                !response.ok ||
+                !Array.isArray(data?.status) ||
+                !Array.isArray(data.answers) ||
+                !Array.isArray(data.messages) ||
+                !data.messages.some((m) => m.team === false && m.body === reply && m.id && !previous.has(m.id))
+              ) {
+                throw new Error(serverMessage(data?.error) || t("Nachricht konnte nicht gesendet werden.", "The message could not be sent."));
+              }
               setTicket(data);
               setBody("");
             } catch (e) {
@@ -79,14 +95,14 @@ export default function TicketClient({ token, initial }: { token: string; initia
         >
           <label className="display-grid gap-1.5 text-md font-semibold">
             {t("Antwort an das Team", "Reply to the team")}
-            <textarea className="w-full resize-y" value={body} maxLength={5000} rows={4} onChange={(e) => setBody(e.target.value)} disabled={busy} />
+            <textarea className="w-full resize-y" value={body} maxLength={5000} rows={4} onChange={(e) => setBody(e.target.value)} disabled={!hydrated || busy} />
           </label>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <button className="button primary [justify-self:start]" disabled={busy || !body.trim()}>
+          <button className="button primary [justify-self:start]" disabled={!hydrated || busy || !body.trim()}>
             {busy ? t("Wird gesendet …", "Sending …") : t("Antwort senden", "Send reply")}
           </button>
         </form>

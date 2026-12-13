@@ -40,12 +40,13 @@ test("/text turns a task into a plain line; the other tasks stay a list", async 
   await page.keyboard.type("text 3");
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(1);
   await expect(editor.locator("li[data-checked]")).toHaveCount(3);
+  const listMargin = await editor.locator('ul[data-type="taskList"]').evaluate((list) => parseFloat(getComputedStyle(list).marginTop));
   const taskGap = await gap(line("text 2"), line("text 3"));
   const status2 = await task("text 2").getAttribute("data-status");
 
   // Back to "text 1", "/text", Enter.
   await line("text 1").click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.type("/text");
   const menu = page.locator(".slash-menu");
   await expect(menu.locator("button").first()).toContainText("Text");
@@ -60,10 +61,10 @@ test("/text turns a task into a plain line; the other tasks stay a list", async 
   // The other two are still one task list, in their states.
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(1);
   await expect(task("text 2")).toHaveAttribute("data-status", status2 ?? "");
-  // Spacing: the tasks keep theirs; above them the gap a paragraph has.
+  // The paragraph and list margins collapse to the larger of the two.
   expect(await gap(line("text 2"), line("text 3"))).toBe(taskGap);
   const paragraphGap = await line("text 1").evaluate((p) => Math.round(parseFloat(getComputedStyle(p).marginBottom)));
-  expect(Math.abs((await gap(line("text 1"), line("text 2"))) - paragraphGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await gap(line("text 1"), line("text 2"))) - Math.max(paragraphGap, listMargin))).toBeLessThanOrEqual(1);
   // The caret stays in the line.
   expect(await page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe("text 1");
 

@@ -305,7 +305,7 @@ export function MobileTabBar({
   menuOpen: boolean;
   hidden: boolean;
   onHome: () => void;
-  onSearch: () => void;
+  onSearch: (restoreFocus: () => void) => void;
   // Missing when the reader may not create pages here.
   onNew?: () => void;
   onInbox: () => void;
@@ -313,6 +313,14 @@ export function MobileTabBar({
 }) {
   const t = useT();
   const hydrated = useHydrated();
+  // Taps need not focus the trigger. When the palette closes, the keyboard
+  // can still be hiding the bar, so wait until the button can take focus.
+  const [searchTrigger, setSearchTrigger] = useState<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!searchTrigger || hidden) return;
+    setSearchTrigger(null);
+    if (document.activeElement === document.body) searchTrigger.focus({ preventScroll: true });
+  }, [searchTrigger, hidden]);
   const unreadLabel =
     unread > 0
       ? t(`Posteingang, ${unread} ungelesen`, `Inbox, ${unread} unread`)
@@ -338,7 +346,15 @@ export function MobileTabBar({
         <House size={22} weight={active === "home" ? "fill" : "regular"} aria-hidden="true" />
         <span>{t("Start", "Home")}</span>
       </button>
-      <button type="button" className="mobile-tab" aria-haspopup="dialog" onClick={onSearch}>
+      <button
+        type="button"
+        className="mobile-tab"
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          const trigger = event.currentTarget;
+          onSearch(() => setSearchTrigger(trigger));
+        }}
+      >
         <MagnifyingGlass size={22} aria-hidden="true" />
         <span>{t("Suchen", "Search")}</span>
       </button>

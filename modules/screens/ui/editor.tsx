@@ -976,6 +976,7 @@ export default function DocumentEditor({
       ),
     [plugins],
   );
+  const uploadsInProgress = useRef(0);
   const uploadFile = useRef(async (_file: File, _caption?: { text: string; href: string }) => {});
   // Dropped or pasted files, a package zipped and a folder refused (#799).
   const uploadDropped = useRef((_dropped: Dropped) => {});
@@ -1880,7 +1881,12 @@ export default function DocumentEditor({
   }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn]);
   useEffect(
     () =>
-      registerDocumentFlush(pageId, async () => {
+      registerDocumentFlush(pageId, async (movingRecord) => {
+        // Online uploads only have a local placeholder until insertion.
+        if (movingRecord && uploadsInProgress.current)
+          throw new Error(t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded."));
+        if (movingRecord && !created.current)
+          throw new Error(t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced."));
         if (!editable || !created.current) return;
         if (!ready.current)
           throw new Error(t("Das Dokument wird noch geladen. Bitte kurz warten.", "The document is still loading. Please wait a moment."));
@@ -1900,7 +1906,7 @@ export default function DocumentEditor({
         });
         commentMoves.acknowledge(movedComments);
         Y.applyUpdate(doc, from64(result.state), "remote");
-      }),
+      }, rowId),
     [doc, commentMoves, editable, pageId, rowId, generation],
   );
   const persistOnLeave = useCallback(() => {
@@ -2146,6 +2152,14 @@ export default function DocumentEditor({
   // `as`: "clip" – a recorded video clip becomes a clip block (modules/calls/clips.ts).
   // Answers the stored file's address (undefined: not uploaded).
   async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
+    uploadsInProgress.current++;
+    try {
+      return await insertUpload(original, caption, as);
+    } finally {
+      uploadsInProgress.current--;
+    }
+  }
+  async function insertUpload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
       await ensureReadable(original);

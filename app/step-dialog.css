@@ -132,7 +132,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .step-dialog-body > aside {
-    display: none;
+    /* The preview's grid utility is in a later cascade layer. */
+    display: none !important;
   }
 }
 @media (max-width: 600px) {

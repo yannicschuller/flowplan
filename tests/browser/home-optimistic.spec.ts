@@ -59,6 +59,41 @@ test("the notes widget keeps text typed right before navigating away", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("notes and recent pages accept input only once Home has hydrated", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const { boot, command } = await signIn(page);
+  await command({ action: "page.create", spaceId: boot.spaces[0].id, title: "Ziel", kind: "document" });
+  await command({
+    action: "home.save",
+    scope: "workspace",
+    layout: {
+      ...boot.home.layout,
+      widgets: [
+        { id: "notes", kind: "notes", size: "m", config: { text: "Entwurf" } },
+        { id: "cards", kind: "recent", size: "full", config: { style: "cards" } },
+        { id: "list", kind: "recent", size: "full", config: { style: "list" } },
+      ],
+    },
+  });
+  let release!: () => void;
+  const scripts = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await scripts;
+    await route.continue();
+  });
+  const pad = page.getByRole("textbox", { name: "Notizzettel" });
+  const controls = [pad, page.locator(".recent-card").first(), page.locator(".visited-list button").first()];
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect(pad).toHaveValue("Entwurf");
+    for (const control of controls) await expect(control).toBeDisabled();
+  } finally {
+    release();
+  }
+  for (const control of controls) await expect(control).toBeEnabled();
+  await expect(pad).toHaveValue("Entwurf");
+});
+
 test("a getting-started tick that could not be saved goes back, with an error", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "The list in the sidebar: once is enough.");

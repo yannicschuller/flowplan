@@ -83,6 +83,8 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
   await expect(row(page, "Heute", moved)).toBeVisible();
   const handle = row(page, "Heute", moved).locator(".my-task-handle");
   if (info.project.name === "desktop") {
+    // Other specs and earlier attempts leave dated tasks in the shared demo account.
+    await page.getByRole("searchbox", { name: "Aufgaben durchsuchen" }).fill(stamp);
     // A handle on hover, nothing moves for it.
     const before = await row(page, "Heute", moved).boundingBox();
     await row(page, "Heute", moved).hover();
@@ -102,10 +104,12 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     await expect.poll(dueOnServer).toBe(shift(today, 8));
     // Within its own group nothing changes: no target, the empty places go again.
     const own = row(page, "Später", moved);
+    await expect(own).toHaveAttribute("draggable", "true");
     const box = (await own.locator(".my-task-text").boundingBox())!;
     await page.mouse.move(box.x + 10, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + 30, box.y + box.height / 2 + 6, { steps: 4 });
+    await expect(group(page, "Nächste 7 Tage")).toBeVisible();
     await expect(group(page, "Später")).not.toHaveClass(/\bover\b/);
     await page.mouse.up();
     await expect(group(page, "Nächste 7 Tage")).toHaveCount(0);

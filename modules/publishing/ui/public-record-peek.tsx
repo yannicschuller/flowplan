@@ -52,8 +52,10 @@ export function PublicRecordPeek() {
       event.preventDefault();
       setOpen({ ...found, title: link.getAttribute("title") || link.textContent?.trim() || t("Eintrag", "Record||database noun") });
     };
-    document.addEventListener("click", click);
-    return () => document.removeEventListener("click", click);
+    // The lazy timeline may still be hydrating after the page mounts.
+    // React stops the click at that boundary, before it can bubble here.
+    window.addEventListener("click", click, true);
+    return () => window.removeEventListener("click", click, true);
   }, [t]);
   useEffect(() => {
     if (!open) return;

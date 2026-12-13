@@ -47,7 +47,8 @@ test("signed in the 404 page offers going back and the search, not signing in", 
   // "Suchen" opens the app's search.
   await page.goto("/gibt-es-nicht");
   await page.getByRole("link", { name: "Suchen" }).click();
-  await expect(page.getByRole("searchbox").first()).toBeVisible({ timeout: 20_000 });
+  const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
+  await expect(search.getByRole("combobox", { name: "Suchen oder Befehl", expanded: true })).toBeVisible({ timeout: 20_000 });
 });
 
 // A link to a page that does not exist (any more) or is not shared: one

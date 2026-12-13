@@ -46,7 +46,7 @@ test("Tab indents blocks visibly, lists nest without a double indent", async ({ 
   await expect(paragraph).toHaveAttribute("data-indent", "1");
 
   // A list right after an indented line: the item nests, nothing doubles.
-  await page.keyboard.press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("- Punkt a");
   await page.keyboard.press("Enter");
@@ -60,7 +60,7 @@ test("Tab indents blocks visibly, lists nest without a double indent", async ({ 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await page.keyboard.type("## Titel");
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   const heading = editor.locator("h2").first();
   const flat = await inset(heading);
   await page.keyboard.press("Tab");
@@ -68,6 +68,10 @@ test("Tab indents blocks visibly, lists nest without a double indent", async ({ 
   expect(await inset(heading)).toBeGreaterThan(flat + 20);
   await page.keyboard.press("Backspace");
   await expect(heading).not.toHaveAttribute("data-indent", /.+/);
-  await page.screenshot({ path: "test-results/indent.png" });
+  await expect(heading).toHaveText("Titel");
+  expect(await inset(heading)).toBe(flat);
+  // ProseMirror replaces the heading when its attributes change. Capture
+  // the short editor containing the paragraph, nested list and heading.
+  await editor.screenshot({ path: "test-results/indent.png", caret: "initial" });
   expect(errors).toEqual([]);
 });

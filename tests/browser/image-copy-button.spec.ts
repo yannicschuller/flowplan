@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fixedToolbarTest } from "./fixed-toolbar";
 
 // "Copy image" in the toolbar puts the selected picture on the clipboard (a
 // phone has no right-click menu); the app turns pinch-to-zoom off, the web
@@ -31,7 +32,7 @@ async function imagePage(page: import("@playwright/test").Page) {
   return { pageId, src: (await upload.json()).url as string };
 }
 
-test("the toolbar copies the selected image as PNG", async ({ page }) => {
+fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => {
     (window as unknown as { __copied: string[] }).__copied = [];
@@ -44,9 +45,6 @@ test("the toolbar copies the selected image as PNG", async ({ page }) => {
   const { pageId, src } = await imagePage(page);
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  // The introduction a new account sees first.
-  const skip = page.getByRole("button", { name: "Überspringen" });
-  if (await skip.waitFor({ timeout: 30_000 }).then(() => true, () => false)) await skip.click();
   // Focused without a click: the click on the picture below lands a few
   // pixels from the editor's centre, and two clicks there within 500 ms are
   // a double click to ProseMirror – which opens "Bild markieren".
@@ -58,7 +56,7 @@ test("the toolbar copies the selected image as PNG", async ({ page }) => {
   const image = editor.locator("img").first();
   await expect(image).toBeVisible();
   await image.click();
-  await page.getByRole("button", { name: "Bild kopieren" }).click();
+  await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Bild kopieren" }).click();
   await expect(page.getByText("Bild kopiert")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual(["image/png"]);
 });

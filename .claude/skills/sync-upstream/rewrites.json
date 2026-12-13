@@ -1049,6 +1049,14 @@
       "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is)."
     },
     {
+      "from": "tests/cluster.test.ts",
+      "names": [],
+      "to": [
+        "tests/cluster.test.ts"
+      ],
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response."
+    },
+    {
       "from": "tests/code-blocks.test.ts",
       "names": [],
       "to": [
@@ -2569,7 +2577,7 @@
         "modules/platform/job-worker-registry.ts",
         "modules/api/job-worker-start.ts"
       ],
-      "note": "spawn's literal new Worker(new URL(\"./workers/job-worker.ts\", import.meta.url), options) moved to modules/api/job-worker-start.ts, which registers it with modules/platform/job-worker-registry.ts (registerJobWorker); spawn takes it with registeredJobWorker(), and offThread rejects with that error when nothing is registered. The options stay in spawn, typed JobWorkerOptions; job-worker-start.ts passes them on key by key (Turbopack bundles the worker chunk only from a readable options object), so an upstream option added in spawn needs its key in JobWorkerOptions and in that call, and an edit of the entry path or of the Worker call belongs in modules/api/job-worker-start.ts. The type import of WorkerJobName from ./worker-jobs (a statement, not a declaration) now comes from ./job-worker-registry, whose WorkerJobs interface modules/api/worker-jobs.ts fills by declaration merging."
+      "note": "spawn's literal new Worker(new URL(\"./workers/job-worker.ts\", import.meta.url), options) moved to modules/api/job-worker-start.ts, which registers it with modules/platform/job-worker-registry.ts (registerJobWorker); spawn takes it with registeredJobWorker(), and offThread rejects with that error when nothing is registered. The options stay in spawn, typed JobWorkerOptions; job-worker-start.ts passes them on key by key, so an upstream option added in spawn needs its key in JobWorkerOptions and in that call, and an edit of the entry path or of the Worker call belongs in modules/api/job-worker-start.ts. The type import of WorkerJobName from ./worker-jobs (a statement, not a declaration) now comes from ./job-worker-registry, whose WorkerJobs interface modules/api/worker-jobs.ts fills by declaration merging."
     },
     {
       "from": "modules/home/ui/dashboard-view.tsx",
@@ -4880,7 +4888,7 @@
       "to": [
         "tests/browser/hints-errors-focus.spec.ts"
       ],
-      "note": "Tailwind: progressFills walks into @layer/@media blocks (CSSGroupingRule), because the fork's build wraps the legacy CSS in @layer legacy (scripts/postcss/legacy-layer.mjs); a top-level-only walk finds no rule. Port an upstream edit of the probe keeping that walk. Tailwind (U4+ ai): the AI actions’ results sample and the writer’s question box take the converted classes (ACTION_RESULTS of modules/ai/ui/ai-action-parts.ts, WRITER_ASK of ai-writer-parts.ts) instead of .ai-action-results and .ai-writer-ask, whose rules are gone; the box is found by its id. Tailwind (U4+, meetings): the probe's capture hint takes the converted classes (CAPTURE_HINT of modules/meetings/ui/meeting-parts.ts) as an argument of the evaluate, instead of .meeting-capture-hint, whose rule is gone. Port an upstream edit of the probe keeping that."
+      "note": "Tailwind: progressFills walks into @layer/@media blocks (CSSGroupingRule), because the fork's build wraps the legacy CSS in @layer legacy (scripts/postcss/legacy-layer.mjs); a top-level-only walk finds no rule. Port an upstream edit of the probe keeping that walk. Tailwind (U4+ ai): the AI actions’ results sample and the writer’s question box take the converted classes (ACTION_RESULTS of modules/ai/ui/ai-action-parts.ts, WRITER_ASK of ai-writer-parts.ts) instead of .ai-action-results and .ai-writer-ask, whose rules are gone; the box is found by its id. Tailwind (U4+, meetings): the probe's capture hint takes the converted classes (CAPTURE_HINT of modules/meetings/ui/meeting-parts.ts) as an argument of the evaluate, instead of .meeting-capture-hint, whose rule is gone. Port an upstream edit of the probe keeping that. Use the actual cover picker error and shared live status classes. Check the 14px desktop scale and explicit danger, warning and secondary colours in both themes."
     },
     {
       "from": "tests/settings-tabs.test.ts",
@@ -5916,6 +5924,16 @@
         "modules/i18n/i18n.ts"
       ],
       "note": "Japanese (ja) UI language, the fork default: ja joined LANGUAGES and DEFAULT_LOCALE (\"ja\") is new; pickLocale falls back to DEFAULT_LOCALE instead of \"en\" when neither cookie nor browser names a supported language. Only ja/en offered (owner, 2026-12-09): LOCALES lists ja, en, en-US; offeredOr (new) maps any other to DEFAULT_LOCALE; isLocale accepts only those (plus NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES in test builds), so browser, cookie, profile and stored values in de/fr/… count as none; docsLanguage is en, except de/fr/zh recognised through the test switch (they keep their docs, for the German browser specs); CATALOG_LOCALES (new) keeps every catalogue language for content code."
+    },
+    {
+      "from": "modules/document-model/block-ids-plugin.ts",
+      "names": [
+        "blockIdsPlugin"
+      ],
+      "to": [
+        "modules/document-model/block-ids-plugin.ts"
+      ],
+      "note": "Flush pending DOM selection and input before block IDs redraw the editor, defer the flush during IME composition and Android Backspace handling, and preserve undo grouping."
     },
     {
       "from": "modules/document-model/journal-title.ts",
@@ -7239,13 +7257,18 @@
     {
       "from": "next.config.ts",
       "names": [
-        "config"
+        "config",
+        "default"
       ],
       "to": [
         "vite.config.ts",
-        "scripts/i18n-parts-loader.cjs"
+        "scripts/i18n-parts-loader.cjs",
+        "scripts/icon-weights-loader.cjs",
+        "scripts/package-start.mjs",
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
       ],
-      "note": "Vite transforms dynamic imports to load locale catalogue parts in the browser."
+      "note": "Vite applies client transforms, the Node packager traces assets, and the HTTP entry and static server handle redirects and response headers."
     },
     {
       "from": "modules/offline/ui/offline.ts",
@@ -8970,7 +8993,7 @@
       "to": [
         "tests/browser/ui-colours.spec.ts"
       ],
-      "note": "Tailwind (U4): the required star's sample takes the converted classes (FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED of modules/forms/ui/survey-parts.ts) as an argument of the evaluate, instead of `.form-question legend > span`, whose rule is gone. Port an upstream edit of the samples keeping these. Use the white and graphite canvas colours and the blue dark-mode focus ring of the default theme."
+      "note": "Tailwind (U4): the required star's sample takes the converted classes (FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED of modules/forms/ui/survey-parts.ts) as an argument of the evaluate, instead of `.form-question legend > span`, whose rule is gone. Port an upstream edit of the samples keeping these. Use the white and graphite canvas colours and the blue dark-mode focus ring of the default theme. Sample the actual workspace lifecycle error and database filter alert classes with their alert roles."
     },
     {
       "from": "app/globals.css",
@@ -10779,7 +10802,7 @@
       "to": [
         "modules/notifications/ui/inbox.tsx"
       ],
-      "note": "Tailwind (U4+): the inbox's styles are utilities in inbox.tsx (class constants ITEM, ROW, TONES …); the file and its import in app/layout.tsx are gone. The category tints are the @utility inbox-tints of modules/ui/ui/tailwind.css (light and dark, --color-inbox-*); @container main (max-width: 640px) → inbox-narrow:, (hover: none) → hover-none:, (hover: hover) → hover-hover:; the old unguarded :hover (still on after a tap) → group-hover-any: (the badge's border) and touch-hover: (the row's reset under hover: none). Hooks kept as class names: inbox, notification-item, notification-row, unread, inbox-cluster, inbox-count, inbox-detail, inbox-dot, inbox-face-badge, inbox-line, inbox-more, inbox-stack. Scale: 15px → text-lg (also 16px, the webhook page's title), 14px → text-base, 13.5px → text-md-plus, 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm, 11px → text-xs; radius 10px → rounded-md, others rem; the badge and avatar sizes of the inbox (#639, fixed on every screen) stay rem."
+      "note": "Tailwind (U4+): the inbox's styles are utilities in inbox.tsx (class constants ITEM, ROW, TONES …); the file and its import in app/layout.tsx are gone. The category tints are the @utility inbox-tints of modules/ui/ui/tailwind.css (light and dark, --color-inbox-*); @container main (max-width: 640px) → inbox-narrow:, (hover: none) → hover-none:, (hover: hover) → hover-hover:; the old unguarded :hover (still on after a tap) → group-hover-any: (the badge's border) and touch-hover: (the row's reset under hover: none). Hooks kept as class names: inbox, notification-item, notification-row, unread, inbox-cluster, inbox-count, inbox-detail, inbox-dot, inbox-face-badge, inbox-line, inbox-more, inbox-stack. Scale: 15px → text-lg (also 16px, the webhook page's title), 14px → text-base, 13.5px → text-md-plus, 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm, 11px → text-xs; radius 10px → rounded-md, others rem; the badge and avatar sizes of the inbox (#639, fixed on every screen) stay rem. The .inbox-severity label uses SEVERITY (text-xs), 12px on desktop and 14px on touch phones."
     },
     {
       "from": "app/globals.css",
@@ -11353,7 +11376,7 @@
       "to": [
         "tests/browser/token-colours.spec.ts"
       ],
-      "note": "Tailwind (U4+): the storage part and restore check samples take the converted classes (STORAGE_PARTS[0], STORAGE_PARTS[8], RESTORE_DONE_ICON of modules/admin/ui/admin-parts.ts) as an argument of the evaluate, instead of .storage-breakdown [data-part] and .setup-restore-done svg, whose rules are gone. Port an upstream edit of the samples keeping these."
+      "note": "Tailwind (U4+): the storage part and restore check samples take the converted classes (STORAGE_PARTS[0], STORAGE_PARTS[8], RESTORE_DONE_ICON of modules/admin/ui/admin-parts.ts) as an argument of the evaluate, instead of .storage-breakdown [data-part] and .setup-restore-done svg, whose rules are gone. Port an upstream edit of the samples keeping these. Sample the focus bar’s actual completion classes and check the success colour in both themes."
     },
     {
       "from": "tests/browser/instance-move.spec.ts",
@@ -12828,7 +12851,7 @@
         "modules/comments/ui/comment-margin.tsx",
         "modules/comments/ui/comment-parts.ts"
       ],
-      "note": "Untangle: a click outside the open card is outsideCard of ui/comment-parts.ts, shared with the popover (a click in a menu no longer closes the card); a highlight's selector is commentMarkSelector; the new comment's default colour is commentColorOf."
+      "note": "Untangle: a click outside the open card is outsideCard of ui/comment-parts.ts, shared with the popover (a click in a menu no longer closes the card); a highlight's selector is commentMarkSelector; the new comment's default colour is commentColorOf. Mount the draft composer once the card is visible so its autofocus reaches the input."
     },
     {
       "from": "modules/comments/ui/comment-popover.tsx",
@@ -16105,7 +16128,7 @@
         "modules/tasks/ui/my-reminders.tsx",
         "modules/tasks/ui/my-tasks-undo.ts"
       ],
-      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders."
+      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders. Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target."
     },
     {
       "from": "modules/tasks/ui/my-tasks.tsx",
@@ -16604,7 +16627,7 @@
       "to": [
         "tests/browser/mobile-edges.spec.ts"
       ],
-      "note": "Tailwind my tasks (9ec8bdedd): the record search and a saved view's name are styled by Tailwind classes (modules/tasks/ui/my-records.tsx, TOOL_FIELD), no longer by .record-search input / .record-view-name input; fieldSizes gives its two fields those classes. Upstream's expected sizes stay."
+      "note": "Tailwind my tasks (9ec8bdedd): the record search and a saved view's name are styled by Tailwind classes (modules/tasks/ui/my-records.tsx, TOOL_FIELD), no longer by .record-search input / .record-view-name input; fieldSizes gives its two fields those classes. The desktop TOOL_FIELD now uses the 14px text-md token. Phone and touch fields still require 16px."
     },
     {
       "from": "app/whiteboard-diagrams.css",
@@ -17528,7 +17551,7 @@
       "to": [
         "tests/browser/safe-areas.spec.ts"
       ],
-      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay."
+      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check the related page title at the inherited 16px touch size."
     },
     {
       "from": "tests/browser/sidebar-and-records.spec.ts",
@@ -21257,7 +21280,7 @@
       "to": [
         "tests/notification-format.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/notifications/mail, modules/databases/database-settings-store, modules/databases/database-settings). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/notifications/mail, modules/databases/database-settings-store, modules/databases/database-settings). The inbox formula assertion also checks the touch phone size class, math role and accessible label."
     },
     {
       "from": "tests/obsidian-property-types.test.ts",
@@ -21891,7 +21914,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering."
     },
     {
       "from": "tests/browser/workspace-accent.spec.ts",
@@ -21971,7 +21994,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -21995,7 +22018,7 @@
       "to": [
         "tests/browser/sidebar-tools.ts"
       ],
-      "note": "Select unpinned desktop tools in the portal above the footer, and Settings directly in the footer."
+      "note": "Select unpinned desktop tools in the portal above the footer, and Settings directly in the footer. Wait for the sidebar to become visible and interactive after hydration before choosing the footer or the menu."
     },
     {
       "from": "tests/browser/template-gallery.spec.ts",
@@ -22035,7 +22058,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Handle the confirmation when shared demo content exists and verify each switch turns off before checking the saved settings."
     },
     {
       "from": "tests/browser/chrome-cursor.spec.ts",
@@ -22131,7 +22154,7 @@
       "to": [
         "tests/browser/mobile-input.spec.ts"
       ],
-      "note": "Date fields use the ISO day in accessible labels before and after editing."
+      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results and Home footnote. The phone palette omits the shortcut row and key elements entirely."
     },
     {
       "from": "tests/database-phone.test.ts",
@@ -22368,7 +22391,7 @@
       "to": [
         "tests/browser/heading-typing-scroll.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use Command+Right on macOS to reach the line end without scrolling the pane before measuring typing."
     },
     {
       "from": "tests/browser/onboarding-migration.spec.ts",
@@ -22376,7 +22399,23 @@
       "to": [
         "tests/browser/onboarding-migration.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture."
+    },
+    {
+      "from": "tests/browser/sidebar-phone.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-phone.spec.ts"
+      ],
+      "note": "Wait for the reordered sidebar rows to finish moving before measuring the next touch drag. The DOM order changes before the rows reach their final positions."
+    },
+    {
+      "from": "tests/browser/subspace-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/subspace-order.spec.ts"
+      ],
+      "note": "Wait for hydration to remove inert from the sidebar before starting the mouse drag. The server renders the sub-space rows before they can receive input."
     },
     {
       "from": "tests/browser/setup-link.spec.ts",
@@ -22384,7 +22423,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret."
     },
     {
       "from": "tests/browser/csv-export-view.spec.ts",
@@ -22576,7 +22615,7 @@
       "to": [
         "tests/browser/new-page-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap."
     },
     {
       "from": "tests/browser/workflow-picker-scroll.spec.ts",
@@ -22656,7 +22695,7 @@
       "to": [
         "tests/browser/hide-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px."
     },
     {
       "from": "tests/browser/qr-labels.spec.ts",
@@ -22984,7 +23023,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view."
     },
     {
       "from": "tests/browser/this-record-filter.spec.ts",
@@ -23008,7 +23047,7 @@
       "to": [
         "tests/browser/suggestions.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Move to the document end before suggesting text so a wrapped final word on a phone stays before the insertion."
     },
     {
       "from": "tests/browser/record-linked-views.spec.ts",
@@ -23100,7 +23139,7 @@
         "modules/app-shell/ui/palette-preview.css",
         "modules/shared/display-date.ts"
       ],
-      "note": "The palette has responsive result previews, collapsible filters, keyboard hints and shared date formatting. Port upstream changes to result rendering or selection into the palette and preview as applicable."
+      "note": "The palette has responsive result previews, collapsible filters, keyboard hints and shared date formatting. Port upstream changes to result rendering or selection into the palette and preview as applicable. Debounce and cancel the preview read through Query and retain static-only rendering."
     },
     {
       "from": "modules/app-shell/ui/page-tree-row.tsx",
@@ -36324,7 +36363,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "LoginPage"
+        "LoginPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/login.tsx",
@@ -36337,7 +36377,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "RegisterPage"
+        "RegisterPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/register.tsx",
@@ -36350,7 +36391,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "LinkAccountPage"
+        "LinkAccountPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/link-account.tsx",
@@ -36363,7 +36405,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "AppPasskeyAddPage"
+        "AppPasskeyAddPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/passkey-add.tsx",
@@ -36376,7 +36419,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "WelcomePage"
+        "WelcomePage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/welcome.tsx",
@@ -36389,7 +36433,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "DemoPage"
+        "DemoPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/demo.tsx",
@@ -36402,7 +36447,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "EmailChangePage"
+        "EmailChangePage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/email-change.tsx",
@@ -36415,7 +36461,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "ReactivatePage"
+        "ReactivatePage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/reactivate.tsx",
@@ -36428,7 +36475,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "ResetPage"
+        "ResetPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/reset.tsx",
@@ -36441,7 +36489,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "ShareTargetPage"
+        "ShareTargetPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/share-target.tsx",
@@ -36454,7 +36503,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "PresenterPage"
+        "PresenterPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/presenter.tsx",
@@ -36467,7 +36517,8 @@
       "names": [
         "dynamic",
         "metadata",
-        "Page"
+        "Page",
+        "(module scope)"
       ],
       "to": [
         "src/routes/meet.$token.tsx"
@@ -36479,7 +36530,8 @@
       "names": [
         "dynamic",
         "metadata",
-        "Page"
+        "Page",
+        "(module scope)"
       ],
       "to": [
         "src/routes/meet.r.$token.tsx"
@@ -36491,7 +36543,8 @@
       "names": [
         "dynamic",
         "metadata",
-        "TicketPage"
+        "TicketPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/ticket.$token.tsx",
@@ -36510,7 +36563,6 @@
         "blocked",
         "proxySignIn",
         "publicHostResponse",
-        "customHostResponse",
         "POLICY_EXCLUDED",
         "PROXY_AUTH_SKIPPED"
       ],
@@ -36532,7 +36584,8 @@
         "OPTIONS",
         "DELETE",
         "runtime",
-        "dynamic"
+        "dynamic",
+        "(module scope)"
       ],
       "to": [
         "app/api/[...path]/route.ts",
@@ -36545,7 +36598,8 @@
       "names": [
         "takeChallengeCookie",
         "handleGET",
-        "handlePOST"
+        "handlePOST",
+        "(module scope)"
       ],
       "to": [
         "app/api/auth/[action]/handler.ts",
@@ -36731,7 +36785,7 @@
         "modules/meetings/ui/meeting-settings-query.ts",
         "modules/meetings/meeting-settings-query.ts"
       ],
-      "note": "Use account and workspace scoped settings queries and serialized saves with optimistic patches."
+      "note": "Use account and workspace scoped settings queries and serialized saves with optimistic patches. Keep each text draft until the server confirms it and that field has no queued changes."
     },
     {
       "from": "modules/app-shell/ui/command-palette.tsx",
@@ -36744,16 +36798,6 @@
         "modules/ui/ui/query-boundary.tsx"
       ],
       "note": "Use cancellable queries for palette search, suggestions and due decks only while the panel is open."
-    },
-    {
-      "from": "modules/app-shell/ui/palette-preview.tsx",
-      "names": [
-        "PalettePreview"
-      ],
-      "to": [
-        "modules/app-shell/ui/palette-preview.tsx"
-      ],
-      "note": "Debounce and cancel the preview read through Query and retain static-only rendering."
     },
     {
       "from": "modules/documents/ui/related-pages.tsx",
@@ -36784,9 +36828,24 @@
         "WorkspaceApp"
       ],
       "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/ui/ui/query-boundary.tsx",
+        "modules/shared/swr-cache.ts",
+        "src/router.tsx",
+        "modules/app-shell/route-pending.ts"
+      ],
+      "note": "Scope the snapshot store to the router QueryClient. Signal Home readiness after hydration and keep navigation refs intact while a page loads."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "(module scope)",
+        "WorkspaceApp"
+      ],
+      "to": [
         "modules/app-shell/ui/workspace-app.tsx"
       ],
-      "note": "Give the tab snapshot store the current router QueryClient."
+      "note": "Load SavedTemplates through dynamic and loadView only for the online template gallery with a localized loading fallback, and keep template-catalogs statically imported for offline page creation and localized fallback names."
     },
     {
       "from": "modules/app-shell/ui/prefetch.ts",
@@ -36868,7 +36927,8 @@
       "to": [
         "modules/publishing/ui/public-page.tsx",
         "src/server/share.ts",
-        "src/server/share-view.tsx"
+        "src/server/share-view.tsx",
+        "modules/publishing/shared-content.ts"
       ],
       "note": "Resolve all protected server-side view projections before passing the public presentation to Start."
     },
@@ -36887,7 +36947,8 @@
       "names": [
         "Page",
         "dynamic",
-        "generateMetadata"
+        "generateMetadata",
+        "(module scope)"
       ],
       "to": [
         "src/routes/share.$token.index.tsx",
@@ -36901,7 +36962,8 @@
       "names": [
         "Page",
         "dynamic",
-        "generateMetadata"
+        "generateMetadata",
+        "(module scope)"
       ],
       "to": [
         "src/routes/share.$token.$pageId.tsx",
@@ -36914,7 +36976,8 @@
       "from": "app/page.tsx",
       "names": [
         "dynamic",
-        "Home"
+        "Home",
+        "(module scope)"
       ],
       "to": [
         "src/routes/index.tsx",
@@ -36927,7 +36990,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "Templates"
+        "Templates",
+        "(module scope)"
       ],
       "to": [
         "src/routes/templates.index.tsx",
@@ -36940,7 +37004,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "TemplatePreview"
+        "TemplatePreview",
+        "(module scope)"
       ],
       "to": [
         "src/routes/templates.$id.tsx",
@@ -36952,7 +37017,8 @@
       "from": "app/forms/[token]/page.tsx",
       "names": [
         "dynamic",
-        "FormPage"
+        "FormPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/forms.$token.tsx",
@@ -36965,7 +37031,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "ReportPage"
+        "ReportPage",
+        "(module scope)"
       ],
       "to": [
         "src/routes/report.tsx",
@@ -36978,7 +37045,8 @@
       "names": [
         "dynamic",
         "generateMetadata",
-        "ApiDocs"
+        "ApiDocs",
+        "(module scope)"
       ],
       "to": [
         "src/routes/api.docs.tsx",
@@ -36991,20 +37059,22 @@
       "names": [
         "RootLayout",
         "generateMetadata",
-        "viewport"
+        "viewport",
+        "(module scope)"
       ],
       "to": [
         "src/routes/__root.tsx",
         "src/server/document.ts"
       ],
-      "note": "Provide the SSR shell, request locale, metadata, CSP and asset loading through Start."
+      "note": "Provide the SSR shell, request locale, metadata, CSP and asset loading through Start. Emit nonce-bearing initialization scripts directly in the Start document head."
     },
     {
       "from": "app/not-found.tsx",
       "names": [
         "NotFound",
         "generateMetadata",
-        "signedIn"
+        "signedIn",
+        "(module scope)"
       ],
       "to": [
         "src/routes/__root.tsx",
@@ -37013,23 +37083,14 @@
       "note": "Render the localized 404 in the Start document."
     },
     {
-      "from": "modules/app-shell/ui/head-scripts.tsx",
-      "names": [
-        "HeadScripts"
-      ],
-      "to": [
-        "src/routes/__root.tsx"
-      ],
-      "note": "Emit nonce-bearing initialization scripts directly in the Start document head."
-    },
-    {
       "from": "app/opengraph-image.tsx",
       "names": [
         "Image",
         "size",
         "alt",
         "contentType",
-        "mark"
+        "mark",
+        "(module scope)"
       ],
       "to": [
         "src/server/resources.ts",
@@ -37040,7 +37101,9 @@
     {
       "from": "modules/ui/ui/view-fallback.tsx",
       "names": [
-        "ViewBoundary"
+        "ViewBoundary",
+        "Fallback",
+        "Boundary"
       ],
       "to": [
         "modules/ui/ui/view-fallback.tsx"
@@ -37125,7 +37188,7 @@
       "to": [
         "tests/stale-copy.test.ts"
       ],
-      "note": "Exercise Start asset recovery, hydration and offline deep links."
+      "note": "Exercise Start asset recovery, hydration and offline deep links. Simulate root attribute changes and cancellable timers to verify Start hydration after load and recovery at the boot deadline. Check that the worker passes through opaque navigation redirects and serves a cached shell on a proxy error."
     },
     {
       "from": "tests/docker-user.test.ts",
@@ -37146,8 +37209,7 @@
     {
       "from": "instrumentation.ts",
       "names": [
-        "register",
-        "onRequestError"
+        "register"
       ],
       "to": [
         "instrumentation.ts",
@@ -37162,7 +37224,8 @@
         "SHUTDOWN_PHASE",
         "startInstance",
         "holdExit",
-        "stopInstance"
+        "stopInstance",
+        "State"
       ],
       "to": [
         "modules/platform/cluster/runtime.ts",
@@ -37171,9 +37234,9 @@
       "note": "Node owns the HTTP drain and bounded shutdown phases, so SIGTERM and SIGINT finish requests before releasing background jobs and connections."
     },
     {
-      "from": "modules/api/job-worker-start.ts",
+      "from": "modules/platform/worker-pool.ts",
       "names": [
-        "(module scope)"
+        "spawn"
       ],
       "to": [
         "modules/api/job-worker-start.ts",
@@ -37187,7 +37250,9 @@
         "listStaticAssets",
         "distDir",
         "buildOfflineAssets",
-        "offlineAssets"
+        "offlineAssets",
+        "FALLBACK_FONT",
+        "fontName"
       ],
       "to": [
         "modules/offline/offline-assets-server.ts",
@@ -37195,6 +37260,16 @@
         "scripts/start-server.mjs"
       ],
       "note": "The standalone package lists the Start client assets in the same allowlist used by the HTTP server and assigns a unique build ID."
+    },
+    {
+      "from": "modules/admin/request-metrics.ts",
+      "names": [
+        "SKIP"
+      ],
+      "to": [
+        "modules/admin/request-metrics.ts"
+      ],
+      "note": "Exclude Vite assets under /assets/ from request metrics alongside the legacy Next build files."
     },
     {
       "from": "modules/platform/stale-copy.ts",
@@ -37205,7 +37280,7 @@
         "modules/platform/stale-copy.ts",
         "src/routes/__root.tsx"
       ],
-      "note": "Recognize Vite assets and preload errors and use a root hydration signal, while retaining the legacy shell check for older copies."
+      "note": "Recognize Vite assets and preload errors and use a root hydration signal, while retaining the legacy shell check for older copies. Finish the Start boot check when the root signals readiness after load, with a 15-second deadline if hydration stalls."
     },
     {
       "from": "modules/offline/offline-kind.ts",
@@ -37247,7 +37322,8 @@
     {
       "from": "scripts/check-standalone.mjs",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "start"
       ],
       "to": [
         "scripts/check-standalone.mjs",
@@ -37269,7 +37345,9 @@
     {
       "from": "scripts/check-offline.mjs",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "root",
+        "server"
       ],
       "to": [
         "scripts/check-offline.mjs",
@@ -37310,12 +37388,15 @@
     {
       "from": "modules/meetings/ui/meeting-block.tsx",
       "to": [
-        "modules/meetings/ui/meeting-block.tsx"
+        "modules/meetings/ui/meeting-block.tsx",
+        "modules/meetings/ui/meeting-settings-query.ts",
+        "modules/meetings/meeting-settings-query.ts"
       ],
       "names": [
-        "MeetingView"
+        "MeetingView",
+        "ConsentText"
       ],
-      "note": "Use the same confirmed workspace preferences and serial mutation queue as the meeting settings panel. Leave recording and status polling unchanged."
+      "note": "The menu uses the same text draft handling and serial mutation queue as the meeting settings panel. Pending consent changes update the menu immediately. Recording and uploads require consent if the saved policy or any queued change requires it. Only a confirmed disable can relax the policy."
     },
     {
       "from": "modules/publishing/ui/public-sharing-note.tsx",
@@ -37371,7 +37452,8 @@
     {
       "from": "modules/settings/ui/admin/workflow-limits.tsx",
       "to": [
-        "modules/settings/ui/admin/workflow-limits.tsx"
+        "modules/settings/ui/admin/workflow-limits.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "WorkflowLimits"
@@ -37381,7 +37463,8 @@
     {
       "from": "modules/settings/ui/admin/messengers.tsx",
       "to": [
-        "modules/settings/ui/admin/messengers.tsx"
+        "modules/settings/ui/admin/messengers.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "MessengersSection"
@@ -37391,7 +37474,8 @@
     {
       "from": "modules/settings/ui/admin/ai-quotas.tsx",
       "to": [
-        "modules/settings/ui/admin/ai-quotas.tsx"
+        "modules/settings/ui/admin/ai-quotas.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "AiQuotasSection"
@@ -37401,7 +37485,8 @@
     {
       "from": "modules/settings/ui/admin/reports.tsx",
       "to": [
-        "modules/settings/ui/admin/reports.tsx"
+        "modules/settings/ui/admin/reports.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "ReportPage"
@@ -37411,7 +37496,8 @@
     {
       "from": "modules/settings/ui/admin/security-center.tsx",
       "to": [
-        "modules/settings/ui/admin/security-center.tsx"
+        "modules/settings/ui/admin/security-center.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "IncidentPage"
@@ -37456,7 +37542,6 @@
         "modules/settings/ui/admin/reports.tsx"
       ],
       "names": [
-        "ReportPage",
         "ReportList"
       ],
       "note": "Use a scoped infinite query with the server's offset and limit, and debounce report searches."
@@ -37464,7 +37549,8 @@
     {
       "from": "modules/settings/ui/diagnostics-copy.tsx",
       "to": [
-        "modules/settings/ui/diagnostics-copy.tsx"
+        "modules/settings/ui/diagnostics-copy.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "DiagnosticsCopy"
@@ -37474,7 +37560,8 @@
     {
       "from": "modules/settings/ui/admin/maintenance.tsx",
       "to": [
-        "modules/settings/ui/admin/maintenance.tsx"
+        "modules/settings/ui/admin/maintenance.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "MaintenanceSection"
@@ -37484,7 +37571,8 @@
     {
       "from": "modules/settings/ui/admin/ai-rule.tsx",
       "to": [
-        "modules/settings/ui/admin/ai-rule.tsx"
+        "modules/settings/ui/admin/ai-rule.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "AiRulePanel"
@@ -37494,7 +37582,8 @@
     {
       "from": "modules/settings/ui/admin-directory.tsx",
       "to": [
-        "modules/settings/ui/admin-directory.tsx"
+        "modules/settings/ui/admin-directory.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "useDirectory"
@@ -37512,7 +37601,8 @@
     {
       "from": "modules/settings/ui/admin/monitoring-parts.tsx",
       "to": [
-        "modules/settings/ui/admin/monitoring-parts.tsx"
+        "modules/settings/ui/admin/monitoring-parts.tsx",
+        "modules/settings/ui/panel-resource.ts"
       ],
       "names": [
         "useOps"
@@ -37537,7 +37627,9 @@
       "names": [
         "load",
         "refreshAiQuota",
-        "useAiQuota"
+        "useAiQuota",
+        "cached",
+        "listeners"
       ],
       "note": "Replace the global one-minute quota cache and listener set with a scoped Query entry, preserving the refresh on the detailed usage page."
     },
@@ -37648,7 +37740,8 @@
         "SharedInteractions"
       ],
       "to": [
-        "modules/publishing/ui/shared-interactions.tsx"
+        "modules/publishing/ui/shared-interactions.tsx",
+        "modules/publishing/shared-content.ts"
       ],
       "note": "Delay guest editing until hydration and preserve the save acknowledgement across the server refresh."
     },
@@ -37709,7 +37802,8 @@
       ],
       "names": [
         "MediaSearch",
-        "gifsEnabled"
+        "gifsEnabled",
+        "gifsOffered"
       ],
       "note": "Keep GIF support in the scoped QueryClient for the current session. Image search and import remain deliberate user commands."
     },
@@ -37732,16 +37826,6 @@
         "RackLibrary"
       ],
       "note": "Load rack templates for members, never guests, and follow existing template events, including saves and deletes."
-    },
-    {
-      "from": "modules/tasks/ui/my-tasks-add.tsx",
-      "to": [
-        "modules/tasks/ui/my-tasks-add.tsx"
-      ],
-      "names": [
-        "MyTasksAdd"
-      ],
-      "note": "Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target."
     },
     {
       "from": "modules/journal/ui/journal-completed.tsx",
@@ -37782,7 +37866,7 @@
       "note": "Keep one-shot workspace actions in the URL until the shell opens them and preserve intermediate tab history when two hash changes arrive together."
     },
     {
-      "from": "lib/workers/job-worker-globals.ts",
+      "from": "modules/platform/workers/job-worker-globals.ts",
       "names": [
         "holder",
         "(module scope)"
@@ -37796,15 +37880,14 @@
     {
       "from": "next.config.ts",
       "names": [
-        "gitDirty",
         "gitCommit",
+        "pkg",
         "(module scope)"
       ],
       "to": [
-        "vite.config.ts",
-        "scripts/package-start.mjs"
+        "vite.config.ts"
       ],
-      "note": "Use Vite for SSR and browser builds, and trace production assets in the Node packager."
+      "note": "Vite reads package and source metadata for the client and SSR build."
     },
     {
       "from": "tests/browser/sidebar-offline-restart.spec.ts",
@@ -37824,7 +37907,7 @@
         "registerDocumentFlush",
         "flushOpenDocuments"
       ],
-      "note": "Track each open document by page so a move waits for just the selected editors while exports still flush all open editors."
+      "note": "Track each open document by page and record so a move waits for just the selected editors while exports still flush all open editors."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -37834,7 +37917,17 @@
       "names": [
         "DocumentEditor"
       ],
-      "note": "Register each document flush under its page ID so converting a page also saves edits from other open panes."
+      "note": "Register each document flush under its page and record IDs so conversions save all matching panes. Block record conversion during a file upload or before an offline record exists on the server."
+    },
+    {
+      "from": "modules/databases/ui/record-to-page.tsx",
+      "to": [
+        "modules/databases/ui/record-to-page.tsx"
+      ],
+      "names": [
+        "RecordToPage"
+      ],
+      "note": "Flush the record before conversion and keep the dialog open while saving. Block duplicate submission, offline moves, pending uploads and failed saves."
     },
     {
       "from": "modules/databases/ui/page-to-record.tsx",
@@ -37854,6 +37947,2966 @@
         "tests/browser/database-drop.spec.ts"
       ],
       "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view."
+    },
+    {
+      "from": "tests/browser/home-scroll-top.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-scroll-top.spec.ts"
+      ],
+      "note": "Measure the hydrated Home grid once the recent card is enabled. Retrying a disabled click scrolls the card to the centre before the history test starts."
+    },
+    {
+      "from": "tests/browser/touch-no-shift.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/touch-no-shift.spec.ts"
+      ],
+      "note": "Measure the recent card after hydration enables it so the greeting date is present in both measurements of the pressed state."
+    },
+    {
+      "from": "tests/browser/block-drop-levels.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-drop-levels.spec.ts"
+      ],
+      "note": "Wait for the current save badge and the previous block move to finish before measuring the next drop target. The nested list item is still sliding when its DOM order changes."
+    },
+    {
+      "from": "tests/browser/comment-margin.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comment-margin.spec.ts"
+      ],
+      "note": "Measure card alignment after the margin transitions finish. Closing a thread on a shared line moves the preceding card back to its passage."
+    },
+    {
+      "from": "tests/browser/home-optimistic.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-optimistic.spec.ts"
+      ],
+      "note": "Hold scripts during reload to verify that server-rendered notes and both recent page layouts stay disabled until Home can handle input."
+    },
+    {
+      "from": "tests/browser/settings-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-start.spec.ts"
+      ],
+      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration."
+    },
+    {
+      "from": "tests/helpers/numbers-fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/numbers-fixture.ts"
+      ],
+      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times."
+    },
+    {
+      "from": "tests/browser/drawing-touch-shield.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawing-touch-shield.spec.ts"
+      ],
+      "note": "Check the next swipe against the position held when the drawing returns to view. During a fling the shield undoes a scripted scroll to zero before the swipe."
+    },
+    {
+      "from": "modules/databases/ui/database-timeline.tsx",
+      "names": [
+        "DatabaseTimeline"
+      ],
+      "to": [
+        "modules/databases/ui/database-timeline.tsx",
+        "modules/ui/ui/tailwind.css"
+      ],
+      "note": "Keep the 4px horizontal gap between timeline controls on phones so the compact header fits."
+    },
+    {
+      "from": "modules/documents/ui/focus-bar.tsx",
+      "names": [
+        "FocusBar"
+      ],
+      "to": [
+        "modules/documents/ui/focus-bar.tsx",
+        "app/globals.css"
+      ],
+      "note": "Keep the content-sized focus bar above the phone safe area and the docked hide-keyboard button, including when the word goal wraps."
+    },
+    {
+      "from": "modules/documents/ui/image-tools.tsx",
+      "names": [
+        "ImageTools"
+      ],
+      "to": [
+        "modules/documents/ui/image-tools.tsx"
+      ],
+      "note": "Reserve space for the extra touch button when both comments and expansion are available before showing the markup label."
+    },
+    {
+      "from": "modules/documents/ui/link-preview.tsx",
+      "names": [
+        "revealSpoiler"
+      ],
+      "to": [
+        "modules/documents/ui/link-preview.tsx",
+        "src/server/share-view.tsx"
+      ],
+      "note": "Keep the public share page’s early click handler in sync with spoiler and cloze toggles until ReadOnlyDocument hydrates. Leave ProseMirror clicks to the editor."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "trackSheetHeight"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "Use the measured sheet height including fractional pixels to keep the footer flush with the resized viewport."
+    },
+    {
+      "from": "modules/home/ui/home-editor.tsx",
+      "names": [
+        "HomeEditor"
+      ],
+      "to": [
+        "modules/home/ui/home-editor.tsx"
+      ],
+      "note": "Capture the pointer and handle movement, release and cancellation on the Home grid because reordering moves the drag handle in the DOM."
+    },
+    {
+      "from": "modules/screens/ui/database-checklist.tsx",
+      "names": [
+        "DatabaseChecklist"
+      ],
+      "to": [
+        "modules/screens/ui/database-checklist.tsx",
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Disable bulk commands while optimistic ticks await saved row versions and prevent further ticks or bulk commands while a bulk change runs."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx",
+        "modules/screens/ui/database-checklist.tsx"
+      ],
+      "note": "Return the cell update and bulk command promises to DatabaseChecklist so it can keep conflicting actions disabled until each save finishes."
+    },
+    {
+      "from": "public/sw.js",
+      "names": [
+        "fromProxy"
+      ],
+      "to": [
+        "public/sw.js"
+      ],
+      "note": "Treat only HTTP errors without a build header as proxy failures. Pass opaque navigation redirects through even when a cached shell is available."
+    },
+    {
+      "from": "tests/browser/block-copy-cut.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-copy-cut.spec.ts"
+      ],
+      "note": "Wait for block menu focus and search input, use platform line navigation, and check the entire clipboard text, saved block order and caret position after cutting."
+    },
+    {
+      "from": "tests/browser/block-handle-plus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-handle-plus.spec.ts"
+      ],
+      "note": "Wait for the save and drag to the horizontal drop marker below the paragraph. A side drop creates columns. Check the moved paragraph and the heading left inside the toggle."
+    },
+    {
+      "from": "tests/browser/block-menu-placement.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-menu-placement.spec.ts"
+      ],
+      "note": "Measure the desktop menu row against its 2rem minimum and padded line height, keep it below touch size and wait for focus to enter the flyout."
+    },
+    {
+      "from": "tests/browser/checklist-view.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/checklist-view.spec.ts"
+      ],
+      "note": "Wait for fold and delete requests to succeed. Hold a tick request open to verify that both bulk actions stay disabled until the saved row version arrives."
+    },
+    {
+      "from": "tests/browser/comment-popover.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comment-popover.spec.ts"
+      ],
+      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment."
+    },
+    {
+      "from": "tests/browser/confirm-dialog.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/confirm-dialog.spec.ts"
+      ],
+      "note": "Check the light and dark popover surfaces and the destructive button’s background and text. Dark dialogs use the raised surface."
+    },
+    {
+      "from": "tests/browser/content-colors.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/content-colors.spec.ts"
+      ],
+      "note": "Check the higher-contrast dark inline code colour and the dark card surface used by both diagram renderers."
+    },
+    {
+      "from": "tests/browser/database-search-field.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-search-field.spec.ts"
+      ],
+      "note": "Expect the shared 16px text field on desktop and phone while checking search text and placeholder alignment."
+    },
+    {
+      "from": "tests/browser/design-batch.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/design-batch.spec.ts"
+      ],
+      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS."
+    },
+    {
+      "from": "tests/browser/document-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/document-list.spec.ts"
+      ],
+      "note": "Use the platform modifier and physical KeyV for the document list shortcut while the editor has focus."
+    },
+    {
+      "from": "tests/browser/drag-fluidity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drag-fluidity.spec.ts"
+      ],
+      "note": "Check that releasing a reordered Home widget clears the dragging state even when the handle moved in the DOM."
+    },
+    {
+      "from": "tests/browser/edge-swipe-overlay.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/edge-swipe-overlay.spec.ts"
+      ],
+      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion."
+    },
+    {
+      "from": "tests/browser/editor-extras.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/editor-extras.spec.ts"
+      ],
+      "note": "Enable the fixed toolbar for the formatting, image paste and spoiler scenario and restore the demo account’s previous setting. Wait for the new paragraph’s block ID before moving the caret with arrow keys and verify the browser and editor agree on its position so a redraw cannot turn outdent into text deletion."
+    },
+    {
+      "from": "tests/browser/english-us.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/english-us.spec.ts"
+      ],
+      "note": "Check the ISO date in the Launch record’s grid cell while retaining US English detection and the Sunday start of the week."
+    },
+    {
+      "from": "tests/browser/footnotes-rtl-markdown.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/footnotes-rtl-markdown.spec.ts"
+      ],
+      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops."
+    },
+    {
+      "from": "tests/browser/formatted-text.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/formatted-text.spec.ts"
+      ],
+      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog."
+    },
+    {
+      "from": "tests/browser/home-tasks-widget.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-tasks-widget.spec.ts"
+      ],
+      "note": "Wait for the highlighted project destination and the undo button, then use the platform undo shortcut and verify the task is unchecked."
+    },
+    {
+      "from": "tests/browser/image-copy-button.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-copy-button.spec.ts"
+      ],
+      "note": "Enable the fixed toolbar for the demo account and target its image copy button directly, without waiting for new-account onboarding."
+    },
+    {
+      "from": "tests/browser/indent.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/indent.spec.ts"
+      ],
+      "note": "Use Command+arrows for line boundaries on macOS. Check that Backspace restores the original heading inset and preserves its text. Capture the editor because ProseMirror replaces the heading when its attributes change."
+    },
+    {
+      "from": "tests/browser/ipad-app.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ipad-app.spec.ts"
+      ],
+      "note": "Expose iPadOS to platform detection and verify that the native sidebar command and keyboard event both use Command+Option+B."
+    },
+    {
+      "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ipad-keyboard-topbar.spec.ts"
+      ],
+      "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open."
+    },
+    {
+      "from": "tests/browser/journal-past-day.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-past-day.spec.ts"
+      ],
+      "note": "Freeze the browser day, check ISO picker and calendar labels separately from long journal titles, and verify a saved past entry and a locked future day across month boundaries."
+    },
+    {
+      "from": "tests/browser/math-calc.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/math-calc.spec.ts"
+      ],
+      "note": "Use the platform line-end shortcut and verify editor focus, the original result and the fraction expression before calculation."
+    },
+    {
+      "from": "tests/browser/math-keys.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/math-keys.spec.ts"
+      ],
+      "note": "Move to the formula start with the platform shortcut and check caret offsets, typed formula content and focus returning to the editor."
+    },
+    {
+      "from": "tests/browser/my-tasks-list-move.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-list-move.spec.ts"
+      ],
+      "note": "Filter desktop document tasks by the run stamp so tasks from previous runs do not populate empty drop groups. Verify the moved row is draggable again and an empty group appears during the same-group drag before checking that the date stays unchanged."
+    },
+    {
+      "from": "tests/browser/my-tasks-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-undo.spec.ts"
+      ],
+      "note": "Use platform undo and help shortcuts. Check the input value and saved task states to distinguish native text undo from undoing a record or document task."
+    },
+    {
+      "from": "tests/browser/not-found.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/not-found.spec.ts"
+      ],
+      "note": "Check that signed-in search from the 404 page opens the quick search dialog with its named combobox expanded."
+    },
+    {
+      "from": "tests/browser/page-image-icon.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-image-icon.spec.ts"
+      ],
+      "note": "Check the uploaded icon in the page control and in the mobile breadcrumb or desktop sidebar after reload, then verify the replacement emoji."
+    },
+    {
+      "from": "tests/browser/reactions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/reactions.spec.ts"
+      ],
+      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile."
+    },
+    {
+      "from": "tests/browser/record-title-typed.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-title-typed.spec.ts"
+      ],
+      "note": "Check ISO dates in the unfocused title and saved rows while retaining the legacy day.month.year format for editing."
+    },
+    {
+      "from": "tests/browser/space-icon-image.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/space-icon-image.spec.ts"
+      ],
+      "note": "Check both the uploaded image and its container against the sidebar icon size token on desktop and mobile."
+    },
+    {
+      "from": "tests/browser/space-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/space-order.spec.ts"
+      ],
+      "note": "Wait until the hydrated sidebar accepts input, then keep both drag movements on the space name so Chromium emits dragover on the same element."
+    },
+    {
+      "from": "tests/browser/table-to-database.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-to-database.spec.ts"
+      ],
+      "note": "Use the platform undo shortcut to restore the original table after conversion on macOS as well as other desktops."
+    },
+    {
+      "from": "tests/browser/task-turn-text.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/task-turn-text.spec.ts"
+      ],
+      "note": "Use the platform line-end shortcut before conversion and check the gap against the larger of the collapsing paragraph and task list margins."
+    },
+    {
+      "from": "tests/browser/time-undo-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/time-undo-start.spec.ts"
+      ],
+      "note": "Use the platform undo shortcut and verify the unrelated invoice record keeps no time entries throughout the timer changes."
+    },
+    {
+      "from": "tests/browser/toggle-nesting.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toggle-nesting.spec.ts"
+      ],
+      "note": "Use platform line navigation and check each nesting step against 1.75 times the rendered font size. Wait for the outer toggle to return to transparent between themes and compare the settled arrow and handle tints while the inner toggle stays transparent. Crop screenshots to the toggle and its handle."
+    },
+    {
+      "from": "tests/browser/toggle-shortcuts.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toggle-shortcuts.spec.ts"
+      ],
+      "note": "Use Command+Left for line start on macOS and wait for the full paragraph order after each toggle conversion, undo and join."
+    },
+    {
+      "from": "tests/browser/turn-into.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/turn-into.spec.ts"
+      ],
+      "note": "Enable the fixed formatting toolbar for text menu conversions and restore the prior preference after the test."
+    },
+    {
+      "from": "tests/browser/upload-progress.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/upload-progress.spec.ts"
+      ],
+      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point."
+    },
+    {
+      "from": "tests/browser/workspace-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workspace-order.spec.ts"
+      ],
+      "note": "Check the advertised platform shortcut, its held modifiers and workspace switching, including the Control fallback on macOS."
+    },
+    {
+      "from": "modules/api/workers/job-worker.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/api/workers/job-worker.ts",
+        "modules/platform/http-context.ts"
+      ],
+      "note": "The worker loads its registrations directly and no longer depends on the Next request storage shim."
+    },
+    {
+      "from": "next-env.d.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "src/vite-env.d.ts"
+      ],
+      "note": "Vite supplies ambient client and asset types. Start generates its own route types."
+    },
+    {
+      "from": "next.config.ts",
+      "names": [
+        "deploymentId",
+        "deployment"
+      ],
+      "to": [
+        "scripts/package-start.mjs",
+        "modules/offline/offline-assets-server.ts"
+      ],
+      "note": "The package gets a unique BUILD_ID and offline assets are read from its client manifest."
+    },
+    {
+      "from": "next.config.ts",
+      "names": [
+        "e2eBuild"
+      ],
+      "to": [
+        "vite.config.ts",
+        "scripts/package-start.mjs",
+        "scripts/build-e2e.mjs"
+      ],
+      "note": "Guard the test-only environment in both the Vite build and worker package."
+    },
+    {
+      "from": "next.config.ts",
+      "names": [
+        "PERMISSIONS_POLICY"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "Apply the same permissions to dynamic responses and static files."
+    },
+    {
+      "from": "proxy.ts",
+      "names": [
+        "editorFrameOrigins",
+        "(module scope)"
+      ],
+      "to": [
+        "proxy.ts"
+      ],
+      "note": "Apply the editor frame policy to workspace links and load proxy dependencies from the module aliases."
+    },
+    {
+      "from": "instrumentation.ts",
+      "names": [
+        "onRequestError"
+      ],
+      "to": [
+        "instrumentation.ts",
+        "app/http-entry.ts",
+        "modules/platform/request-context.ts"
+      ],
+      "note": "The Fetch entry reports request failures through serverError. Keep the instrumentation error details in sync."
+    },
+    {
+      "from": "app/report/page.tsx",
+      "names": [
+        "Query",
+        "one"
+      ],
+      "to": [
+        "src/server/report.ts"
+      ],
+      "note": "loadReport accepts a single value per URL parameter in place of Next searchParams."
+    },
+    {
+      "from": "app/manifest.ts",
+      "names": [
+        "manifest",
+        "(module scope)"
+      ],
+      "to": [
+        "app/manifest.ts",
+        "src/server/resources.ts"
+      ],
+      "note": "Keep the metadata producer in the app and serialize its HTTP response in the Start resource dispatcher."
+    },
+    {
+      "from": "app/robots.ts",
+      "names": [
+        "robots",
+        "(module scope)"
+      ],
+      "to": [
+        "app/robots.ts",
+        "src/server/resources.ts"
+      ],
+      "note": "Keep the metadata producer in the app and serialize its HTTP response in the Start resource dispatcher."
+    },
+    {
+      "from": "app/sitemap.ts",
+      "names": [
+        "sitemap",
+        "(module scope)"
+      ],
+      "to": [
+        "app/sitemap.ts",
+        "src/server/resources.ts"
+      ],
+      "note": "Keep the metadata producer in the app and serialize its HTTP response in the Start resource dispatcher."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts",
+        "modules/platform/http-context.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "Schedule work on the HTTP request scope and drain it after the response finishes."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "error",
+        "handleGET",
+        "handleUserGET",
+        "handlePOST",
+        "handleDELETE"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/admin/directory/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/instance-backup/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/instance-move/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/messengers/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/monitoring/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/operations/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/push/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/reports/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/security/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/sftp-backup/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/admin/summary/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/ai/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/ai/[...path]/handler.ts",
+      "names": [
+        "error",
+        "handleGET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/ai/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "runtime"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/backup/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/banners/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/calendar-profile/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/calendar-profile/handler.ts",
+      "names": [
+        "failure",
+        "handleGET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/calendar-profile/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/calendar-sync/[...path]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/calendar-sync/[...path]/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/calendar-sync/[...path]/handler.ts",
+        "modules/platform/http-context.ts",
+        "modules/platform/http-redirect.ts"
+      ],
+      "note": "Redirect the calendar callback with mutable headers and expire its cookie on the calendar sync path."
+    },
+    {
+      "from": "app/api/calendar-sync/[...path]/handler.ts",
+      "names": [
+        "failure",
+        "POST"
+      ],
+      "to": [
+        "app/api/calendar-sync/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/calls/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/calls/[...path]/handler.ts",
+      "names": [
+        "error",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/calls/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/chat/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/chat/[...path]/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/chat/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/clipper/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/clips/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/clips/[...path]/handler.ts",
+      "names": [
+        "failed",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/clips/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/contacts/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/contacts/handler.ts",
+      "names": [
+        "failure",
+        "handleGET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/contacts/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/export/confluence/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/export/docx/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/export/epub/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/export/jira/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/export/pdf/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/html/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/html/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/files/[id]/html/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/files/[id]/ink/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/ink/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "save",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/files/[id]/ink/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/files/[id]/office/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/office/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/files/[id]/office/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/files/[id]/office/image/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/office/image/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/files/[id]/office/image/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/files/[id]/sheet/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/sheet/handler.ts",
+      "names": [
+        "failure",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/files/[id]/sheet/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/forms/[token]/challenge/handler.ts",
+      "names": [
+        "handleGET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/forms/[token]/challenge/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/forms/[token]/fonts/[fontId]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/forms/[token]/handler.ts",
+      "names": [
+        "handlePOST",
+        "draftHandler",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/forms/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/forms/[token]/suggestions/handler.ts",
+      "names": [
+        "handleGET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/forms/[token]/suggestions/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/git/[token]/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/git/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/health/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/health/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/health/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/health/live/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/health/ready/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/image-library/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/image-library/[...path]/handler.ts",
+      "names": [
+        "failed",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/image-library/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/inbound-mail/[token]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/inbound-mail/[token]/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/inbound-mail/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/issue-sync/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/issue-sync/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/issue-sync/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/issue-sync/hook/[token]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/issue-sync/hook/[token]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/issue-sync/hook/[token]/handler.ts",
+        "modules/platform/http-context.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "Schedule work on the HTTP request scope and drain it after the response finishes."
+    },
+    {
+      "from": "app/api/issue-sync/hook/[token]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/issue-sync/hook/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/issue-sync/preview/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/maintenance/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/markdown-export/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mcp/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mcp/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mcp/handler.ts",
+        "modules/platform/http-context.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "Schedule work on the HTTP request scope and drain it after the response finishes."
+    },
+    {
+      "from": "app/api/meet/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/meet/[...path]/handler.ts",
+      "names": [
+        "error",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/meet/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/meetings/[[...path]]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/meetings/[[...path]]/handler.ts",
+      "names": [
+        "error",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/meetings/[[...path]]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/messengers/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/metrics/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/metrics/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/metrics/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/[action]/handler.ts",
+      "names": [
+        "failure",
+        "handleGET",
+        "handlePOST",
+        "handleDELETE",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/[action]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/capture/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/capture/[action]/handler.ts",
+      "names": [
+        "GET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/capture/[action]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/intents/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/intents/[action]/handler.ts",
+      "names": [
+        "GET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/intents/[action]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/notifications/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/notifications/handler.ts",
+      "names": [
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/notifications/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/share/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/share/[action]/handler.ts",
+      "names": [
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/share/[action]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/mobile/widgets/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/mobile/widgets/[action]/handler.ts",
+      "names": [
+        "GET",
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mobile/widgets/[action]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/move/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/openapi.json/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/pages/[id]/ink/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/pages/[id]/ink/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "save",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/pages/[id]/ink/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/pages/[id]/recordings/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/pages/[id]/recordings/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/pages/[id]/recordings/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/print/[token]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/print/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/print/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/print/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/public-templates/[id]/files/[fileId]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/related/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/related/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/related/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/report/handler.ts",
+        "modules/platform/http-redirect.ts"
+      ],
+      "note": "Use mutable Fetch redirects for form submissions, retaining status 303 and the response headers."
+    },
+    {
+      "from": "app/api/scheduling/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/scheduling/[...path]/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/scheduling/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/scim/v2/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/setup/restore/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/board/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/board/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/board/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/html/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/ink/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/ink/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/files/[fileId]/ink/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/office/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/office/image/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/[fileId]/sheet/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/files/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/files/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/fonts/[fontId]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/handler.ts",
+        "modules/platform/http-context.ts",
+        "app/http-entry.ts"
+      ],
+      "note": "Schedule work on the HTTP request scope and drain it after the response finishes."
+    },
+    {
+      "from": "app/api/share/[token]/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "POST"
+      ],
+      "to": [
+        "app/api/share/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/ink/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/ink/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/ink/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/live/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/live/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/live/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/notebook/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/notebook/handler.ts",
+      "names": [
+        "failure",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/notebook/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/share/[token]/unlock/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/share/[token]/unlock/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/unlock/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/site-info/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/site-info/handler.ts",
+      "names": [
+        "GET",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/site-info/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/tickets/[token]/handler.ts",
+      "names": [
+        "handlePOST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/tickets/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/time-reports/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/transcribe/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/transcribe/[...path]/handler.ts",
+      "names": [
+        "failed",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/transcribe/[...path]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/uploads/[[...path]]/handler.ts",
+      "names": [
+        "failure",
+        "handleGET",
+        "handlePOST",
+        "handlePUT",
+        "handleDELETE",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/uploads/[[...path]]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/webhooks/livekit/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/webhooks/livekit/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/webhooks/slack/[id]/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/webhooks/slack/[id]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/comments/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/comments/handler.ts",
+      "names": [
+        "error",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/whiteboards/[id]/comments/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/facilitation/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/facilitation/handler.ts",
+      "names": [
+        "error",
+        "GET",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/whiteboards/[id]/facilitation/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/links/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/whiteboards/[id]/links/handler.ts",
+      "names": [
+        "error",
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/whiteboards/[id]/links/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/workflow-hooks/[token]/handler.ts",
+      "names": [
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/workflow-hooks/[token]/handler.ts",
+      "names": [
+        "POST",
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/workflow-hooks/[token]/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "modules/mobile/mobile-device-route.ts",
+      "names": [
+        "deviceFailure",
+        "(module scope)"
+      ],
+      "to": [
+        "modules/mobile/mobile-device-route.ts"
+      ],
+      "note": "Return localized errors with the Fetch response API."
+    },
+    {
+      "from": "scripts/build-e2e.mjs",
+      "names": [
+        "distDir",
+        "kept",
+        "status",
+        "standalone",
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/build-e2e.mjs",
+        "vite.config.ts",
+        "scripts/package-start.mjs"
+      ],
+      "note": "Build a separate dist-e2e package with pnpm. Vite leaves the checked-in type configuration alone."
+    },
+    {
+      "from": "scripts/e2e-server.mjs",
+      "names": [
+        "app",
+        "child"
+      ],
+      "to": [
+        "scripts/e2e-server.mjs"
+      ],
+      "note": "Start the browser test server from the packaged dist-e2e directory."
+    },
+    {
+      "from": "scripts/production-server.mjs",
+      "names": [
+        "hasBuild",
+        "startProductionServer",
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/production-server.mjs"
+      ],
+      "note": "Check and copy the selected Start package with the client assets already included."
+    },
+    {
+      "from": "scripts/load-test-cluster.mjs",
+      "names": [
+        "standalone",
+        "app",
+        "measure"
+      ],
+      "to": [
+        "scripts/load-test-cluster.mjs"
+      ],
+      "note": "Run cluster measurements against the self-contained dist package."
+    },
+    {
+      "from": "scripts/loadtest/serve.mjs",
+      "names": [
+        "standalone",
+        "child",
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/loadtest/serve.mjs"
+      ],
+      "note": "Serve the packaged dist directory with its own assets during load tests."
+    },
+    {
+      "from": "scripts/feature-media/run.ts",
+      "names": [
+        "main"
+      ],
+      "to": [
+        "scripts/feature-media/run.ts"
+      ],
+      "note": "Select the Start release or browser build for media capture."
+    },
+    {
+      "from": "scripts/gallery/run.ts",
+      "names": [
+        "ensureBuild"
+      ],
+      "to": [
+        "scripts/gallery/run.ts"
+      ],
+      "note": "Check freshness against the packaged server entry."
+    },
+    {
+      "from": "scripts/quality-check.mjs",
+      "names": [
+        "checkPage",
+        "main"
+      ],
+      "to": [
+        "scripts/quality-check.mjs"
+      ],
+      "note": "Measure gzip sizes for uncompressed responses and start the selected package for quality checks."
+    },
+    {
+      "from": "modules/files/pdf-text.ts",
+      "names": [
+        "workerDir",
+        "core"
+      ],
+      "to": [
+        "modules/files/pdf-text.ts",
+        "scripts/package-start.mjs"
+      ],
+      "note": "Resolve the packaged PDF worker at runtime outside the Vite module graph."
+    },
+    {
+      "from": "modules/offline/offline-assets-server.ts",
+      "names": [
+        "listPublicAssets"
+      ],
+      "to": [
+        "modules/offline/offline-assets-server.ts"
+      ],
+      "note": "Read public fonts and icons from the client directory, skipping missing asset directories."
+    },
+    {
+      "from": "modules/meetings/ui/meeting-block.tsx",
+      "names": [
+        "Settings"
+      ],
+      "to": [
+        "modules/meetings/meeting-settings-query.ts"
+      ],
+      "note": "Read and patch MeetingSettingsAnswer through the shared meeting settings query."
+    },
+    {
+      "from": "modules/app-shell/ui/command-palette.tsx",
+      "names": [
+        "PaletteOpenOptions"
+      ],
+      "to": [
+        "modules/app-shell/ui/command-palette.tsx"
+      ],
+      "note": "The palette accepts a callback to restore focus to the mobile search trigger."
+    },
+    {
+      "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
+      "names": [
+        "MobileTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/mobile-tab-bar.tsx"
+      ],
+      "note": "Enable navigation after hydration and return search focus to its trigger."
+    },
+    {
+      "from": "modules/app-shell/ui/app-entry.tsx",
+      "names": [
+        "WorkspaceApp",
+        "StartGate",
+        "AppEntry"
+      ],
+      "to": [
+        "modules/app-shell/ui/app-entry.tsx"
+      ],
+      "note": "Resolve the workspace on the server and keep the same Suspense boundary for the lazy client views."
+    },
+    {
+      "from": "modules/app-shell/route-pending.ts",
+      "names": [
+        "ROUTE_PENDING_SCRIPT"
+      ],
+      "to": [
+        "modules/app-shell/route-pending.ts",
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Queue the first Home click until the hydrated workspace can open it."
+    },
+    {
+      "from": "modules/home/ui/widgets.tsx",
+      "names": [
+        "RecentWidget",
+        "NotesWidget"
+      ],
+      "to": [
+        "modules/home/ui/widgets.tsx"
+      ],
+      "note": "Keep the recent pages and notes controls disabled until the dashboard clock is available."
+    },
+    {
+      "from": "modules/auth/ui/login.tsx",
+      "names": [
+        "Login"
+      ],
+      "to": [
+        "modules/auth/ui/login.tsx"
+      ],
+      "note": "Wait for hydration before accepting passkey actions."
+    },
+    {
+      "from": "modules/ui/ui/language-switch.tsx",
+      "names": [
+        "LanguageSwitch"
+      ],
+      "to": [
+        "modules/ui/ui/language-switch.tsx"
+      ],
+      "note": "Enable the language menu only after hydration."
+    },
+    {
+      "from": "modules/forms/ui/form-flow.tsx",
+      "names": [
+        "FormFlow"
+      ],
+      "to": [
+        "modules/forms/ui/form-flow.tsx"
+      ],
+      "note": "Prevent native submissions and file edits until React takes control of the form."
+    },
+    {
+      "from": "modules/forms/ui/form-questions.tsx",
+      "names": [
+        "FormFiles"
+      ],
+      "to": [
+        "modules/forms/ui/form-questions.tsx"
+      ],
+      "note": "Enable file selection once the upload controls hydrate."
+    },
+    {
+      "from": "modules/forms/ui/survey-runner.tsx",
+      "names": [
+        "SurveyRunner"
+      ],
+      "to": [
+        "modules/forms/ui/survey-runner.tsx"
+      ],
+      "note": "Keep option order stable during hydration and prevent early native submissions."
+    },
+    {
+      "from": "modules/forms/ui/ticket-client.tsx",
+      "names": [
+        "TicketClient"
+      ],
+      "to": [
+        "modules/forms/ui/ticket-client.tsx"
+      ],
+      "note": "Render stable UTC times on the server and gate ticket actions until hydration."
+    },
+    {
+      "from": "modules/publishing/ui/shared-canvas.tsx",
+      "names": [
+        "SharedCanvas"
+      ],
+      "to": [
+        "modules/publishing/ui/shared-canvas.tsx"
+      ],
+      "note": "Wait for hydration before loading the shared canvas."
+    },
+    {
+      "from": "modules/publishing/ui/public-record-peek.tsx",
+      "names": [
+        "PublicRecordPeek"
+      ],
+      "to": [
+        "modules/publishing/ui/public-record-peek.tsx"
+      ],
+      "note": "Capture record clicks before they reach a hydrating timeline."
+    },
+    {
+      "from": "modules/publishing/ui/public-record.tsx",
+      "names": [
+        "renderPublicRecord"
+      ],
+      "to": [
+        "modules/publishing/ui/public-record.tsx",
+        "modules/publishing/shared-content.ts"
+      ],
+      "note": "Build shared record props on the server with a draft scope for the selected record."
+    },
+    {
+      "from": "modules/shared/types.ts",
+      "names": [
+        "Bootstrap"
+      ],
+      "to": [
+        "modules/shared/types.ts",
+        "modules/workspaces/bootstrap-pages.ts"
+      ],
+      "note": "Use the projected workspace member fields in bootstrap data."
+    },
+    {
+      "from": "modules/workspaces/bootstrap-pages.ts",
+      "names": [
+        "Member"
+      ],
+      "to": [
+        "modules/workspaces/bootstrap-pages.ts"
+      ],
+      "note": "Use the shared Role type on the server projection of workspace members."
+    },
+    {
+      "from": "modules/auth/security-detect.ts",
+      "names": [
+        "loginSuccess",
+        "report",
+        "dispatch"
+      ],
+      "to": [
+        "modules/auth/security-detect.ts"
+      ],
+      "note": "Await device detection and log failures while dispatching incident notifications."
+    },
+    {
+      "from": "modules/documents/ui/table-controls.tsx",
+      "names": [
+        "TableControls"
+      ],
+      "to": [
+        "modules/documents/ui/table-controls.tsx"
+      ],
+      "note": "Focus the caption editor after the table menu closes."
+    },
+    {
+      "from": "modules/ui/expand-items.ts",
+      "names": [
+        "ExpandRequest",
+        "resolveExpand"
+      ],
+      "to": [
+        "modules/ui/expand-items.ts"
+      ],
+      "note": "Keep focus on the toolbar button while expanding the separately supplied image."
+    },
+    {
+      "from": "modules/workflows/ui/template-input.tsx",
+      "names": [
+        "TemplateInput"
+      ],
+      "to": [
+        "modules/workflows/ui/template-input.tsx"
+      ],
+      "note": "Preserve the multiline field height on blur so the next control stays under the pointer."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-server.tsx",
+      "names": [
+        "areaName"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-server.tsx"
+      ],
+      "note": "Name TanStack Start in the runtime overhead category."
+    },
+    {
+      "from": "app/option-colors.css",
+      "names": [
+        ".dropdown-item:not(.block-menu-item, .task-status-item)[role=\"menuitemradio\"][aria-checked=\"true\"]::after"
+      ],
+      "to": [
+        "app/option-colors.css"
+      ],
+      "note": "The language menu draws its own check mark. Keep the .language-menu exclusion on the renamed selector."
+    },
+    {
+      "from": "proxy.ts",
+      "names": [
+        "customHostResponse"
+      ],
+      "to": [
+        "proxy.ts",
+        "modules/publishing/custom-domain-routing.ts",
+        "src/server/document.ts",
+        "src/routes/__root.tsx",
+        "src/router.tsx"
+      ],
+      "note": "Keep the internal SSR rewrite and browser URL aligned across hydration on a verified publication host."
+    },
+    {
+      "from": "modules/auth/proxy-auth-config.ts",
+      "names": [
+        "installPeerStamp"
+      ],
+      "to": [
+        "modules/auth/proxy-auth-config.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node adapter propagates the connection peer to the stamped Fetch headers."
+    },
+    {
+      "from": "modules/feature-modules/ui/feature-cards.tsx",
+      "names": [
+        "useFeatureCounts",
+        "FeatureCardsProps",
+        "FeatureCards",
+        "FeatureCard"
+      ],
+      "to": [
+        "modules/feature-modules/ui/feature-cards.tsx"
+      ],
+      "note": "Scope counts to the current request and wait up to five seconds for the mutation and bootstrap refresh before switching off a content feature. Ask without a count on failure or timeout and ignore late results."
+    },
+    {
+      "from": "modules/viewers/ui/sheet-viewer-dialog.tsx",
+      "names": [
+        "SheetViewerDialog"
+      ],
+      "to": [
+        "modules/viewers/ui/sheet-viewer-dialog.tsx"
+      ],
+      "note": "Escape closes the sheet even with a filled filter, except while composing text."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Mount the editor when creating an item and leave composition events with the text field."
+    },
+    {
+      "from": "modules/capture/ui/share-target.tsx",
+      "names": [
+        "ShareTarget"
+      ],
+      "to": [
+        "modules/capture/ui/share-target.tsx"
+      ],
+      "note": "Disable the title, page, bookmark and article controls until hydration and append late database targets after the bookmark so it stays under the pointer."
+    },
+    {
+      "from": "modules/documents/ui/keep-caret.ts",
+      "names": [
+        "keepCaretAboveKeyboard"
+      ],
+      "to": [
+        "modules/documents/ui/keep-caret.ts",
+        "app/globals.css"
+      ],
+      "note": "Use the fixed focus bar as the lower limit for the document caret in phone focus mode, keeping the editor toolbar fallback for other views."
+    },
+    {
+      "from": "modules/notifications/ui/inbox.tsx",
+      "names": [
+        "Inbox"
+      ],
+      "to": [
+        "modules/notifications/ui/inbox.tsx"
+      ],
+      "note": "Keep the individual and grouped severity labels on the shared SEVERITY utility so warnings reach 14px on touch phones."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".focus-bar",
+        ".hide-keyboard-fab",
+        "html.keyboard-docked .hide-keyboard-fab",
+        "html.keyboard-docked .toast"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Keep the phone focus bar above the 44px hide-keyboard button and reserve space for the last line and toast. Check the caret limit in modules/documents/ui/keep-caret.ts."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        "html.keyboard-docked .app-shell.keyboard-open .main > :has(~ .split-row)",
+        "html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scroll)",
+        "html.keyboard-docked .app-shell.keyboard-open .main-scroll .page-layout .editor-toolbar"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Keep the tablet document pane’s top padding aligned with the keyboard viewport offset so the first line can scroll clear of the top bar."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".unlinked-toggle",
+        ".duplicate-hint"
+      ],
+      "to": [
+        "app/globals.css",
+        "app/mobile-ux.css"
+      ],
+      "note": "Preserve the 44px touch targets in mobile-ux.css. The unlinked mention toggle expands downwards and duplicate links can wrap onto separate rows."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "selectors": [
+        ".row-title-tools .text-button"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "The 44px row title button rule also covers wrapped .duplicate-hint .text-button links on touch phones."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "selectors": [
+        ".multi-options > label.checkbox-label",
+        ".multi-options > label.checkbox-label::after"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "Keep the 1.25 line height and 40px pseudo-element target for multi-select chips without overlapping adjacent rows."
+    },
+    {
+      "from": "tests/browser/my-tasks-move-dialog-layout.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-move-dialog-layout.spec.ts"
+      ],
+      "note": "Wait for the opening sheet animation to finish before comparing the long-title dialog bounds."
+    },
+    {
+      "from": "tests/browser/record-sub-pages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-sub-pages.spec.ts"
+      ],
+      "note": "Wait for the source page title and verify the first destination is the active listbox option before pressing Enter."
+    },
+    {
+      "from": "tests/browser/table-column-resize.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-column-resize.spec.ts"
+      ],
+      "note": "Retry while the first cell is temporarily detached during a resize commit, keeping the required width increase above 60px."
+    },
+    {
+      "from": "modules/notifications/ui/notification-text.tsx",
+      "names": [
+        "Formula"
+      ],
+      "to": [
+        "modules/notifications/ui/notification-text.tsx"
+      ],
+      "note": "Use max-phone:pointer-coarse:text-lg on inline inbox formulas so KaTeX superscripts stay at least 14px on touch phones."
+    },
+    {
+      "from": "tests/browser/publication-copy.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/publication-copy.spec.ts"
+      ],
+      "note": "Create the published page in a non-library space and select that space as the copy destination because a library opens the book overview without a title field."
+    },
+    {
+      "from": "tests/browser/query-block.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/query-block.spec.ts"
+      ],
+      "note": "Import a dedicated source page with one task so the shared task list cannot push it past the first page of query results."
+    },
+    {
+      "from": "tests/browser/trash.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/trash.spec.ts"
+      ],
+      "note": "Create and select a temporary workspace, verify its ID and delete it after the test so emptying the trash leaves the shared demo workspace and its PIN-locked journals untouched."
+    },
+    {
+      "from": "tests/browser/workspace-icon.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workspace-icon.spec.ts"
+      ],
+      "note": "Use the mobile project flag so the navigation click waits for the topbar to become interactive during hydration."
+    },
+    {
+      "from": "tests/browser/image-markup-edit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-markup-edit.spec.ts"
+      ],
+      "note": "Wait for the canvas width and the end of the dialog scale animation before mapping image coordinates to the screen. Check both saved text coordinates."
+    },
+    {
+      "from": "tests/visual/global-setup.ts",
+      "names": [],
+      "to": [
+        "tests/visual/global-setup.ts"
+      ],
+      "note": "Fix edit times for the German K-Note welcome page and workflow alongside the other seeded pages so the home cards keep their order. Stop the test server and fail setup if a required title is missing or duplicated."
     }
   ]
 }

@@ -176,6 +176,14 @@ export async function sharedContent(token: string, pageId?: string, rowId?: stri
   if (!(await moduleOff("comments"))) return content;
   return { ...content, role: content.role === "commenter" ? ("viewer" as const) : content.role, comments: [] as SharedComment[], commentsOff: true };
 }
+
+// Scope the one-reload draft without copying the share token into browser storage.
+export async function sharedInteractionProps(token: string, pageId: string, rowId?: string) {
+  const initial = await sharedContent(token, pageId, rowId);
+  const draftScope = createHash("sha256").update(JSON.stringify([token, initial.pageId, initial.rowId])).digest("hex");
+  return { token, initial, draftScope };
+}
+
 async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);

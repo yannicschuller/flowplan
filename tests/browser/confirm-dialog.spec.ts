@@ -64,15 +64,10 @@ test("deleting a tag asks in the themed dialog: Cancel first, focus kept inside,
   for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
     await page.evaluate((d) => document.documentElement.setAttribute("data-theme", d ? "dark" : "light"), dark);
-    const look = await ask.evaluate((el) => {
-      const probe = document.createElement("span");
-      probe.style.color = "var(--bg)";
-      document.body.append(probe);
-      const bg = getComputedStyle(probe).color;
-      probe.remove();
-      return { dialog: getComputedStyle(el).backgroundColor, bg };
-    });
-    expect(look.dialog).toBe(look.bg);
+    // DESIGN.md: dialogs use --popover-bg (--bg in light, --surface in dark).
+    await expect(ask).toHaveCSS("background-color", dark ? "rgb(38, 38, 38)" : "rgb(255, 255, 255)");
+    await expect(confirm).toHaveCSS("background-color", dark ? "rgb(198, 47, 51)" : "rgb(180, 35, 24)");
+    await expect(confirm).toHaveCSS("color", "rgb(255, 255, 255)");
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
   await page.emulateMedia({ colorScheme: "light" });

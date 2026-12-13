@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, PRIMARY } from "../../modules/forms/ui/survey-parts";
 import { SURVEY_ACCENTS } from "../../modules/forms/ui/survey-accents";
 import { RESTORE_DONE_ICON, STORAGE_PARTS } from "../../modules/admin/ui/admin-parts";
+import { sampleClasses } from "./colour-samples";
 
 // Rendered colours and fonts after the token sweep (#702 #703 #704 #707
 // #709 #713 #714 #715 #724 #736 #739): the samples are added to the running
@@ -26,7 +27,7 @@ async function openApp(page: Page) {
       <div class="document-editor"><pre id="s-pre"><code>const a = 1;</code></pre></div>
       <div class="code-block-view"><button type="button" class="code-block-expand" id="s-expand">Alle 40 Zeilen</button></div>
       <div class="comment-rich-body"><a href="#x" id="s-comment-link">Link</a></div>
-      <span class="focus-done" id="s-focus-done">Ziel erreicht</span>
+      <span class="${c.focusDone}" id="s-focus-done">Ziel erreicht</span>
       <div class="focus-progress done"><i id="s-focus-bar"></i></div>
       <svg width="40" height="10"><line class="chart-axis" id="s-axis" x1="0" y1="5" x2="40" y2="5"></line></svg>
       <div><span class="${c.PART0}" id="s-part0"></span><span class="${c.PART8}" id="s-part8"></span></div>
@@ -44,7 +45,11 @@ async function openApp(page: Page) {
     for (const [property, value] of Object.entries({ position: "fixed", inset: "0 auto auto 0", "z-index": "100000", width: "420px", padding: "16px", background: "var(--bg)", color: "var(--text)" }))
       box.style.setProperty(property, value);
     document.body.append(box);
-  }, { FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, PRIMARY, GREEN: SURVEY_ACCENTS.green, PART0: STORAGE_PARTS[0], PART8: STORAGE_PARTS[8], RESTORE_DONE_ICON });
+  }, {
+    FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, PRIMARY, GREEN: SURVEY_ACCENTS.green,
+    PART0: STORAGE_PARTS[0], PART8: STORAGE_PARTS[8], RESTORE_DONE_ICON,
+    focusDone: sampleClasses("documents/ui/focus-bar", "focus-done"),
+  });
   await expect(page.locator("#token-samples")).toBeAttached();
 }
 
@@ -123,6 +128,7 @@ test("token colours stay readable, light and dark", async ({ page }, info) => {
     // #709 #739: the status green and red.
     const ok = await tokenColour(page, "--ok"),
       danger = await tokenColour(page, "--danger");
+    expect(ok).toBe(theme === "light" ? "rgb(63, 109, 82)" : "rgb(168, 216, 185)");
     for (const id of ["s-focus-done", "s-save-ok"]) expect(await styleOf(page, id, "color"), `${theme} ${id}`).toBe(ok);
     expect(await styleOf(page, "s-focus-bar", "background-color")).toBe(ok);
     expect(await styleOf(page, "s-restore", "color")).toBe(ok);

@@ -33,49 +33,92 @@ type Content = {
 // React preserves those DOM values but does not replay their change events.
 function useGuestField() {
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const readInitialValue = useCallback((field: HTMLInputElement | HTMLTextAreaElement | null) => {
-    if (field) setValue(field.value);
+    input.current = field;
+    // StrictMode can reattach an empty input before the restored state commits.
+    if (field?.value) setValue(field.value);
   }, []);
-  return [value, setValue, readInitialValue] as const;
+  return [value, setValue, readInitialValue, input] as const;
 }
 
-export function SharedInteractions({
-  token,
-  initial,
-  guestComments = true,
-}: {
+const DRAFT_KEY = "flowplan-share-save";
+type GuestDraft = { name: string; body: string; newTitle: string };
+
+// Only the reload of this history entry may consume the tab's pending draft.
+// Keep the text out of history, which browsers can persist to disk.
+function prepareReload(scope: string, draft: GuestDraft) {
+  const hasDraft = !!(draft.name || draft.body || draft.newTitle);
+  try {
+    const id = crypto.randomUUID();
+    if (hasDraft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ id, ...draft }));
+    history.replaceState({ ...history.state, shareSaved: { scope, id } }, "");
+    return true;
+  } catch {
+    // With storage blocked, keep unsent text in the mounted form.
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    return !hasDraft;
+  }
+}
+
+type GuestFormProps = {
+  draftScope: string;
   token: string;
   initial: Content;
   // Publications show no guest comments (#480): those stay with the links.
   guestComments?: boolean;
-}) {
+};
+
+export function SharedInteractions(props: GuestFormProps) {
+  return <GuestForm key={props.draftScope} {...props} />;
+}
+
+function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFormProps) {
   const t = useT();
   const hydrated = useHydrated();
+  const section = useRef<HTMLElement | null>(null);
   const [data, setData] = useState(initial),
     [editing, setEditing] = useState(false),
     [title, setTitle] = useState(initial.title),
     [html, setHtml] = useState(initial.html),
     [cells, setCells] = useState(initial.cells),
-    [name, setName, nameRef] = useGuestField(),
-    [body, setBody, bodyRef] = useGuestField(),
+    [name, setName, nameRef, nameInput] = useGuestField(),
+    [body, setBody, bodyRef, bodyInput] = useGuestField(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [status, setStatus] = useState(""),
-    [newTitle, setNewTitle, newTitleRef] = useGuestField(),
+    [newTitle, setNewTitle, newTitleRef, newTitleInput] = useGuestField(),
     [uploaded, setUploaded] = useState<CellFile[]>([]);
   // The surrounding document and record fields are rendered on the server.
   // Keep the save acknowledgement for just the reload of this history entry.
   const restoreSave = useCallback((root: HTMLElement | null) => {
-    if (!root || !history.state?.shareSaved) return;
-    const state = { ...history.state };
-    delete state.shareSaved;
+    section.current = root;
+    if (!root) return;
+    const { shareSaved, ...state } = history.state ?? {};
+    if (!shareSaved) return;
     try {
       history.replaceState(state, "");
     } catch {
       return;
     }
-    setStatus(t("Änderungen gespeichert", "Changes saved"));
-  }, [t]);
+    if (shareSaved.scope === draftScope) setStatus(t("Änderungen gespeichert", "Changes saved"));
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(DRAFT_KEY);
+      const draft = JSON.parse(raw);
+      if (shareSaved.scope !== draftScope || !shareSaved.id || draft?.id !== shareSaved.id) return;
+      // A field can be absent after a permission change, or already filled
+      // by the guest before hydration.
+      if (nameInput.current && !nameInput.current.value && typeof draft.name === "string") setName(draft.name);
+      if (bodyInput.current && !bodyInput.current.value && typeof draft.body === "string") setBody(draft.body);
+      if (newTitleInput.current && !newTitleInput.current.value && typeof draft.newTitle === "string") setNewTitle(draft.newTitle);
+    } catch {
+      // Unavailable or invalid session data must not block the saved page.
+    }
+  }, [draftScope, t, nameInput, bodyInput, newTitleInput, setName, setBody, setNewTitle]);
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
   versionRef.current = data.version;
@@ -246,11 +289,14 @@ export function SharedInteractions({
               disabled={busy || !title.trim()}
               onClick={async () => {
                 if (data.canEditContent) {
+                  setBusy(true);
                   try {
                     await live.flush();
                   } catch (e) {
                     setError((e as Error).message);
                     return;
+                  } finally {
+                    setBusy(false);
                   }
                 }
                 const changedCells = Object.fromEntries(
@@ -276,14 +322,19 @@ export function SharedInteractions({
                         ...(data.canEditContent ? {} : { html }),
                         cells: changedCells,
                       });
-                if (result) {
-                  setEditing(false);
-                  try {
-                    history.replaceState({ ...history.state, shareSaved: true }, "");
-                  } catch {
-                    // A restricted history must not prevent the content refresh.
+                if (result && section.current) {
+                  // The guest can keep typing while the save is in flight.
+                  const reload = prepareReload(draftScope, {
+                    name: nameInput.current?.value ?? "",
+                    body: bodyInput.current?.value ?? "",
+                    newTitle: newTitleInput.current?.value ?? "",
+                  });
+                  if (reload) {
+                    setEditing(false);
+                    location.reload();
+                  } else {
+                    setStatus(t("Änderungen gespeichert", "Changes saved"));
                   }
-                  location.reload();
                 }
               }}
             >

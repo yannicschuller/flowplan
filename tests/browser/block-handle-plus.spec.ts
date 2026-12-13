@@ -144,16 +144,22 @@ test("blocks inside toggles, callouts and quotes have handles of their own (a bo
   await page.getByRole("menuitemradio", { name: "Überschrift 2", exact: true }).click();
   await expect(editor.locator("details h2")).toHaveText("Innen zwei");
   // Dragged out of the toggle, below "Unten".
+  await expect(page.locator(".save-status")).toHaveAttribute("title", "Gespeichert");
   await editor.getByText("Innen eins").hover();
   const grip = handle(page, "Innen eins");
   const from = (await grip.boundingBox())!;
   const to = (await editor.locator(":scope > p", { hasText: "Unten" }).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(from.x + 10, to.y + to.height - 2, { steps: 12 });
-  await expect(page.locator(".document-block-drop")).toBeVisible();
+  // The side edges create columns. Drop on the horizontal line below the paragraph.
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 2, { steps: 12 });
+  const marker = page.locator(".document-block-drop");
+  await expect(marker).toBeVisible();
+  await expect.poll(async () => (await marker.boundingBox())?.width ?? 0).toBeGreaterThan(to.width / 2);
   await page.mouse.up();
-  await expect(editor.locator(":scope > p").last()).toHaveText("Innen eins");
+  await expect(editor.locator(':scope > p:has-text("Unten") + p')).toHaveText("Innen eins");
+  await expect(editor.locator(".editor-columns")).toHaveCount(0);
+  await expect(editor.locator("details h2")).toHaveText("Innen zwei");
   await expect(editor.locator("details p")).toHaveCount(0);
 
   // A callout: its blocks have handles, and the callout keeps its own.
@@ -171,6 +177,6 @@ test("blocks inside toggles, callouts and quotes have handles of their own (a bo
   await editor.getByText("Im Zitat").hover();
   await expect(handle(page, "Im Zitat", "Zitat")).toHaveClass(/hovered/);
   await expect(handle(page, "Im Zitat", "Absatz")).toHaveCount(0);
-  await page.screenshot({ path: "test-results/block-handle-nested.png" });
+  await editor.locator("blockquote").screenshot({ path: "test-results/block-handle-nested.png" });
   expect(errors).toEqual([]);
 });

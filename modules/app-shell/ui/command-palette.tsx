@@ -34,7 +34,7 @@ import { openModeOf, type OpenMode } from "@/modules/settings-kit/open-place";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
-import { Modal, PageIcon, api, deviceOffline } from "@/modules/ui/ui/ui";
+import { Modal, PageIcon, api, deviceOffline, friendlyError } from "@/modules/ui/ui/ui";
 import { ago } from "@/modules/ui/ui/format";
 import { Select } from "@/modules/ui/ui/select";
 import { SearchTagFilter, useTagSuggest } from "@/modules/documents/ui/tag-suggestions";
@@ -63,7 +63,7 @@ export type PaletteDeck = { pageId: string; title: string; left: number };
 // Where a chosen page goes: the split view, a new tab of a frame (#444),
 // or – neither – the usual way.
 export type PaletteTarget = { split: boolean; tab: number | null };
-export type PaletteOpenOptions = { split?: boolean; tab?: number | null; query?: string };
+export type PaletteOpenOptions = { split?: boolean; tab?: number | null; query?: string; restoreFocus?: () => void };
 export type PaletteHandle = {
   // Opens (or keeps open) the palette; given options replace the current ones.
   open: (options?: PaletteOpenOptions) => void;
@@ -150,14 +150,19 @@ export function CommandPalette(props: CommandPaletteProps) {
     [noDays, setNoDays] = useState(false);
   // The element that opened the quick search gets the focus back when it
   // closes (the search button, a tree item or the editor).
-  const opener = useRef<HTMLElement | null>(null),
+  const restoreFocus = useRef<(() => void) | undefined>(undefined),
     openRef = useRef(false);
   openRef.current = open;
   useImperativeHandle(
     handle,
     () => ({
       open: (options = {}) => {
-        if (!openRef.current) opener.current = document.activeElement as HTMLElement | null;
+        if (!openRef.current) {
+          const from = document.activeElement;
+          restoreFocus.current = options.restoreFocus ?? (() => {
+            if (from instanceof HTMLElement && from.isConnected) from.focus();
+          });
+        }
         openRef.current = true;
         if (options.split !== undefined) setSplit(options.split);
         if (options.tab !== undefined) setTab(options.tab);
@@ -208,8 +213,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         e.preventDefault();
         // "KI fragen" from the palette has taken focus into its panel.
         if (document.querySelector(".ask-panel")?.contains(document.activeElement)) return;
-        const from = opener.current;
-        if (from && document.contains(from)) from.focus();
+        restoreFocus.current?.();
       }}
     >
       {open && (
@@ -334,7 +338,7 @@ function PaletteBody({
     },
     !!chatSearch && searchingText && kind === "all",
   );
-  const { data: searchResults, isFetching: searching } = usePanelQuery<SearchResult[]>(
+  const { data: searchResults, isFetching: searching, error: searchError, refetch: retrySearch } = usePanelQuery<SearchResult[]>(
     ["palette-search", workspaceId, query, kind, space, noDays, sort, commentsHidden, zone],
     async (signal) => {
       await waitForInput(signal, 200);
@@ -342,9 +346,7 @@ function PaletteBody({
       if (space) params.set("space", space);
       if (noDays) params.set("days", "0");
       if (sort !== "relevance") params.set("sort", sort);
-      const response = await fetch(`/api/search?${params}`, { signal });
-      if (!response.ok) return [];
-      const results: SearchResult[] = await response.json();
+      const results = await api<SearchResult[]>(`/api/search?${params}`, undefined, {}, signal);
       return commentsHidden ? results.filter((r) => r.kind !== "comment") : results;
     },
     searchingText,
@@ -661,6 +663,17 @@ function PaletteBody({
           </button>
         )}
       </div>
+      {searchError && (
+        <div role="alert" className="flex items-center gap-fixed-8 p-fixed-12 text-danger">
+          <span>{friendlyError(searchError)}</span>
+          <button type="button" className="button compact" onClick={() => {
+            hashTags.fieldProps.ref.current?.focus();
+            void retrySearch();
+          }}>
+            {t("Erneut versuchen", "Try again")}
+          </button>
+        </div>
+      )}
       <div className="palette-body flex-[1] flex gap-[var(--palette-inset)] p-[0_var(--palette-inset)]">
         {/* One list for hits, recent pages and commands: the input keeps the
             focus and names the highlighted row (aria-activedescendant). */}
@@ -820,7 +833,7 @@ function PaletteBody({
             </div>
           )}
           {searching && !paletteResults.length && !commandsOnly && <ListSkeleton rows={4} label={t("Suche läuft …", "Searching …")} />}
-          {!items.length && !searching && (
+          {!items.length && !searching && !searchError && (
             <div className="empty-state text-center items-center small">
               {query.trim()
                 ? t("Nichts gefunden.", "Nothing found.")

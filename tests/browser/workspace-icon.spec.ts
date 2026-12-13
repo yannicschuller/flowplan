@@ -7,6 +7,7 @@ const png = readFileSync(join(process.cwd(), "tests/fixtures/scan.png"));
 
 test("workspaces get an emoji or an image as their symbol", async ({
   page,
+  isMobile,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -27,7 +28,8 @@ test("workspaces get an emoji or an image as their symbol", async ({
   });
   expect(bad.status()).toBe(400);
   await page.goto("/");
-  if (await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).isVisible())
+  // The topbar is inert until hydration, so an immediate visibility check misses the mobile trigger.
+  if (isMobile)
     await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await openSidebarTool(page, "Einstellungen");
   // Name and icon of the workspace: Settings → Arbeitsbereich → Allgemein.

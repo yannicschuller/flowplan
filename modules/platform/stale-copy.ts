@@ -81,8 +81,9 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 //
 // - "boot": an error event of one of the page's scripts or
 //   style sheets, or after "load" the styles are missing (STYLE_SENTINEL),
-//   hydration never finished or a style sheet of the
-//   page has none.
+//   hydration never finished or a style sheet of the page has none.
+//   Start can hydrate after load. Finish the check as soon as the root
+//   signals readiness, keeping the deadline for a failed boot.
 // - "later": a script or style sheet of the app failing after "load", a
 //   ChunkLoadError, STALE_CHUNK_EVENT, a page from the back/forward cache,
 //   and once after "load" a page a service worker answered. And (#182):
@@ -153,8 +154,13 @@ addEventListener(${JSON.stringify(STALE_BUILD_EVENT)},function(){if(!loadedAt||D
 addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){hiddenAt=Date.now();return}if(hiddenAt&&(pending||Date.now()-asked>=${RETURN_GAP})){pending=false;fail("later")}});
 addEventListener("online",function(){if(retry)fail("later")});
 addEventListener("pageshow",function(e){if(e.persisted&&!isCopy())fail("later")});
-addEventListener("load",function(){loaded=true;loadedAt=Date.now();setTimeout(function(){var copy=isCopy();if(!styled()||(!copy&&(!ready()||!sheetsLoaded()))){fail("boot");return}
+addEventListener("load",function(){loaded=true;loadedAt=Date.now();
+var observer,checkBoot=function(){if(observer)observer.disconnect();var copy=isCopy();if(!styled()||(!copy&&(!ready()||!sheetsLoaded()))){fail("boot");return}
 if(fresh()&&canStore()){try{var u=new URL(location.href);u.searchParams.delete(PARAM);history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch(e){}}
-if(!copy&&navigator.serviceWorker&&navigator.serviceWorker.controller)fail("later")},start()&&!ready()?15000:300)});
+if(!copy&&navigator.serviceWorker&&navigator.serviceWorker.controller)fail("later")};
+if(!start()||ready()){setTimeout(checkBoot,300);return}
+var deadline=setTimeout(checkBoot,15000);
+observer=new MutationObserver(function(){if(ready()){clearTimeout(deadline);checkBoot()}});
+observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-flowplan-ready"]})});
 })()`;
 }

@@ -1271,7 +1271,7 @@ export default function DatabaseTimeline({
     >
       {/* One header line (#390): ‹ Heute ›, what is visible, scale, period,
           zoom; everything else in the settings. */}
-      <div className="timeline-controls relative flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-10)_0]">
+      <div className="timeline-controls relative flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)] max-phone:gap-x-fixed-4 p-[theme(--spacing-fixed-10)_0]">
         <TimelineNavigation frame={frame} t={t} />
         <VisibleRange frame={frame} tag={LOCALE_TAG} />
         <label title={t("Maßstab", "Scale")}>

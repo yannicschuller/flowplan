@@ -231,8 +231,10 @@ export default function HomeEditor({
     holding.current = touchHold(
       e,
       () => {
-        if (!handle.isConnected) return;
-        handle.setPointerCapture?.(pointer);
+        if (!handle.isConnected || !grid.current) return;
+        // Reordering moves the handle in the DOM and drops its pointer
+        // capture. The grid stays mounted through every move and release.
+        grid.current.setPointerCapture(pointer);
         endDrag();
         const from = widgetsNow.current.findIndex((w) => w.id === widget.id);
         const tick = dropTicker();
@@ -259,7 +261,7 @@ export default function HomeEditor({
       { lift: handle.closest<HTMLElement>("[data-widget-id]") },
     );
   };
-  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
     if (!current || e.pointerId !== current.pointer) return;
     current.x = e.clientX;
@@ -267,7 +269,7 @@ export default function HomeEditor({
     if (!current.roamed) current.roamed = pastThreshold(current.x - current.x0, current.y - current.y0, TOUCH_SLOP * 2);
     current.lookup.request();
   };
-  const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
     if (!current || e.pointerId !== current.pointer) return;
     // The last position counts.
@@ -432,7 +434,13 @@ export default function HomeEditor({
         </div>
       )}
       <div className="home-grid-wrap [container-type:inline-size]">
-        <div className={`home-grid${dragging ? " dragging" : ""}`} ref={gridRef}>
+        <div
+          className={`home-grid${dragging ? " dragging" : ""}`}
+          ref={gridRef}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
           {widgets.map((w, i) => {
             const name = widgetName(w, t);
             const Icon = widgetIcon(w);
@@ -448,9 +456,6 @@ export default function HomeEditor({
                       aria-label={t(`${name} verschieben`, `Move ${name}`)}
                       aria-describedby="home-drag-hint"
                       onPointerDown={(e) => onPointerDown(e, w)}
-                      onPointerMove={onPointerMove}
-                      onPointerUp={onPointerUp}
-                      onPointerCancel={onPointerUp}
                       onKeyDown={(e) => onHandleKey(e, w)}
                     >
                       <DotsSixVertical size={18} weight="bold" />

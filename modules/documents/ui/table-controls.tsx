@@ -280,9 +280,18 @@ export function TableControls({
     }
   }
 
+  // Focus the caption as soon as the menu (or phone sheet) unmounts.
+  // Returning focus to the selected cells even briefly lets typing replace them.
+  const captionToEdit = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (menu || captionToEdit.current === null) return;
+    const pos = captionToEdit.current;
+    captionToEdit.current = null;
+    if (!editor.isDestroyed) editCaption(editor.view, pos);
+  }, [editor, menu]);
   const closeMenu = (reason?: BlockMenuClose) => {
     setMenu(null);
-    if (reason !== "away") editor.view.focus();
+    if (reason !== "away" && captionToEdit.current === null) editor.view.focus();
   };
   const openLine = (kind: TableLine, tablePos: number, index: number, handle: HTMLElement) => {
     run(selectLine(tablePos, kind, index), false);
@@ -380,8 +389,7 @@ export function TableControls({
         icon: <TextAa />,
         label: t("Beschriftung", "Caption"),
         keywords: "caption beschriftung title titel",
-        // After the menu has handed the focus back to the editor.
-        run: () => setTimeout(() => !editor.isDestroyed && editCaption(editor.view, tablePos), 0),
+        run: () => { captionToEdit.current = tablePos; },
       },
     ];
     if (convert)

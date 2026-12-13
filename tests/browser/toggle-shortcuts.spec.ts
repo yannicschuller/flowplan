@@ -242,7 +242,8 @@ test("⌫ at the start of a toggle's title turns it into text; undo brings it ba
   const toggles = editor.locator(":scope > details.toggle-block");
   await expect(toggles).toHaveCount(2);
   // The top-level lines (empty lines at the very start and end, which the
-  // editor and the fixture's sync may add, left out).
+  // editor and the fixture's sync may add, left out). The toggle can
+  // disappear before the editor finishes redrawing its siblings.
   const paragraphs = async () => {
     const all = await editor.locator(":scope > p").allTextContents();
     while (all.length && all[all.length - 1] === "") all.pop();
@@ -254,10 +255,10 @@ test("⌫ at the start of a toggle's title turns it into text; undo brings it ba
   // with its text and block id, the content after it on the same level.
   const title = toggles.first().locator(".toggle-title");
   await title.click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.press("Backspace");
   await expect(toggles).toHaveCount(1);
-  expect(await paragraphs()).toEqual(["Oben", "Titel", "Inhalt", "Ende"]);
+  await expect.poll(paragraphs).toEqual(["Oben", "Titel", "Inhalt", "Ende"]);
   await expect(editor.locator(":scope > p", { hasText: "Titel" })).toHaveAttribute("data-block-id", "bksp1234");
   // The caret at its start.
   expect(
@@ -273,20 +274,20 @@ test("⌫ at the start of a toggle's title turns it into text; undo brings it ba
   await page.keyboard.press("ControlOrMeta+z");
   await expect(toggles).toHaveCount(2);
   await expect(toggles.first().locator(".toggle-title")).toHaveText("Titel");
-  expect(await paragraphs()).toEqual(["Oben", "Ende"]);
+  await expect.poll(paragraphs).toEqual(["Oben", "Ende"]);
   // Again, then ⌫ once more: joined with the line above, as usual.
   await toggles.first().locator(".toggle-title").click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.press("Backspace");
   await expect(toggles).toHaveCount(1);
   await page.keyboard.press("Backspace");
-  expect(await paragraphs()).toEqual(["ObenTitel", "Inhalt", "Ende"]);
+  await expect.poll(paragraphs).toEqual(["ObenTitel", "Inhalt", "Ende"]);
 
   // An empty title: an empty paragraph.
   const empty = toggles.first().locator(".toggle-title");
   await empty.click();
   await page.keyboard.press("Backspace");
   await expect(toggles).toHaveCount(0);
-  expect(await paragraphs()).toEqual(["ObenTitel", "Inhalt", "", "Ende"]);
+  await expect.poll(paragraphs).toEqual(["ObenTitel", "Inhalt", "", "Ende"]);
   expect(errors).toEqual([]);
 });

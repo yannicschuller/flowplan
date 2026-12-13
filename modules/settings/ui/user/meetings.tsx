@@ -5,7 +5,7 @@
 // glossary the speech recognition gets (names, acronyms) and the languages
 // the meetings are held in (#778).
 // Members read, owners change.
-import { useMemo, useReducer, useState } from "react";
+import { useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -13,7 +13,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { useUserSettings } from "../user-context";
 import { MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage, type MeetingPreset } from "@/modules/meetings/meeting-core";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
-import { useMeetingSettings } from "@/modules/meetings/ui/meeting-settings-query";
+import { useMeetingSettings, useMeetingTextField } from "@/modules/meetings/ui/meeting-settings-query";
 import type { MeetingSettingsAnswer } from "@/modules/meetings/meetings";
 
 type Settings = MeetingSettingsAnswer;
@@ -26,8 +26,12 @@ export default function MeetingsSection() {
 function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const { owner, onError } = useUserSettings();
-  const { settings, read, mutation } = useMeetingSettings(workspaceId, onError);
-  const [draft, setDraft] = useState<{ field: keyof Settings; value: string } | null>(null);
+  const preferences = useMeetingSettings(workspaceId, onError);
+  const { settings, read, save } = preferences;
+  const prompt = useMeetingTextField(preferences, "prompt");
+  const glossary = useMeetingTextField(preferences, "glossary");
+  const consentText = useMeetingTextField(preferences, "consentText");
+  const [daysDraft, setDaysDraft] = useState<string | null>(null);
   const locale = useLocale();
   // A language's name in the interface language, next to its own name.
   const languageName = useMemo(() => {
@@ -40,13 +44,6 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
       return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
     };
   }, [locale]);
-  // Query batches mutation notifications. A controlled checkbox needs the
-  // pending patch in the same React event, before the browser restores it.
-  const [, renderPending] = useReducer((revision: number) => revision + 1, 0);
-  const save = (change: Partial<Settings>) => {
-    mutation.mutate(change);
-    renderPending();
-  };
   if (read.isError && !settings) {
     return (
       <p role="alert">
@@ -92,18 +89,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
         </SettingRow>
         {settings.instructions === "custom" && (
           <SettingRow label={t("Eigene Anweisung", "Custom instructions")} id="meeting-prompt" wide>
-            <textarea
-              id="meeting-prompt"
-              rows={3}
-              maxLength={4000}
-              disabled={!owner}
-              value={draft?.field === "prompt" ? draft.value : settings.prompt}
-              onChange={(e) => setDraft({ field: "prompt", value: e.target.value })}
-              onBlur={(e) => {
-                setDraft(null);
-                if (e.target.value !== settings.prompt) save({ prompt: e.target.value });
-              }}
-            />
+            <textarea id="meeting-prompt" rows={3} maxLength={4000} disabled={!owner} {...prompt} />
           </SettingRow>
         )}
       </SettingGroup>
@@ -167,12 +153,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
             maxLength={2000}
             disabled={!owner || !settings.transcription}
             placeholder={t("z. B. K-Note, OKR, Ada Lovelace", "e.g. K-Note, OKR, Ada Lovelace")}
-            value={draft?.field === "glossary" ? draft.value : settings.glossary}
-            onChange={(e) => setDraft({ field: "glossary", value: e.target.value })}
-            onBlur={(e) => {
-              setDraft(null);
-              if (e.target.value !== settings.glossary) save({ glossary: e.target.value });
-            }}
+            {...glossary}
           />
         </SettingRow>
       </SettingGroup>
@@ -199,10 +180,10 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
               min={1}
               max={3650}
               disabled={!owner}
-              value={draft?.field === "retentionDays" ? draft.value : settings.retentionDays}
-              onChange={(e) => setDraft({ field: "retentionDays", value: e.target.value })}
+              value={daysDraft ?? settings.retentionDays}
+              onChange={(e) => setDaysDraft(e.target.value)}
               onBlur={(e) => {
-                setDraft(null);
+                setDaysDraft(null);
                 const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
                 if (days !== settings.retentionDays) void save({ retentionDays: days });
               }}
@@ -225,12 +206,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
             maxLength={2000}
             disabled={!owner}
             placeholder={settings.defaultConsentText}
-            value={draft?.field === "consentText" ? draft.value : settings.consentText}
-            onChange={(e) => setDraft({ field: "consentText", value: e.target.value })}
-            onBlur={(e) => {
-              setDraft(null);
-              if (e.target.value !== settings.consentText) save({ consentText: e.target.value });
-            }}
+            {...consentText}
           />
         </SettingRow>
       </SettingGroup>

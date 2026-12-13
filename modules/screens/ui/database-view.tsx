@@ -5887,11 +5887,11 @@ function DatabaseViewBody({
           readOnlyFields={data.readOnlyFields}
           display={(r, f) => display(r, f, "button")}
           onOpen={setRowId}
-          onTick={(r, ticked) => {
-            if (checklistRuleNow) void updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
+          onTick={async (r, ticked) => {
+            if (checklistRuleNow) await updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
           }}
           onAdd={(title, section) => void createRow(checklistNewRecord(fields, view, title, section, data.readOnlyFields).cells, false)}
-          onBulk={(kind, list) => void checklistBulk(kind, list)}
+          onBulk={checklistBulk}
           onAddDoneProperty={editable && allowFieldChanges && !page.locked ? () => void addDoneProperty() : undefined}
           orderHandle={(r, key) => (editable ? orderHandle(r, key) : null)}
           rowEvents={(r, key) => ({ className: dropClass(r, key) })}

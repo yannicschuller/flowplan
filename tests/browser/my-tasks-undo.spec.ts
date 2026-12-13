@@ -73,7 +73,7 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
 
   // Nothing ticked off yet: Ctrl+Z does nothing.
   await page.locator("main").focus();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(row(page, taskText)).toBeVisible();
 
   // Tick off the task, then the record; each shows "Rückgängig".
@@ -91,15 +91,16 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
   const add = page.getByPlaceholder(/Aufgabe hinzufügen/).first();
   await add.click();
   await page.keyboard.type("x");
-  await page.keyboard.press("Control+z");
-  await page.waitForTimeout(400);
+  await expect(add).toHaveValue("x");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(add).toHaveValue("");
   await expect(row(page, recordTitle)).toHaveCount(0);
-  await add.fill("");
+  expect(await status()).toBe("Erledigt");
   await add.blur();
 
   // Ctrl+Z: the record first (the last one ticked off), with its status from before.
   await page.locator("main").focus();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(row(page, recordTitle)).toBeVisible();
   await expect.poll(status).toBe("In Arbeit");
   await expect(row(page, recordTitle).locator(".my-record-status")).toHaveText("In Arbeit");
@@ -107,13 +108,14 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
   await expect(toast).toHaveCount(0);
 
   // Again: the task before it.
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(row(page, taskText)).toBeVisible();
   await expect.poll(taskChecked).toBe(false);
 
   // Nothing left to bring back: a third Ctrl+Z changes nothing.
-  await page.keyboard.press("Control+z");
-  await page.waitForTimeout(400);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await taskChecked()).toBe(false);
+  expect(await status()).toBe("In Arbeit");
   await expect(row(page, taskText)).toBeVisible();
   await expect(row(page, recordTitle)).toBeVisible();
 
@@ -125,7 +127,7 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
   await expect.poll(status).toBe("In Arbeit");
 
   // Listed in the keyboard shortcuts.
-  await page.keyboard.press("Control+/");
+  await page.keyboard.press("ControlOrMeta+/");
   const shortcuts = page.getByRole("dialog");
   await expect(shortcuts.getByText("Zuletzt abgehakte Aufgabe zurückholen (nochmal: die davor)")).toBeVisible();
   await page.keyboard.press("Escape");

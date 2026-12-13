@@ -1,15 +1,35 @@
 import { test, expect } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 
+// Empty only our own trash. The demo trash can contain PIN-locked journals that must stay there.
+const trashTest = test.extend<{ workspaceId: string }>({
+  workspaceId: async ({ page }, use) => {
+    const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+    const headers = { origin };
+    await expect(await page.request.post("/api/auth/demo", { headers })).toBeOK();
+    const name = `Papierkorb ${Date.now()}`;
+    const created = await page.request.post("/api/command", { headers, data: { action: "workspace.create", name } });
+    await expect(created).toBeOK();
+    const { id } = await created.json();
+    try {
+      await page.context().addCookies([{ name: "flowplan-workspace", value: id, url: origin }]);
+      await use(id);
+    } finally {
+      const deleted = await page.request.post("/api/command", { headers, data: { action: "workspace.delete", workspaceId: id, confirmName: name } });
+      await expect(deleted).toBeOK();
+    }
+  },
+});
+
 // The trash (#123, #124): pages with an emoji, a library icon or none line up;
 // a page is deleted permanently with its sub-pages after a confirmation that
 // names them; "Papierkorb leeren" deletes the rest.
-test("trash: aligned icons, delete permanently, empty trash", async ({ page }, testInfo) => {
+trashTest("trash: aligned icons, delete permanently, empty trash", async ({ page, workspaceId }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-  await page.request.post("/api/auth/demo", { headers: { origin } });
-  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json();
+  expect(boot.workspace.id).toBe(workspaceId);
   const cmd = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     return { status: response.status(), body: await response.json() };

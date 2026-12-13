@@ -12,6 +12,7 @@
 // then gets one category from the provenance data of the fork:
 //
 //   rewritten          rewrites.json lists it: the fork has its own version, port by hand
+//                      (also new Next entries that Start does not discover)
 //                      (a CSS rule: a CSS entry covers its file, selector or class prefix)
 //   moved              redirects.json lists it, or (private helpers) it is gone from the
 //                      fork file and exists in the redirect's `to` file at HEAD: apply there
@@ -189,18 +190,52 @@ function identifiers(node, out = new Set()) {
 // One declaration can have several independent ports (for example SQL and
 // permissions). Preserve each note and destination, in configuration order.
 function rewriteOf(rules, name) {
-  const matches = rules.filter((r) => r.names.includes(name));
+  const matches = name === undefined ? rules : rules.filter((r) => r.names.includes(name));
   if (!matches.length) return null;
   const to = [...new Set(matches.flatMap((r) => r.to))].join(", ");
   const note = [...new Set(matches.map((r) => r.note))].join(" ");
   return { category: "rewritten", to, note };
 }
 
+// Start has no app/ file discovery. Private folders opt out of Next routing,
+// but dotted segments (notably .well-known) are real resource paths.
+function startEntry(file) {
+  if (!file.startsWith("app/") || file.includes("/_")) return null;
+  const name = path.posix.basename(file);
+  if (/^route\.[jt]sx?$/.test(name)) {
+    if (file.startsWith("app/api/")) return { to: "app/api/[...path]/route.ts", note: "Convert to handler.ts and register its pattern in the API dispatcher." };
+    return { to: "src/server/resources.ts", note: "Import the handler and register its URL pattern in the Start resource table." };
+  }
+  if (/^(page|layout|template|default|loading|error|global-error|not-found|global-not-found|forbidden|unauthorized)\.[jt]sx?$/.test(name)) {
+    return { to: "src/routes/", note: "Port the matching Start route or boundary, move server-only reads to src/server/ and record the destinations in rewrites.json." };
+  }
+  if (
+    /^app\/(favicon\.ico|robots\.(txt|[jt]sx?)|manifest\.(json|webmanifest|[jt]sx?))$/.test(file) ||
+    /^sitemap\.(xml|[jt]sx?)$/.test(name) ||
+    /^icon\d?\.(ico|svg|jpe?g|png|[jt]sx?)$/.test(name) ||
+    /^apple-icon\d?\.(jpe?g|png|[jt]sx?)$/.test(name) ||
+    /^(opengraph|twitter)-image\d?\.(jpe?g|png|gif|[jt]sx?|alt\.txt)$/.test(name)
+  ) {
+    return { to: "src/server/resources.ts, src/routes/__root.tsx", note: "Serve the metadata URL in Start or public/ and update the corresponding head tags." };
+  }
+  return null;
+}
+
 // One upstream code file (status A, M or D). fork.names(path) → Set of top-level names at HEAD, or null (no such file).
 /** @param {{ file: string, status: string, forkFile: string, baseDecls?: any[], tipDecls?: any[], hunks: any[], fork: { names: (p: string) => Set<string> | null }, redirects?: { from: string, to: string, implementation?: string, names: string[] }[], rewrites?: { from: string, to: string | string[], names: string[], note: string }[] }} input */
 export function analyzeFile({ file, status, forkFile, baseDecls = [], tipDecls = [], hunks, fork, redirects = [], rewrites = [] }) {
   const item = (category, extra) => ({ category, file, forkFile, status, ...extra });
-  if (status === "A") return [item("auto", { declaration: "(new file)", kind: "added" })];
+  if (status === "A") {
+    const added = { declaration: "(new file)", kind: "added" };
+    const entry = startEntry(forkFile);
+    if (!entry) return [item("auto", added)];
+    // New files aren't parsed. Keep all recorded destinations for the file.
+    const recorded = rewriteOf(rewrites.filter((r) => r.from === forkFile));
+    if (recorded) return [item("rewritten", { ...added, ...recorded })];
+    const moved = redirects.filter((r) => r.from === forkFile).map((r) => r.implementation ?? r.to);
+    if (moved.length) return [item("moved", { ...added, to: [...new Set(moved)].join(", ") })];
+    return [item("rewritten", { ...added, ...entry })];
+  }
   const splits = redirects.filter((r) => r.from === forkFile);
   const rewritten = rewrites.filter((r) => r.from === forkFile);
   const own = fork.names(forkFile);
@@ -393,7 +428,8 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
       }
       continue;
     }
-    if (!CODE.test(file)) {
+    // Static metadata (icons, manifests, etc.) also creates URLs in Next.
+    if (!CODE.test(file) && !(status === "A" && startEntry(forkFile))) {
       const note = NOTES[file] ?? (status === "M" && !existsSync(path.join(top, forkFile)) ? "the fork deleted it" : undefined);
       report.items.push({ category: "other", file, forkFile, status, ...(note ? { note } : {}) });
       continue;

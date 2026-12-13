@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fixedToolbarTest } from "./fixed-toolbar";
 
 // #120: on a touch phone the formatting toolbar that docks above the
 // on-screen keyboard ends with "Tastatur ausblenden". It ends the input (the
@@ -62,7 +63,7 @@ test("the docked toolbar hides the on-screen keyboard on a touch phone", async (
   await expect(editor).toHaveText("Hinter der Tastatur weiter");
 });
 
-test("there is no hide-keyboard button on a desktop", async ({ page }, info) => {
+fixedToolbarTest("there is no hide-keyboard button on a desktop", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop layout.");
   test.setTimeout(120_000);
   const editor = await openNewPage(page);
@@ -424,6 +425,45 @@ test("iOS: in a document only the toolbar's hide button shows", async ({ page },
   // No field, no keyboard: nothing.
   await expect(hide).toHaveCount(0);
   await expect(fab(page)).toHaveCount(0);
+});
+
+test("a reached word goal leaves both exit focus mode and hide keyboard usable", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+  await fakeVisualViewport(page);
+  const editor = await openNewPage(page);
+  await page.keyboard.press("ControlOrMeta+Alt+z");
+  const bar = page.getByRole("status", { name: "Fokusmodus" });
+  const goal = bar.getByLabel("Wortziel", { exact: true });
+  await goal.fill("1");
+  const line = editor.locator("p").first();
+  await line.click();
+  await page.keyboard.type("Eins");
+  await expect(bar).toContainText("Ziel erreicht");
+  const exit = bar.getByRole("button", { name: "Fokusmodus beenden" });
+  if (isMobile) {
+    await expect(fab(page)).toBeVisible();
+    await keyboard(page, KEYBOARD);
+    await expect.poll(async () => {
+      const button = (await fab(page).boundingBox())!;
+      return button.y + button.height;
+    }).toBeLessThanOrEqual(640 - KEYBOARD);
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual((await fab(page).boundingBox())!.y);
+    await expect.poll(() => line.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(box.y);
+    await fab(page).tap();
+    await expect(editor).not.toBeFocused();
+    await keyboard(page, 0);
+    await expect(fab(page)).toBeHidden();
+    await expect(goal).toHaveValue("1");
+    await goal.tap();
+    await expect(fab(page)).toBeVisible();
+    await exit.tap();
+  } else {
+    await expect(fab(page)).toHaveCount(0);
+    await exit.click();
+  }
+  await expect(bar).toHaveCount(0);
+  await expect(editor).toHaveText("Eins");
 });
 
 test("there is no floating hide-keyboard button on a desktop", async ({ page }, info) => {

@@ -5,6 +5,7 @@
 // the thank-you screen (placeholders, redirect), the page flow and the
 // buttons under a page.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { DraftControls, type Draft } from "./form-draft";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -200,6 +201,9 @@ export function FormFlow({
   initial?: Draft;
   draft?: { status: string; save: (values: Record<string, unknown>, page: number) => Promise<void> };
 }) {
+  // Only React can collect files and date drafts. Disable editing until it
+  // takes over. The dialog method also prevents a native GET on requestSubmit().
+  const hydrated = useHydrated();
   const [values, setValues] = useState<Record<string, unknown>>(initial?.cells || {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -227,7 +231,7 @@ export function FormFlow({
           config={config}
           values={values}
           errors={errors}
-          disabled={disabled || busy}
+          disabled={!hydrated || disabled || busy}
           internal={internal}
           members={members}
           related={related}
@@ -250,10 +254,13 @@ export function FormFlow({
     // the browser's own bubbles are off (noValidate).
     <form
       ref={invalid.root}
+      method={hydrated ? undefined : "dialog"}
+      aria-busy={!hydrated || busy}
       noValidate
       className="survey-accent-blue display-grid gap-1"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!hydrated || disabled || busy) return;
         setError("");
         // A field whose draft cannot be read – a time the clock change skips
         // (modules/ui/ui/date-input.tsx) – marks itself with a custom validity
@@ -292,7 +299,7 @@ export function FormFlow({
         pageCount={pages.length}
         last={last}
         busy={busy}
-        disabled={disabled}
+        disabled={!hydrated || disabled}
         submitLabel={submitLabel}
         onBack={() => go(at - 1)}
         draft={draft}

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -7,11 +7,21 @@ import { join } from "node:path";
 // a page is a button that creates it – without the open tasks of the day
 // before – and opens it; days after today stay locked.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const localDay = (offset = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+// journal.roll takes the browser's calendar day. Keep it stable across midnight.
+async function journalDates(page: Page) {
+  await page.clock.setFixedTime(new Date());
+  return page.evaluate(() => {
+    const day = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    return { today: day(0), yesterday: day(-1), tomorrow: day(1), past: day(-3) };
+  });
+}
+// The picker labels dates in ISO form. The page itself keeps its long journal title.
+const pickerDate = (date: string) =>
+  `${date} (${new Intl.DateTimeFormat("de-DE", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`))})`;
 const dayTitle = (date: string) =>
   new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${date}T00:00:00Z`),
@@ -40,7 +50,7 @@ test("a past day without an entry is created from the day picker, a future one i
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tagebuch ${Date.now()}`, kind: "journal" })
   ).id as string;
   // Yesterday with an open task, written straight into the database.
-  const yesterday = localDay(-1);
+  const { today, yesterday, tomorrow, past } = await journalDates(page);
   db.prepare(
     "INSERT INTO pages(id,workspace_id,space_id,parent_id,title,kind,created_by,position,icon,journal_date) VALUES(?,?,?,?,?,'document',?,?,'day',?)",
   ).run(randomUUID(), boot.workspace.id, boot.spaces[0].id, journalId, dayTitle(yesterday), boot.user.id, -Number(yesterday.replaceAll("-", "")), yesterday);
@@ -50,30 +60,29 @@ test("a past day without an entry is created from the day picker, a future one i
     '<p>Gestern</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Noch offen</p></li></ul>',
   );
   db.close();
-  const { dayId: todayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: localDay() });
+  const { dayId: todayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: today });
 
   await page.goto(`/#page=${todayId}`);
-  await expect(page.locator(".page-title")).toHaveValue(dayTitle(localDay()));
+  await expect(page.locator(".page-title")).toHaveValue(dayTitle(today));
   const nav = page.getByRole("navigation", { name: "Tage im Journal" });
   const picker = page.getByRole("dialog", { name: "Tag im Journal wählen" });
 
   // Tomorrow: locked, Enter does nothing.
   await nav.getByRole("button", { name: /Tag wählen/ }).click();
   await page.keyboard.press("ArrowRight");
-  const tomorrow = picker.locator(`[data-date="${localDay(1)}"]`);
-  await expect(tomorrow).toBeFocused();
-  await expect(tomorrow).toHaveAttribute("aria-disabled", "true");
-  await expect(tomorrow).toHaveAccessibleName(/kein Eintrag/);
+  const locked = picker.locator(`[data-date="${tomorrow}"]`);
+  await expect(locked).toBeFocused();
+  await expect(locked).toHaveAttribute("aria-disabled", "true");
+  await expect(locked).toHaveAccessibleName(`${pickerDate(tomorrow)}, kein Eintrag`);
   await page.keyboard.press("Enter");
   await expect(picker).toBeVisible();
-  await expect(page.locator(".page-title")).toHaveValue(dayTitle(localDay()));
+  await expect(page.locator(".page-title")).toHaveValue(dayTitle(today));
 
   // Three days ago: a button that creates the entry.
-  const past = localDay(-3);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   const cell = picker.locator(`[data-date="${past}"]`);
   await expect(cell).toBeFocused();
-  await expect(cell).toHaveAccessibleName(`Eintrag für ${dayTitle(past)} anlegen`);
+  await expect(cell).toHaveAccessibleName(`Eintrag für ${pickerDate(past)} anlegen`);
   await expect(cell).not.toHaveAttribute("aria-disabled", "true");
   await cell.click();
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));
@@ -84,10 +93,10 @@ test("a past day without an entry is created from the day picker, a future one i
 
   // Chosen again: the same page opens.
   await page.goto(`/#page=${todayId}`);
-  await expect(page.locator(".page-title")).toHaveValue(dayTitle(localDay()));
+  await expect(page.locator(".page-title")).toHaveValue(dayTitle(today));
   await nav.getByRole("button", { name: /Tag wählen/ }).click();
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
-  await expect(picker.locator(`[data-date="${past}"]`)).toHaveAccessibleName(dayTitle(past));
+  await expect(picker.locator(`[data-date="${past}"]`)).toHaveAccessibleName(pickerDate(past));
   await page.keyboard.press("Enter");
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));
   expect(errors).toEqual([]);
@@ -117,25 +126,25 @@ test("a past day without an entry is created from the journal's calendar view", 
   const journalId = (
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kalenderbuch ${Date.now()}`, kind: "journal" })
   ).id as string;
-  await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: localDay() });
+  const { today, tomorrow, past } = await journalDates(page);
+  await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: today });
 
   await page.goto(`/#page=${journalId}`);
   await page.getByRole("button", { name: "Kalender", exact: true }).click();
   const calendar = page.getByRole("region", { name: "Kalender" });
   await expect(calendar.locator(".journal-calendar-grid .has-entry")).toHaveCount(1);
+  // Tomorrow is visible as a plain day, even if it starts the next month.
+  if (tomorrow.slice(0, 7) !== today.slice(0, 7)) await calendar.getByRole("button", { name: "Nächster Monat" }).click();
+  await expect(calendar.locator(".journal-calendar-grid > span").getByText(String(Number(tomorrow.slice(8))), { exact: true })).toBeVisible();
+  await expect(calendar.getByRole("button", { name: `Eintrag für ${tomorrow} anlegen`, exact: true })).toHaveCount(0);
+
   // Three days ago, in its month.
-  const past = localDay(-3);
-  if (past.slice(0, 7) !== localDay().slice(0, 7)) await calendar.getByRole("button", { name: "Vorheriger Monat" }).click();
-  const label = `Eintrag für ${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${past}T00:00:00Z`))} anlegen`;
-  const cell = calendar.getByRole("button", { name: label, exact: true });
+  if (past.slice(0, 7) !== tomorrow.slice(0, 7)) await calendar.getByRole("button", { name: "Vorheriger Monat" }).click();
+  const cell = calendar.getByRole("button", { name: `Eintrag für ${past} anlegen`, exact: true });
   await expect(cell).toHaveClass(/can-create/);
-  // Days after today stay plain days.
-  const tomorrow = localDay(1);
-  if (tomorrow.slice(0, 7) === past.slice(0, 7))
-    await expect(calendar.getByRole("button", { name: new RegExp(`^Eintrag für ${Number(tomorrow.slice(8))}\\. `) })).toHaveCount(0);
   await cell.click();
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));
-  const days = await (await page.request.get(`/api/pages/${journalId}`)).json();
-  expect(JSON.stringify(days)).toContain(past);
+  const { journal } = await (await page.request.get(`/api/pages/${journalId}`)).json();
+  expect(journal.days).toContainEqual(expect.objectContaining({ journal_date: past, title: dayTitle(past) }));
   expect(errors).toEqual([]);
 });

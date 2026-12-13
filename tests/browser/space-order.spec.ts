@@ -150,16 +150,19 @@ test("owners drag a space by its header above or below another", async ({ page }
   await signIn(page, f.owner.token);
   await page.goto("/#home");
   await expect.poll(() => names(page)).toEqual(["Alpha", "Beta", "Gamma"]);
+  // The server renders the names before the sidebar can receive a drag.
+  await page.locator(".sidebar:not([inert])").waitFor();
   const header = (name: string) => page.locator(".sidebar .nav-section").filter({ has: page.locator(".space-name", { hasText: name }) }).locator(".nav-section-title");
   const section = (name: string) => page.locator(".sidebar .nav-section").filter({ has: page.locator(".space-name", { hasText: name }) });
   // Gamma onto the upper half of Alpha: before it. The drop line shows while dragging.
   const gamma = (await header("Gamma").boundingBox())!,
-    alpha = (await section("Alpha").boundingBox())!;
+    alpha = (await header("Alpha").locator(".space-name").boundingBox())!;
   await page.mouse.move(gamma.x + 40, gamma.y + gamma.height / 2);
   await page.mouse.down();
-  await page.mouse.move(alpha.x + 40, alpha.y + 6, { steps: 8 });
-  // Chromium fires dragover only on a second move within the same element.
-  await page.mouse.move(alpha.x + 44, alpha.y + 7);
+  // Stay on the name for both moves. Crossing from the toggle to its
+  // label fires another dragenter in Chromium instead of dragover.
+  await page.mouse.move(alpha.x + alpha.width / 2, alpha.y + alpha.height / 2, { steps: 8 });
+  await page.mouse.move(alpha.x + alpha.width / 2 + 1, alpha.y + alpha.height / 2);
   await expect(section("Alpha")).toHaveClass(/space-drop-before/);
   await page.mouse.up();
   await expect.poll(() => names(page)).toEqual(["Gamma", "Alpha", "Beta"]);

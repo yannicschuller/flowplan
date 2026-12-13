@@ -110,29 +110,39 @@ export function contentWarning(t: T, level: FeatureLevel, have: string, label: s
       : t(`Auf dieser Instanz gibt es ${have} – „${label}“ trotzdem ausschalten?`, `This instance has ${have} – switch “${label}” off anyway?`);
 }
 
-// What exists of each block, for the warning before switching it off
-// (features.counts; body { scope: "me" | "instance" | … }); null while
-// loading or when it failed (no warning then).
+// Bound the entire mutation, including the bootstrap refresh it awaits.
+const FEATURE_COUNTS_TIMEOUT_MS = 5_000;
+
+// null while the requested scope is loading. A failed or timed-out count allows
+// switching off, with a question that makes no claim about the amount.
+type ContentCounts = Partial<Record<FeatureModule, number>> & { unavailable?: true };
 export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise<unknown>, body: Record<string, unknown> | null) {
-  const [counts, setCounts] = useState<Partial<Record<FeatureModule, number>> | null>(null);
+  const [result, setResult] = useState<{ key: string; counts: ContentCounts } | null>(null);
   const key = body ? JSON.stringify(body) : "";
   // The latest mutate without asking again when only its identity changed
   // (the introduction passes a new function on every render).
   const send = useRef(mutate);
   send.current = mutate;
   useEffect(() => {
+    setResult(null);
     if (!key) return;
     let live = true;
-    void send.current({ action: "features.counts", ...JSON.parse(key) })
-      .then((r) => {
-        if (live) setCounts((r as { counts?: Partial<Record<FeatureModule, number>> })?.counts ?? null);
-      })
-      .catch(() => undefined);
-    return () => {
+    const timer = setTimeout(() => finish(), FEATURE_COUNTS_TIMEOUT_MS);
+    const cancel = () => {
       live = false;
+      clearTimeout(timer);
     };
+    const finish = (counts?: ContentCounts) => {
+      if (!live) return;
+      cancel();
+      setResult({ key, counts: counts ?? { unavailable: true } });
+    };
+    void send.current({ action: "features.counts", ...JSON.parse(key) })
+      .then((r) => finish((r as { counts?: ContentCounts })?.counts))
+      .catch(() => finish());
+    return cancel;
   }, [key]);
-  return counts;
+  return result?.key === key ? result.counts : null;
 }
 
 // Whether this browser should get only the still (#837): reduced motion
@@ -234,8 +244,8 @@ export type FeatureCardsProps = {
   resolved: ResolvedLevels;
   onChange: (next: FeatureModule[]) => void;
   // What exists of each block at this level (features.counts), for the
-  // warning before switching off; missing: no warning.
-  counts?: Partial<Record<FeatureModule, number>> | null;
+  // warning before switching off. Drafts omit counts entirely.
+  counts?: ContentCounts | null;
   // Read-only (a member's view of the workspace's switches, while loading).
   disabled?: boolean;
   // Who switched the workspace's blocks off, for "In diesem Arbeitsbereich
@@ -270,7 +280,7 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
       }
       const intro = confirmIntro?.(id);
       if (intro) lines.unshift(intro);
-      if (lines.length) {
+      if (lines.length || (counts?.unavailable && featureBlock(id).content)) {
         if (!have && !intro) lines.unshift(hideWord ? t(`„${label}“ ausblenden?`, `Hide “${label}”?`) : t(`„${label}“ ausschalten?`, `Switch “${label}” off?`));
         const ok = await confirmDanger(lines.join(" "), hideWord ? t("Ausblenden", "Hide") : t("Ausschalten", "Switch off"));
         if (!ok) return;
@@ -288,7 +298,7 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
           </header>
           <ul className="feature-cards">
             {blocksOfGroup(group).map((block) => (
-              <FeatureCard key={block.id} level={level} block={block} resolved={resolved} disabled={disabled} workspaceBy={workspaceBy} onToggle={toggle} notes={notes?.[block.id]} />
+              <FeatureCard key={block.id} level={level} block={block} resolved={resolved} disabled={disabled} loadingCounts={counts === null} workspaceBy={workspaceBy} onToggle={toggle} notes={notes?.[block.id]} />
             ))}
           </ul>
         </section>
@@ -306,6 +316,7 @@ function FeatureCard({
   block,
   resolved,
   disabled,
+  loadingCounts,
   workspaceBy,
   onToggle,
   notes,
@@ -314,6 +325,7 @@ function FeatureCard({
   block: FeatureBlock;
   resolved: ResolvedLevels;
   disabled?: boolean;
+  loadingCounts: boolean;
   workspaceBy?: string | null;
   onToggle: (id: FeatureModule, on: boolean) => void;
   notes?: CardNote[];
@@ -391,7 +403,7 @@ function FeatureCard({
               checked={on}
               label={label}
               describedBy={descId}
-              disabled={disabled || !!state.lockedBy}
+              disabled={disabled || !!state.lockedBy || (loadingCounts && on && !!block.content)}
               onChange={(next) => onToggle(block.id as FeatureModule, next)}
             />
           )}

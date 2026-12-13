@@ -88,10 +88,8 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
-    // Escape in a filled filter empties it first.
-    const field = event.target as HTMLInputElement | null;
-    if (field?.classList?.contains("sheet-viewer-search") && field.value) return;
+    if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
+    event.preventDefault();
     onClose();
   });
 
@@ -163,7 +161,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
 
   return (
     // `sheet-viewer`, `sheet-viewer-filter`, `sheet-viewer-search`, `sheet-viewer-scroll`, `sheet-grid`,
-    // `sheet-letters`, `sheet-head`, `sheet-number` and `sheet-spacer` stay as hooks for the tests and the keys, without styles.
+    // `sheet-letters`, `sheet-head`, `sheet-number` and `sheet-spacer` stay as hooks for the tests, without styles.
     <ViewerDialog className="sheet-viewer" label={name} dialogRef={dialog}>
       <ViewerBar icon={kind === "csv" ? <FileCsv size={20} aria-hidden /> : <FileXls size={20} aria-hidden />} name={name} format={kind === "csv" ? "CSV" : kind === "numbers" ? "Numbers" : "XLSX"}>
         {data?.asDatabase && (
@@ -195,12 +193,6 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
               className="sheet-viewer-search flex-1 min-w-0 h-full p-0 border-0 border-none border-current rounded-none bg-transparent shadow-off text-foreground text-base outline-none"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
-                  e.preventDefault();
-                  setQuery("");
-                }
-              }}
               placeholder={t("Zeilen filtern …", "Filter rows …")}
               aria-label={t("Zeilen filtern", "Filter rows")}
             />

@@ -54,16 +54,19 @@ async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = (await (await page.request.get("/api/bootstrap")).json()) as { user: { id: string } };
-  // The inbox with a comment, a warning and an older reminder.
+  // The inbox with a formula, a comment, a warning and an older reminder.
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR || join(process.cwd(), "data"), "flowplan.sqlite"));
   const insert = db.prepare(
     "INSERT INTO notifications(id,user_id,body,kind,link,created_at,actor_id,subtype,severity,params,excerpt) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
   );
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString().replace("T", " ").slice(0, 19);
+  const formulaId = randomUUID();
+  db.prepare("INSERT INTO notifications(id,user_id,body,markup,created_at) VALUES(?,?,?,?,?)").run(formulaId, boot.user.id, "E=mc^2", "$E=mc^2$", at(4));
   insert.run(randomUUID(), boot.user.id, "Jonas kommentiert „Plan“", "comment", null, at(3), null, "comment", null, JSON.stringify({ actor: "Jonas Weber", page: "Plan" }), "Bitte bis Freitag prüfen");
   insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", null, at(9), null, "incident", "warn", JSON.stringify({ rule: "probing", detail: "60 × 404" }), null);
   insert.run(randomUUID(), boot.user.id, "Erinnerung: Angebot schreiben", null, null, at(26 * 60), null, null, null, null, null);
   db.close();
+  return formulaId;
 }
 
 const report = (screen: string, small: Small[]) => small.map((s) => `${screen}: ${s.size}px "${s.text}" (${s.where})`);
@@ -73,7 +76,7 @@ test("on a phone nothing to read is below 14 px and the drawer's rows are 16 px"
   test.skip(info.project.name !== "mobile", "The phone's type scale.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.setTimeout(120_000);
-  await setup(page);
+  const formulaId = await setup(page);
   const found: string[] = [];
 
   await page.goto("/#home");
@@ -90,6 +93,14 @@ test("on a phone nothing to read is below 14 px and the drawer's rows are 16 px"
 
   await page.goto("/#inbox");
   await expect(page.locator(".inbox .notification-item").first()).toBeVisible();
+  const warning = '.inbox .inbox-detail [data-severity="warn"]';
+  await expect(page.locator(warning).first()).toBeVisible();
+  expect(await fontSize(page, warning)).toBe("14px");
+  // Wait for lazy KaTeX and measure a superscript inside the two visible lines.
+  const exponent = page.locator(`[data-notification="${formulaId}"] .katex-html`).getByText("2", { exact: true });
+  await exponent.scrollIntoViewIfNeeded();
+  await expect(exponent).toBeInViewport();
+  expect(await exponent.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(MIN);
   found.push(...report("inbox", await smallText(page, ".inbox")));
   // The line, its detail and the time keep their order.
   expect(await fontSize(page, ".inbox .inbox-line")).toBe("16px");

@@ -4,6 +4,7 @@
 // through the link (modules/publishing/share-canvas.ts), live with members and other
 // guests. The editor's code loads only then, and only for these pages.
 import dynamic from "@/modules/ui/ui/lazy-view";
+import { useHydrated } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -40,6 +41,7 @@ export function SharedCanvas({
   children: React.ReactNode;
 }) {
   const t = useT();
+  const hydrated = useHydrated();
   const guest = useMemo<ShareGuest>(() => ({ token, clientId: crypto.randomUUID() }), [token]);
   const [board, setBoard] = useState<Board | null>(null);
   const [notebook, setNotebook] = useState<NotebookPayload | null>(null);
@@ -63,7 +65,7 @@ export function SharedCanvas({
     <section className={`shared-canvas${editing ? " is-editing" : ""}`}>
       {!editing && (
         <div className="shared-canvas-start flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] mb-fixed-12">
-          <button type="button" className="button primary" disabled={busy} onClick={() => void load()}>
+          <button type="button" className="button primary" disabled={!hydrated || busy} onClick={() => void load()}>
             <PencilSimple size={16} aria-hidden="true" />{" "}
             {kind === "whiteboard" ? t("Whiteboard bearbeiten", "Edit whiteboard") : t("Notizbuch bearbeiten", "Edit notebook")}
           </button>

@@ -29,16 +29,22 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
     // On the first word: the paragraph spans the line, and its middle – where
     // a plain dblclick() lands – lies past the end of the text on a phone.
     if (info.project.name !== "desktop") return text.dblclick({ position: { x: 12, y: 10 } });
-    const box = (await text.boundingBox())!;
-    await page.mouse.move(box.x + 4, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 8 });
-    await page.mouse.up();
+    await text.dragTo(text, {
+      sourcePosition: { x: 4, y: 10 },
+      targetPosition: { x: 120, y: 10 },
+      steps: 8,
+    });
   };
   await select();
   const menu = page.getByRole("menu", { name: "Textmenü" });
   await expect(menu).toBeVisible();
-  await menu.getByRole("menuitemcheckbox", { name: "Mit 🎉 reagieren" }).click();
+  if (info.project.name === "desktop") {
+    // The compact selection menu opens the reactions in a separate popup.
+    await menu.getByRole("button", { name: "Auf den Absatz reagieren" }).click();
+    await page.getByRole("menuitem", { name: "Mit 🎉 reagieren", exact: true }).click();
+  } else {
+    await menu.getByRole("menuitemcheckbox", { name: "Mit 🎉 reagieren" }).click();
+  }
   await expect(menu).toHaveCount(0);
   const pill = editor.locator(".block-reaction", { hasText: "🎉 1" });
   await expect(pill).toBeVisible();

@@ -41,6 +41,9 @@ test("home and other screens after a scrolled document start at their top; back 
 
   await page.goto("/#home");
   await expect(page.locator(".main-scroll .home-screen")).toBeVisible({ timeout: 20_000 });
+  // Measure the hydrated grid. Retrying a click on a disabled card can
+  // scroll it to the centre and change the position Back should restore.
+  await expect(page.locator(".recent-card", { hasText: `Scrolldok ${stamp}` }).first()).toBeEnabled();
   const homeScrolls = await pane(page).evaluate((el) => el.scrollHeight - el.clientHeight);
   // From the start page's "recently edited" card.
   await page.locator(".main-scroll").getByText(`Scrolldok ${stamp}`).first().click();

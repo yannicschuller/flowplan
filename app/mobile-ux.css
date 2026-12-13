@@ -271,6 +271,16 @@ label.hit-check {
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
   }
+  /* The folded properties can end flush against this toggle. Grow into
+     the space below it, keeping both buttons' own boxes clear. */
+  .unlinked-toggle {
+    position: relative;
+  }
+  .unlinked-toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 min(0px, calc(100% - 44px));
+  }
   /* The fold arrows of headings and the "Tag" / "Eigenschaft" buttons of
      the page properties (side by side, so they only grow upwards and
      downwards). */
@@ -674,7 +684,8 @@ label.hit-check {
   .row-title-tools {
     margin-bottom: 10px;
   }
-  .row-title-tools .text-button {
+  .row-title-tools .text-button,
+  .duplicate-hint .text-button {
     min-height: 44px;
   }
   /* Not the multi-select chips: they keep their height and reach their
@@ -695,6 +706,9 @@ label.hit-check {
     z-index: -1;
   }
   .multi-options > label.checkbox-label {
+    /* A 20 px line at the touch font size leaves 5 px of the 40 px
+       hit area above and below the 30 px chip. */
+    line-height: 1.25;
     z-index: 0;
   }
   .row-document-heading > .icon-button {

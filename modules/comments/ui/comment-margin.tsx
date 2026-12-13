@@ -16,7 +16,7 @@
 // wrapper, in the room its padding keeps free on the right (app/comment-
 // margin.css); measured again when the text, its images, the cards or the
 // window change size.
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { CaretUp } from "@phosphor-icons/react";
 import type { InlineThread } from "@/modules/document-model/inline-comment-types";
@@ -66,6 +66,7 @@ export default function CommentMargin({
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
+  const [placedDraft, setPlacedDraft] = useState<string | null>(null);
   const live = useRef({ active, draft, onActivate });
   live.current = { active, draft, onActivate };
   const ids = [...threads.map((thread) => thread.id), ...(draft ? [draft.id] : [])];
@@ -101,6 +102,9 @@ export default function CommentMargin({
         // before the card shows (and from then on moves smoothly).
         card.getBoundingClientRect();
         card.toggleAttribute("data-placed", true);
+        // The composer focuses on mount. A hidden card cannot take focus
+        // while the editor is still adding the new passage's highlight.
+        if (p.id === live.current.draft?.id) setPlacedDraft(p.id);
       }
     }
     // The cards below the document's end keep the room they need.
@@ -176,7 +180,7 @@ export default function CommentMargin({
 
   const draftCard = draft && (
     <section key={`draft:${draft.id}`} data-margin-card={draft.id} data-comment-color={commentColorOf(draft.color)} className={cn(CARD, CARD_OPEN)} aria-label={t("Neuer Textkommentar", "New text comment")}>
-      {renderDraft()}
+      {placedDraft === draft.id && renderDraft()}
     </section>
   );
   return (

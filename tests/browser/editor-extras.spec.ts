@@ -1,3 +1,4 @@
+import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -19,7 +20,7 @@ async function setup(page: import("@playwright/test").Page, title: string, kind 
   return { created, command };
 }
 
-test("formats switch off at once, images paste from the clipboard, spoilers cover text", async ({
+fixedToolbarTest("formats switch off at once, images paste from the clipboard, spoilers cover text", async ({
   page,
   browser,
 }, info) => {
@@ -60,18 +61,33 @@ test("formats switch off at once, images paste from the clipboard, spoilers cove
   // Tab indents a paragraph, Shift+Tab and Backspace at the start move it
   // back; in lists Tab still nests the item.
   await page.keyboard.type("Eingerückt");
-  for (let i = 0; i < "Eingerückt".length; i++) await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
   const indented = editor.locator("p", { hasText: "Eingerückt" });
+  const expectCaret = (offset: number) =>
+    expect.poll(() => indented.evaluate((p) => {
+      const dom = window.getSelection();
+      if (!dom?.isCollapsed || !dom.anchorNode || !p.contains(dom.anchorNode)) return null;
+      const { editor } = p.closest<HTMLElement & { editor: import("@tiptap/core").Editor }>(".ProseMirror")!;
+      const { empty, from, $from } = editor.state.selection;
+      if (!empty || from !== editor.view.posAtDOM(dom.anchorNode, dom.anchorOffset)) return null;
+      return $from.parentOffset;
+    })).toBe(offset);
+  // Assigning the block ID redraws the paragraph and can undo a pending arrow move.
+  await expect(indented).toHaveAttribute("data-block-id", /./);
+  await expectCaret("Eingerückt".length);
+  for (let i = 0; i < "Eingerückt".length; i++) await page.keyboard.press("ArrowLeft");
+  await expectCaret(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expect(indented).toHaveAttribute("data-indent", "2");
   await expect(editor).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(indented).toHaveAttribute("data-indent", "1");
+  await expectCaret(0);
   await page.keyboard.press("Backspace");
   await expect(indented).not.toHaveAttribute("data-indent", /.*/);
   await expect(indented).toHaveText("Eingerückt");
   for (let i = 0; i < "Eingerückt".length; i++) await page.keyboard.press("ArrowRight");
+  await expectCaret("Eingerückt".length);
   await page.keyboard.press("Enter");
   await page.keyboard.type("- Oben");
   await page.keyboard.press("Enter");

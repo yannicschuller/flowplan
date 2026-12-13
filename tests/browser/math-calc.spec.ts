@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+const lineEnd = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
+
 // Calculating in documents: a hint after "=", results for a selection and
 // fractions as formulas.
 test("calculate in a document: hint after =, selection and fractions", async ({ page }, info) => {
@@ -31,7 +33,7 @@ test("calculate in a document: hint after =, selection and fractions", async ({ 
   for (let i = 0; i < " 28.800 €".length - 1; i++) await page.keyboard.press("ArrowLeft");
   await page.waitForTimeout(400);
   await expect(editor.locator(".calc-hint")).toHaveCount(0);
-  await page.keyboard.press("End");
+  await page.keyboard.press(lineEnd);
 
   // Without Tab nothing is written.
   await page.keyboard.press("Enter");
@@ -39,6 +41,9 @@ test("calculate in a document: hint after =, selection and fractions", async ({ 
   await expect(editor.locator(".calc-hint")).toContainText("11/12");
   await page.keyboard.press("Escape");
   await expect(editor.locator(".calc-hint")).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(editor.locator("p").first()).toHaveText("Budget: 12 × 2.400 € = 28.800 €");
+  await expect(editor.locator("p").nth(1)).toHaveText(/^(?:¾|3\/4) \+ 1\/6 =$/);
   // A change elsewhere does not bring it back – here the first paragraph's
   // block id, as the editor gives one a moment after typing (and as a
   // collaborator's edit would arrive).
@@ -88,7 +93,7 @@ test("calculate in a document: hint after =, selection and fractions", async ({ 
   await expect(editor).toContainText("x² − 9 = (x − 3)(x + 3)");
 
   // Fractions: the slash command opens the formula editor with \frac.
-  await page.keyboard.press("End");
+  await page.keyboard.press(lineEnd);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/Bruch");
   await page.locator(".slash-menu").getByRole("option", { name: /^Bruch/ }).first().click();

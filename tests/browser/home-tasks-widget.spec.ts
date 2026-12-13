@@ -88,6 +88,8 @@ test("the home page's My tasks widget adds, filters, ticks off and moves like My
   const search = targets.getByRole("combobox", { name: "Ziel suchen" });
   await expect(search).toBeFocused();
   await search.pressSequentially(projects);
+  // The loading state also has one label, but no highlighted destination.
+  await expect(targets.locator(".my-tasks-targets label[data-highlight]")).toContainText(projects);
   await expect(targets.locator(".my-tasks-targets label")).toHaveCount(1);
   await search.press("Enter");
   await expect(targets).toHaveCount(0);
@@ -110,8 +112,10 @@ test("the home page's My tasks widget adds, filters, ticks off and moves like My
     // ⌘Z / Ctrl+Z: after the widget's own tick-off.
     await row(taxes).getByRole("checkbox").click();
     await expect(row(taxes)).toHaveCount(0);
-    await page.keyboard.press("Control+z");
+    await expect(toast.getByRole("button", { name: "Rückgängig" })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(row(taxes)).toBeVisible({ timeout: 15_000 });
+    await expect(row(taxes).getByRole("checkbox")).not.toBeChecked();
   }
 
   // "⋯": the row's menu – "In Seite verschieben …" to another document.

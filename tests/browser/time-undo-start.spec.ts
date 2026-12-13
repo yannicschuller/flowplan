@@ -31,7 +31,7 @@ test("#1030: undo a started timer", async ({ page }, info) => {
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], timerField: "spent" }],
   });
   const offer = (await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot" } })).id as string;
-  await command({ action: "row.create", pageId: db.id, cells: { title: "Rechnung" } });
+  const invoice = (await command({ action: "row.create", pageId: db.id, cells: { title: "Rechnung" } })).id as string;
   const running = async () => (await (await page.request.get("/api/time-entries/running")).json()).running;
   const entries = async (rowId: string) =>
     (await (await page.request.get(`/api/time-entries?page=${db.id}&row=${rowId}&field=spent`)).json()).entries as { end: number | null }[];
@@ -56,14 +56,16 @@ test("#1030: undo a started timer", async ({ page }, info) => {
   await expect(table.getByRole("button", { name: "Zeiterfassung starten: Rechnung", exact: true })).toBeVisible();
   await expect.poll(async () => (await running())?.start).toBe(since);
   expect((await entries(offer)).filter((e) => e.end === null)).toHaveLength(1);
+  expect(await entries(invoice)).toHaveLength(0);
 
   // Ctrl+Z while the notice shows does the same.
   await table.getByRole("button", { name: "Zeiterfassung starten: Rechnung", exact: true }).click();
   await expect(page.locator(".toast", { hasText: "Timer gestartet: Rechnung" })).toBeVisible();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(page.locator(".toast", { hasText: "Timer gestartet" })).toHaveCount(0);
   await expect(table.getByRole("button", { name: "Zeiterfassung stoppen: Angebot", exact: true })).toBeVisible();
   await expect.poll(async () => (await running())?.start).toBe(since);
+  expect(await entries(invoice)).toHaveLength(0);
 
   // In the record's timer: "Start" shows the notice as well; once it is gone
   // the timer stays.
@@ -78,5 +80,6 @@ test("#1030: undo a started timer", async ({ page }, info) => {
   await page.locator(".toast", { hasText: "Timer gestartet" }).getByRole("button", { name: "Rückgängig" }).click();
   await expect(record.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await expect.poll(async () => (await running())?.rowId).toBe(offer);
+  expect(await entries(invoice)).toHaveLength(0);
   expect(errors).toEqual([]);
 });

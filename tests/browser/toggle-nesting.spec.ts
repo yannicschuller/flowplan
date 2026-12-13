@@ -60,7 +60,7 @@ test("Tab nests toggles and blocks into toggles, Shift+Tab takes them out (#246)
 
   // Tab in the second title: into the first toggle, the caret still in it.
   await top.nth(1).locator(".toggle-title").click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Tab");
   await expect(top).toHaveCount(1);
@@ -74,7 +74,8 @@ test("Tab nests toggles and blocks into toggles, Shift+Tab takes them out (#246)
   await expect(inner.locator(".toggle-title")).toHaveText("Zwei");
   // Nested by one indent step: the inner toggle starts where a Tab indent does.
   const step = await top.first().evaluate((el) => parseFloat(getComputedStyle(el.querySelector(":scope > div")!).paddingInlineStart));
-  expect(step).toBeCloseTo(15 * 1.75, 0);
+  const fontSize = await top.first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(step).toBeCloseTo(fontSize * 1.75, 0);
   // The title lines up with the content.
   const [titleLeft, contentLeft] = await top.first().evaluate((el) => [
     el.querySelector(":scope > summary .toggle-title")!.getBoundingClientRect().left,
@@ -105,7 +106,7 @@ test("Tab nests toggles and blocks into toggles, Shift+Tab takes them out (#246)
   // Tab on the paragraph after the toggle: into it as its last block.
   const danach = editor.locator("p", { hasText: "Danach" });
   await danach.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.press("Tab");
   await expect(editor.locator(":scope > p", { hasText: "Danach" })).toHaveCount(0);
   await expect(top.first().locator(":scope > div > p", { hasText: "Danach" })).toHaveCount(1);
@@ -113,7 +114,7 @@ test("Tab nests toggles and blocks into toggles, Shift+Tab takes them out (#246)
   // The caret stayed at the end of its text.
   await page.keyboard.type("!");
   await expect(danach).toHaveText("Danach!");
-  await page.screenshot({ path: `${RESULTS}/nested-toggles-light.png` });
+  await top.first().screenshot({ path: `${RESULTS}/nested-toggles-light.png` });
   // Closing the toggle hides it – it is inside.
   await top.first().locator(":scope > summary .toggle-arrow").click();
   await expect(top.first()).not.toHaveAttribute("open", "");
@@ -162,29 +163,36 @@ test("hovering a toggle's arrow or its handle tints the whole toggle, light and 
     const editor = page.getByLabel("Dokumentinhalt", { exact: true });
     await expect(editor.locator(":scope > p", { hasText: "Danach" })).toBeVisible({ timeout: 20_000 });
     const outer = editor.locator(":scope > details.toggle-block");
-    const background = () => outer.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const plain = await background();
-    // The arrow.
+    const inner = outer.locator("details.toggle-block");
+    const plain = "rgba(0, 0, 0, 0)";
+    // The next scheme can reuse the editor while the previous hover fades out.
+    await expect(outer).toHaveCSS("background-color", plain);
     await outer.locator(":scope > summary .toggle-arrow").hover();
-    await expect.poll(background).not.toBe(plain);
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: `${RESULTS}/toggle-hover-arrow-${scheme}.png` });
-    // Only the toggle whose arrow it is: the inner one is not tinted on its own.
-    const innerBg = await outer.locator("details.toggle-block").evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(innerBg).toBe(plain);
+    await expect(outer).not.toHaveCSS("background-color", plain);
+    const tint = await outer.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished));
+      return getComputedStyle(el).backgroundColor;
+    });
+    expect(tint).not.toBe(plain);
+    await expect(inner).toHaveCSS("background-color", plain);
+    const box = (await outer.boundingBox())!;
+    // Include the handle to the left and the tint around the toggle.
+    const clip = { x: box.x - 48, y: box.y - 8, width: box.width + 56, height: box.height + 16 };
+    await page.screenshot({ clip, path: `${RESULTS}/toggle-hover-arrow-${scheme}.png` });
     // The block handle.
     await editor.locator(":scope > p", { hasText: "Davor" }).hover();
-    await expect.poll(background).toBe(plain);
+    await expect(outer).toHaveCSS("background-color", plain);
     await outer.locator(":scope > summary .toggle-title").hover();
     const handle = page.locator(".document-block-handle.hovered");
     await expect(handle).toBeVisible();
     await handle.hover();
     await expect(outer).toHaveClass(/toggle-scope/);
-    await expect.poll(background).not.toBe(plain);
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: `${RESULTS}/toggle-hover-handle-${scheme}.png` });
+    await expect(outer).toHaveCSS("background-color", tint);
+    await expect(inner).toHaveCSS("background-color", plain);
+    await page.screenshot({ clip, path: `${RESULTS}/toggle-hover-handle-${scheme}.png` });
     await editor.locator(":scope > p", { hasText: "Danach" }).hover();
     await expect(outer).not.toHaveClass(/toggle-scope/);
+    await expect(outer).toHaveCSS("background-color", plain);
   }
   expect(errors).toEqual([]);
 });

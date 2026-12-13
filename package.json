@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3000",
     "build": "vite build && node scripts/package-start.mjs",
-    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/server.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.production --env-file-if-exists=.env.local --env-file-if-exists=.env.production.local dist/server.js --project-data",
     "typecheck": "tsc --noEmit",
     "cn": "node scripts/cn-tables.mjs",
     "lint": "node scripts/lint-css.mjs && oxlint --type-aware",

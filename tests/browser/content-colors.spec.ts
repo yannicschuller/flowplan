@@ -85,7 +85,8 @@ test("highlights, inline code and Mermaid follow light and dark", async ({ page 
     expect(blue.background).toBe(theme === "light" ? "rgb(197, 224, 250)" : "rgba(60, 140, 230, 0.32)");
     // 5. Inline code: the accent on a grey tint, 85 %, 4 px corners.
     const code = await look("p > code");
-    expect(code.color).toBe(theme === "light" ? "rgb(189, 41, 49)" : "rgb(233, 105, 94)");
+    // --code-inline-fg maintains 4.5:1 on the tint across background presets (#241).
+    expect(code.color).toBe(theme === "light" ? "rgb(189, 41, 49)" : "rgb(255, 130, 119)");
     expect(code.background).toBe(theme === "light" ? "rgba(135, 131, 120, 0.15)" : "rgba(255, 255, 255, 0.055)");
     expect(code.radius).toBe("4px");
     const paragraphSize = parseFloat(await line.evaluate((el) => getComputedStyle(el).fontSize));
@@ -102,7 +103,8 @@ test("highlights, inline code and Mermaid follow light and dark", async ({ page 
     await expect(preview).toHaveAttribute("data-diagram-theme", theme);
     for (const box of [block, preview]) {
       const background = await box.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(background).toBe(theme === "light" ? "rgb(255, 255, 255)" : "rgb(29, 28, 35)");
+      // Both diagram renderers use the dark card surface (--surface).
+      expect(background).toBe(theme === "light" ? "rgb(255, 255, 255)" : "rgb(38, 38, 38)");
     }
     // Mermaid's dark theme draws light lines and text.
     const svg = decodeURIComponent((await block.locator("img").getAttribute("src"))!.split(",")[1]);

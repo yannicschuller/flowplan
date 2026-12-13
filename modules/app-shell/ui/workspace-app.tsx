@@ -139,7 +139,6 @@ import {
   type OfflineJournalEntry,
 } from "@/modules/journal/journal-offline";
 import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
-import SavedTemplates from "@/modules/templates/ui/saved-templates";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
@@ -170,7 +169,7 @@ import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "@/mod
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { classifyError } from "@/modules/shared/error-kinds";
-import { routePendingDone } from "@/modules/app-shell/route-pending";
+import { routePendingDone, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
 import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
@@ -467,6 +466,11 @@ const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loa
 const CollectionEditor = dynamic(() => loadView(() => import("@/modules/database-model/ui/collection-editor")), { ssr: false });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
 const WorkspaceWizard = dynamic(() => loadView(() => import("@/modules/settings/ui/workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
+// Only the online gallery needs saved templates. Built-in templates stay available offline.
+const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), {
+  ssr: false,
+  loading: () => <p className="muted">{tr("Vorlagen werden geladen …", "Loading templates …")}</p>,
+});
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
 // and the Anki import it hands packages over to, loaded when opened.
 const ImportWizard = dynamic(() => loadView(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
@@ -1275,13 +1279,10 @@ export default function WorkspaceApp({
     currentWorkspace = useRef(boot.workspace.id),
     screenRef = useRef(screen),
     html = useRef("");
-  // The page and screen being opened run ahead of the state while a view
-  // transition waits to show them (modules/app-shell/view-transition.ts): the refs follow
-  // the state when it changes, not on every render.
-  const followed = useRef({ pageId, screen });
-  if (followed.current.pageId !== pageId) currentId.current = pageId;
-  if (followed.current.screen !== screen) screenRef.current = screen;
-  followed.current = { pageId, screen };
+  // Navigation sets currentId and screenRef before a transition draws its
+  // target. During hydration React can retry the old Home render while the
+  // page request is in flight. Copying that render into the refs would
+  // discard the answer even though the address still names the same page.
   currentWorkspace.current = boot.workspace.id;
   // Confirmations, errors and undo offers: one toast (modules/ui/ui/toast.tsx).
   const notify = useCallback((s: string, error = false) => {
@@ -2635,6 +2636,9 @@ export default function WorkspaceApp({
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
   }, [initial.pages, openPage, notify, openSearch]);
+  useEffect(() => {
+    if (hydrated) window.dispatchEvent(new Event(WORKSPACE_READY));
+  }, [hydrated]);
   useLayoutEffect(() => {
     if (screen === "home") return;
     routePendingDone();
@@ -3789,6 +3793,7 @@ export default function WorkspaceApp({
       }
       parent = page?.parent_id ?? null;
     }
+    currentId.current = null;
     setPageId(null);
     go("home");
   }
@@ -7457,6 +7462,7 @@ export default function WorkspaceApp({
                         onRetry={() => offlineQueue.retry(data.page.id)}
                         onDiscard={() => {
                           offlineQueue.discard(data.page.id);
+                          currentId.current = null;
                           go("home");
                           setPageId(null);
                         }}
@@ -9489,9 +9495,9 @@ export default function WorkspaceApp({
         menuOpen={mobile}
         hidden={keyboardOpen || (focusMode && screen === "page")}
         onHome={() => go("home")}
-        onSearch={() => {
+        onSearch={(restoreFocus) => {
           setMobile(false);
-          openSearch();
+          openSearch({ restoreFocus });
         }}
         onNew={canCreate ? newPageFromNavigation : undefined}
         onInbox={() => go("inbox")}

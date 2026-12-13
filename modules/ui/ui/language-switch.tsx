@@ -3,6 +3,7 @@
 // (upstream components/i18n.tsx; .claude/skills/sync-upstream/redirects.json):
 // it is a dropdown menu (modules/ui/ui/dropdown-menu.tsx), which the base
 // layer i18n may not import.
+import { useHydrated } from "@tanstack/react-router";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CaretDown, Check } from "@phosphor-icons/react";
@@ -12,12 +13,13 @@ import { setLocale, useLocale, useT } from "@/modules/i18n/ui/i18n";
 // "🇩🇪 DE ▾": a small menu of all languages (flag and own name), so the
 // switch keeps its size however many languages there are.
 export function LanguageSwitch({ className }: { className?: string }) {
+  const hydrated = useHydrated();
   const locale = useLocale();
   const t = useT();
   return (
     <Dropdown.Root modal={false}>
       {/* The name contains the visible code (WCAG 2.5.3): "Sprache: Deutsch – DE". */}
-      <Dropdown.Trigger className={className} aria-label={`${t("Sprache", "Language")}: ${LANGUAGES[locale].name} – ${locale.toUpperCase()}`}>
+      <Dropdown.Trigger disabled={!hydrated} className={className} aria-label={`${t("Sprache", "Language")}: ${LANGUAGES[locale].name} – ${locale.toUpperCase()}`}>
         <span aria-hidden>{LANGUAGES[locale].flag}</span>
         {locale.toUpperCase()}
         <CaretDown size={11} aria-hidden />

@@ -14,6 +14,8 @@ export async function showSidebarTools(page: Page) {
 
 export async function openSidebarTool(page: Page, name: string, { tap = false } = {}) {
   const press = async (target: ReturnType<Page["locator"]>) => (tap ? target.tap() : target.click());
+  // Until hydration the hidden footer makes even pinned Settings look like a popup item.
+  await expect(page.locator("aside.sidebar:not([inert])")).toBeVisible();
   const more = page.locator("aside.sidebar .sidebar-more");
   if (await more.isVisible()) {
     await press(more);

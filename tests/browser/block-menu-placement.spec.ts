@@ -57,10 +57,13 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   expect(m.x + m.width).toBeLessThanOrEqual(h.x);
   expect(h.x - (m.x + m.width)).toBeLessThan(12);
   await expect(menu.locator(".block-menu-kind")).toHaveText("Absatz");
-  // Rows about 28–30 px with a mouse.
-  const row = (await settled(menu.getByRole("menuitem", { name: "Duplizieren" })));
-  expect(row.height).toBeGreaterThanOrEqual(26);
-  expect(row.height).toBeLessThanOrEqual(31);
+  // Desktop dropdowns have a 2rem minimum. A single line plus the
+  // block menu's 6px padding on each side stays below a touch target.
+  const duplicate = menu.getByRole("menuitem", { name: "Duplizieren" });
+  const row = await settled(duplicate);
+  const lineHeight = await duplicate.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  expect(row.height).toBeCloseTo(Math.max(32, lineHeight + 12), 0);
+  expect(row.height).toBeLessThan(44);
   // At 1440 px with the sidebar there is no room for a flyout further left:
   // it opens over the menu, below its entry – never over the block's text.
   const text = (await settled(editor.getByText("Alpha", { exact: true })));
@@ -78,7 +81,7 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   // Its entry stays visible above it.
   const e = (await settled(entry));
   expect(f.y).toBeGreaterThanOrEqual(e.y + e.height - 1);
-  await page.screenshot({ path: `${RESULTS}/block-menu-left-1440.png` });
+  await flyout.screenshot({ path: `${RESULTS}/block-menu-left-1440.png` });
   // The pointer goes straight down into it and it stays open.
   await flyout.getByRole("menuitemradio", { name: /^Überschrift 1/ }).hover();
   await page.waitForTimeout(300);
@@ -94,6 +97,8 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   // Escape: back from the flyout, then the menu closes.
   await page.keyboard.press("ArrowRight");
   await expect(flyout).toBeVisible();
+  // Keyboard focus enters the flyout on the next animation frame.
+  await expect(flyout.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(flyout).toHaveCount(0);
   await expect(entry).toBeFocused();
@@ -116,7 +121,7 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   f = (await settled(flyout));
   // (Placed 4 px from its entry: it may reach into the menu's padding.)
   expect(f.x + f.width, JSON.stringify({ f, m2, h2 })).toBeLessThanOrEqual(m2.x + 4);
-  await page.screenshot({ path: `${RESULTS}/block-menu-left.png` });
+  await flyout.screenshot({ path: `${RESULTS}/block-menu-left.png` });
   // The search hides the heading; the entries still work.
   const search = menu.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" });
   await search.fill("dupl");

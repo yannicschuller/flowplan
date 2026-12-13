@@ -96,8 +96,16 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
     const card = page.locator("#modules");
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText(/Vorhandenes bleibt/)).toBeVisible();
-    await card.getByRole("switch", { name: "Lernkarten" }).click();
-    await card.getByRole("switch", { name: "Whiteboards" }).click();
+    // Other specs can leave decks or boards in the shared demo account.
+    for (const name of ["Lernkarten", "Whiteboards"]) {
+      const toggle = card.getByRole("switch", { name, exact: true });
+      await expect(toggle).toBeChecked();
+      await toggle.click();
+      const warning = page.getByRole("alertdialog").filter({ hasText: `„${name}“` });
+      await expect(warning.or(card.getByRole("switch", { name, exact: true, checked: false }))).toBeVisible();
+      if (await warning.isVisible()) await warning.getByRole("button", { name: "Ausblenden", exact: true }).click();
+      await expect(toggle).not.toBeChecked();
+    }
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ hidden: ["flashcards", "whiteboards"], own: true }));
     await expect(card.getByRole("switch", { name: "Whiteboards" })).not.toBeChecked();
     await card.scrollIntoViewIfNeeded();

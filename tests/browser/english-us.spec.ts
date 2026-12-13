@@ -1,12 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { viewTabs } from "./database-controls";
 
-// US English: the English texts with month-first dates and weeks from
-// Sunday. "Automatic" picks it for a US browser; British English ("en")
-// stays as it was for everyone who chose it.
+// Automatic selects US English for a US browser. Dates use the same ISO
+// display in every locale, while the calendar starts on Sunday in en-US.
 test.use({ locale: "en-US", extraHTTPHeaders: { "Accept-Language": "en-US,en;q=0.9" } });
 
-test("a US browser gets US English: month-first dates, weeks from Sunday", async ({ page }, testInfo) => {
+test("a US browser gets US English: ISO dates, weeks from Sunday", async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -43,8 +42,8 @@ test("a US browser gets US English: month-first dates, weeks from Sunday", async
   try {
     await page.goto(`/#page=${p.id}`);
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
-    // 6 November 2026, month first (British English: "6 Nov 2026").
-    await expect(page.getByText("Nov 6, 2026", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+    const launch = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Open record: Launch", exact: true }) });
+    await expect(launch.getByRole("gridcell", { name: "2026-11-06", exact: true })).toBeVisible({ timeout: 60_000 });
     await viewTabs(page).getByRole("button", { name: "Calendar", exact: true }).click();
     const weekdays = page.locator(".calendar-grid .weekday");
     await expect(weekdays).toHaveText(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);

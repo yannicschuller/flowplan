@@ -530,6 +530,22 @@ kbd,
   min-height: 0;
   font-size: var(--text-sidebar);
 }
+/* Keep the server's column width and divider while the workspace loads.
+   Show navigation controls only once they accept focus and touches. */
+@media (scripting: enabled) {
+  .app-shell > .sidebar[inert],
+  .app-shell .topbar[inert] .mobile-menu {
+    visibility: hidden;
+  }
+  .app-shell:not(.desktop-collapsed) > .sidebar[inert]::before {
+    content: "";
+    visibility: visible;
+    position: absolute;
+    inset: 0 -1px 0 0;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+  }
+}
 .sidebar-account {
   border-top: 1px solid var(--border);
 }
@@ -9967,6 +9983,14 @@ tr.order-drop-after > td {
 .pinned-table-scroll .table-footer-row > td {
   overflow: visible;
 }
+/* Long calculations must wrap before they squeeze the group toggle to zero. */
+.database-group-row .database-group-header {
+  flex-wrap: wrap;
+}
+.database-group-row .group-summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pinned-table-scroll .database-group-row > th > .database-group-header,
 .pinned-table-scroll .table-footer-row > td > .table-footer-bar {
   position: sticky;
@@ -10026,6 +10050,9 @@ tr.order-drop-after > td {
   }
 }
 @container main (max-width: 600px) {
+  .database-group-row .group-summary {
+    order: 1;
+  }
   .database-list-group .database-group-header {
     flex-wrap: wrap;
     gap: 7px;
@@ -26016,6 +26043,21 @@ tr:hover .row-open-mark,
   html.keyboard-docked .hide-keyboard-fab {
     display: inline-flex;
   }
+  /* The word goal can widen the focus bar all the way to the keyboard
+     button. Keep the whole bar above its 44px target and both 8px gaps. */
+  html.keyboard-docked .focus-bar {
+    top: calc(var(--keyboard-visible-end) - 60px);
+    bottom: auto;
+    translate: -50% -100%;
+  }
+  /* Allow the last line to scroll clear of the button and the focus bar
+     (up to 90px with a wrapped goal at 320px). */
+  html.keyboard-docked .app-shell.focus-mode .page-layout > .page-content > .editor-wrapper {
+    padding-bottom: calc(160px + max(var(--keyboard-inset, 0px), var(--keyboard-cover, 0px)));
+  }
+  html.keyboard-docked body:has(.app-shell.focus-mode) .toast {
+    top: calc(var(--keyboard-visible-end) - 160px);
+  }
   /* A toast keeps above the keyboard and the docked toolbar (44 px buttons,
      its padding and border: 53 px), placed from the top for the same reason
      as the toolbar (#120) – from bottom: it lay behind the keyboard, or in
@@ -26077,6 +26119,11 @@ html.hide-keyboard-fab-shown .modal {
   /* The bar is see-through otherwise; the text scrolls behind it now. */
   html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
     background: var(--bg);
+  }
+  /* At scrollTop 0 the first lines still have to clear the moved bar.
+     Give the document that much room to scroll back down (#307). */
+  html.keyboard-docked .app-shell.keyboard-open .main-scroll:has(> .page-layout > .page-content > .editor-wrapper) {
+    padding-top: var(--keyboard-visible-top, 0px);
   }
   /* The formatting toolbar that sticks at the pane's top sticks below the
      bar that moved over it. */

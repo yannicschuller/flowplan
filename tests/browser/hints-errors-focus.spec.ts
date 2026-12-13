@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { ACTION_RESULTS } from "../../modules/ai/ui/ai-action-parts";
 import { WRITER_ASK } from "../../modules/ai/ui/ai-writer-parts";
 import { CAPTURE_HINT } from "../../modules/meetings/ui/meeting-parts";
+import { sampleClasses } from "./colour-samples";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -50,13 +51,13 @@ async function probe(page: Page) {
       <span class="avatar small" id="p-avatar">AB</span>
       <div class="empty-state small" id="p-empty">Leer</div>
       <p class="error" id="p-error">Fehler</p>
-      <p class="form-error" id="p-form-error">Fehler</p>
+      <p class="${c.formError}" role="alert" id="p-form-error">Fehler</p>
       <p class="field-error" id="p-field-error">Fehler</p>
       <div class="usage-meter high"><div class="usage-meter-bar"><span id="p-meter"></span></div></div>
       <svg class="sv-ring high"><circle class="sv-ring-value" id="p-ring" r="4" cx="5" cy="5"></circle></svg>
       <div class="${c.ACTION_RESULTS}" id="p-results"><p>2 Aktionen ausgeführt.</p></div>
       <div class="meeting-record"><button class="button">A</button><span class="muted ${c.CAPTURE_HINT}" id="p-hint">Nur dein Mikrofon</span></div>
-      <p class="shared-live-status" id="p-live">Live</p>`;
+      <p class="${c.liveStatus}" aria-live="polite" id="p-live">Live</p>`;
     document.body.append(host);
     const rgb = (c: string) => {
       const m = c.match(/[\d.]+/g)!.map(Number);
@@ -126,7 +127,11 @@ async function probe(page: Page) {
     };
     host.remove();
     return result;
-  }, { ACTION_RESULTS, CAPTURE_HINT });
+  }, {
+    ACTION_RESULTS, CAPTURE_HINT,
+    formError: sampleClasses("documents/ui/cover-picker", "form-error"),
+    liveStatus: sampleClasses("publishing/ui/shared-interactions", "shared-live-status"),
+  });
 }
 
 test("hint size, error colours, the almost-full colour and quiet status lines, light and dark", async ({ page }, info) => {
@@ -141,8 +146,10 @@ test("hint size, error colours, the almost-full colour and quiet status lines, l
     expect(r.small, theme).toBe(r.textSm);
     expect(r.small).toBe("12px");
     expect(r.avatar).toBe("9px");
-    expect(r.empty).toBe("13px");
+    expect(r.empty).toBe("14px");
     // #763: the box from the danger tokens, readable in both themes.
+    expect(r.danger).toBe(theme === "light" ? "rgb(180, 35, 24)" : "rgb(255, 143, 150)");
+    expect(r.dangerSoft).toBe(theme === "light" ? "rgb(253, 236, 234)" : "rgb(58, 34, 36)");
     expect(r.errorColor, theme).toBe(r.danger);
     expect(r.errorBg, theme).toBe(r.dangerSoft);
     expect(r.errorContrast, theme).toBeGreaterThanOrEqual(4.5);
@@ -151,6 +158,7 @@ test("hint size, error colours, the almost-full colour and quiet status lines, l
     expect(r.fieldError, theme).toBe(r.danger);
     expect(r.formErrorContrast, theme).toBeGreaterThanOrEqual(4.5);
     // #739: every "high" bar and ring takes --warn, 3:1 on surface and track.
+    expect(r.warn).toBe(theme === "light" ? "rgb(191, 106, 23)" : "rgb(232, 163, 90)");
     for (const value of [r.meter, r.ring]) expect(value, theme).toBe(r.warn);
     // The WebKit fills of ai-quota.css and settings-usage.css (Chromium
     // drops the -moz- rules it cannot parse).
@@ -159,9 +167,11 @@ test("hint size, error colours, the almost-full colour and quiet status lines, l
     expect(r.warnOnSurface, theme).toBeGreaterThanOrEqual(3);
     expect(r.warnOnTrack, theme).toBeGreaterThanOrEqual(3);
     // #754, #758, #766: quiet status lines and the hint on its own line.
-    expect(r.results).toEqual({ display: "grid", color: r.secondary, size: "12.5px" });
-    expect(r.live).toEqual({ color: r.secondary, size: "13px" });
-    expect(r.hint).toEqual({ basis: "100%", size: "13px" });
+    // The fork's desktop scale gives both --text-sm-plus and --text-md 14px.
+    expect(r.secondary).toBe(theme === "light" ? "rgb(81, 79, 75)" : "rgb(196, 193, 189)");
+    expect(r.results).toEqual({ display: "grid", color: r.secondary, size: "14px" });
+    expect(r.live).toEqual({ color: r.secondary, size: "14px" });
+    expect(r.hint).toEqual({ basis: "100%", size: "14px" });
   }
 });
 

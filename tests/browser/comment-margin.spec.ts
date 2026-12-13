@@ -115,6 +115,11 @@ test.describe("text comments in the margin (#387)", () => {
     await expect(page.locator(".comment-margin-card.active")).toHaveCount(0);
     await expect(page.locator(".comment-margin-card")).toHaveCount(3);
 
+    // Closing Charlie releases Bravo's card to slide back to the shared line.
+    await page.locator(".comment-margin-card").evaluateAll(async (cards) => {
+      await Promise.all(cards.flatMap((card) => card.getAnimations().map((animation) => animation.finished)));
+    });
+
     // Each card beside its passage, right of the text.
     const text = (await page.locator(".tiptap.document-editor").boundingBox())!;
     for (const c of await page.locator(".comment-margin-card").all()) expect((await c.boundingBox())!.x).toBeGreaterThan(text.x + text.width);

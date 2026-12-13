@@ -75,7 +75,8 @@ async function hoverAndResize(page: Page, editor: Locator, label: string) {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width + 80, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(async () => (await first.boundingBox())!.width, label).toBeGreaterThan(width + 60);
+  // Committing the new column width can replace the cell during measurement.
+  await expect.poll(async () => (await first.boundingBox())?.width ?? 0, label).toBeGreaterThan(width + 60);
 }
 
 test("pointing at a column border changes no row, shows the resize line; dragging resizes (document, dark)", async ({ page }, info) => {

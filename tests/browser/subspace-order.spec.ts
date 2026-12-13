@@ -145,6 +145,7 @@ test("sub-spaces are dragged above or below their siblings, never into another s
   await signIn(page, f.editor.token);
   await page.goto("/#home");
   await expect.poll(() => names(page)).toEqual(["Alpha", "Beta", "Gamma"]);
+  await page.locator(".sidebar:not([inert])").waitFor();
   // Gamma onto the upper half of Alpha: before it. The drop line shows while dragging.
   const gamma = (await row(page, "Gamma").boundingBox())!,
     alpha = (await row(page, "Alpha").boundingBox())!;

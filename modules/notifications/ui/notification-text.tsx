@@ -14,8 +14,9 @@ function Formula({ expression }: { expression: string }) {
   useEffect(() => {
     if (ref.current) renderMathInto(ref.current, expression, true);
   }, [expression]);
+  // KaTeX scales superscripts to 70% of 1.21em. The phone's 18px role keeps them above 14px.
   return (
-    <span ref={ref} className="math-inline" data-math={expression} role="math" aria-label={expression}>
+    <span ref={ref} className="math-inline max-phone:pointer-coarse:text-lg" data-math={expression} role="math" aria-label={expression}>
       {expression}
     </span>
   );

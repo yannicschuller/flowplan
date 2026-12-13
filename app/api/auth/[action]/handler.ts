@@ -278,7 +278,7 @@ async function handleGET(
         return httpRedirect(new URL(`/?desktop=${challenge}${knote ? "&scheme=knote" : ""}`, appUrl()));
       }
       // Signed in: one click confirms – nothing is handed over unasked.
-      return desktopPage(locale, {
+      const confirmation = desktopPage(locale, {
         title: say("Bei der K-Note-App anmelden", "Sign in to the K-Note app"),
         text: say(
           `Du bist als ${user.name} (${user.email}) angemeldet. Die K-Note-App wird mit diesem Konto verbunden.`,
@@ -286,6 +286,10 @@ async function handleGET(
         ),
         body: `<form method="post" action="/api/auth/desktop${knote ? "?scheme=knote" : ""}"><input type="hidden" name="challenge" value="${escapeHtml(challenge)}"><button class="button">${say("In der App anmelden", "Sign in to the app")}</button></form><small>${say("Nicht gestartet? Dann schließe dieses Fenster einfach.", "Didn't start this? Just close this window.")}</small>`,
       });
+      // no-referrer sends Origin: null on the confirmation POST. Keep the
+      // origin for checkOrigin without sending the challenge in the Referer.
+      confirmation.headers.set("Referrer-Policy", "strict-origin");
+      return confirmation;
     }
     // Link from the confirmation e-mail.
     if (action === "verify") {

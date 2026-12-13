@@ -49,7 +49,7 @@ import { PublicationCopy } from "./publication-copy";
 import { HttpError } from "@/modules/platform/http-error";
 import type { Field, Page, Row, View } from "@/modules/shared/types";
 import { publicFieldIds } from "@/modules/record-access/public-fields";
-import { guestFields, sharedContent } from "@/modules/publishing/shared-content";
+import { guestFields, sharedInteractionProps } from "@/modules/publishing/shared-content";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
 import { cardFields, cardRows } from "@/modules/database-model/card-fields";
 import { SharedInteractions } from "./shared-interactions";
@@ -664,8 +664,7 @@ async function renderPublishedPage({
       {d && !record && <PublicRecordPeek />}
       <SharedInteractions
         key={`${page.id}:${rowId || ""}`}
-        token={token}
-        initial={await sharedContent(token, page.id, rowId)}
+        {...await sharedInteractionProps(token, page.id, rowId)}
         guestComments={root.public_token !== token}
       />
       {theme?.footer && <footer className="public-theme-footer">{theme.footer}</footer>}

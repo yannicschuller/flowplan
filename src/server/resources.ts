@@ -92,6 +92,8 @@ export async function serveResource(request: Request) {
   } catch {
     return new Response(null, { status: 400 })
   }
+  // The slash in /drawio/<version>/ sets the base for relative assets, not a file name.
+  if (path[0] === "drawio" && path.length === 3 && path[2] === "") path.pop()
   const match = matchApiRoute(resources, path)
   if (!match) return
   const response = await routeMethod(match.route.module, request.method)(request, { params: Promise.resolve(match.params) })

@@ -161,14 +161,13 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   const search = page.locator(".main-nav button", { hasText: "Suchen" });
   await expect(search).toBeVisible();
   await expect(search.locator(".keycap")).toHaveCount(0);
-  await page.waitForTimeout(500);
   if (shots) await page.screenshot({ path: `${shots}/input-mobile-sidebar.png` });
-  // The quick search shows no ↵ / esc keys.
+  // The phone palette omits the entire shortcuts row.
   await search.tap();
   const palette = page.getByRole("dialog", { name: "Schnellsuche" });
   await expect(palette).toBeVisible();
-  await expect(palette.locator("kbd").first()).toBeAttached();
-  for (const kbd of await palette.locator("kbd").all()) await expect(kbd).toBeHidden();
+  await expect(palette.getByRole("listbox", { name: "Ergebnisse und Befehle" })).toBeVisible();
+  await expect(palette.locator(".palette-shortcuts, kbd")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/input-mobile-search.png` });
 
   // In the app (window.FlowplanApp), too.
@@ -177,6 +176,7 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "off");
+  await expect(page.locator(".home-footnote")).toBeVisible();
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(0);
 
   // A hardware keyboard gives itself away: the hints come back.

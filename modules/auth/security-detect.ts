@@ -188,7 +188,8 @@ async function loginSuccess(e: SecurityEvent) {
   if (!earlier) return;
   const known = await count(and(eq(se.kind, "login.success"), eq(se.actor_id, e.actorId), eq(se.device, e.device), lt(se.id, e.id), gte(se.at, e.at - 90 * DAY)));
   if (known) return;
-  void newDevice(e);
+  // The recorder already runs detection in the background and logs failures.
+  await newDevice(e);
 }
 
 // The person learns about a sign-in from a device they have not used in 90
@@ -276,8 +277,8 @@ function mayReport(now: number) {
   return true;
 }
 async function report(incident: string, rule: SecurityRule, detail: string, now: number) {
-  if (!mayReport(now)) return;
   try {
+    if (!mayReport(now)) return;
     const { adminUserIds } = await import("@/modules/instance/admin-ids");
     const { incidentThreshold } = await import("@/modules/notifications/notification-prefs");
     const { incidentPasses } = await import("@/modules/platform/notification-kinds");
@@ -317,7 +318,9 @@ async function dispatch() {
     // notifications stay queued in the database for the push and
     // messenger workers of the primary process.
     await dispatchPushNow();
-  } catch {}
+  } catch (error) {
+    console.error("Security notification dispatch failed", error);
+  }
 }
 
 /* ---------- Probing: refused requests per address ---------- */

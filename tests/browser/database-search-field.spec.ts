@@ -68,8 +68,8 @@ test("the database search's text and placeholder sit in the middle of the field 
 
   const check = async () => {
     const m = await measure(page);
-    // Phones: 16 px (iOS zooms into a field below), the 38 px chip.
-    expect(m.fontSize).toBe(phone ? 16 : 12);
+    // The shared --text-field is 16 px on both screens (also prevents iOS zoom).
+    expect(m.fontSize).toBe(16);
     // The field is in the middle of the chip …
     expect(Math.abs(m.contentCentre - m.chipCentre)).toBeLessThanOrEqual(1);
     // … and its line fits into it, so the text box is centred in it.

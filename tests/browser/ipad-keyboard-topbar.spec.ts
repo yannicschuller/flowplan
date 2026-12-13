@@ -139,13 +139,21 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
     return line.textContent;
   });
   expect(hidden, "a line under the bar").toBeTruthy();
+  const expectVisibleLine = (message: string) =>
+    expect
+      .poll(async () => {
+        const g = await geometry(page);
+        return g.lineTop >= g.barBottom - 1 && g.lineBottom <= g.visibleEnd && g.barTop >= g.visibleTop - 1;
+      }, { message })
+      .toBe(true);
   await page.keyboard.type("x");
-  await expect
-    .poll(async () => {
-      const g = await geometry(page);
-      return g.lineTop >= g.barBottom - 1 && g.lineBottom <= g.visibleEnd && g.barTop >= g.visibleTop - 1;
-    }, { message: "the caret's line out from under the bar" })
-    .toBe(true);
+  await expectVisibleLine("the caret's line out from under the bar");
+
+  // Even at the very start, where the pane used to run out of room to scroll.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home");
+  await page.keyboard.type("a");
+  await expect(editor.locator("p").first()).toHaveText("aZeile 1");
+  await expectVisibleLine("the first line below the bar");
 
   // The keyboard goes: the bar is back in its place.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

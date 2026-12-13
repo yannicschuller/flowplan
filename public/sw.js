@@ -164,7 +164,9 @@ async function pageComplete(response) {
 // An error page that did not come from Flowplan: every answer of Flowplan
 // carries its build (lib/stale-copy.ts BUILD_HEADER).
 function fromProxy(response) {
-  return !response.ok && !response.headers.get("X-Flowplan-Build");
+  // Navigation redirects reach the worker as opaqueredirect (status 0,
+  // no headers). Pass them through so the browser follows the redirect.
+  return response.status >= 400 && !response.headers.get("X-Flowplan-Build");
 }
 // Keeps a copy of an answer. A copy the browser refuses (Cache.put fails
 // with a network error or a full quota, seen in the desktop app with a large

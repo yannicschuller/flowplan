@@ -90,7 +90,17 @@ test("liveness answers without the database; readiness checks it and turns 503 w
   const live = await (await import("../app/api/health/live/handler")).GET();
   assert.equal(live.status, 200);
   const { GET: ready } = await import("../app/api/health/ready/handler");
-  const answer = await ready(new Request("http://localhost/api/health/ready"));
+  const { openingState, startOpening } = await import("../modules/platform/db-driver");
+  assert.equal(openingState().state, "pending");
+  let answer = await ready(new Request("http://localhost/api/health/ready"));
+  // A cold PostgreSQL opening can outlast the first probe's two-second wait.
+  if (openingState().state === "running") {
+    assert.equal(answer.status, 503);
+    assert.deepEqual(await answer.json(), { service: "flowplan", status: "error", checks: { opening: "error" } });
+    await startOpening();
+    answer = await ready(new Request("http://localhost/api/health/ready"));
+  }
+  assert.equal(openingState().state, "done");
   assert.equal(answer.status, 200);
   // The opening steps (schema, data steps) are done before it counts as ready.
   assert.deepEqual(await answer.json(), { service: "flowplan", status: "ok", checks: { opening: "ok", database: "ok" } });

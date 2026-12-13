@@ -142,7 +142,7 @@ test("footnotes take bold, italic, code and links – never HTML", async ({ page
   const editor = page.locator(".ProseMirror").first();
   await editor.click();
   await page.keyboard.type("Behauptung");
-  await page.keyboard.press("Control+Alt+f");
+  await page.keyboard.press("ControlOrMeta+Alt+f");
   const dialog = page.getByRole("dialog", { name: "Fußnote einfügen" });
   await expect(dialog).toContainText("**fett**, *kursiv*, `Code` und Links");
   const note = '**Wichtig** laut *Studie* `x < y` [Seite 4](https://example.test/s4) <img src=x onerror="alert(1)">';

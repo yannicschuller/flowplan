@@ -18,7 +18,7 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const create = async (title: string) =>
     (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
-  return { workspaceId: boot.workspace.id as string, command, create };
+  return { workspaceId: boot.workspace.id as string, spaceId: boot.spaces[0].id as string, command, create };
 }
 
 test("a query block from the slash menu shows matching pages, live and after a reload", async ({ page }, info) => {
@@ -73,10 +73,13 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { workspaceId, command, create } = await setup(page);
-  await command({ action: "task.target", workspaceId, databaseId: null });
+  const { workspaceId, spaceId, command, create } = await setup(page);
   const text = `Spec808 Aufgabe ${info.project.name} ${Date.now()}`;
-  const added = await command({ action: "task.add", workspaceId, text, today: new Date().toISOString().slice(0, 10), locale: "de" });
+  // The shared task page can already fill the first result page. Give the query its own source.
+  const source = await command({
+    action: "page.import", workspaceId, spaceId, title: `Aufgaben ${Date.now()}`, format: "html",
+    content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${new Date().toISOString().slice(0, 10)}"><p>${text}</p></li></ul>`,
+  });
   const host = await create(`Aufgaben-Abfrage ${Date.now()}`);
   await page.goto(`/#page=${host}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -90,8 +93,8 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   await settings.getByRole("combobox", { name: "Zugewiesen an" }).selectOption("any");
   await settings.getByRole("combobox", { name: "Wo", exact: true }).selectOption("page");
   const where = settings.getByRole("combobox", { name: "Seite", exact: true });
-  await expect(where.locator(`option[value="${added.pageId}"]`)).toHaveCount(1, { timeout: 20_000 });
-  await where.selectOption(added.pageId);
+  await expect(where.locator(`option[value="${source.id}"]`)).toHaveCount(1, { timeout: 20_000 });
+  await where.selectOption(source.id);
   await settings.getByRole("button", { name: "Fertig" }).click();
   const row = block.locator(".query-task", { hasText: text });
   await expect(row).toBeVisible({ timeout: 20_000 });

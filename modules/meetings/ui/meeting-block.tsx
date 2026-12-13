@@ -14,7 +14,7 @@
 // modules/ui/ui/meeting-popover.tsx) – nothing pushes the block down. One
 // prominent action per state: before = start, during = stop, after = none
 // (a failure: process again); "continue recording" lives in the menu.
-import { useMeetingSettings } from "./meeting-settings-query";
+import { useMeetingSettings, useMeetingTextField } from "./meeting-settings-query";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment } from "react";
 import { createPortal } from "react-dom";
@@ -177,7 +177,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [tab, setTab] = useState<Tab>("summary");
   const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const { read: { data: settings = null }, mutation: savePreferences } = useMeetingSettings(context.workspaceId, context.onError);
+  const preferences = useMeetingSettings(context.workspaceId, context.onError);
+  const settings = preferences.read.data ?? null;
+  const consentRequired = !!preferences.settings?.consentRequired;
+  const saveSettings = preferences.save;
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [picker, setPicker] = useState<"" | "attendees" | "events">("");
   const [consentOpen, setConsentOpen] = useState(false);
@@ -330,6 +333,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   }, [segmentElement, openSegment, t]);
 
   // ---- Recording ----
+  // The menu shows the last click, but an earlier queued enable can still
+  // take effect. Only a confirmed disable can relax the policy.
+  const needsConsent = !consent && (settings?.consentRequired || preferences.pending.some((change) => change?.consentRequired));
   const consentText = settings?.consentText?.trim() || settings?.defaultConsentText || "";
   const transcription = settings?.transcription ?? status?.transcription ?? true;
   const owner = context.members.find((m) => m.id === context.userId)?.role;
@@ -353,7 +359,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     setMix(readPref(PREF_MIX));
   }, []);
   const begin = async (everyone = browserAll && captureAll) => {
-    if (settings?.consentRequired && !consent) return setConsentOpen(true);
+    if (needsConsent) return setConsentOpen(true);
     setConsentOpen(false);
     setNotice("");
     if (browserAll) {
@@ -437,7 +443,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const uploadFiles = async (list: FileList | null) => {
     const picked = [...(list || [])].slice(0, 2);
     if (!picked.length) return;
-    if (settings?.consentRequired && !consent) {
+    if (needsConsent) {
       setConsentOpen(true);
       if (files.current) files.current.value = "";
       return;
@@ -462,7 +468,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
   };
-  const saveSettings = savePreferences.mutate;
   const regenerate = async (instructions?: MeetingPreset) => {
     try {
       setStatus((s) => (s ? { ...s, status: "summarizing" } : s));
@@ -660,7 +665,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         "separator",
         canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? MEETING_LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
         canEdit && { icon: <NotePencil />, label: t("Anweisungen", "Instructions"), value: presetLabel(instructions), view: "instructions" },
-        canEdit && { icon: <ShieldCheck />, label: t("Einwilligung", "Consent"), value: settings?.consentRequired ? t("Erforderlich", "Required||consent") : t("Optional", "Optional||consent"), view: "consent" },
+        canEdit && { icon: <ShieldCheck />, label: t("Einwilligung", "Consent"), value: consentRequired ? t("Erforderlich", "Required||consent") : t("Optional", "Optional||consent"), view: "consent" },
         canEdit && transcription && { icon: <UploadSimple />, label: t("Aufnahme hochladen …", "Upload recording …"), view: "upload", disabled: busy || live || upload !== null },
         // Microphone and call as one track (per person and device).
         canEdit &&
@@ -729,20 +734,15 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         {
           icon: <ShieldCheck />,
           label: t("Vor der Aufnahme bestätigen", "Confirm before recording"),
-          checked: !!settings?.consentRequired,
+          checked: consentRequired,
           stay: true,
           disabled: !mayChangeWorkspace || !settings,
-          run: () => saveSettings({ consentRequired: !settings?.consentRequired }),
+          run: () => saveSettings({ consentRequired: !consentRequired }),
         },
         { icon: <SpeakerHigh />, label: t("Einwilligungshinweis abspielen", "Play consent notice"), stay: true, run: playConsent },
       ],
       content: mayChangeWorkspace ? (
-        <ConsentText
-          value={settings?.consentText || ""}
-          placeholder={settings?.defaultConsentText || ""}
-          label={t("Hinweistext", "Notice text")}
-          onSave={(text) => saveSettings({ consentText: text })}
-        />
+        <ConsentText key={context.workspaceId} preferences={preferences} label={t("Hinweistext", "Notice text")} />
       ) : (
         <p className="m-0 text-sm-plus leading-[1.45] text-secondary-text">{consentText}</p>
       ),
@@ -1197,19 +1197,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
 }
 
 // The workspace's consent notice, saved when the field is left.
-function ConsentText({ value, placeholder, label, onSave }: { value: string; placeholder: string; label: string; onSave: (text: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+function ConsentText({ preferences, label }: { preferences: ReturnType<typeof useMeetingSettings>; label: string }) {
+  const text = useMeetingTextField(preferences, "consentText");
   return (
     <textarea
       className="box-border w-full min-w-0 resize-y rounded-control border border-border focus:border-ring [background:var(--bg)] px-2 py-1.5 font-ui text-md max-phone:[.modal_&]:text-[1rem] leading-[1.45] font-normal text-foreground [font-feature-settings:normal] [font-variant-ligatures:normal]"
-      value={text}
+      {...text}
       rows={4}
       maxLength={2000}
       aria-label={label}
-      placeholder={placeholder}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => text !== value && onSave(text)}
+      placeholder={preferences.settings?.defaultConsentText || ""}
     />
   );
 }

@@ -183,7 +183,7 @@ test("the document list shows the place chosen in the tree, filters, sorts and k
 
   // The shortcut hides it again.
   await page.locator(".tiptap").click();
-  await page.keyboard.press("Control+Alt+V");
+  await page.keyboard.press("ControlOrMeta+Alt+KeyV");
   await expect(list(page)).toHaveCount(0);
   await expect(page.locator(".app-shell")).not.toHaveClass(/\bdoclist-open\b/);
   expect(errors).toEqual([]);

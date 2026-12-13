@@ -119,7 +119,8 @@ for (const variant of [
       await page.evaluate((h) => (window as unknown as { __keyboard: (h: number) => void }).__keyboard(h), KEYBOARD);
       await expect(page.locator(".app-shell")).toHaveClass(/keyboard-open/);
     }
-    await page.keyboard.press("End");
+    // On macOS End scrolls the pane to the bottom without moving the caret.
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
     await page.keyboard.press("Enter");
     if (variant.markdown) await page.keyboard.type(variant.markdown);
     await page.waitForTimeout(400);

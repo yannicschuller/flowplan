@@ -138,7 +138,7 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await expect(list.getByRole("checkbox", { name: "Inhalte importieren" })).toHaveCount(0);
   await expect(list).toContainText("0 von 5");
   // The search ticks itself.
-  await page.locator("main").click();
+  await page.locator("main").focus();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("dialog", { name: "Schnellsuche" })).toBeVisible();
   // (The sidebar is hidden from assistive technology while the search is open.)

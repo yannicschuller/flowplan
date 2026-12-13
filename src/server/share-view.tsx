@@ -1,4 +1,7 @@
-import { createElement, Fragment, type ComponentType, type ReactNode } from "react"
+import { createElement, Fragment, useEffect, type ComponentType, type ReactNode } from "react"
+import { useRouter } from "@tanstack/react-router"
+import { ASK_LINK_EVENT } from "@/modules/publishing/external-links"
+import { RECORD_DOCK_MEDIA } from "@/modules/ui/side-panel"
 import { PublicOutline } from "@/modules/documents/ui/document-outline"
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell"
 import { CoverView } from "@/modules/document-model/ui/cover-frame"
@@ -66,9 +69,50 @@ function display(node: ShareNode, key = 0): ReactNode {
   return node.children === undefined ? createElement(type, props) : createElement(type, props, display(node.children))
 }
 
+// Server-rendered links are live before ExternalLinkGuard and PublicRecordPeek
+// mount. Keep the last pending activation until both listeners exist.
+// Record links on narrow screens keep their native navigation.
+const earlyLinks = `(() => {
+  let pending;
+  function hold(event) {
+    if (event.defaultPrevented || event.button !== (event.type === "click" ? 0 : 1)) return;
+    // Match ReadOnlyDocument until its click handler takes over.
+    const spoiler = event.target.closest?.(".document-editor [data-spoiler], .document-editor [data-cloze]");
+    if (event.type === "click" && spoiler && !spoiler.closest(".ProseMirror")) {
+      event.preventDefault();
+      spoiler.toggleAttribute("data-revealed");
+      return;
+    }
+    const link = event.target.closest?.("a[href]");
+    if (!(link instanceof HTMLAnchorElement) || link.hasAttribute("data-link-checked") || link.hasAttribute("download")) return;
+    const href = link.href;
+    if (link.origin !== location.origin && (link.protocol === "http:" || link.protocol === "https:")) {
+      pending = () => window.dispatchEvent(new CustomEvent("${ASK_LINK_EVENT}", { detail: href }));
+    } else if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+        link.target !== "_blank" && link.origin === location.origin && link.pathname === location.pathname &&
+        link.closest("main.public-database") && new URL(href).searchParams.get("row") && matchMedia("${RECORD_DOCK_MEDIA}").matches) {
+      pending = () => { if (link.isConnected && link.href === href) link.click(); };
+    } else return;
+    event.preventDefault();
+  }
+  // React can stop propagation while hydrating a Suspense boundary.
+  window.addEventListener("click", hold, true);
+  window.addEventListener("auxclick", hold, true);
+  document.addEventListener("flowplan:share-ready", () => {
+    window.removeEventListener("click", hold, true);
+    window.removeEventListener("auxclick", hold, true);
+    pending?.();
+  }, { once: true });
+})();`
+
 export function ShareView({ view }: { view: ShareNode }) {
+  const nonce = useRouter().options.ssr?.nonce
+  useEffect(() => {
+    document.dispatchEvent(new Event("flowplan:share-ready"))
+  }, [])
   return (
     <Fragment>
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: earlyLinks }} />
       {display(view)}
       <ExternalLinkGuard />
     </Fragment>

@@ -73,11 +73,11 @@ async function openMarkup(page: Page, mobile: boolean) {
   await expect(bar).toBeVisible();
   await bar.getByRole("button", { name: "Bild markieren" }).click();
   const dialog = page.getByRole("dialog", { name: "Bild markieren" });
-  const canvas = dialog.getByLabel("Bild zum Markieren");
+  const canvas = dialog.getByLabel("Bild zum Markieren").and(dialog.locator("canvas[width]"));
   await expect(canvas).toBeVisible();
+  await expect(dialog).toHaveCSS("scale", "none"); // modal-in scales the canvas and its screen coordinates.
   const box = (await canvas.boundingBox())!;
   const fit = box.width / W;
-  // The screen point of an image point (unzoomed).
   const screen = (p: Point) => ({ x: box.x + p.x * fit, y: box.y + p.y * fit });
   return { image, dialog, canvas, box, fit, screen };
 }
@@ -145,6 +145,7 @@ test("move, resize and edit text and a rectangle after saving, with undo (#856)"
   expect(saved[0]).toMatchObject({ color: GREEN, width: 4, text: "Hallo" });
   expect(saved[0].size).toBeUndefined();
   near(saved[0].at![0], 200, 2 / m.fit, "text x");
+  near(saved[0].at![1], 200, 2 / m.fit, "text y");
   const rectFrom = saved[1].from!;
 
   // 2. Opened again: the select tool moves both.

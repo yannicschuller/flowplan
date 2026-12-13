@@ -2640,10 +2640,9 @@ test("relative date filters persist zones and update across midnight without rel
     dialog.getByLabel("Relativer Zeitraum", { exact: true }),
   ).toHaveValue("today");
   await expect(dialog.getByRole("status")).toContainText("1 von 4 Einträgen");
-  await expect(dialog.getByText(/28.03.2026 – 28.03.2026/)).toBeVisible();
-  await page.screenshot({
+  await expect(dialog.getByText("2026-03-28 – 2026-03-28")).toBeVisible();
+  await dialog.locator(".relative-filter-options").screenshot({
     path: `test-results/${testInfo.project.name}-relative-filter.png`,
-    fullPage: true,
     animations: "disabled",
   });
   expect(await dialog.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
@@ -2654,11 +2653,14 @@ test("relative date filters persist zones and update across midnight without rel
   await expect(page.locator("tbody .title-cell")).toHaveText(["Samstag"]);
   // The local clock crosses midnight in Berlin while data and filter settings stay unchanged.
   const stored = (await read()).database.views[0].filterGroup;
+  expect(stored.rules).toMatchObject([
+    { field: "date", op: "in_relative", value: "today", timeZone: "Europe/Berlin" },
+  ]);
   await page.clock.runFor(60_000);
   await expect(page.locator("tbody .title-cell")).toHaveText(["Sonntag"]);
   expect((await read()).database.views[0].filterGroup).toEqual(stored);
   await openAdvancedFilter(page);
-  await expect(dialog.getByText(/29.03.2026 – 29.03.2026/)).toBeVisible();
+  await expect(dialog.getByText("2026-03-29 – 2026-03-29")).toBeVisible();
   await dialog
     .getByLabel("Filter-Zeitzone", { exact: true })
     .selectOption("UTC");
@@ -2682,6 +2684,8 @@ test("relative date filters persist zones and update across midnight without rel
     "Samstag",
     "Sonntag",
   ]);
+  // Keep the simulated date, but let the reloaded view's timers run.
+  await page.clock.resume();
   await page.reload();
   await page.addStyleTag({
     content:

@@ -87,7 +87,7 @@ test("a dropped file: placeholder with progress where it goes, the file there wh
 
   // Meanwhile the caret goes up to the first line and writes there.
   await text.getByText("Vorher").click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.type("Neu: ");
   const link = text.getByRole("link", { name: "messwerte.bin" });
   await expect(link).toBeVisible({ timeout: 30_000 });

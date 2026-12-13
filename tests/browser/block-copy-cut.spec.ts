@@ -64,15 +64,17 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   await page.keyboard.press("Shift+ArrowDown");
   await expect(page.locator(".document-block-marked")).toHaveCount(3);
   await page.keyboard.press("/");
-  await expect(page.getByRole("menu", { name: "3 Blöcke" })).toBeVisible();
+  const menu = page.getByRole("menu", { name: "3 Blöcke" });
+  await expect(menu).toBeVisible();
+  await expect(menu.locator(":focus")).toHaveCount(1);
   // Found by the search, in German and English.
   await page.keyboard.type("copy");
+  await expect(menu.getByRole("searchbox")).toHaveValue("copy");
   await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(toast(page, "3 Blöcke kopiert")).toBeVisible();
   data = await clipboard(page);
-  expect(data.text).toContain("Titel");
-  expect(data.text).toContain("Zwei");
+  expect(data.text.trim().split(/\s+/)).toEqual(["Titel", "Alpha", "Eins", "Zwei"]);
   // The choice stays (as after ⌘C).
   await expect(page.locator(".document-block-marked")).toHaveCount(3);
   await page.keyboard.press("Escape");
@@ -82,15 +84,21 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   const other = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(other.getByText("Unten")).toBeVisible({ timeout: 20_000 });
   await other.getByText("Oben").click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.press("Enter");
   await page.keyboard.press("ControlOrMeta+v");
   await expect(other.locator(":scope > h2")).toHaveText("Titel");
   await expect(other.locator(":scope > ul > li")).toHaveText(["Eins", "Zwei"]);
-  await expect(other.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["Oben", "Alpha", "Unten"]);
+  await expect(other.locator(":scope > p, :scope > h2, :scope > ul > li").filter({ hasText: /\S/ })).toHaveText(["Oben", "Titel", "Alpha", "Eins", "Zwei", "Unten"]);
+
+  // The saved target must keep the same structure after leaving the page.
+  await page.goto(`/#page=${source.id}`);
+  await expect.poll(async () => {
+    const { html } = await (await page.request.get(`/api/pages/${target.id}`)).json();
+    return html.replace(/ data-block-id="[^"]+"/g, "");
+  }).toContain("<p>Oben</p><h2>Titel</h2><p>Alpha</p><ul><li><p>Eins</p></li><li><p>Zwei</p></li></ul><p>Unten</p>");
 
   // Cut: the blocks leave the page and are on the clipboard.
-  await page.goto(`/#page=${source.id}`);
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Bravo").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true }).click();
@@ -102,7 +110,11 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   expect((await clipboard(page)).text.trim()).toBe("Bravo");
   // ⌘V puts it back (the caret is where it was).
   await editor.getByText("Ende").click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
+  expect(await page.evaluate(() => {
+    const selection = window.getSelection()!;
+    return [selection.anchorNode?.textContent, selection.anchorOffset, selection.isCollapsed];
+  })).toEqual(["Ende", 0, true]);
   await page.keyboard.press("ControlOrMeta+v");
   await expect(editor.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["Alpha", "Bravo", "Ende"]);
   expect(errors).toEqual([]);

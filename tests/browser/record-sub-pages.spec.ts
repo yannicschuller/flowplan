@@ -81,13 +81,16 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   // A loose page (a stand-in's child) moved below the record with "Verschieben".
   const loose = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Flussdiagramme ${tag}` });
   await page.goto(`/#page=${loose.id}`);
+  await expect(title).toHaveValue(`Flussdiagramme ${tag}`);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
   // The database found by its name (#929); Enter on a database asks for the record.
   const search = dialog.getByRole("combobox", { name: "Ziel suchen" });
   await search.fill(`Anforderungen ${tag}`);
-  await expect(dialog.getByRole("option").first()).toContainText(`Anforderungen ${tag}`);
+  const first = dialog.getByRole("listbox", { name: "Ziele" }).getByRole("option").first();
+  await expect(first).toContainText(`Anforderungen ${tag}`);
+  await expect(search).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
   await search.press("Enter");
   await expect(dialog.getByLabel("Unter Eintrag")).toBeVisible();
   await dialog.getByLabel("Unter Eintrag").selectOption({ label: `U3a Schnittstelle ${tag}` });

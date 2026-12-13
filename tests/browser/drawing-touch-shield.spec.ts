@@ -184,9 +184,11 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
   await swipe(cdp, page, mid.x + mid.width / 2, mid.y + 100, mid.y + 400);
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeLessThan(away);
   await expect(block).toHaveClass(/is-active/);
-  await scroller.evaluate((el) => (el.scrollTop = 0));
+  // Once the block comes back, holdPage undoes the rest of the fling,
+  // including a scripted jump to zero. Read the held position after the
+  // frame's scroll handlers have run.
   await expect(shield).not.toHaveClass(/is-away/);
-  const still = await scroller.evaluate((el) => el.scrollTop);
+  const still = await scroller.evaluate((el) => new Promise<number>((resolve) => requestAnimationFrame(() => resolve(el.scrollTop))));
   await swipe(cdp, page, box.x + box.width / 2, below + 300, below);
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(still);
   await scroller.evaluate((el) => (el.scrollTop += el.querySelector(".ink-block")!.getBoundingClientRect().top - el.getBoundingClientRect().top + 20));
