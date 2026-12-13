@@ -684,7 +684,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const live = !!recording && recording.phase !== "done";
   const busy = !!status && BUSY.has(status.status);
   const dateLabel = date
-    ? new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
+    ? new Intl.DateTimeFormat(localeTag(locale), { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
     : t("Ohne Datum", "No date");
   const instructions = (MEETING_PRESETS as readonly string[]).includes(String(node.attrs.instructions)) ? (node.attrs.instructions as MeetingPreset) : "auto";
   const summaryEmpty = node.firstChild?.textContent.trim() === "";
@@ -1374,7 +1374,7 @@ function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] | null;
   }, [events]);
   if (!events) return <p className="muted meeting-picker-empty">{t("Wird geladen …", "Loading …")}</p>;
   const { calendars, others: rest } = groupEvents(events);
-  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
+  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(localeTag(locale), clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
   const row = (e: DayEvent, i: number) => (
     <button key={`${e.start}-${e.title}-${i}`} type="button" role="option" aria-selected={false} className="meeting-option meeting-event-option" onClick={() => onPick(e)}>
       <span className="meeting-event-time">{time(e)}</span>
