@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 199;
+export const SCHEMA_VERSION = 200;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1926,6 +1926,10 @@ function migrate(d: DatabaseSync) {
   // whiteboard_cards, the page and record cards of every board, and
   // whiteboard_card_dirty with its triggers.
   migrateWhiteboardCards(d);
+  // Schema 200 – comments that can't be changed after sending (#1090,
+  // lib/comment-lock.ts): comments.locked_at, and a comment removed by a
+  // workspace owner: comments.removed_by and comments.removed_at.
+  migrateCommentRemoved(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2885,6 +2889,22 @@ function migrateCommentEdits(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("version")) d.exec("ALTER TABLE comments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
   if (!columns.includes("edited_at")) d.exec("ALTER TABLE comments ADD COLUMN edited_at TEXT");
+}
+// Schema 200 – "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+// lib/comment-lock.ts): comments.locked_at stamps a comment written in a
+// database with the setting on (or there when it was switched on); it
+// stays locked wherever its record goes, also once the setting is off
+// again. A record comment a workspace owner removed keeps its place as a
+// marker: comments.removed_by is the name of who removed it (as shown:
+// "Kommentar entfernt von …"), comments.removed_at when; the text, the
+// formatted content and the reactions are gone. NULL for every other
+// comment. An older version would let authors edit such comments again
+// and show a removed one as empty, hence the number.
+function migrateCommentRemoved(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("removed_by")) d.exec("ALTER TABLE comments ADD COLUMN removed_by TEXT");
+  if (!columns.includes("removed_at")) d.exec("ALTER TABLE comments ADD COLUMN removed_at TEXT");
+  if (!columns.includes("locked_at")) d.exec("ALTER TABLE comments ADD COLUMN locked_at TEXT");
 }
 // Schema 125 – page and record comments like text comments (#450):
 // comments.rich_body holds the formatted comment (lib/comment-content.ts)

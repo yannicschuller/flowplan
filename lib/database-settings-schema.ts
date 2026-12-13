@@ -148,6 +148,11 @@ export const settingsSchema = z.object({
   // "Kompakter Kopf" (#1078, lib/compact-header.ts): the title small in the
   // row of the view tabs; cover, icon and properties hidden. Off: absent.
   compactHeader: z.boolean().optional(),
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // lib/comment-lock.ts): the comments of this database's records can't be
+  // edited or deleted once sent; workspace owners may still remove one
+  // (logged, a marker stays). Off: absent.
+  lockComments: z.boolean().optional(),
   // Sealed (lib/sealed-values.ts): token and secret empty, both in
   // `sealed`, the token's hash in `tokenHash`; older ones in plain text.
   git: z

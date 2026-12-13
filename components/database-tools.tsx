@@ -2,7 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
@@ -11,6 +11,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { loadView } from "./view-fallback";
 import { mentionColorCandidates, mentionColorField } from "@/lib/mention-colors";
+import { commentsLockedBy } from "@/lib/comment-lock";
 import type { Database, Page, User } from "@/lib/types";
 
 export type ToolPanel = "automations" | "workflow" | "time" | "git";
@@ -72,6 +73,9 @@ export function DatabaseTools({
   const colorBy = mentionColorField(database.fields, settings);
   const colorChoices = editable ? mentionColorCandidates(database.fields) : [];
   const colorMentions = (field: string | null) => void act({ action: "database.settings", settings: { mentionColor: field } });
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // lib/comment-lock.ts): for whoever may change the database's settings.
+  const commentsLocked = commentsLockedBy(settings);
   return (
     <>
       {/* Opening the menu fetches the dialogs, so one chosen opens at once. */}
@@ -108,6 +112,23 @@ export function DatabaseTools({
                   </Dropdown.SubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
+            )}
+            {editable && (
+              <Dropdown.CheckboxItem
+                className="dropdown-item"
+                checked={commentsLocked}
+                title={t(
+                  "Gilt für Kommentare zu Einträgen. Was gesendet ist, bleibt fest – auch nach dem Ausschalten und wenn der Eintrag die Datenbank verlässt.",
+                  "For comments on records. What was sent stays locked, also after switching this off and when the record leaves the database.",
+                )}
+                onCheckedChange={(on) => void act({ action: "database.settings", settings: { lockComments: on === true ? true : null } })}
+              >
+                <LockSimple />
+                <span>{t("Kommentare nach dem Absenden nicht mehr änderbar", "Comments can't be changed after sending")}</span>
+                <Dropdown.ItemIndicator className="dropdown-hint">
+                  <Check size={14} aria-hidden />
+                </Dropdown.ItemIndicator>
+              </Dropdown.CheckboxItem>
             )}
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}

@@ -230,7 +230,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     );
   for (const c of payload.comments)
     await run(
-      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,locked_at,removed_by,removed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
       String(c.id),
       page.id,
       trashId,
@@ -243,6 +243,10 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       // Edits (#450); deleted before schema 126: none.
       Number(c.version) > 0 ? Number(c.version) : 1,
       typeof c.edited_at === "string" ? c.edited_at : null,
+      // Locked or removed (#1090): stays so after the trash.
+      typeof c.locked_at === "string" ? c.locked_at : null,
+      typeof c.removed_by === "string" ? c.removed_by : null,
+      typeof c.removed_at === "string" ? c.removed_at : null,
     );
   for (const c of payload.reactions || [])
     await run(

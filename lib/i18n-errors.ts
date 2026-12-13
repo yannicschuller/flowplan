@@ -1246,6 +1246,13 @@ const exact: Record<string, string> = {
   "Antwort nicht gefunden.": "Reply not found.",
   "Bitte ein Emoji auswählen.": "Please choose an emoji.",
   "Nur eigene Kommentare können geändert werden.": "Only your own comments can be changed.",
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090, lib/comment-lock.ts).
+  "Dieser Kommentar lässt sich nach dem Absenden nicht mehr ändern. Für eine Korrektur schreib einen neuen Kommentar.":
+    "This comment can't be changed after sending. For a correction, write a new comment.",
+  "Dieser Kommentar wurde entfernt.": "This comment was removed.",
+  "Nur Eigentümer des Arbeitsbereichs können Kommentare entfernen.": "Only owners of the workspace can remove comments.",
+  "Entfernen gibt es nur für Kommentare, die sich nicht mehr ändern lassen. Hier löscht die Verfasserin oder der Verfasser selbst.":
+    "Removing is only for comments that can't be changed any more. Here the author deletes their own comment.",
   "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.": "This comment was changed in the meantime. Your draft is kept.",
   "Beschädigte Sicherung.": "Damaged backup.",
   "Die Sicherung enthält unbekannte Einträge.": "The backup contains unknown entries.",
