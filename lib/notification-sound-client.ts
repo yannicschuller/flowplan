@@ -78,12 +78,29 @@ export function playTones(tones: readonly Tone[], gesture = false): boolean {
   if (!tones.length) return false;
   const ctx = gesture ? unlockAudio() : context;
   if (!ctx || (ctx.state !== "running" && !gesture)) return false;
+  // A context that was suspended (a laptop's audio power saving, the first
+  // gesture) runs only once resume() has settled: tones scheduled before
+  // that start late or with their beginning cut (#1113). So they are
+  // scheduled once it runs, on its own clock.
+  if (ctx.state !== "running") {
+    void ctx
+      .resume()
+      .then(() => ctx.state === "running" && scheduleTones(ctx, tones))
+      .catch(() => {});
+    return true;
+  }
+  return scheduleTones(ctx, tones);
+}
+function scheduleTones(ctx: AudioContext, tones: readonly Tone[]): boolean {
   try {
-    const at = ctx.currentTime + 0.01;
+    // A little lead, so an output that has to wake up does not swallow the start.
+    const at = ctx.currentTime + 0.04;
     // One output per sound, so the tones together stay as quiet as each.
     const output = ctx.createGain();
     output.gain.setValueAtTime(1, at);
     output.connect(ctx.destination);
+    let last: OscillatorNode | null = null,
+      lastEnd = -Infinity;
     for (const tone of tones) {
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -98,13 +115,22 @@ export function playTones(tones: readonly Tone[], gesture = false): boolean {
       gain.connect(output);
       oscillator.start(start);
       oscillator.stop(end + 0.02);
+      if (end > lastEnd) [last, lastEnd] = [oscillator, end];
     }
-    // Let go of the nodes once it has rung out.
-    setTimeout(() => {
+    // Let go of the nodes once the last tone has rung out – by the audio
+    // clock (its "ended"), not a timer: a timer counted from now cut the
+    // end off whenever the output started late (#1113). The timer stays
+    // as a generous fallback for a context that stops before "ended".
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
       try {
         output.disconnect();
       } catch {}
-    }, (tonesLength(tones) + 0.2) * 1000);
+    };
+    if (last) (last as OscillatorNode).onended = release;
+    setTimeout(release, (tonesLength(tones) + 5) * 1000);
     return true;
   } catch {
     return false;

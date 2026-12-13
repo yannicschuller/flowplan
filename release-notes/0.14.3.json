@@ -190,6 +190,13 @@
       "issues": [
         1109
       ]
+    },
+    {
+      "de": "Der Ton beim Abhaken einer Aufgabe wird nicht mehr abgeschnitten. Wachte der Audioausgang erst auf (etwa bei Laptops mit Stromsparmodus), begann er verspätet und wurde vor dem Ende gestoppt; jetzt wartet er, bis die Ausgabe läuft, und klingt ganz aus.",
+      "en": "The chime when you tick off a task is no longer cut off. When the audio output had to wake up first (for example on laptops saving power), it started late and was stopped before its end; now it waits until the output runs and plays in full.",
+      "issues": [
+        1113
+      ]
     }
   ]
 }
