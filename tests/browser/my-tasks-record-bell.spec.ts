@@ -92,6 +92,11 @@ test("#1108: a record's bell shows on hover, to the keyboard and while set", asy
   await page.keyboard.press("Escape");
   await page.locator("body").click({ position: { x: 2, y: 2 } });
   await expect(bell(quiet)).toHaveCSS("opacity", "0");
+  // #1118: the record's date chip opens "Verschieben nach …" with "Datum
+  // entfernen", which removes its date.
+  await quiet.getByRole("button", { name: /^Fälligkeit von / }).click();
+  await page.getByRole("menu", { name: "Verschieben nach" }).getByRole("menuitem", { name: "Datum entfernen" }).click();
+  await expect(quiet.locator(".task-due")).toHaveCount(0, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
 
@@ -107,6 +112,9 @@ test("#1108: on a phone a record's bell shows only while set, 40 px to hit", asy
   const box = (await bell(ringing).boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(40);
   expect(box.height).toBeGreaterThanOrEqual(40);
+  // Right after the date: no empty "×" column before it any more (#1118).
+  const due = (await ringing.locator(".my-record-meta .task-due").boundingBox())!;
+  expect(box.x - (due.x + due.width)).toBeLessThanOrEqual(12);
   // Set or changed in the row's menu, as for a task in a document.
   // (a long press, components/my-task-menu.tsx).
   const cdp = await page.context().newCDPSession(page);

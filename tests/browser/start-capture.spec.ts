@@ -48,7 +48,16 @@ test("cold load on a phone shows the capture focused; save, “Noch eins”, “
   await expect(screen).toContainText(`Eingang ${tag}`);
 
   await page.keyboard.type(`Gedanke ${tag}`);
-  await screen.getByLabel("Text").fill("Unterwegs notiert");
+  // #1119: the text field folded under "+ Text" until opened; then focused.
+  const textToggle = screen.getByRole("button", { name: "Text", exact: true });
+  const textField = screen.getByRole("textbox", { name: "Text", exact: true });
+  await expect(textToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(textField).toHaveCount(0);
+  await textToggle.click();
+  await expect(textField).toBeFocused();
+  await textField.fill("Unterwegs notiert");
+  // With text it stays open: the control is only its heading.
+  await expect(textToggle).toBeDisabled();
   await screen.getByRole("button", { name: "Erfassen", exact: true }).click();
   await expect(screen.getByRole("status")).toHaveText(/Erfasst\./);
   const again = screen.getByRole("button", { name: "Noch eins" });
@@ -58,10 +67,26 @@ test("cold load on a phone shows the capture focused; save, “Noch eins”, “
   await again.click();
   await expect(title).toBeFocused();
   await expect(title).toHaveValue("");
+  // Opened once, the field stays open (empty, it can be folded again).
+  await expect(textField).toHaveValue("");
+  await expect(textToggle).toHaveAttribute("aria-expanded", "true");
   await title.fill(`Zweiter Gedanke ${tag}`);
   await screen.getByRole("button", { name: "Erfassen", exact: true }).click();
   await expect(screen.getByRole("status")).toHaveText(/Erfasst\./);
   await expect.poll(async () => (await rows()).length).toBe(2);
+
+  // #1119: this device remembers the open field; folded again, it stays folded.
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(textField).toBeVisible({ timeout: 30_000 });
+  await textToggle.click();
+  await expect(textField).toHaveCount(0);
+  await expect(title).toBeFocused();
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(title).toBeVisible({ timeout: 30_000 });
+  await expect(textToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(textField).toHaveCount(0);
 
   // To the workspace: the start page.
   await screen.getByRole("button", { name: "Zur App" }).click();

@@ -106,6 +106,8 @@ test("quick capture: improve text with AI – preview, use or keep the original,
     const title = sheet.getByRole("textbox", { name: "Titel" });
     const text = sheet.getByRole("textbox", { name: "Text" });
     await title.fill("einkauf morgen");
+    // On phones the text field is folded under "+ Text" (#1119).
+    if (mobile) await sheet.getByRole("button", { name: "Text", exact: true }).click();
     await text.fill("milch brot käse besorgen\nanna anrufen wegen termin");
     await expect(improve).toBeEnabled();
     if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-form.png` });
