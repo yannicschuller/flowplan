@@ -4687,7 +4687,7 @@ export type CommandRowsImportResult = {
   newFields?: string[];
 };
 
-/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). */
+/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). */
 export type CommandCommentCreate = {
   action: "comment.create";
   pageId: string;
@@ -4915,6 +4915,8 @@ export type CommandInboundSave = {
   replies?: boolean;
   /** The requester property (an e-mail property of the database); empty: one named “Anfragende Person”/“Requester”, created when missing */
   requesterField?: string | null;
+  /** Since 0.14.3: replies also to addresses typed into the requester property by hand (default false: only to addresses that mailed this inbound address, sent a form of the database or already got a reply); the first reply to each such address is audited */
+  repliesUnknown?: boolean;
 };
 
 export type CommandInboundSaveResult = {
@@ -6963,10 +6965,11 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows/${encodeURIComponent(rowId)}/backlinks`, {}, options);
   }
 
-  /** Whether the record can reply to its requester by e-mail — Since 0.14.3 (#1093). `enabled`: an inbound e-mail address into the database has replies on; `requesters` the addresses in its requester property (empty when you may not read it); `mayReply` whether you may send `comment.create` with `kind: "external_reply"` (edit rights on the record and read access to the property); `mail` whether the instance has outgoing mail and an inbound domain; `field` the property's name. (GET /api/pages/{pageId}/rows/{rowId}/requester) */
+  /** Whether the record can reply to its requester by e-mail — Since 0.14.3 (#1093). `enabled`: an inbound e-mail address into the database has replies on; `requesters` the addresses in its requester property (empty when you may not read it); `recipients` those a reply goes to (known addresses, or all with the inbound address's `repliesUnknown`); `mayReply` whether you may send `comment.create` with `kind: "external_reply"` (edit rights on the record and read access to the property); `mail` whether the instance has outgoing mail and an inbound domain; `field` the property's name. (GET /api/pages/{pageId}/rows/{rowId}/requester) */
   async rowRequester(pageId: string, rowId: string, options?: RequestOptions): Promise<{
     enabled: boolean;
     requesters: string[];
+    recipients: string[];
     mayReply: boolean;
     mail: boolean;
     field?: string | null;
@@ -6974,6 +6977,7 @@ export class FlowplanClient {
     return this.json<{
     enabled: boolean;
     requesters: string[];
+    recipients: string[];
     mayReply: boolean;
     mail: boolean;
     field?: string | null;

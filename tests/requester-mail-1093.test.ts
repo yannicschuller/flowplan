@@ -145,7 +145,11 @@ test("a mail from an allowed sender becomes a record with the sender in the requ
   assert.notEqual(thread.token_hash, thread.token);
   assert.equal(thread.address_id, deskAddress);
   const status = await requester.requesterStatus(editor, desk, rowId);
-  assert.deepEqual({ ...status }, { enabled: true, requesters: ["kim@customer.test"], mayReply: true, mail: true, field: "Anfragende Person" });
+  assert.deepEqual({ ...status }, { enabled: true, requesters: ["kim@customer.test"], recipients: ["kim@customer.test"], mayReply: true, mail: true, field: "Anfragende Person" });
+  // Known: the sender, only as a hash.
+  const known = await all<{ hash: string; source: string }>("SELECT hash,source FROM requester_known WHERE row_id=?", rowId);
+  assert.deepEqual(known.map((k) => k.source), ["mail"]);
+  assert.doesNotMatch(JSON.stringify(known), /kim|customer/);
   // A reader sees the setting but may not reply.
   assert.equal((await requester.requesterStatus(reader, desk, rowId)).mayReply, false);
 });
@@ -198,7 +202,8 @@ test("replies: rights, mentions, a requester address, header injection and limit
   // Without a requester address.
   const bare = await create(editor, { action: "row.create", pageId: desk, cells: { title: "Ohne Adresse" } });
   assert.match((await failure(() => command(editor, { action: "comment.create", pageId: desk, rowId: bare, kind: "external_reply", body: "x" }))).message, /keine E-Mail-Adresse/);
-  // A title with a line break can't add a header.
+  // A title with a line break can't add a header (lee wrote in before).
+  assert.equal((await inbound.receiveInboundMail(deskToken, mail({ from: "lee@customer.test" }))).status, "stored");
   const config = (await requester.replyConfig(desk))!;
   const crlf = await create(editor, { action: "row.create", pageId: desk, cells: { title: "Hi\r\nBcc: evil@x.test", [config.field.id]: "lee@customer.test" } });
   await create(editor, { action: "comment.create", pageId: desk, rowId: crlf, kind: "external_reply", body: "ok" });
@@ -333,6 +338,89 @@ test("stripping quoted history: common separators in several languages, a closin
   assert.deepEqual(requester.stripQuoted("> nur Zitat"), { reply: "> nur Zitat", quoted: false });
 });
 
+test("known addresses: a sender of the address counts for its other records; a form sender counts; a typed-in address is refused", async () => {
+  const config = (await requester.replyConfig(desk))!;
+  await flush();
+  // Kim wrote in (another record): a record with Kim typed in can answer her.
+  const typed = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Am Telefon", [config.field.id]: "Kim@customer.test" } });
+  await create(owner, { action: "comment.create", pageId: desk, rowId: typed, kind: "external_reply", body: "Rückruf" });
+  assert.deepEqual((await flush()).map((m) => m.to), ["kim@customer.test"]);
+  // Nobody ever saw this one write in: refused, the box says why.
+  const stranger = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Fremd", [config.field.id]: "mallory@evil.test" } });
+  const status = await requester.requesterStatus(owner, desk, stranger);
+  assert.deepEqual([status.requesters, status.recipients], [["mallory@evil.test"], []]);
+  const refused = await failure(() => command(owner, { action: "comment.create", pageId: desk, rowId: stranger, kind: "external_reply", body: "Hallo" }));
+  assert.equal(refused.status, 403);
+  assert.equal(refused.message, requester.REPLY_UNKNOWN);
+  assert.match(englishMessage(requester.REPLY_UNKNOWN), /hasn't written to the inbound address yet/);
+  assert.equal((await all("SELECT 1 FROM comments WHERE row_id=?", stranger)).length, 0);
+  assert.equal((await flush()).length, 0);
+  // Several addresses: only the known one gets it; none known: refused.
+  const both = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Zwei", [config.field.id]: "kim@customer.test, mallory@evil.test" } });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, both)).recipients, ["kim@customer.test"]);
+  await create(owner, { action: "comment.create", pageId: desk, rowId: both, kind: "external_reply", body: "Nur an Kim" });
+  assert.deepEqual((await flush()).map((m) => m.to), ["kim@customer.test"]);
+  // A form of the database: the address given there is known for that record.
+  const { saveFormSubmission } = await import("../lib/forms");
+  const sentForm = await saveFormSubmission(desk, null, { title: "Über das Formular", [config.field.id]: "fay@form.test" }, false, { confirm: false });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, sentForm.id)).recipients, ["fay@form.test"]);
+  assert.ok(await one("SELECT 1 FROM requester_threads WHERE row_id=?", sentForm.id));
+  await create(owner, { action: "comment.create", pageId: desk, rowId: sentForm.id, kind: "external_reply", body: "Danke" });
+  assert.deepEqual((await flush()).map((m) => m.to), ["fay@form.test"]);
+  // …but not for another record of the database.
+  const elsewhere = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Getippt", [config.field.id]: "fay@form.test" } });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, elsewhere)).recipients, []);
+});
+
+test("the owners' exception: newly entered addresses get replies, the first one to each is audited once, without address or text", async () => {
+  const config = (await requester.replyConfig(desk))!;
+  const auditCount = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM audit WHERE action='requester.reply.unknown'"))!.n);
+  // Owners only; off by default.
+  assert.equal((await inbound.listInboundAddresses(owner, wid)).addresses.find((a) => a.id === deskAddress)!.repliesUnknown, false);
+  assert.equal((await failure(() => save({ id: deskAddress, pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true, repliesUnknown: true }, editor))).status, 403);
+  await save({ id: deskAddress, pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true, repliesUnknown: true });
+  assert.equal((await inbound.listInboundAddresses(owner, wid)).addresses.find((a) => a.id === deskAddress)!.repliesUnknown, true);
+  // Saving without the field keeps it.
+  await save({ id: deskAddress, pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"] });
+  assert.equal((await inbound.listInboundAddresses(owner, wid)).addresses.find((a) => a.id === deskAddress)!.repliesUnknown, true);
+  await flush();
+  const before = await auditCount();
+  const typed = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Neu eingetragen", [config.field.id]: "new@else.test, kim@customer.test" } });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, typed)).recipients, ["new@else.test", "kim@customer.test"]);
+  await create(owner, { action: "comment.create", pageId: desk, rowId: typed, kind: "external_reply", body: "Erste Antwort" });
+  assert.deepEqual((await flush()).map((m) => m.to).sort(), ["kim@customer.test", "new@else.test"]);
+  assert.equal(await auditCount(), before + 1);
+  const details = await all<{ detail: string }>("SELECT detail FROM audit WHERE action='requester.reply.unknown'");
+  assert.doesNotMatch(JSON.stringify(details), /else\.test|customer\.test|Erste Antwort/);
+  await create(owner, { action: "comment.create", pageId: desk, rowId: typed, kind: "external_reply", body: "Zweite Antwort" });
+  assert.equal((await flush()).length, 2);
+  assert.equal(await auditCount(), before + 1);
+  // Off again: who already got a reply stays reachable; a new one does not.
+  await save({ id: deskAddress, pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true, repliesUnknown: false });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, typed)).recipients, ["new@else.test", "kim@customer.test"]);
+  const other = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Noch einer", [config.field.id]: "new@else.test" } });
+  assert.equal((await failure(() => command(owner, { action: "comment.create", pageId: desk, rowId: other, kind: "external_reply", body: "x" }))).status, 403);
+  await flush();
+});
+
+test("threads replied to before known addresses existed keep working, with the addresses of then", async () => {
+  const config = (await requester.replyConfig(desk))!;
+  const old = await create(owner, { action: "row.create", pageId: desk, cells: { title: "Alter Faden", [config.field.id]: "old@else.test" } });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, old)).recipients, []);
+  // A reply sent before: no recipients noted.
+  await run("INSERT INTO requester_mails(row_id,message_id,comment_id,direction,user_id,at) VALUES(?,?,NULL,'out',?,?)", old, "<old-1@example.test>", owner.id, Date.now() - 60_000);
+  assert.deepEqual((await requester.requesterStatus(owner, desk, old)).recipients, ["old@else.test"]);
+  // An address added since is not one of them.
+  const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", old))!.version;
+  await command(owner, { action: "row.update", pageId: desk, rowId: old, version, cells: { [config.field.id]: "old@else.test, added@else.test" } });
+  assert.deepEqual((await requester.requesterStatus(owner, desk, old)).recipients, ["old@else.test"]);
+  await create(owner, { action: "comment.create", pageId: desk, rowId: old, kind: "external_reply", body: "Weiter im Faden" });
+  const out = await flush();
+  assert.deepEqual(out.map((m) => m.to), ["old@else.test"]);
+  assert.equal(out[0].inReplyTo, "<old-1@example.test>");
+  assert.equal(Number((await one<{ recipients: number }>("SELECT recipients FROM requester_mails WHERE row_id=? AND recipients IS NOT NULL", old))!.recipients), 1);
+});
+
 test("retention: N days after the record is solved its requester address, reply token and sender marks are cleared", async () => {
   const config = (await requester.replyConfig(desk))!;
   // Off by default: nothing happens.
@@ -352,6 +440,7 @@ test("retention: N days after the record is solved its requester address, reply 
   assert.equal(JSON.parse(row.cells)[config.field.id], undefined);
   assert.equal((await one<{ token: string | null }>("SELECT token FROM requester_threads WHERE row_id=?", rowId))!.token, null);
   assert.equal((await all("SELECT 1 FROM requester_mails WHERE row_id=?", rowId)).length, 0);
+  assert.equal((await all("SELECT 1 FROM requester_known WHERE row_id=?", rowId)).length, 0);
   const answers = (await comments(editor, rowId)).filter((c) => c.kind === "external_answer");
   assert.ok(answers.length > 0);
   assert.ok(answers.every((c) => c.external?.from === null && !c.external.original));

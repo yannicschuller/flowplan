@@ -22,7 +22,7 @@ import { databaseSettings } from "../../database-settings";
 import type { Field, Filter, Identity, Page, Row } from "../../types";
 import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
 import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
-import { replyConfig, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF } from "../../requester-mail";
+import { replyConfig, replyRecipients, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF, REPLY_UNKNOWN } from "../../requester-mail";
 import { coerceToField, compareNumberText } from "../values";
 import { dateOnly } from "../../date-values";
 import { personCell, personIds } from "../../person-values";
@@ -264,7 +264,9 @@ export const recordTemplate: NodeImpl = async (ctx) => {
 // the setting, the right to edit the record and read the requester
 // property, the mail setup, mentions and the limits, and sends it the same
 // way. A record without a requester address (made in the app) is skipped
-// with a warning. Nothing of the addresses goes into the output.
+// with a warning, as is one whose addresses never wrote in (only known
+// addresses get replies, unless an owner allowed others). Nothing of the
+// addresses goes into the output.
 export const recordReply: NodeImpl = async (ctx) => {
   const c = ctx.config as { record?: string; message?: string };
   const text = renderText(c.message || "", ctx.scope).trim().slice(0, 5000);
@@ -275,9 +277,14 @@ export const recordReply: NodeImpl = async (ctx) => {
   const config = await replyConfig(page.id, fields);
   if (!config) throw new StepError(REPLY_OFF, "validation");
   await requireRecordWrite(ctx, page, row.id, fields, []);
-  const count = requesterAddresses((JSON.parse(row.cells || "{}") as Cells)[config.field.id]).length;
-  if (!count) {
+  const requesters = requesterAddresses((JSON.parse(row.cells || "{}") as Cells)[config.field.id]);
+  if (!requesters.length) {
     ctx.warn(REPLY_NO_REQUESTER);
+    return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
+  }
+  const count = (await replyRecipients(row, config.address, config.field.id, requesters)).allowed.length;
+  if (!count) {
+    ctx.warn(REPLY_UNKNOWN);
     return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
   }
   if (dryRun(ctx)) return { port: "out", output: { wouldReply: { record: row.id, recipients: count, text } } };

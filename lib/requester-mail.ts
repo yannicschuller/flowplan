@@ -27,6 +27,16 @@
 // decide, together with its allow-list, whether the instance writes to
 // outside addresses); clearing requester addresses N days after a record is
 // solved is the database's (requesterRetentionDays, its done rule).
+//
+// Replies go only to known addresses (requester_known, each only as a hash
+// of the database and the address): one that mailed this inbound address
+// (the mail that made a record or an answer to one – of this record or any
+// record of the address), sent a form of the database with it, or already
+// got a reply (also one sent before this rule: ongoing threads keep
+// working). An address typed into the requester property by hand is
+// unknown; it gets replies only when an owner switched on "Antworten auch an
+// neu eingetragene Adressen" (replies_unknown), and the first one to it is
+// audited (requester.reply.unknown, no address, no text).
 import { createHash, timingSafeEqual } from "node:crypto";
 import sanitize from "sanitize-html";
 import { all, audit, id, nowText, one, run } from "./db";
@@ -77,8 +87,10 @@ export const REPLY_NO_MAIL = "Für Antworten per E-Mail fehlt der Instanz der E-
 export const REPLY_MENTIONS = "Antworten an Anfragende können keine Personen oder Seiten erwähnen – sie gehen nach außen.";
 export const REPLY_TOO_MANY = "Zu viele Antworten per E-Mail in kurzer Zeit. Bitte später erneut versuchen.";
 export const REPLY_RIGHTS = "Antworten an Anfragende darf nur, wer den Eintrag bearbeiten darf.";
+export const REPLY_UNKNOWN =
+  "Diese Adresse hat noch nicht an den E-Mail-Eingang geschrieben. Antworten gehen nur an Adressen, die geschrieben oder ein Formular der Datenbank abgeschickt haben.";
 
-type AddressRow = { id: string; workspace_id: string; page_id: string; token: string; senders: string; created_by: string; replies: number; requester_field: string | null; secret: string };
+type AddressRow = { id: string; workspace_id: string; page_id: string; token: string; senders: string; created_by: string; replies: number; replies_unknown: number; requester_field: string | null; secret: string };
 type Thread = { row_id: string; page_id: string; address_id: string | null; token: string | null; token_hash: string | null; solved_at: number | null; created_at: number };
 
 const tokenHash = (token: string) => createHash("sha256").update(`requester:${token}`).digest("hex");
@@ -131,6 +143,72 @@ export async function ensureRequesterField(pageId: string, chosen?: string | nul
   const field = { id: id().slice(0, 8), name: ct("Anfragende Person", "Requester"), type: "email" } as Field;
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify([...fields, field]), pageId);
   return field.id;
+}
+
+/* ---------- Known addresses ---------- */
+
+export type KnownSource = "mail" | "form" | "reply";
+// Only a hash, bound to the database: the same address in two databases
+// can't be linked by it.
+const knownHash = (pageId: string, address: string) => createHash("sha256").update(`requester-known:${pageId}:${address.trim().toLowerCase()}`).digest("hex");
+
+// Notes addresses as known for a record (inside the caller's transaction).
+export async function noteKnownRequesters(rowId: string, pageId: string, addressId: string | null, addresses: string[], source: KnownSource, now = Date.now()) {
+  for (const address of new Set(addresses.map((a) => a.trim().toLowerCase()).filter(Boolean)))
+    await run(
+      "INSERT INTO requester_known(row_id,page_id,address_id,hash,source,at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      rowId,
+      pageId,
+      addressId,
+      knownHash(pageId, address),
+      source,
+      now,
+    );
+}
+
+// Replies sent before known addresses existed (requester_mails.recipients
+// NULL): their recipients count as known – the requester property as it was
+// after the last of them (its first change since, from the record's
+// activity), else as it is.
+async function legacyRecipients(rowId: string, fieldId: string, current: string[]) {
+  const last = await one<{ at: number | null }>("SELECT MAX(at) at FROM requester_mails WHERE row_id=? AND direction='out' AND recipients IS NULL", rowId);
+  if (last?.at === null || last?.at === undefined) return [];
+  const change = await one<{ old_value: string | null }>(
+    "SELECT old_value FROM row_activity WHERE row_id=? AND field_id=? AND kind='change' AND at>? ORDER BY at,id LIMIT 1",
+    rowId,
+    fieldId,
+    Number(last.at),
+  );
+  if (!change) return current;
+  let value: unknown = null;
+  try {
+    value = change.old_value ? JSON.parse(change.old_value) : null;
+  } catch {}
+  return requesterAddresses(value);
+}
+
+export type Recipients = { allowed: string[]; unknown: string[]; unknownAllowed: boolean };
+// Which of a record's requester addresses a reply may go to: the known
+// ones; with replies_unknown also the others (`unknown` names those, for
+// the audit of the first reply to each).
+export async function replyRecipients(row: Pick<Row, "id" | "page_id">, address: Pick<AddressRow, "id" | "replies_unknown">, fieldId: string, requesters: string[]): Promise<Recipients> {
+  const legacy = new Set(await legacyRecipients(row.id, fieldId, requesters));
+  const known: string[] = [];
+  const unknown: string[] = [];
+  for (const a of requesters) {
+    const hit =
+      legacy.has(a) ||
+      !!(await one(
+        "SELECT 1 FROM requester_known WHERE hash=? AND page_id=? AND (row_id=? OR (address_id=? AND source='mail')) LIMIT 1",
+        knownHash(row.page_id, a),
+        row.page_id,
+        row.id,
+        address.id,
+      ));
+    (hit ? known : unknown).push(a);
+  }
+  const unknownAllowed = !!Number(address.replies_unknown);
+  return { allowed: unknownAllowed ? requesters : known, unknown, unknownAllowed };
 }
 
 /* ---------- Threads: token, ticket, Reply-To ---------- */
@@ -198,7 +276,7 @@ export async function requesterStatus(user: Identity, pageId: string, rowId: str
   const { page, row } = await requireRow(user, pageId, rowId);
   const fields = await fieldsOf(page.id);
   const config = await replyConfig(page.id, fields);
-  if (!config) return { enabled: false, requesters: [] as string[], mayReply: false, mail: false };
+  if (!config) return { enabled: false, requesters: [] as string[], recipients: [] as string[], mayReply: false, mail: false };
   const hidden = await hiddenFieldsFor(user, page, fields);
   const role = await pageRole(user, page);
   let mayReply = (role === "editor" || role === "owner") && !page.locked && !hidden.has(config.field.id);
@@ -208,9 +286,12 @@ export async function requesterStatus(user: Identity, pageId: string, rowId: str
     } catch {
       mayReply = false;
     }
+  const requesters = hidden.has(config.field.id) ? [] : requesterAddresses(cellsOf(row)[config.field.id]);
   return {
     enabled: true,
-    requesters: hidden.has(config.field.id) ? [] : requesterAddresses(cellsOf(row)[config.field.id]),
+    requesters,
+    // The ones a reply goes to (known, or all with the owner's exception).
+    recipients: (await replyRecipients(row, config.address, config.field.id, requesters)).allowed,
     mayReply,
     // Whether the instance can send and receive them at all.
     mail: !!mailConfig() && !!inboundDomain(),
@@ -220,7 +301,7 @@ export async function requesterStatus(user: Identity, pageId: string, rowId: str
 
 /* ---------- Sending ---------- */
 
-export type ReplyContext = { page: Page; row: Row; fields: Field[]; addressId: string; requesters: string[] };
+export type ReplyContext = { page: Page; row: Row; fields: Field[]; addressId: string; requesters: string[]; unknown: string[] };
 
 // Checked before the comment is stored: the setting, the right to edit the
 // record, a requester address, the mail setup, mentions and the limits.
@@ -238,6 +319,9 @@ export async function prepareReply(user: Identity, page: Page, rowId: string, co
   if ((await hiddenFieldsFor(user, page, fields)).has(config.field.id)) throw new HttpError(403, REPLY_RIGHTS);
   const requesters = requesterAddresses(cellsOf(row)[config.field.id]);
   if (!requesters.length) throw new HttpError(400, REPLY_NO_REQUESTER);
+  // Only known addresses (or, with the owner's exception, all of them).
+  const recipients = await replyRecipients(row, config.address, config.field.id, requesters);
+  if (!recipients.allowed.length) throw new HttpError(403, REPLY_UNKNOWN);
   if (!mailConfig() || !inboundDomain()) throw new HttpError(409, REPLY_NO_MAIL);
   if (content && hasMentions(content)) throw new HttpError(400, REPLY_MENTIONS);
   const count = async (sql: string, ...params: (string | number)[]) => Number((await one<{ n: number }>(sql, ...params))?.n || 0);
@@ -245,7 +329,7 @@ export async function prepareReply(user: Identity, page: Page, rowId: string, co
     throw new HttpError(429, REPLY_TOO_MANY);
   if (await count("SELECT COUNT(*) n FROM requester_mails WHERE user_id=? AND direction='out' AND at>?", user.id, now - HOUR) >= REPLIES_PER_PERSON_HOUR)
     throw new HttpError(429, REPLY_TOO_MANY);
-  return { page, row, fields, addressId: config.address.id, requesters };
+  return { page, row, fields, addressId: config.address.id, requesters: recipients.allowed, unknown: recipients.unknownAllowed ? recipients.unknown : [] };
 }
 function hasMentions(node: CommentNode): boolean {
   if (node.type === "mention" || node.type === "pageMention") return true;
@@ -326,10 +410,23 @@ export async function queueReply(user: Identity, ctx: ReplyContext, commentId: s
       ...(earlier.length ? { inReplyTo: earlier[earlier.length - 1], references: earlier.slice(-10) } : {}),
       attachments: files,
     });
-  await run("INSERT INTO requester_mails(row_id,message_id,comment_id,direction,user_id,at) VALUES(?,?,?,'out',?,?)", ctx.row.id, messageId, commentId, user.id, now);
+  await run(
+    "INSERT INTO requester_mails(row_id,message_id,comment_id,direction,user_id,at,recipients) VALUES(?,?,?,'out',?,?,?)",
+    ctx.row.id,
+    messageId,
+    commentId,
+    user.id,
+    now,
+    ctx.requesters.length,
+  );
+  // Who got a reply stays known for this record.
+  await noteKnownRequesters(ctx.row.id, ctx.page.id, ctx.addressId, ctx.requesters, "reply", now);
   await (await import("./row-activity")).noteRowEvent(ctx.row.id, "reply_sent", user.id, now);
   // Never the address or the text in the log.
   await audit(user.id, "requester.reply", ctx.page.id, `row=${ctx.row.id} comment=${commentId} recipients=${ctx.requesters.length}`);
+  // The owner's exception: the first reply to each address typed in by
+  // hand, on its own (again without the address or the text).
+  for (let i = 0; i < ctx.unknown.length; i++) await audit(user.id, "requester.reply.unknown", ctx.page.id, `row=${ctx.row.id} comment=${commentId}`);
   dispatchMail();
   return { messageId, attached: files.length, left };
 }
@@ -487,6 +584,8 @@ export async function storeAnswer(input: {
   const messageId = input.messageId.startsWith("<") ? input.messageId : `<${input.messageId}>`;
   await run("INSERT INTO requester_mails(row_id,message_id,comment_id,direction,user_id,at) VALUES(?,?,?,'in',NULL,?) ON CONFLICT DO NOTHING", row.id, messageId.slice(0, 500), commentId, now);
   await (await import("./row-activity")).noteRowEvent(row.id, "reply_received", null, now);
+  // Whoever answered has written to the address: known from now on.
+  if (from) await noteKnownRequesters(row.id, page.id, input.address.id, [from], "mail", now);
   await emitWebhook(page.workspace_id, "comment.created", { pageId: page.id, rowId: row.id, text: body, external: true, ...(input.files.length ? { attachments: input.files.length } : {}) }, ct("Anfragende Person", "Requester"));
   // The record's people as for a normal comment – nobody is the author.
   const fields = await fieldsOf(page.id);
@@ -662,6 +761,7 @@ export async function clearSolvedRequesters(now = Date.now()) {
       if (changed) await run("UPDATE rows SET cells=?,version=version+1,updated_at=? WHERE id=?", JSON.stringify(cells), nowText(), row.id);
       await run("UPDATE requester_threads SET token=NULL,token_hash=NULL WHERE row_id=?", row.id);
       await run("DELETE FROM requester_mails WHERE row_id=?", row.id);
+      await run("DELETE FROM requester_known WHERE row_id=?", row.id);
       await run("UPDATE comments SET external_from=NULL,mail_original=NULL WHERE row_id=? AND kind='external_answer'", row.id);
       await run("DELETE FROM inbound_review WHERE row_id=?", row.id);
       cleared++;
@@ -670,6 +770,11 @@ export async function clearSolvedRequesters(now = Date.now()) {
   // Threads of records gone for good (not in the trash any more).
   await run(
     "DELETE FROM requester_threads WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM rows WHERE rows.id=requester_threads.row_id) AND NOT EXISTS(SELECT 1 FROM row_trash WHERE row_trash.id=requester_threads.row_id)",
+    now - 60 * DAY,
+  );
+  // Known addresses of records gone for good, or moved to another database.
+  await run(
+    "DELETE FROM requester_known WHERE at<? AND ((NOT EXISTS(SELECT 1 FROM rows WHERE rows.id=requester_known.row_id) AND NOT EXISTS(SELECT 1 FROM row_trash WHERE row_trash.id=requester_known.row_id)) OR EXISTS(SELECT 1 FROM rows WHERE rows.id=requester_known.row_id AND rows.page_id<>requester_known.page_id))",
     now - 60 * DAY,
   );
   return cleared;

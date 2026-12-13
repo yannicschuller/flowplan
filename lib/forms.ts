@@ -254,6 +254,15 @@ export async function saveFormSubmission(
       await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify(cells), rid);
     }
   }
+  // Replies to requesters (#1093): the address given in the form's
+  // requester question counts as known – the person sent it themselves.
+  const requester = await import("./requester-mail");
+  const reply = await requester.replyConfig(pageId, fields);
+  const given = reply ? requester.requesterAddresses(result.cells[reply.field.id]) : [];
+  if (reply && given.length) {
+    await requester.ensureThread(rid, pageId, reply.address.id);
+    await requester.noteKnownRequesters(rid, pageId, reply.address.id, given, "form");
+  }
   // A sent answer replaces the person's saved draft.
   if (user) await run("DELETE FROM form_drafts WHERE page_id=? AND user_id=?", pageId, user.id);
   await notifyTeam(page, config, rid);
