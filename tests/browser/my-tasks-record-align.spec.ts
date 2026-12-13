@@ -8,7 +8,8 @@ import { join } from "node:path";
 // text starts, its database where a task's page starts, and its date sits on
 // the database's line, ending where a task's date ends (no third line, no
 // room kept for a hidden bell). On the full My tasks page the titles and the
-// dates line up as well. On a computer and on a phone.
+// dates line up as well, the bell right after the date (no "×" column since
+// #1118). On a computer and on a phone.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function signIn(page: Page) {
@@ -140,6 +141,12 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   // (hidden on phones while no reminder is set: measured all the same)
   const bellRight = (row: Locator) => row.locator(":scope > .my-task-bell").evaluate((el) => el.getBoundingClientRect().right);
   expect(Math.abs((await bellRight(pageRecord)) - (await bellRight(pageTask)))).toBeLessThanOrEqual(1);
+  // #1118: no "×" and no empty column for it – the bell follows the date
+  // right after the grid's gap, in a task's row as in a record's.
+  await expect(page.locator(".my-tasks-group .my-task-clear")).toHaveCount(0);
+  const bellLeft = (row: Locator) => row.locator(":scope > .my-task-bell").evaluate((el) => el.getBoundingClientRect().left);
+  expect((await bellLeft(pageTask)) - right(p.task.due)).toBeLessThanOrEqual(12);
+  expect((await bellLeft(pageRecord)) - right(p.record.due)).toBeLessThanOrEqual(12);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });

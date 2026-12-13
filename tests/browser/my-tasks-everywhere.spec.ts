@@ -68,7 +68,8 @@ test("Alle Arbeitsbereiche: one list with the workspace of each task, filtered, 
   await withTaskFilters(page, (filters) => expect(filters.locator('.my-tasks-workspace-scope label[data-active="true"]')).toHaveText("Alle Arbeitsbereiche"));
   await expect(thereItem.locator(".my-task-workspace > span:last-child")).toHaveText(name);
   // Ticking off and the date work across workspaces as in the normal list.
-  await thereItem.getByRole("button", { name: /^Fälligkeit von .* entfernen$/ }).click();
+  await thereItem.getByRole("button", { name: /^Fälligkeit von / }).click();
+  await page.getByRole("menuitem", { name: "Datum entfernen" }).click();
   await expect(page.locator(".my-tasks-group", { hasText: "Ohne Datum" }).locator("li", { hasText: there })).toBeVisible();
   // The chip goes back to this workspace; the filter again brings all.
   await scopeChip.click();

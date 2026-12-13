@@ -14,6 +14,10 @@
 // "Heute"; then "Datum wählen …" (a calendar, with a time where the task's
 // date can hold one) and "Kein Datum". Dragging to a due group keeps the
 // group's dates (lib/board-due.ts).
+//
+// #1118: the date chip of a row opens the same menu (useMoveMenu's open
+// with `chip`), its last choice then named "Datum entfernen" – the rows
+// have no "×" of their own any more.
 import { useState, type ReactNode } from "react";
 import { ArrowsLeftRight, CalendarBlank, CalendarDots, CalendarX } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -60,12 +64,12 @@ const itemOf = (item: { due: string | null; dueAt?: string | null; canTime?: boo
 export type MoveChoice = { column: string; label: string; hint?: string; icon: ReactNode; run: () => void };
 // The choices for an item, each with what it does, and the dialog of
 // "Datum wählen …" (to be rendered by the caller).
-export function useMoveChoices(): { choicesOf: (item: MoveItem) => MoveChoice[]; picker: ReactNode } {
+export function useMoveChoices(): { choicesOf: (item: MoveItem, chip?: boolean) => MoveChoice[]; picker: ReactNode } {
   const t = useT();
   const options = usePostponeOptions();
   useClockVersion();
   const [picking, setPicking] = useState<MoveItem | null>(null);
-  const choicesOf = (item: MoveItem): MoveChoice[] => {
+  const choicesOf = (item: MoveItem, chip = false): MoveChoice[] => {
     const now = { at: Date.now(), zone: browserZone() };
     const today = postponeToday(now);
     const self = itemOf(item);
@@ -85,7 +89,8 @@ export function useMoveChoices(): { choicesOf: (item: MoveItem) => MoveChoice[];
     if (item.due)
       choices.push({
         column: "none",
-        label: t("Kein Datum", "No date"),
+        // From the date chip (#1118): what it does to that date.
+        label: chip ? t("Datum entfernen", "Remove date") : t("Kein Datum", "No date"),
         icon: <CalendarX size={15} />,
         run: () => (item.onMoveEach ? item.onMoveEach(() => null) : item.onMove(null)),
       });
@@ -135,14 +140,15 @@ function PickDateDialog({ item, onClose }: { item: MoveItem; onClose: () => void
   );
 }
 
-// One menu for a whole board or list: open(item, button) shows it below the button.
-export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => void; menu: ReactNode; openKey: string | null } {
+// One menu for a whole board or list: open(item, button) shows it below the
+// button; `chip` when the button is the row's date chip (#1118).
+export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement, chip?: boolean) => void; menu: ReactNode; openKey: string | null } {
   const t = useT();
-  const [state, setState] = useState<{ item: MoveItem; x: number; y: number; button: HTMLElement } | null>(null);
+  const [state, setState] = useState<{ item: MoveItem; x: number; y: number; button: HTMLElement; chip: boolean } | null>(null);
   const { choicesOf, picker } = useMoveChoices();
-  const open = (item: MoveItem, button: HTMLElement) => {
+  const open = (item: MoveItem, button: HTMLElement, chip = false) => {
     const rect = button.getBoundingClientRect();
-    setState({ item, x: rect.right - 260, y: rect.bottom + 4, button });
+    setState({ item, x: rect.right - 260, y: rect.bottom + 4, button, chip });
   };
   const menu = (
     <>
@@ -151,12 +157,12 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
           x={state.x}
           y={state.y}
           label={t("Verschieben nach", "Move to")}
-          items={choicesOf(state.item).flatMap(({ column, icon, label, hint, run }) => [
+          items={choicesOf(state.item, state.chip).flatMap(({ column, icon, label, hint, run }) => [
             ...(column === "pick" ? ["separator" as const] : []),
             { icon, label, hint, run },
           ])}
           onClose={() => {
-            const { button, item } = state;
+            const { button, item, chip } = state;
             setState(null);
             // Back to the button – after a move the one of the card or row in
             // its new place, once the change is saved (until then it is
@@ -165,10 +171,13 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
             const refocus = () => {
               const active = document.activeElement;
               if (active && active !== document.body && active !== button) return;
+              const row = `[data-task-key="${CSS.escape(item.key)}"]`;
               const target = button.isConnected
                 ? (button as HTMLButtonElement)
-                : // Its own button: a row has other menu buttons too (the reminder's bell, #973).
-                  document.querySelector<HTMLButtonElement>(`[data-task-key="${CSS.escape(item.key)}"] button[data-move-to]`);
+                : // Its own button: a row has other menu buttons too (the reminder's bell, #973);
+                  // the date chip's, or – its date removed – "Verschieben nach …" (#1118).
+                  ((chip && document.querySelector<HTMLButtonElement>(`${row} button[data-due-chip]`)) ||
+                  document.querySelector<HTMLButtonElement>(`${row} button[data-move-to]`));
               if (target && !target.disabled) target.focus();
               else if (Date.now() - started < 5000) setTimeout(refocus, 50);
             };

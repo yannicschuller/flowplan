@@ -72,7 +72,10 @@ test("a task gets a due date in the editor and is ticked off in Meine Aufgaben",
   // The due date can be removed again; an own task without a date then
   // leaves the list (only tasks given to you stay without one).
   const done = page.locator(".my-tasks-group li.checked", { hasText: taskText });
-  await done.getByRole("button", { name: /Fälligkeit von .* entfernen/ }).click();
+  // (the date chip's menu since #1118 – the rows have no "×" any more)
+  await expect(done.locator(".my-task-clear")).toHaveCount(0);
+  await done.getByRole("button", { name: /^Fälligkeit von / }).click();
+  await page.getByRole("menuitem", { name: "Datum entfernen" }).click();
   await expect(done).toHaveCount(0);
   await page.goto(`/#page=${pageId}`);
   const task = page.getByLabel("Dokumentinhalt", { exact: true }).locator('li[data-checked="true"]', { hasText: taskText });
@@ -186,12 +189,15 @@ test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to
   expect(errors).toEqual([]);
 });
 
-test("the due date pill opens the calendar wherever it is clicked (#863)", async ({ page }, info) => {
+test("the due date pill opens the calendar wherever it is clicked (#863); a set date's chip opens its menu (#1118)", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const text = `Datum ändern ${info.project.name} ${Date.now()}`;
+  const dated = `Datum entfernen ${info.project.name} ${Date.now()}`;
+  // Given to the person: listed without a date too ("+ Datum").
+  const mention = `<span data-mention="${boot.user.id}" class="mention">@${boot.user.name}</span>`;
   const imported = await page.request.post("/api/command", {
     headers: { origin },
     data: {
@@ -199,7 +205,7 @@ test("the due date pill opens the calendar wherever it is clicked (#863)", async
       workspaceId: boot.workspace.id,
       spaceId: boot.spaces[0].id,
       title: "Datum-Test",
-      content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2020-01-01"><p>${text}</p></li></ul>`,
+      content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${text} ${mention}</p></li><li data-type="taskItem" data-checked="false" data-due="2020-01-01"><p>${dated} ${mention}</p></li></ul>`,
       format: "html",
     },
   });
@@ -219,4 +225,15 @@ test("the due date pill opens the calendar wherever it is clicked (#863)", async
   await page.mouse.click(box.x + 4, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(() => page.evaluate(() => (window as unknown as { pickerCalls: number }).pickerCalls)).toBe(2);
+  // #1118: no "×" in the row; the set date's chip opens "Verschieben nach …"
+  // with "Datum entfernen", which removes it.
+  const row = page.locator(".my-tasks-group li", { hasText: dated });
+  await expect(row.locator(".task-due")).toBeVisible();
+  await expect(page.locator(".my-tasks-group .my-task-clear")).toHaveCount(0);
+  await row.getByRole("button", { name: /^Fälligkeit von / }).click();
+  const menu = page.getByRole("menu", { name: "Verschieben nach" });
+  await expect(menu.getByRole("menuitem", { name: "Datum wählen …" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Datum entfernen" }).click();
+  await expect(page.locator(".my-tasks-group", { hasText: "Ohne Datum" }).locator("li", { hasText: dated })).toBeVisible();
+  await expect.poll(async () => ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string; due: string | null }[]).find((t) => t.text.startsWith(dated))?.due).toBeNull();
 });

@@ -10,8 +10,14 @@
 // With `screen` the form is the start screen of a phone (components/
 // start-capture.tsx, lib/start-screen.ts) instead of a sheet: no dialog
 // around it, and the second button leaves for the app.
-import { useEffect, useRef, useState } from "react";
-import { ArrowClockwise, Check, Sparkle, Stop, X } from "@phosphor-icons/react";
+// #1119: on phones the text field is folded into "+ Text" under the title
+// (lib/capture-text-field.ts) – opened, it opens again next time on this
+// device; empty, the same control folds it again.
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowClockwise, Check, Minus, Plus, Sparkle, Stop, X } from "@phosphor-icons/react";
+import { PHONE_MEDIA } from "@/lib/phone-media";
+import { captureTextShown, captureTextToggle, readCaptureTextOpen, writeCaptureTextOpen } from "@/lib/capture-text-field";
+import { useMedia } from "./use-media";
 import { aiLocale } from "@/lib/i18n";
 import { streamAiFrom } from "@/lib/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/lib/ai/device";
@@ -58,6 +64,20 @@ export function QuickCapture({
   const [makeDefault, setMakeDefault] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  // #1119: the text field on phones – folded unless this device keeps it open.
+  const phone = useMedia(PHONE_MEDIA);
+  const [textOpen, setTextOpen] = useState(readCaptureTextOpen);
+  const [focusText, setFocusText] = useState(false);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const textId = useId();
+  const textState = { phone, open: textOpen, text };
+  const textShown = captureTextShown(textState);
+  const textToggle = captureTextToggle(textState);
+  useEffect(() => {
+    if (!focusText) return;
+    setFocusText(false);
+    textArea.current?.focus();
+  }, [focusText]);
   const [busy, setBusy] = useState(false);
   const improve = useImprove(database, online);
   const blockedHint = useAiBlockedHint();
@@ -106,6 +126,25 @@ export function QuickCapture({
   // Shorthand and links the AI changed or dropped (#172): the same check as
   // the desktop capture window, shown before the text is taken.
   const lost = improving?.phase === "done" && changed ? lostCaptureTokens(captureImproveSource(improving.source), captureImproveSource(improving.result), { today: localDay(), locale: textLocaleNow }) : [];
+  const textInput = (
+    <textarea
+      ref={textArea}
+      id={textId}
+      // On phones without its label: "+ Text" above it is its heading (#1119).
+      aria-label={phone ? t("Text", "Text") : undefined}
+      rows={5}
+      value={text}
+      maxLength={20000}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          void save();
+        }
+      }}
+      placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
+    />
+  );
   const form = (
       <form
         className={screen ? "quick-capture start-capture-form" : "quick-capture"}
@@ -118,22 +157,35 @@ export function QuickCapture({
           {t("Titel", "Title")}
           <input ref={titleField} autoFocus value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} placeholder={t("Was willst du festhalten?", "What do you want to capture?")} />
         </label>
-        <label>
-          {t("Text", "Text")}
-          <textarea
-            rows={5}
-            value={text}
-            maxLength={20000}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                void save();
-              }
-            }}
-            placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
-          />
-        </label>
+        {phone ? (
+          // A field group, no label: a label would pass taps on the field to the button.
+          <div className="field-group quick-capture-text">
+            <button
+              type="button"
+              className="quick-capture-text-toggle"
+              aria-expanded={textShown}
+              aria-controls={textShown ? textId : undefined}
+              // A field with text stays open: then this is only its heading.
+              disabled={!textToggle}
+              onClick={() => {
+                const open = textToggle === "open";
+                setTextOpen(open);
+                writeCaptureTextOpen(open);
+                if (open) setFocusText(true);
+                else titleField.current?.focus();
+              }}
+            >
+              {textShown ? <Minus size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+              {t("Text", "Text")}
+            </button>
+            {textShown && textInput}
+          </div>
+        ) : (
+          <label>
+            {t("Text", "Text")}
+            {textInput}
+          </label>
+        )}
         {improve.offered && !improving && (
           <div className="quick-capture-ai-row">
             <button

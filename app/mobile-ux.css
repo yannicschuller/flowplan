@@ -1284,7 +1284,6 @@ label.hit-check {
      as before. */
   .my-tasks-group li {
     --my-task-move: 44px;
-    --my-task-clear: 40px;
     --my-task-bell: 40px;
   }
   /* The bell (#973), a record's too (#1108): 40 px to hit; set in the row's
@@ -1307,8 +1306,8 @@ label.hit-check {
     height: 44px;
     margin-block: -10px;
   }
-  /* The page, the date and its "×" (#958): 40 px high to hit, the row as
-     high as before. */
+  /* The page and the date (#958): 40 px high to hit, the row as high as
+     before. */
   .my-tasks-group li:not(.my-record) > .my-task-page,
   .my-tasks-group li:not(.my-record) > .my-task-where > :is(.my-task-page, .my-task-record) {
     min-height: 40px;
@@ -1317,10 +1316,12 @@ label.hit-check {
   .my-tasks-group label.task-due input {
     inset: -10px -4px;
   }
-  .my-task-clear {
-    width: 40px;
-    height: 40px;
-    margin-block: -10px;
+  /* The date chip that opens its menu (#1118), a record's too: as big to
+     hit as the picker's field. */
+  .my-tasks-group button.task-due[data-due-chip]::after {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
   }
   /* "Suchen …" (#865): 44 px to hit – the field, its "×" and the phone's button. */
   .my-tasks-search {

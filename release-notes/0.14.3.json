@@ -111,6 +111,20 @@
       "issues": [
         1115
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Das „ד zum Entfernen des Datums ist aus den Zeilen verschwunden – Aufgaben und Datenbankeinträge stehen dadurch bündig. Ein Klick auf das Datum öffnet „Verschieben nach …“ mit „Datum entfernen“, auch bei Einträgen aus Datenbanken.",
+      "en": "My tasks: the “×” that removed a date is gone from the rows, so tasks and database records line up. Clicking the date opens “Move to …” with “Remove date”, for database records too.",
+      "issues": [
+        1118
+      ]
+    },
+    {
+      "de": "Schnellerfassung auf dem Handy: Das Textfeld ist unter „+ Text“ eingeklappt, damit du nur den Titel tippst. Einmal geöffnet, bleibt es auf diesem Gerät beim nächsten Mal offen; leer klappst du es mit „– Text“ wieder ein.",
+      "en": "Quick capture on phones: the text field is folded under “+ Text”, so you type just the title. Once opened, it stays open next time on this device; while empty, “– Text” folds it again.",
+      "issues": [
+        1119
+      ]
     }
   ],
   "fixes": [

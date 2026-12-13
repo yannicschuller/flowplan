@@ -188,7 +188,7 @@ import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
 import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, UserPlus, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { captureFieldKey, captureSearchKey, filterCaptureTargets, stepCaptureTarget } from "@/lib/capture-target-keys";
-import { MoveToButton, useMoveMenu } from "./move-to-menu";
+import { MoveToButton, useMoveMenu, type MoveItem } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
 import { assignEditable, menuSections, recordStatusChoices, titleEditable } from "@/lib/my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
@@ -1949,6 +1949,10 @@ export function MyTasks({
     const key = taskKey(task);
     const checked = task.checked || settling.has(key);
     const drag = m && rowDrag(m);
+    // The date chip's menu (#1118): where the person may change the task –
+    // in "Aus anderen Arbeitsbereichen" (no `m`) too.
+    const dueMenu: MoveItem | null =
+      task.editable === false ? null : (m ?? { key, due: task.due, dueAt: null, canTime: false, onMove: (due) => void change(task, { due }) });
     return (
       <li
         key={`${key}:${task.text}`}
@@ -2032,45 +2036,52 @@ export function MyTasks({
             <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
           </button>,
         )}
-        <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
-          {task.due ? (
-            <>
-              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
-              {dueLabel(task.due)}
-            </>
-          ) : (
-            t("+ Datum", "+ Date")
-          )}
-          <input
-            type="date"
-            aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
-            value={task.due || ""}
-            disabled={busy === key}
-            // The input lies invisible over the whole pill; Chrome and Edge
-            // open their calendar only from the small icon at its right edge
-            // and otherwise just focus a date field, so most clicks did
-            // nothing (#863). Open the calendar on any click.
-            onClick={(e) => {
-              try {
-                e.currentTarget.showPicker();
-              } catch {
-                /* not allowed here (or no support): the browser's own behaviour */
-              }
-            }}
-            onChange={(e) => void change(task, { due: e.target.value || null })}
-          />
-        </label>
-        {task.due && !compact && (
+        {task.due && dueMenu ? (
+          // #1118: the date chip opens "Verschieben nach …" with "Datum
+          // entfernen" – the way to remove a date, with the row's "×" gone.
           <button
             type="button"
-            className="icon-button my-task-clear"
-            aria-label={t(`Fälligkeit von ${task.text} entfernen`, `Remove due date of ${task.text}`)}
-            title={t("Datum entfernen", "Remove date")}
+            className={`task-due task-due-${dueState(task.due, task.checked)}`}
+            data-due-chip=""
+            aria-haspopup="menu"
+            aria-expanded={move.openKey === key || undefined}
+            aria-label={t(`Fälligkeit von ${task.text}: ${dueLabel(task.due)}`, `Due date of ${task.text}: ${dueLabel(task.due)}`)}
+            title={t("Datum ändern oder entfernen", "Change or remove the date")}
             disabled={busy === key}
-            onClick={() => void change(task, { due: null })}
+            onClick={(e) => move.open(dueMenu, e.currentTarget, true)}
           >
-            <X size={13} />
+            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+            {dueLabel(task.due)}
           </button>
+        ) : (
+          <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
+            {task.due ? (
+              <>
+                <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+                {dueLabel(task.due)}
+              </>
+            ) : (
+              t("+ Datum", "+ Date")
+            )}
+            <input
+              type="date"
+              aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
+              value={task.due || ""}
+              disabled={busy === key}
+              // The input lies invisible over the whole pill; Chrome and Edge
+              // open their calendar only from the small icon at its right edge
+              // and otherwise just focus a date field, so most clicks did
+              // nothing (#863). Open the calendar on any click.
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker();
+                } catch {
+                  /* not allowed here (or no support): the browser's own behaviour */
+                }
+              }}
+              onChange={(e) => void change(task, { due: e.target.value || null })}
+            />
+          </label>
         )}
         {m && !compact && <TaskBell target={bellOfTask(task)} onError={onError} />}
         {m && rowTools(m, task.text || t("Ohne Text", "No text"), () => taskMenuTarget(task, m))}
@@ -2097,6 +2108,9 @@ export function MyTasks({
         menuOpen={taskMenu.openKey === entry.key}
         onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
         bell={compact ? null : <TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
+        // #1118: its date chip opens "Verschieben nach …" with "Datum entfernen".
+        onDue={mover(entry).movable ? (button) => move.open(mover(entry), button, true) : undefined}
+        dueOpen={move.openKey === entry.key}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
             ? {

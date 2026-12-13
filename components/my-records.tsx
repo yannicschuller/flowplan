@@ -114,6 +114,8 @@ export function RecordRow({
   editTitle,
   onSource,
   bell,
+  onDue,
+  dueOpen,
   children,
 }: {
   record: TaskRecord;
@@ -141,6 +143,10 @@ export function RecordRow({
   // Its reminder's bell (#973, components/task-bell.tsx): a child of the
   // row, in the column of a task's bell (#1110).
   bell?: ReactNode;
+  // #1118: the date chip opens the row's "Verschieben nach …" with "Datum
+  // entfernen" – only where the person may change the date.
+  onDue?: (button: HTMLElement) => void;
+  dueOpen?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -257,12 +263,28 @@ export function RecordRow({
             {r.people.length > 3 && <span className="my-record-more">+{r.people.length - 3}</span>}
           </span>
         )}
-        {r.due && (
-          <span className={`task-due task-due-${dueState(r.due, checked)}`}>
-            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
-            {dueLabel(r.due)}
-          </span>
-        )}
+        {r.due &&
+          (onDue ? (
+            <button
+              type="button"
+              className={`task-due task-due-${dueState(r.due, checked)}`}
+              data-due-chip=""
+              aria-haspopup="menu"
+              aria-expanded={dueOpen || undefined}
+              aria-label={t(`Fälligkeit von ${title}: ${dueLabel(r.due)}`, `Due date of ${title}: ${dueLabel(r.due)}`)}
+              title={t("Datum ändern oder entfernen", "Change or remove the date")}
+              disabled={busy}
+              onClick={(e) => onDue(e.currentTarget)}
+            >
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+              {dueLabel(r.due)}
+            </button>
+          ) : (
+            <span className={`task-due task-due-${dueState(r.due, checked)}`}>
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+              {dueLabel(r.due)}
+            </span>
+          ))}
       </span>
       {bell}
       {properties}

@@ -21749,13 +21749,11 @@ button.task-assignee {
   /* The last column: "Verschieben nach …" (#864; 44 px on phones,
      app/mobile-ux.css). */
   --my-task-move: 24px;
-  /* The column of "×" (40 px on phones, app/mobile-ux.css). */
-  --my-task-clear: 24px;
   /* The reminder's bell (#973; 40 px on phones). */
   --my-task-bell: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto var(--my-task-bell) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -21990,7 +21988,7 @@ button.task-assignee {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.my-tasks-group label.task-due {
+.my-tasks-group :is(label, button).task-due {
   position: relative;
   margin: 0;
 }
@@ -22003,12 +22001,11 @@ button.task-assignee {
 }
 /* A task with its state (#201): one more column, after the text. */
 .my-tasks-group li:has(> .my-task-status) {
-  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto auto var(--my-task-bell) var(--my-task-move);
 }
-/* The last three columns stay in place whether a row has its "×" or not. */
-.my-tasks-group li:not(.my-record) > .my-task-clear {
-  grid-column: -4;
-}
+/* The last two columns stay in place whether a row has its bell and
+   "Verschieben nach …" or not. No "×" since #1118: the date chip's menu
+   removes the date. */
 .my-tasks-group li:not(.my-record) > .my-task-bell {
   grid-column: -3;
 }
@@ -22064,16 +22061,16 @@ button.task-assignee {
 }
 /* Narrow (#958): the text on the first line, next to the box, with the
    whole width to wrap in; below it, flush right as on wide screens, the
-   page, the state, the date, "×" and "Verschieben nach …". The columns are
+   page, the state, the date, the bell and "Verschieben nach …". The columns are
    counted from the right, so a row without a state or a date keeps its
    date and buttons under those of the others. */
 @container main (max-width: 700px) {
   .my-tasks-group li {
-    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-bell) var(--my-task-move);
     gap: 8px 6px;
   }
   .my-tasks-group li:has(> .my-task-status) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-bell) var(--my-task-move);
   }
   /* On the text's first line (the box keeps its 3 px margin at the top),
      as far from the text as on wide screens. */
@@ -22097,16 +22094,12 @@ button.task-assignee {
   }
   .my-tasks-group li:not(.my-record) > .my-task-status {
     grid-row: 2;
-    grid-column: -6;
+    grid-column: -5;
   }
   .my-tasks-group li:not(.my-record) > .task-due {
     grid-row: 2;
-    grid-column: -5;
-    margin-left: 0;
-  }
-  .my-tasks-group li:not(.my-record) > .my-task-clear {
-    grid-row: 2;
     grid-column: -4;
+    margin-left: 0;
   }
   .my-tasks-group li:not(.my-record) > .my-task-bell {
     grid-row: 2;
@@ -29065,11 +29058,10 @@ h3 .block-reactions {
 /* A record among the tasks: box, title with its database below, then
    status, people and due date (the row's border and padding are those of
    .my-tasks-group li). The columns from the date on are a task's (#1110):
-   the date ends where a task's does, then the column of "×" (empty: a
-   record's date is changed in the record), the bell and "Verschieben
-   nach …". */
+   the date ends where a task's does, then the bell and "Verschieben
+   nach …" (no "×" column since #1118). */
 .my-tasks-group li.my-record {
-  grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+  grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-bell) var(--my-task-move);
   gap: 4px 10px;
   font-size: var(--text-md-plus);
 }
@@ -33081,6 +33073,38 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .ai-title-field input {
     min-height: 40px;
   }
+}
+/* Quick capture's text field on phones (#1119, components/quick-capture.tsx):
+   "+ Text" under the title opens it, "– Text" folds it while empty; with
+   text it is the field's heading. 44 px high to hit. */
+.quick-capture-text-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin-block: -10px;
+  padding: 0 8px;
+  margin-inline-start: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
+.quick-capture-text-toggle:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+}
+.quick-capture-text-toggle:disabled svg {
+  /* Its place kept: the heading does not move with the first letter. */
+  visibility: hidden;
+}
+.quick-capture-text-toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
 }
 /* "Text verbessern" in quick capture (components/quick-capture.tsx): the
    button under the text, the answer as a preview in the writing
