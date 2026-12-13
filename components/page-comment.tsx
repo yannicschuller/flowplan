@@ -9,9 +9,13 @@
 // Where comments can't be changed after sending (#1090, lib/comment-lock.ts)
 // a lock with a short hint replaces pencil and bin, the workspace's owners
 // get "Kommentar entfernen" instead, and a removed comment shows who removed it.
+// A reply sent to the requester by e-mail and the requester's answer (#1093,
+// lib/requester-mail.ts) carry a mark ("Per E-Mail an Anfragende" /
+// "Extern · per E-Mail"); an answer whose quoted history was stripped
+// offers the whole mail, as plain text, below it.
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
-import { LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, EnvelopeSimple, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
 import type { Comment } from "@/lib/types";
 import { CommentBody } from "./comment-body";
 import { Reactions } from "./reactions";
@@ -53,23 +57,37 @@ export function PageComment({
     "Can't be changed: this comment stays as it was sent. For a correction, write a new comment.",
   );
   const [removing, setRemoving] = useState(false);
+  const external = comment.kind === "external_answer";
+  const mark =
+    comment.kind === "external_reply" ? (
+      <span className="comment-kind comment-kind-reply">
+        <EnvelopeSimple aria-hidden /> {t("Per E-Mail an Anfragende", "Sent to requester by e-mail")}
+      </span>
+    ) : external ? (
+      <span className="comment-kind comment-kind-answer">
+        <ArrowBendUpLeft aria-hidden /> {t("Extern · per E-Mail", "External · by e-mail")}
+      </span>
+    ) : null;
+  // A cleared sender (retention) or none: "Anfragende Person".
+  const name = external && !comment.author_id && !comment.name ? t("Anfragende Person", "Requester") : comment.name;
   if (removed)
     return (
       <div className={`comment comment-removed ${comment.resolved ? "resolved" : ""}`}>
-        <Avatar name={comment.name} small />
+        <Avatar name={name} small />
         <div>
-          <strong>{comment.name}</strong>
+          <strong>{name}</strong>
           {time && <small>{time}</small>}
+          {mark}
           <p className="comment-removed-note">{t(`Kommentar entfernt von ${removed.by}`, `Comment removed by ${removed.by}`)}</p>
           {children}
         </div>
       </div>
     );
   return (
-    <div className={`comment ${comment.resolved ? "resolved" : ""}`}>
-      <Avatar name={comment.name} small />
+    <div className={`comment ${comment.resolved ? "resolved" : ""}${comment.kind ? ` comment-${comment.kind.replace("_", "-")}` : ""}`}>
+      <Avatar name={name} small />
       <div>
-        <strong>{comment.name}</strong>
+        <strong>{name}</strong>
         {(time || edited) && (
           <small>
             {time}
@@ -81,9 +99,16 @@ export function PageComment({
         ) : (
           <CommentBody content={comment.content} body={comment.body} />
         )}
-        {!editing && (comment.author_id || mine || comment.removable) && (
+        {mark}
+        {comment.external?.original && (
+          <details className="comment-mail-original">
+            <summary>{t("Ganze E-Mail anzeigen", "Show full e-mail")}</summary>
+            <pre>{comment.external.original}</pre>
+          </details>
+        )}
+        {!editing && (comment.author_id || external || mine || comment.removable) && (
           <div className="page-comment-actions">
-            {comment.author_id && (
+            {(comment.author_id || external) && (
               <Reactions
                 reactions={comment.reactions || []}
                 onToggle={(emoji, active) =>

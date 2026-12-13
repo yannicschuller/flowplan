@@ -5,7 +5,7 @@
 // "Ältere laden" fetches the next page. The choice is remembered on this
 // device only.
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { formatDateValue, sqlTimestampToIso } from "@/lib/date-values";
@@ -209,7 +209,9 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       ? e.automation
         ? t(`Automation „${e.automation}“`, `Automation “${e.automation}”`)
         : t("Automation", "Automation")
-      : e.actor.name || t("Jemand", "Someone");
+      : e.kind === "reply_received"
+        ? t("Anfragende Person", "Requester")
+        : e.actor.name || t("Jemand", "Someone");
   const source = e.source?.title || t("Ohne Titel", "Untitled");
   let icon: ReactNode, what: ReactNode;
   switch (e.kind) {
@@ -253,6 +255,15 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
     case "tickets":
       icon = <Hash size={14} aria-hidden />;
       what = t("hat vorhandene Nummern als Ticketnummern übernommen", "kept existing numbers as ticket numbers");
+      break;
+    // Replies to requesters by e-mail (#1093).
+    case "reply_sent":
+      icon = <EnvelopeSimple size={14} aria-hidden />;
+      what = t("hat der anfragenden Person per E-Mail geantwortet", "replied to the requester by e-mail");
+      break;
+    case "reply_received":
+      icon = <ArrowBendUpLeft size={14} aria-hidden />;
+      what = t("hat per E-Mail geantwortet", "answered by e-mail");
       break;
   }
   return (

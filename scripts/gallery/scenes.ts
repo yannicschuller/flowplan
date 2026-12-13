@@ -1941,6 +1941,58 @@ const databaseScenes: Scene[] = [
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
   },
+  // Replies to requesters by e-mail (#1093): a record that came in through
+  // an inbound address with replies on – "Intern | Antwort an Anfragende"
+  // above its comment box; and the address in the settings with its
+  // review list (a mail from an unlisted sender of an "everyone" address).
+  {
+    id: "record-requester-reply",
+    group: "Databases",
+    title: "Record – reply to requester",
+    covers: ["components/record-comment-box.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Service desk" });
+      const { workspaceId } = ctx.ids;
+      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support", senders: ["*", "@customer.example"], replies: true });
+      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
+      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "Kim <kim@customer.example>", to: "support@example.test", subject: "Printer on floor 2 is offline", text: "Hello, the printer on floor 2 has been offline since this morning.", messageId: `<gallery-${db}@customer.example>` },
+      });
+      // An unlisted sender without a passed sender check waits for review.
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "new.customer@elsewhere.example", to: "support@example.test", subject: "Question about my invoice", text: "Hi, …", messageId: `<gallery-review-${db}@elsewhere.example>` },
+      });
+      const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({ action: "comment.create", pageId: db, rowId: rows[0].id, body: "Checked: the network cable was unplugged. Will reply to Kim." });
+      await ctx.open(`#page=${db}&row=${rows[0].id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-comment-kind").waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "inbound-mail-review",
+    group: "Settings",
+    title: "Inbound e-mail – replies and review list",
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Support inbox" });
+      const { workspaceId } = ctx.ids;
+      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support inbox", senders: ["*", "@customer.example"], replies: true });
+      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
+      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "unknown@elsewhere.example", to: "support@example.test", subject: "Urgent: your account", text: "…", messageId: `<gallery-settings-${db}@elsewhere.example>` },
+      });
+      await ctx.open("#settings/workspace");
+      await page.locator(".inbound-review").first().waitFor();
+      await page.locator(".inbound-review").first().scrollIntoViewIfNeeded();
+    },
+  },
   // A property of the record opened for editing (#519): the panel below
   // the compact value.
   {

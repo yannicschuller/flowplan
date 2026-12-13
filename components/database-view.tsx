@@ -305,7 +305,7 @@ import {
 import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
-import { PageCommentField } from "./page-comment-field";
+import { RecordCommentBox } from "./record-comment-box";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
@@ -8836,15 +8836,9 @@ function DatabaseViewBody({
                     comments={data.comments.filter((c) => c.row_id === selected.id)}
                     renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
                     composer={
-                      /* Formatted, with attachments and page mentions (#450). */
-                      <PageCommentField
-                        key={`comment-${selected.id}`}
-                        placeholder={t("Kommentar schreiben …", "Write a comment …")}
-                        pageId={page.id}
-                        rowId={selected.id}
-                        act={act}
-                        submitLabel={t("Senden", "Send")}
-                      />
+                      /* Formatted, with attachments and page mentions (#450);
+                         "Intern" / "Antwort an Anfragende" above it (#1093). */
+                      <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
                     }
                   />
                 )}

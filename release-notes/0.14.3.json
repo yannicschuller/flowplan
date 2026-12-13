@@ -14,6 +14,11 @@
       "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
       "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
       "issues": [1091, 1064]
+    },
+    {
+      "de": "Antworten an Anfragende: Kam ein Eintrag per E-Mail, wählst du im Kommentarfeld „Intern“ oder „Antwort an Anfragende“ – die Antwort geht per E-Mail raus, die Rückmeldung kommt als Kommentar zurück. E-Mail-Eingänge nehmen auf Wunsch ganze Domains oder alle an, mit Prüfliste.",
+      "en": "Replies to requesters: on a record that came in by e-mail, choose “Internal” or “Reply to requester” in the comment box; the reply goes out by e-mail and the answer comes back as a comment. Inbound addresses can accept whole domains or everyone, with a review list.",
+      "issues": [1093, 1064]
     }
   ],
   "improvements": [

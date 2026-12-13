@@ -2,7 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
@@ -76,6 +76,17 @@ export function DatabaseTools({
   // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
   // lib/comment-lock.ts): for whoever may change the database's settings.
   const commentsLocked = commentsLockedBy(settings);
+  // "Adressen von Anfragenden löschen" (#1093, lib/requester-mail.ts): for
+  // databases with an e-mail property, N days after a record is done.
+  const retention = settings.requesterRetentionDays;
+  const retentionShown = editable && (retention !== undefined || database.fields.some((f) => f.type === "email"));
+  const retentionChoices: [number | null, string][] = [
+    [null, t("Nie", "Never")],
+    [30, t("Nach 30 Tagen", "After 30 days")],
+    [90, t("Nach 90 Tagen", "After 90 days")],
+    [180, t("Nach 180 Tagen", "After 180 days")],
+    [365, t("Nach einem Jahr", "After one year")],
+  ];
   return (
     <>
       {/* Opening the menu fetches the dialogs, so one chosen opens at once. */}
@@ -129,6 +140,39 @@ export function DatabaseTools({
                   <Check size={14} aria-hidden />
                 </Dropdown.ItemIndicator>
               </Dropdown.CheckboxItem>
+            )}
+            {retentionShown && (
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger
+                  className="dropdown-item page-menu-sub-trigger"
+                  title={t(
+                    "Gilt für Einträge, die per E-Mail kamen: so lange nach „Erledigt“ werden die Adresse der anfragenden Person und ihre Antwortadresse gelöscht. Gesendete E-Mails bleiben gesendet.",
+                    "For records that came in by e-mail: this long after “done” the requester's address and its reply address are deleted. E-mails already sent stay sent.",
+                  )}
+                >
+                  <EnvelopeSimple />
+                  <span>{t("Adressen von Anfragenden löschen", "Delete requester addresses")}</span>
+                  {retention && <small className="dropdown-hint">{t(`${retention} Tage`, `${retention} days`)}</small>}
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                    <Dropdown.RadioGroup
+                      value={String(retention ?? "")}
+                      onValueChange={(value) => void act({ action: "database.settings", settings: { requesterRetentionDays: value ? Number(value) : null } })}
+                    >
+                      {retentionChoices.map(([days, label]) => (
+                        <Dropdown.RadioItem key={label} value={days ? String(days) : ""} className="dropdown-item">
+                          <span>{label}</span>
+                          <Dropdown.ItemIndicator className="dropdown-hint">
+                            <Check size={14} aria-hidden />
+                          </Dropdown.ItemIndicator>
+                        </Dropdown.RadioItem>
+                      ))}
+                    </Dropdown.RadioGroup>
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
             )}
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}
