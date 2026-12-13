@@ -139,6 +139,13 @@
       "issues": [
         1119
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Jeder Chip zeigt das Symbol seines Eigenschaftstyps wie im Tabellenkopf – Status, Personen, Datum, Auswahl, Zahl und alle weiteren Eigenschaften von Datenbank-Einträgen, auch in „Aufgabe hinzufügen“ und im Widget der Startseite. Erinnerungen tragen eine Glocke.",
+      "en": "My tasks: every chip shows the icon of its property type, as in the table header – status, people, date, select, number and every other property of database records, also in “Add a task” and the start page's widget. Reminders show a bell.",
+      "issues": [
+        1121
+      ]
     }
   ],
   "fixes": [

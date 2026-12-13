@@ -220,7 +220,17 @@ type PreviewChip = {
   // A reminder (#1116): local wall time and the minutes before the due time.
   at?: string;
   offset?: number;
+  // #1121: which icon the chip shows – the type of the property it fills
+  // (as GET /api/capture/fields names it: "date", "select", "person", …),
+  // else the type its kind would fill; "reminder" for a reminder (a bell).
+  type: string;
 };
+// The type a chip's kind fills when the target has no property for it.
+const KIND_TYPES: Record<string, string> = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation" };
+function chipType(kind: string, field: { id: string } | null, properties: readonly { id: string; type: string }[]) {
+  const property = field ? properties.find((p) => p.id === field.id) : undefined;
+  return property?.type ?? KIND_TYPES[kind] ?? "text";
+}
 // The chip: when, as My tasks shows it ("15:00" today, else with the day).
 function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string): PreviewChip {
   const at = new Date(`${wall}:00Z`);
@@ -238,6 +248,7 @@ function reminderChip(token: ReminderToken, wall: string, today: string, locale?
     applies: true,
     at: wall,
     offset: token.offset,
+    type: "reminder",
   };
 }
 
@@ -310,6 +321,7 @@ export async function capturePreview(user: Identity, raw: unknown) {
         applies: !!c.field,
         // ">" that may mean more than one record: those to pick from.
         ...(c.candidates ? { candidates: c.candidates } : {}),
+        type: chipType(c.kind, c.field, context.properties),
       })),
       // #1116: "🔔 Erinnerung: 15:00", removable like the others.
       ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale)] : []),

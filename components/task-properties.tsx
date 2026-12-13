@@ -4,9 +4,11 @@
 // coloured options, related records as links, people with their avatars,
 // dates, numbers, checkboxes – compact below the record's row or card. And
 // "Eigenschaften": which ones each database's records show, per person.
+// Every chip starts with the icon of its property's type (#1121), as in the
+// table's column headers.
 import type { ReactNode } from "react";
-import { CalendarBlank, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { PropertyChipIcon } from "./field-type-icon";
 import { Avatar, PageIcon } from "./ui";
 import { choiceChipClass } from "@/lib/option-colors";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, isTimestampType } from "@/lib/field-format";
@@ -94,18 +96,12 @@ export function TaskPropertyChips({
         );
       case "checkbox":
         return (
-          <span className="my-task-prop-check">
-            <span className="check-display checked" aria-hidden="true">
-              <Check size={10} />
-            </span>
-            {f.name}
-          </span>
+          <span className="my-task-prop-check">{f.name}</span>
         );
       default:
         if (f.type === "date" || isTimestampType(f.type))
           return (
             <span className="date-cell">
-              <CalendarBlank size={12} aria-hidden="true" />
               <span className="date-cell-text">{valueText(f, v, untitled)}</span>
             </span>
           );
@@ -119,6 +115,7 @@ export function TaskPropertyChips({
         const text = valueText(f, v, untitled);
         return (
           <span key={f.id} className="my-task-prop" title={`${f.name}: ${text}`} data-type={f.type}>
+            <PropertyChipIcon type={f.type} />
             {v.kind !== "checkbox" && <span className="sr-only">{f.name}: </span>}
             {chip(f, v)}
           </span>

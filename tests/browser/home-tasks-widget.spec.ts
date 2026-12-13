@@ -4,8 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
 // The start page's "Meine Aufgaben" widget is a compact My tasks (#1029,
-// components/my-tasks.tsx with `widget`): natural language with the 📅
-// chip, Tab for the destination, My tasks' filter (kept in the widget's
+// components/my-tasks.tsx with `widget`): natural language with the date
+// chip (the date type's icon, #1121), Tab for the destination, My tasks' filter (kept in the widget's
 // settings), ticking off with "Rückgängig" and ⌘Z, and "⋯" for the row's
 // menu ("In Seite verschieben …"). On a computer and on a phone.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -71,10 +71,12 @@ test("the home page's My tasks widget adds, filters, ticks off and moves like My
     .poll(async () => JSON.stringify((await (await page.request.get("/api/bootstrap")).json()).home.layout.widgets[0].config), { timeout: 10_000 })
     .toContain('"range":"week"');
 
-  // Natural language: "morgen" shows as the 📅 chip, Enter adds the task.
+  // Natural language: "morgen" shows as the date chip, Enter adds the task.
   const taxes = `Steuer ${stamp}`;
   await field.fill(`${taxes} morgen`);
   await expect(widget.locator(".my-tasks-date-chip")).toContainText("Morgen");
+  await expect(widget.locator('.my-tasks-date-chip > svg.chip-type-icon[aria-hidden="true"]')).toHaveCount(1);
+  await expect(widget.locator(".my-tasks-date-chip")).not.toContainText("📅");
   await field.press("Enter");
   await expect(row(taxes)).toBeVisible({ timeout: 15_000 });
   await expect(row(taxes).locator(".task-due")).toContainText("Morgen");
