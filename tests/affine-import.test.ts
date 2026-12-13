@@ -608,7 +608,8 @@ test("large uploads: streamed to disk, the workspace file read in place, files r
     // Not a ZIP at all (a sparse file that only starts like one).
     writeFileSync(zipPath, Buffer.from("PK\u0003\u0004"));
     truncateSync(zipPath, 101 * 1024 * 1024);
-    await assert.rejects(parseImport("big.zip", { path: zipPath }), /Ungültige ZIP-Datei/);
+    // Since #1088 the reader names what is wrong: here the end of the archive is missing.
+    await assert.rejects(parseImport("big.zip", { path: zipPath }), /Ungültige ZIP-Datei|ZIP-Archiv ist unvollständig/);
   } finally {
     rmSync(zipDir, { recursive: true, force: true });
   }

@@ -62,11 +62,11 @@ test("Zuweisen …: the task goes to someone else, undo brings it back", async (
   const dialog = page.getByRole("dialog", { name: /^Zuweisen/ });
   await expect(dialog).toBeVisible();
   // Who has it now is chosen; the colleague can be found by name.
-  await expect(dialog.locator(".people-picker-chip")).toHaveText([me.name]);
+  await expect(dialog.locator(".people-picker-chip")).toHaveText([new RegExp(`${me.name}$`)]); // the chip starts with the avatar's initials
   await dialog.getByRole("combobox").fill("Bert");
   await dialog.getByRole("option", { name: new RegExp(name) }).click();
   await dialog.getByRole("button", { name: `${me.name} entfernen` }).click();
-  await expect(dialog.locator(".people-picker-chip")).toHaveText([name]);
+  await expect(dialog.locator(".people-picker-chip")).toHaveText([new RegExp(`${name}$`)]);
   if (shots) await page.screenshot({ path: `${shots}/1089-assign-dialog.png` });
   await dialog.getByRole("button", { name: "Zuweisen", exact: true }).click();
   await expect(dialog).toBeHidden();
