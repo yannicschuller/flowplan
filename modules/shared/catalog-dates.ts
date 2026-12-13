@@ -1,7 +1,8 @@
-// The relative dates of the built-in templates' example entries ("@+3",
-// modules/templates/template-catalog.ts) as dates: for a template set up on
-// the server, in the gallery and in a database made offline
-// (modules/offline/offline-local-database.ts).
+// The relative dates of the template catalog's example records ("@+3" =
+// in three days). Its own module so the client can resolve them (a
+// database made offline, modules/offline/offline-local-database.ts) without pulling
+// the whole catalog (modules/templates/template-catalog.ts) into the workspace shell.
+
 // "@+3" → date in three days (YYYY-MM-DD), relative to `today`.
 export function resolveCatalogDates(cells: Record<string, unknown>, today = new Date()) {
   return Object.fromEntries(

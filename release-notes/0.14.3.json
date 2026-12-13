@@ -1,0 +1,37 @@
+{
+  "features": [
+    {
+      "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
+      "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
+      "issues": [1087]
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Monitoring und Startseite: Die Kennzahl-Kacheln verteilen sich nach dem verfügbaren Platz auf mehrere Reihen, Mini-Diagramme rutschen unter den Text, und der Link der Kachel „Instanz-Status“ steht unter dem Titel – nichts liegt mehr übereinander.",
+      "en": "Monitoring and start page: the key figure tiles wrap into rows by the space they have, small charts move below the text, and the “Instance status” widget's link sits below its title, so nothing overlaps any more."
+    },
+    {
+      "de": "Whiteboards: „Seite verknüpfen“ findet jetzt auch Datenbankeinträge direkt über ihren Titel – mit Datenbank und Symbol. Erwähnungen in Notizen und Texten zeigen das Symbol der Seite oder des Eintrags, auch im Export. „In Seite umwandeln“ sagt klarer, dass der Eintrag seine Datenbank verlässt.",
+      "en": "Whiteboards: “Link page” now also finds database records directly by their title, with their database and icon. Mentions in notes and texts show the page's or record's icon, in exports too. “Turn into page” says more clearly that the record leaves its database.",
+      "issues": [1086]
+    },
+    {
+      "de": "Meine Aufgaben: „Zuweisen …“ im Menü einer Aufgabe und in der Auswahl gibt Aufgaben aus Dokumenten und Datenbankeinträge anderen Personen – nur wer sie sehen darf, bei Bedarf mehrere. Die Person wird wie im Editor benachrichtigt, „Rückgängig“ holt die Zuweisung zurück.",
+      "en": "My tasks: “Assign …” in a task's menu and in the selection gives document tasks and database records to other people – only people who may see them, several where allowed. They are notified as in the editor, and “Undo” brings the old assignee back.",
+      "issues": [1089]
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Widgets: Einträge einer Datenbank ohne Status oder Erledigt-Kästchen (etwa Termine mit Datum und Teilnehmern) zählen nicht mehr als Aufgaben – wie in „Meine Aufgaben“. Das gestrige Meeting erscheint nicht mehr als überfällig.",
+      "en": "Widgets: records of a database without a status or done checkbox (such as events with a date and participants) no longer count as tasks, as in My tasks. Yesterday's meeting no longer shows as overdue.",
+      "issues": [1085]
+    },
+    {
+      "de": "Import: Anytype-Exporte von Windows werden gelesen – ihre ZIPs trennen Ordner mit Backslashes und galten als „Beschädigtes ZIP-Archiv“. Ältere Anytype-Exporte werden erkannt, ZIP-Fehler sagen genau, was nicht stimmt, und die Rückfrage beim Abbrechen hat nicht mehr zwei Knöpfe „Abbrechen“.",
+      "en": "Import: Anytype exports made on Windows are read; their ZIPs separate folders with backslashes and counted as a “Damaged ZIP archive”. Older Anytype exports are recognised, ZIP errors say what is wrong, and the cancel question no longer has two “Cancel” buttons.",
+      "issues": [1088]
+    }
+  ]
+}

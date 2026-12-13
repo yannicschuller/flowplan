@@ -64,9 +64,12 @@ test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and reco
   await page.keyboard.up("Shift");
   await wb.getByRole("button", { name: "Anordnen" }).click();
   await wb.getByRole("menuitem", { name: "Als Zeile stapeln" }).click();
-  const a = (await wb.locator(".wb-sticky", { hasText: "Ast eins" }).boundingBox())!;
-  const b = (await wb.locator(".wb-sticky", { hasText: "Ast zwei" }).boundingBox())!;
-  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+  // The board renders the new positions on the next animation frame.
+  await expect.poll(async () => {
+    const a = (await wb.locator(".wb-sticky", { hasText: "Ast eins" }).boundingBox())!;
+    const b = (await wb.locator(".wb-sticky", { hasText: "Ast zwei" }).boundingBox())!;
+    return Math.abs(a.y - b.y);
+  }).toBeLessThan(2);
   await page.keyboard.press("Escape");
 
   // Stamps on a note.
@@ -116,7 +119,7 @@ test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and reco
   const cards = page.getByRole("dialog", { name: "Seite verknüpfen" });
   // This spec's own database by its full title: other specs on the same
   // server leave databases called "Aufgaben …" too, some without records.
-  await cards.getByLabel("Seiten suchen").fill(dbTitle);
+  await cards.getByLabel("Seiten und Einträge suchen").fill(dbTitle);
   await cards.getByRole("button", { name: new RegExp(`^Eintrag aus „${dbTitle}“`) }).click();
   await cards.locator(".wb-card-list button").nth(1).click();
   await expect(wb.locator(".wb-row-card strong")).not.toHaveText(/nicht verfügbar/, { timeout: 12_000 });

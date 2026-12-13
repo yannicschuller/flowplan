@@ -63,10 +63,13 @@ export type StepDialogProps = {
   // (e.g. "Weiter einrichten"), `submitLabel` on the primary one (e.g.
   // "Erstellen").
   quick?: { continueLabel: string; submitLabel: string };
-  // Something was changed: closing asks with `discardText` first.
+  // Something was changed: closing asks with `discardText` first; its
+  // buttons `discardLabel` (closes) and `keepLabel` (stays, default
+  // "Abbrechen").
   dirty?: boolean;
   discardText?: string;
   discardLabel?: string;
+  keepLabel?: string;
   // While the work runs: every button is disabled, the primary one says
   // `busyLabel`.
   busy?: boolean;
@@ -99,6 +102,7 @@ export function StepDialog({
   dirty = false,
   discardText,
   discardLabel,
+  keepLabel,
   busy = false,
   busyLabel,
   submitDisabled = false,
@@ -138,7 +142,7 @@ export function StepDialog({
   const requestClose = async () => {
     if (busy) return;
     if (done || !dirty) return onClose();
-    const ok = await confirmDanger(discardText ?? t("Verwerfen? Was du eingestellt hast, geht verloren.", "Discard? What you set up will be lost."), discardLabel ?? t("Verwerfen", "Discard"));
+    const ok = await confirmDanger(discardText ?? t("Verwerfen? Was du eingestellt hast, geht verloren.", "Discard? What you set up will be lost."), discardLabel ?? t("Verwerfen", "Discard"), { dismiss: keepLabel });
     if (ok) onClose();
   };
   // What the primary button does here.

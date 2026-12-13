@@ -145,6 +145,11 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 1446.8, workflow 1176.8, home 918.3, settings 952.4, settings section
 // 1042.4, monitoring 987.0, push status 961.5, login 284.1).
 // 2026-12-09, 0.14.1: settings and monitoring tabs, the document list (#1010), numbered favourites and digit chords, discovery panels per account (#1015), phone databases (#1013), large databases' windows and deltas (#383), the wizards' entry points (each wizard itself loads when it opens) – no library slipped in, the growth is spread over these features: measured login/register 260.3, document 1446.9, workflow 1176.4, home 918.4, settings 952.5, settings section 1041.6, instance 952.0, push status 961.0 KB.
+// 2026-12-12: upstream loads the template catalog on demand
+// (modules/templates/template-catalog-client.ts). Apply its reductions to
+// the fork's baselines pending fresh Start measurements: database −11.3,
+// monitoring −11.7, workflow and push status −22.1, home and all three
+// settings pages −22.2 KB. Upstream has no Japanese measurements.
 // 2026-12-11: the fork's untangle and Tailwind units since cca7948e used up
 // the 2 % (home 937.4 → 958.9). The step that crossed it (f8dbaf50f, the
 // study untangle: home 954.5 → 957.7) adds no code to the shell: the home
@@ -221,7 +226,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1158.5 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1147.2 },
   // A workflow page with its canvas (@xyflow/react, modules/workflows/ui):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -231,21 +236,21 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1224.4, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1202.3, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (modules/settings/ui/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (modules/home/ui/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 958.9, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 997.6, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1089.0, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 936.7, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 975.4, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1066.8, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 997.6, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 975.4, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (modules/settings/ui/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1016.2, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1004.5, ready: ".mon-health" },
   // The push relay's state (modules/settings/ui/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1006.7, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 984.6, ready: "#relay" },
 ];
 // The signed-in pages in Japanese: the shell, the head parts of "/" and
 // the catalogue parts each screen's code awaits (one per module it loads,

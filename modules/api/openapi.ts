@@ -126,7 +126,7 @@ export const commandActionNames = [
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "tasks.assignable", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.rescue", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -152,7 +152,7 @@ export const commandActionNames = [
   // Flashcards (docs/specs/flashcards.md, modules/study/study.ts).
   "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
-  "time.start", "time.stop", "time.add", "time.delete", "time.undoStart", "ticket.reply",
+  "time.start", "time.stop", "time.add", "time.delete", "time.undoStart", "ticket.reply", "ticket.numbers", "ticket.next",
   "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.channel.join", "chat.channel.admins", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet", "chat.typing", "chat.showTyping",
   "scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.respond", "scheduling.vote", "scheduling.decide", "scheduling.minutes", "scheduling.actions", "scheduling.guestLink", "scheduling.guest", "scheduling.freebusy",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest", "member.changeName",
@@ -335,6 +335,33 @@ export const commandActions: ActionDoc[] = [
     description: "Only the last rating of that card, within 24 hours. The card's state is computed again from the rest of its log; answers the counts and the card to show again (`card`).",
     input: z.object({ action: z.literal("study.undo"), pageId: uuid, reviewId: uuid, zone: z.string().max(100).optional(), viewId: z.string().max(100).optional() }),
     result: z.object({}).passthrough(),
+  },
+  {
+    action: "ticket.numbers",
+    summary: "Next ticket number and preview of taking over existing numbers",
+    description:
+      "#1087: needs the right to change the database's properties. Answers `next` (the number the next new record gets) and `highest` (the highest number a record has). With `fieldId` (a text or number property) or `numbers` (the values of an import, in file order) also `preview`: `taken` numbers kept, `invalid` values without a valid number, `duplicates` (a number taken already), `highest` of the kept ones and `prefix` – the prefix all values share, when no other database of the workspace uses it (else null). Changes nothing.",
+    input: z.object({
+      action: z.literal("ticket.numbers"),
+      pageId: uuid.describe("Page ID of the database"),
+      fieldId: z.string().max(100).optional(),
+      numbers: z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100000).optional(),
+    }),
+    result: z.object({
+      next: z.number().int(),
+      highest: z.number().int(),
+      preview: z
+        .object({ taken: z.number().int(), invalid: z.number().int(), duplicates: z.number().int(), highest: z.number().int(), prefix: z.string().nullable() })
+        .optional(),
+    }),
+  },
+  {
+    action: "ticket.next",
+    summary: "Set the next ticket number",
+    description:
+      "#1087 („Nächste Nummer“ in the ticket number property's settings): the number the next new record gets – at least the highest number a record has plus 1, at most 9999999 (400 otherwise). Needs the right to change the database's properties and a ticket number property.",
+    input: z.object({ action: z.literal("ticket.next"), pageId: uuid.describe("Page ID of the database"), next: z.number().int() }),
+    result: z.object({ next: z.number().int(), highest: z.number().int() }),
   },
   {
     action: "time.undoStart",
@@ -1645,7 +1672,7 @@ export const commandActions: ActionDoc[] = [
     action: "task.update",
     summary: "Change a task in a document: its state, due date, person or repeat",
     description:
-      "The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the person it is given to, shown next to its date (#998; a @mention in its line is taken out; null removes the person and every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. `newText` (#962) changes the text of the task's line, given as the line reads (mentions as `@Name`): only the part that differs is replaced – mentions, formatting, subtasks and the rest of the document stay; a line longer than 500 characters gives 409. Needs edit rights (not on locked pages or locked journals).",
+      "The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the person it is given to, shown next to its date (#998; a @mention in its line is taken out; null removes the person and every mention). `assignees` (#1089, wins over `assignee`) gives it to up to 20 people at once – an empty list to nobody; a @mention in its line of someone who stays stays, the others are taken out. Each person must be a member of the workspace who may read the page (and, in a record's document, the record), else 400; newly given people are notified as when giving a task in the editor. `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. `newText` (#962) changes the text of the task's line, given as the line reads (mentions as `@Name`): only the part that differs is replaced – mentions, formatting, subtasks and the rest of the document stay; a line longer than 500 characters gives 409. Needs edit rights (not on locked pages or locked journals).",
     input: z.object({
       action: z.literal("task.update"),
       pageId: uuid,
@@ -1657,6 +1684,7 @@ export const commandActions: ActionDoc[] = [
       status: z.enum(["open", "progress", "done", "cancelled", "deferred"]).optional(),
       due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       assignee: uuid.nullable().optional(),
+      assignees: z.array(uuid).max(20).optional(),
       repeat: z
         .union([
           z.string().max(60),
@@ -1737,7 +1765,7 @@ export const commandActions: ActionDoc[] = [
     action: "tasks.batch",
     summary: "Change several tasks at once",
     description:
-      "My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: \"task\"`, found and checked like `task.update`) and records (`kind: \"record\"`) – get the same `op`: `due` sets the due date (an item's own `due` wins – a record's may have a time of day, #1031; null removes it), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back.",
+      "My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: \"task\"`, found and checked like `task.update`) and records (`kind: \"record\"`) – get the same `op`: `due` sets the due date (an item's own `due` wins – a record's may have a time of day, #1031; null removes it), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`, `assign` (#1089) gives them to `people` instead of whoever has them (an empty list: nobody) – tasks in documents through `task.update` `assignees`, records through their assignment property (the first person property, as `assignField` of GET /api/records says; one person only unless it takes several), each person a member who may read the task. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`, the first one's reason in `reason`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back.",
     input: z.object({
       action: z.literal("tasks.batch"),
       items: z
@@ -1754,9 +1782,10 @@ export const commandActions: ActionDoc[] = [
         z.object({ kind: z.literal("done"), today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
         z.object({ kind: z.literal("delete") }),
         z.object({ kind: z.literal("move"), targetId: uuid, today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), zone: z.string().max(100).optional() }),
+        z.object({ kind: z.literal("assign"), people: z.array(uuid).max(20) }),
       ]),
     }),
-    result: z.object({ done: z.number().int(), skipped: z.number().int(), undo: z.array(z.record(z.string(), z.unknown())) }),
+    result: z.object({ done: z.number().int(), skipped: z.number().int(), reason: z.string().optional(), undo: z.array(z.record(z.string(), z.unknown())) }),
   },
   {
     action: "tasks.batch.undo",
@@ -1764,6 +1793,31 @@ export const commandActions: ActionDoc[] = [
     description: "Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Needs the same rights.",
     input: z.object({ action: z.literal("tasks.batch.undo"), undo: z.array(z.record(z.string(), z.unknown())).max(400) }),
     result: okResult,
+  },
+  {
+    action: "tasks.assignable",
+    summary: "Whom tasks can be given to",
+    description:
+      "My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see.",
+    input: z.object({
+      action: z.literal("tasks.assignable"),
+      items: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("task"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000) }),
+            z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid }),
+          ]),
+        )
+        .min(1)
+        .max(200),
+    }),
+    result: z.object({
+      self: uuid,
+      people: z.array(z.object({ id: uuid, name: z.string(), email: z.string() })),
+      current: z.array(uuid),
+      multiple: z.boolean(),
+      max: z.number().int(),
+    }),
   },
   {
     action: "task.moveTargets",
@@ -1874,8 +1928,17 @@ export const commandActions: ActionDoc[] = [
       fields: z.array(field).min(1).max(80),
       views: z.array(view).min(1).max(30).optional(),
       optionRenames: optionRenamesSchema.optional(),
+      ticketTakeover: z
+        .object({
+          fieldId: z.string().max(100).describe("The text or number property that becomes the ticket number (`type: \"id\"`) in this call"),
+          copyName: z.string().min(1).max(200).optional().describe("Keep the old values in a new text property of this name (placed after the ticket number; a taken name gets a number)"),
+        })
+        .optional()
+        .describe(
+          "#1087: the property's values become the records' ticket numbers – 17, 0042 or PRJ-17 (any prefix of letters and a dash; the number after it counts) up to 9999999. Empty or unreadable values and the second and later record of a repeated number (by their current number) get new numbers after the highest; new records continue after the highest number. References in text (PRJ-17) point at whichever record has the number now; links of Git commits already made stay with their records. The database before the change is kept as a version. Preview with `ticket.numbers`.",
+        ),
     }),
-    result: okResult,
+    result: z.object({}).passthrough().describe("With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID"),
   },
   {
     action: "row.create",
@@ -2007,7 +2070,19 @@ export const commandActions: ActionDoc[] = [
       rows: z.array(cells).max(5000),
       documents: z.array(z.string().max(200000).nullable()).max(5000).optional(),
       timeZone: z.string().max(100).optional(),
-      newFields: z.array(z.object({ id: uuid, name: z.string().min(1).max(200), type: z.enum(["text", "number", "date", "checkbox", "url"]) })).max(80).optional(),
+      newFields: z
+        .array(z.object({ id: uuid, name: z.string().min(1).max(200), type: z.enum(["text", "number", "date", "checkbox", "url", "id"]), prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional() }))
+        .max(80)
+        .optional(),
+      ticketFloor: z
+        .number()
+        .int()
+        .min(0)
+        .max(9999999)
+        .optional()
+        .describe(
+          "#1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).",
+        ),
     }),
     result: z.object({
       imported: z.number().int(),
@@ -3402,7 +3477,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/tasks", method: "get", op: { id: "tasks", tag: "Workspace", summary: "My tasks", description: "Tasks in documents assigned to you, your own dated ones, those of your journals and of your own task page (`tasks`, command `task.add`), and yours in your other workspaces (`others`). `own` marks tasks of your own task page, `fromMyPages` unassigned tasks without a date from pages you created (listed only with command `tasks.unassigned` on, returned as `unassigned`), `fresh` tasks given to you by others since you last opened My tasks (command `tasks.seen`). `personal` says which page is your own task page (null until the first task), whether you may add tasks here and where `task.add` writes (`target`: `{ kind: \"page\" }`, `{ kind: \"database\", id, title, icon, problem }` or `{ kind: \"journal\", id, title, icon, problem }`, command `task.target`).", params: [workspace, q("done", "`1` for completed tasks", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "object", properties: { tasks: { type: "array", items: ref("Task") }, others: { type: "array", items: ref("Task") }, personal: { type: "object", properties: { pageId: { type: ["string", "null"], format: "uuid" }, canAdd: { type: "boolean" }, target: { type: "object", additionalProperties: true } } }, unassigned: { type: "boolean" } }, required: ["tasks", "others"] }, description: "Tasks" }, errors: [400, 401, 403] } },
   { path: "/api/tasks/targets", method: "get", op: { id: "taskTargets", tag: "Workspace", summary: "Task databases and journals for \"Add a task\"", description: "The databases `task.target` accepts: those you may add records to that count for My tasks (a status or done checkbox you can see), outside end-to-end encrypted spaces – `databases` (id, title, icon, space) –, the journals it accepts (you may write in them, not end-to-end encrypted, not behind a PIN still to be entered) – `journals` (id, title, icon, space) – and the current choice (`target`, as in GET /api/tasks). Full members with edit rights only.", params: [workspace], ok: { schema: { type: "object", properties: { databases: { type: "array", items: { type: "object", additionalProperties: true } }, journals: { type: "array", items: { type: "object", additionalProperties: true } }, target: { type: "object", additionalProperties: true } }, required: ["databases", "journals", "target"] }, description: "Targets" }, errors: [400, 401, 403] } },
   { path: "/api/tasks/all", method: "get", op: { id: "tasksAllWorkspaces", tag: "Workspace", summary: "My tasks of all workspaces", description: "Tasks (as `/api/tasks`, each with `workspaceId`) and task records (as `/api/records`, each with `workspaceId`) of all the workspaces you are a member of, in one answer – My tasks → “All workspaces”. `workspaces` (comma-separated ids) narrows to some of them; `records=0` leaves the records out; `filter` is the records' filter as for `/api/records`. At most 50 workspaces (`workspacesLimited`), 1000 tasks (`tasksLimited`) and 500 records (`limited`). The records carry `properties` and the answer lists `properties` per database, as `/api/records` (#820). `workspaces` lists all your workspaces (id, name), `shown` those collected. `personal` and `unassigned` as in `/api/tasks`, for the workspace `workspace`.", params: [workspace, q("done", "`1` for completed tasks", { type: "string", enum: ["0", "1"] }), q("workspaces", "Comma-separated workspace ids"), q("records", "`0` without records", { type: "string", enum: ["0", "1"] }), q("filter", "Records' filter as JSON")], ok: { schema: { type: "object", additionalProperties: true }, description: "Tasks and records of all workspaces" }, errors: [400, 401, 403] } },
-  { path: "/api/records", method: "get", op: { id: "records", tag: "Workspace", summary: "Records across all databases", description: "With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, `dueAt` (the due date's value when it has a time of day, else null, #1028), `dueTimes` (whether the due date property takes a time of day, #1031), `doneState` (the status or checkbox property that says done and its value now, `{ field, value }`, null without one, #1026), and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: \"options\", values: [{ text, color }] }`, `{ kind: \"records\", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: \"people\", values: [{ id, name }] }`, `{ kind: \"text\" | \"number\" | \"checkbox\", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's.", params: [workspace, q("filter", "Filter as JSON")], ok: { schema: { type: "object", additionalProperties: true }, description: "Records with their databases and views" }, errors: [400, 401, 403] } },
+  { path: "/api/records", method: "get", op: { id: "records", tag: "Workspace", summary: "Records across all databases", description: "With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, `dueAt` (the due date's value when it has a time of day, else null, #1028), `dueTimes` (whether the due date property takes a time of day, #1031), `doneState` (the status or checkbox property that says done and its value now, `{ field, value }`, null without one, #1026), and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `assignField` (#1089) is the property the record is given to someone through (the first person property, null when you do not see it), `assignMultiple` whether it takes several people and `assignEditable` whether you may set it (`tasks.batch` op `assign`). `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: \"options\", values: [{ text, color }] }`, `{ kind: \"records\", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: \"people\", values: [{ id, name }] }`, `{ kind: \"text\" | \"number\" | \"checkbox\", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's.", params: [workspace, q("filter", "Filter as JSON")], ok: { schema: { type: "object", additionalProperties: true }, description: "Records with their databases and views" }, errors: [400, 401, 403] } },
   { path: "/api/export", method: "get", op: { id: "exportWorkspace", tag: "Workspace", summary: "Whole workspace as JSON", description: "Every readable page outside the trash with its content; records only as far as you may see them.", params: [workspace], ok: { schema: ref("WorkspaceExport"), description: "The export (Content-Disposition: attachment)" }, errors: [401, 403] } },
   { path: "/api/offline/changes", method: "get", op: { id: "offlineChanges", tag: "Workspace", summary: "What changed for an offline copy", description: "Every page you may read now (outside the trash, no journal behind a PIN) and, since `since`, the pages and visible records whose content changed. Without `since` (or one older than the change log) `full` is true and every page counts as changed. Pass `now` as the next `since`.", params: [workspace, q("since", "Server time of the previous answer (ISO 8601 or milliseconds)")], ok: { schema: { type: "object", properties: { now: { type: "string", format: "date-time" }, full: { type: "boolean" }, pages: { type: "array", items: { type: "string", format: "uuid" } }, changed: { type: "array", items: { type: "string", format: "uuid" } }, rows: { type: "object", additionalProperties: { type: "array", items: { type: "string", format: "uuid" } } } }, required: ["now", "full", "pages", "changed", "rows"] }, description: "Readable and changed pages" }, errors: [400, 401, 403] } },
   { path: "/api/offline/assets", method: "get", op: { id: "offlineAssets", tag: "Workspace", summary: "The app's files for an offline copy", description: "Every file of the running client build under `/_next/static` (scripts, styles, fonts, workers) with its size, followed by the fonts (`/fonts.css`, `/fonts/*.woff2`) and icons the app's page loads from `public`, the build id and the version. A device that keeps an offline copy stores them in a cache named after the build, so parts of the app never opened online load offline as well – also in the iPhone and iPad app, which has no service worker to catch the fonts as they load.", ok: { schema: { type: "object", properties: { build: { type: "string" }, version: { type: "string" }, bytes: { type: "integer" }, files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, size: { type: "integer" } }, required: ["path", "size"] } } }, required: ["build", "version", "bytes", "files"] }, description: "Files of the client build" }, errors: [401] } },

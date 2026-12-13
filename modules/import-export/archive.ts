@@ -73,10 +73,11 @@ import {
 } from "./archive-extras";
 import { open as openZip, type Entry } from "yauzl";
 import { zipEntryName } from "@/modules/platform/zip-names";
-import { archiveFileLimit, MAX_RATIO, readZip } from "@/modules/instance/read-zip";
+import { archiveFileLimit, isZipStart, MAX_RATIO, readZip } from "@/modules/instance/read-zip";
 export { readZip, type ZipOptions } from "@/modules/instance/read-zip";
 import { Readable } from "node:stream";
 import { lazyZipEntry, readZipEntrySync, type ZipData, type ZipEntryRef } from "./zip-file";
+import { zipEntryMethod, zipEntryMismatch, zipError } from "./zip-errors";
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -931,6 +932,22 @@ export async function exportArchive(user: Identity, wid: string) {
   await audit(user.id, "workspace.archive.export", wid);
   return bytes;
 }
+function fileHead(path: string) {
+  try {
+    const fd = openSync(path, "r");
+    try {
+      const head = Buffer.alloc(4);
+      readSync(fd, head, 0, 4, 0);
+      return head;
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // The file may be gone by the time yauzl reports the open error.
+    // Keep the original rejection instead of throwing from its callback.
+    return Buffer.alloc(0);
+  }
+}
 // Reads a workspace archive from disk: the manifest into memory, files into
 // the spool folder while their size and checksum are computed.
 export async function readArchiveFile(
@@ -947,22 +964,19 @@ export async function readArchiveFile(
       { lazyEntries: true, validateEntrySizes: true, strictFileNames: true },
       (error, zip) => {
         if (error) {
-          reject(new HttpError(400, "Ungültige ZIP-Datei."));
+          reject(zipError(error, undefined, isZipStart(fileHead(path))));
           return;
         }
         let total = 0,
           count = 0,
-          failed = false;
+          failed = false,
+          current: string | undefined;
         const result = new Map<string, ArchiveEntry>();
         const fail = (e: unknown) => {
           if (failed) return;
           failed = true;
           zip.close();
-          reject(
-            e instanceof HttpError
-              ? e
-              : new HttpError(400, "Beschädigtes ZIP-Archiv."),
-          );
+          reject(zipError(e, current));
         };
         const tooLarge = () =>
           fail(
@@ -978,6 +992,7 @@ export async function readArchiveFile(
         zip.on("entry", (entry: Entry) => {
           if (failed) return;
           count++;
+          current = entry.fileName;
           if (
             count > MAX_ARCHIVE_FILES + 1 ||
             entry.isEncrypted() ||
@@ -1057,7 +1072,6 @@ export async function readArchiveFile(
 // through modules/import-export/zip-file.ts.
 export const LAZY_ZIP_TOTAL = 2 * 1024 * 1024 * 1024;
 export const LAZY_ZIP_TEXT = 512 * 1024 * 1024;
-const damagedZip = () => new HttpError(400, "Beschädigtes ZIP-Archiv.");
 export type ZipFileOptions = {
   maxEntries: number;
   // Entries read at once (text); all others stay lazy.
@@ -1072,19 +1086,21 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
   const totalLimit = options.totalBytes ?? Math.max(LAZY_ZIP_TOTAL, 2 * statSync(path).size);
   let textLeft = options.textBytes ?? LAZY_ZIP_TEXT;
   const refs = await new Promise<Map<string, ZipEntryRef>>((finish, reject) =>
-    openZip(path, { lazyEntries: true, validateEntrySizes: true, strictFileNames: true, autoClose: true }, (error, zip) => {
-      if (error) return reject(new HttpError(400, "Ungültige ZIP-Datei."));
+    // Backslashes as folder separators (modules/platform/zip-names.ts, #1088); what went
+    // wrong in words (modules/import-export/zip-errors.ts).
+    openZip(path, { lazyEntries: true, validateEntrySizes: true, strictFileNames: false, autoClose: true }, (error, zip) => {
+      if (error) return reject(zipError(error, undefined, isZipStart(fileHead(path))));
       let total = 0,
         count = 0,
         failed = false;
       const result = new Map<string, ZipEntryRef>();
-      const fail = (e: HttpError) => {
+      const fail = (e: unknown) => {
         if (failed) return;
         failed = true;
         zip.close();
-        reject(e);
+        reject(zipError(e));
       };
-      zip.on("error", () => fail(damagedZip()));
+      zip.on("error", fail);
       zip.on("end", () => {
         if (!failed) finish(result);
       });
@@ -1093,22 +1109,22 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         let name: string;
         try {
           name = zipEntryName(entry);
-        } catch {
-          return fail(damagedZip());
+        } catch (error) {
+          return fail(error);
         }
         if (name.endsWith("/") || /(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(name)) return zip.readEntry();
         count++;
         if (count > options.maxEntries || entry.isEncrypted() || result.has(name))
           return fail(new HttpError(400, "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge."));
-        if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(damagedZip());
-        if (entry.compressionMethod === 0 && entry.compressedSize !== entry.uncompressedSize) return fail(damagedZip());
+        if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(new HttpError(400, zipEntryMethod(name, entry.compressionMethod)));
+        if (entry.compressionMethod === 0 && entry.compressedSize !== entry.uncompressedSize) return fail(new HttpError(400, zipEntryMismatch(name)));
         const size = entry.uncompressedSize;
         const max = /\.zip$/i.test(name) || options.largeEntries?.test(name) ? Math.max(ARCHIVE_LIMIT, perFile) : perFile;
         total += size;
         if (options.eager(name)) textLeft -= size;
         if (size > max || total > totalLimit || textLeft < 0 || (size > 1024 * 1024 && size > entry.compressedSize * MAX_RATIO))
           return fail(new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit."));
-        result.set(name, { path, offset: entry.relativeOffsetOfLocalHeader, compressedSize: entry.compressedSize, size, method: entry.compressionMethod, crc: entry.crc32 });
+        result.set(name, { path, name, offset: entry.relativeOffsetOfLocalHeader, compressedSize: entry.compressedSize, size, method: entry.compressionMethod, crc: entry.crc32 });
         zip.readEntry();
       });
       zip.readEntry();

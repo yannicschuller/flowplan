@@ -1,9 +1,9 @@
 "use client";
 // The bar while tasks are selected in My tasks (#971): "Fälligkeit …",
-// "Erledigt", "In Seite verschieben …", "Löschen" and "Auswahl aufheben" –
+// "Erledigt", "Zuweisen …", "In Seite verschieben …", "Löschen" and "Auswahl aufheben" –
 // one command for the batch (tasks.batch, modules/api/my-tasks-batch.ts).
 import { useState } from "react";
-import { CalendarBlank, CheckSquare } from "@phosphor-icons/react";
+import { CalendarBlank, CheckSquare, UserPlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { addDays } from "@/modules/shared/due-range";
 
@@ -14,6 +14,7 @@ export function MyTasksBulk({
   busy,
   day,
   onBatch,
+  onAssign,
   onMove,
   onClear,
 }: {
@@ -22,6 +23,7 @@ export function MyTasksBulk({
   // The device's today, for "Heute", "Morgen", "Nächste Woche".
   day: string;
   onBatch: (op: BatchOp) => void;
+  onAssign: () => void;
   // "In Seite verschieben …": the page picker.
   onMove: () => void;
   onClear: () => void;
@@ -42,6 +44,10 @@ export function MyTasksBulk({
       <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "done" })}>
         <CheckSquare size={15} aria-hidden="true" />
         <span className="toolbar-chip-text">{t("Erledigt", "Done")}</span>
+      </button>
+      <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={busy} onClick={onAssign}>
+        <UserPlus size={15} aria-hidden="true" />
+        <span className="toolbar-chip-text">{t("Zuweisen …", "Assign …")}</span>
       </button>
       <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={busy} onClick={onMove}>
         <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>

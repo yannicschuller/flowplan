@@ -125,7 +125,7 @@ test("small page cards keep their look; on phones the page opens as before", asy
   const wb = page.getByLabel("Whiteboard", { exact: true });
   await boardInsert(wb, "Seite verknüpfen");
   const dialog = page.getByRole("dialog", { name: "Seite verknüpfen" });
-  await dialog.getByLabel("Seiten suchen").fill(title);
+  await dialog.getByLabel("Seiten und Einträge suchen").fill(title);
   await dialog.getByRole("button", { name: new RegExp(title) }).click();
   await expect(wb.locator(".wb-card")).toContainText(title);
   await expect(wb.locator(".wb-pagecard")).toHaveCount(0);

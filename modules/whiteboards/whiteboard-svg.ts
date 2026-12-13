@@ -14,6 +14,7 @@ import { connectorEnds, markerSvg } from "./whiteboard-connector-markers";
 import { libraryShapeSvg } from "./whiteboard-shapes-library";
 import { timelineSvg } from "./whiteboard-timeline";
 import { hasRichText, richTextHtml } from "./whiteboard-richtext";
+import { boardFontFamily, coverHeight, stickyCover } from "./whiteboard-text-style";
 import { boardEmbed, withValidExtras } from "./whiteboard-embeds";
 import { cellFill, cellParts, isHeadCell, tableShape } from "./whiteboard-tables";
 import { itemTags, tagColor } from "./whiteboard-tags";
@@ -70,7 +71,17 @@ function html(width: number, height: number, inner: string, x = 0, y = 0) {
   return `<foreignObject x="${x}" y="${y}" width="${Math.max(1, width)}" height="${Math.max(1, height)}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%">${inner}</div></foreignObject>`;
 }
 const ALIGN = new Set(["left", "center", "right", "justify"]);
-function textBox(item: WhiteboardItem, padding = 10, align?: string) {
+// Mentions in texts show their page's or record's own icon (#1086), from
+// the export's lookups: only what the reader may read.
+const richOptions = (ctx?: WhiteboardSvgContext) =>
+  ctx
+    ? {
+        mentionIcon: (m: { pageId: string; rowId?: string }) => (m.rowId ? ctx.record(m.pageId, m.rowId)?.icon : ctx.page(m.pageId)?.icon),
+        image: ctx.image,
+      }
+    : {};
+function textBox(item: WhiteboardItem, padding = 10, align?: string, top = 0, ctx?: WhiteboardSvgContext) {
+  const family = boardFontFamily(item);
   const style = [
     `padding:${padding}px`,
     `font-size:${shownFontSize({ ...item, fontSize: num(item.fontSize, 16) })}px`,
@@ -80,10 +91,11 @@ function textBox(item: WhiteboardItem, padding = 10, align?: string) {
     `justify-content:${item.type === "text" ? "flex-start" : "center"}`,
     ...(item.italic ? ["font-style:italic"] : []),
     ...(item.underline ? ["text-decoration:underline"] : []),
+    ...(family ? [`font-family:${family}`] : []),
   ].join(";");
-  const body = hasRichText(item.text) ? `<div style="white-space:normal">${richTextHtml(item.text || "")}</div>` : text(item.text || "");
+  const body = hasRichText(item.text) ? `<div style="white-space:normal">${richTextHtml(item.text || "", richOptions(ctx))}</div>` : text(item.text || "");
   const fit = hasTextFit(item) && textFitOf(item) !== "fixed" ? ` data-fit="${textFitOf(item)}"` : "";
-  return html(item.w, item.h, `<div class="wb-text"${fit} style="${attr(style)}">${body}</div>`);
+  return html(item.w, Math.max(1, item.h - top), `<div class="wb-text"${fit} style="${attr(style)}">${body}</div>`, 0, top);
 }
 // Tags of a note as chips along its bottom edge.
 function tagChips(item: WhiteboardItem) {
@@ -115,15 +127,21 @@ function shape(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ctx: Wh
       `<rect width="${item.w}" height="${item.h}" rx="10" fill="url(#wb-cover-hatch)"/><text x="${item.w / 2}" y="${item.h / 2}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="${Math.max(12, Math.min(22, Math.min(item.w, item.h) / 6))}" fill="#ffffff">${text(ctx.label("Verdeckt", "Hidden"))}</text>`,
     );
   switch (item.type) {
-    case "sticky":
-      return g(`<rect width="${item.w}" height="${item.h}" rx="4" fill="${attr(color(item.fill, "#fff6b6"))}" filter="url(#wb-shadow)"/>${textBox(item)}${tagChips(item)}${estimateTag(item)}`);
+    case "sticky": {
+      // A cover picture across the top (#1084), the text below it.
+      const cover = stickyCover(item),
+        top = coverHeight(item);
+      const href = cover ? ctx.image(cover) : null;
+      const picture = href && top ? `<svg width="${item.w}" height="${top}" overflow="hidden"><image href="${attr(href)}" width="${item.w}" height="${top}" preserveAspectRatio="xMidYMid slice"/></svg>` : "";
+      return g(`<rect width="${item.w}" height="${item.h}" rx="4" fill="${attr(color(item.fill, "#fff6b6"))}" filter="url(#wb-shadow)"/>${picture}${textBox(item, 10, undefined, top, ctx)}${tagChips(item)}${estimateTag(item)}`);
+    }
     case "text":
-      return g(textBox(item, 2, item.align && ALIGN.has(item.align) ? item.align : "left"));
+      return g(textBox(item, 2, item.align && ALIGN.has(item.align) ? item.align : "left", 0, ctx));
     case "shape": {
       const drawn = libraryShapeSvg(item);
       if (drawn) return g(drawn);
       return g(
-        `<path d="${shapePath(item.shape, item.w, item.h)}" fill="${attr(color(item.fill, "#ffffff"))}" stroke="${attr(color(item.stroke, "#1f2937"))}" stroke-width="${num(item.strokeWidth, 2)}"${item.dashed ? ' stroke-dasharray="8 6"' : ""}/>${textBox(item)}`,
+        `<path d="${shapePath(item.shape, item.w, item.h)}" fill="${attr(color(item.fill, "#ffffff"))}" stroke="${attr(color(item.stroke, "#1f2937"))}" stroke-width="${num(item.strokeWidth, 2)}"${item.dashed ? ' stroke-dasharray="8 6"' : ""}/>${textBox(item, 10, undefined, 0, ctx)}`,
       );
     }
     case "timeline":

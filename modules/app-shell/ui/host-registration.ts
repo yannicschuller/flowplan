@@ -9,6 +9,7 @@
 // a host, so each keeps its own async chunk.
 import { lazy } from "react";
 import { registerHosts, registerSlots } from "@/modules/ui/host-slots";
+import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useSoftKeyboard } from "@/modules/app-shell/ui/mobile-tab-bar";
 import { undoFor } from "@/modules/app-shell/undo";
 
@@ -17,6 +18,8 @@ const SidePanel = lazy(() => import("@/modules/settings-kit/ui/side-panel"));
 // The chat of a conversation's call (modules/chat/ui/call-conversation-chat.tsx),
 // which the call panel shows (modules/calls/ui/call-panel.tsx) without importing the chat.
 const ConversationCallChat = lazy(() => import("@/modules/chat/ui/call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })));
+// My tasks uses the chat's picker only when assigning a task or record.
+const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-picker").then((m) => ({ default: m.PeoplePicker }))));
 
 declare module "@/modules/ui/host-slots" {
   interface Hosts {
@@ -31,6 +34,7 @@ declare module "@/modules/ui/host-slots" {
     undoFor: typeof undoFor;
     // The call panel's: the chat of a call in a channel or direct conversation.
     ConversationCallChat: typeof ConversationCallChat;
+    PeoplePicker: typeof PeoplePicker;
   }
 }
 
@@ -39,4 +43,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, PeoplePicker });

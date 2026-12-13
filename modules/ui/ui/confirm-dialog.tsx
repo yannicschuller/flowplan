@@ -14,6 +14,11 @@
 // button is styled as danger (.button.danger-solid), and the focus returns
 // to where it was. Without a host (it is not mounted yet) the browser's
 // confirm answers instead, so a question is never skipped.
+//
+// The safe button says "Abbrechen" unless the question names it
+// (`{ dismiss }`, e.g. "Weiter importieren"); when the action itself is
+// called "Abbrechen", the safe button says "Zurück" – never two buttons
+// with the same name (#1088).
 import { Dialog } from "@base-ui/react/dialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -22,7 +27,14 @@ import { keepKeysGoing, useOutsidePressArmed, useUnmountOnClose } from "@/module
 // "danger": the confirming button red; "ask": the primary one; "prompt": a
 // text field above the buttons, its value the answer (null: cancelled).
 type Kind = "danger" | "ask" | "prompt";
-type Question = { id: number; kind: Kind; text: string; confirm: string; value: string; maxLength?: number; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
+type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; value: string; maxLength?: number; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
+// The safe button's label: the question's own, else "Abbrechen" – or
+// "Zurück" when the confirming button is already called "Abbrechen".
+export function dismissLabel(confirm: string, dismiss: string | undefined, t: (de: string, en: string) => string) {
+  if (dismiss && dismiss !== confirm) return dismiss;
+  const cancel = t("Abbrechen", "Cancel");
+  return confirm === cancel ? t("Zurück", "Back") : cancel;
+}
 
 let current: Question | null = null;
 // Where the focus goes once the dialog has closed (the dialog itself
@@ -74,11 +86,11 @@ function settle(ok: boolean, answer = "") {
   question.resolve(ok ? answer : null);
 }
 
-function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number): Promise<string | null> {
+function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string): Promise<string | null> {
   // A newer question replaces an open one, which counts as cancelled.
   settle(false);
   return new Promise<string | null>((resolve) => {
-    current = { id: ++serial, kind, text, confirm, value, maxLength, resolve, returnTo: focusOrigin() };
+    current = { id: ++serial, kind, text, confirm, dismiss, value, maxLength, resolve, returnTo: focusOrigin() };
     // Added while the Escape that asked is still on its way: listeners added
     // to the window then do not hear that one, only the next.
     window.addEventListener("keydown", escape, true);
@@ -87,17 +99,18 @@ function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: 
 }
 
 // Resolves true when the action is confirmed. `confirm` names the action
-// on its button ("Löschen", "Entfernen", "Beenden" …).
-export function confirmDanger(text: string, confirm: string): Promise<boolean> {
+// on its button ("Löschen", "Entfernen", "Beenden" …); `dismiss` the safe
+// one (default "Abbrechen").
+export function confirmDanger(text: string, confirm: string, options: { dismiss?: string } = {}): Promise<boolean> {
   if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
-  return ask("danger", text, confirm).then((answer) => answer !== null);
+  return ask("danger", text, confirm, "", undefined, options.dismiss).then((answer) => answer !== null);
 }
 
 // The same question for an action that destroys nothing ("Übernehmen",
 // "Neu erzeugen" …): its button is the primary one.
-export function confirmAsk(text: string, confirm: string): Promise<boolean> {
+export function confirmAsk(text: string, confirm: string, options: { dismiss?: string } = {}): Promise<boolean> {
   if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
-  return ask("ask", text, confirm).then((answer) => answer !== null);
+  return ask("ask", text, confirm, "", undefined, options.dismiss).then((answer) => answer !== null);
 }
 
 // A short text asked for (a name): resolves the trimmed text, or null when
@@ -198,7 +211,7 @@ export function ConfirmHost() {
             )}
             <div className="modal-actions">
               <button ref={cancel} type="button" className="button" onClick={() => settle(false)}>
-                {t("Abbrechen", "Cancel")}
+                {dismissLabel(question?.confirm ?? "", question?.dismiss, t)}
               </button>
               <button type="submit" className={`button ${question?.kind === "danger" ? "danger-solid" : "primary"}`} disabled={prompt && !value.trim()}>
                 {question?.confirm}

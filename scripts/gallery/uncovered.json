@@ -88,6 +88,7 @@
     "modules/whiteboards/ui/pdf-pages-dialog.tsx",
     "modules/whiteboards/ui/prototype-player.tsx",
     "modules/whiteboards/ui/rack-card.tsx",
+    "modules/whiteboards/ui/text-style-tools.tsx",
     "modules/whiteboards/ui/timeline-item.tsx",
     "modules/workflows/ui/chips.tsx",
     "modules/workflows/ui/config-form.tsx",

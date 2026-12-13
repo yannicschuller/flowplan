@@ -21,7 +21,13 @@ export const EXPORT_CSS =
   // Text that grows or shrinks to fit (#1017): the board's line height, and
   // never cut where the export's font runs wider than the board's.
   ".wb-text[data-fit=grow],.wb-text[data-fit=shrink]{overflow:visible}" +
-  ".wb-rich{white-space:normal}.wb-rich p{margin:0;min-height:1.2em}.wb-rich ul,.wb-rich ol{margin:0;padding-left:1.3em;text-align:left}.wb-link{color:inherit;text-decoration:underline}" +
+  ".wb-rich{white-space:normal}.wb-rich p{margin:0;min-height:1.2em}.wb-rich ul,.wb-rich ol{margin:0;padding-left:1.3em;text-align:left}.wb-rich .wb-heading{font-size:1.35em;font-weight:700;line-height:1.25}.wb-size-s{font-size:0.8em}.wb-size-l{font-size:1.35em}.wb-size-xl{font-size:1.7em}.wb-inline-icon svg{display:inline-block;width:1em;height:1em;vertical-align:-0.125em}" +
+  // Mentions with the icon of their page or record (#1086, rich-text.tsx):
+  // the icon at the size of the text, as on the board.
+  ".page-link-icon{white-space:nowrap;font-style:normal;font-weight:400}.page-link-glyph{display:inline-block;min-width:1em;height:1em;margin-right:0.25em;line-height:1;vertical-align:-0.12em;text-align:center}" +
+  ".page-link-emoji .page-link-glyph{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:0.95em;vertical-align:-0.05em}.page-link-glyph>svg,.page-link-glyph>img{display:block;width:0.95em;height:0.95em;margin:0.025em auto 0}.page-link-glyph>img{object-fit:cover;border-radius:3px}" +
+  // Typefaces (#1084): Flowplan's own where installed, else the nearest.
+  ".wb-text.wb-font-serif{font-family:'Instrument Serif',Georgia,'Times New Roman',serif}.wb-text.wb-font-mono{font-family:'JetBrains Mono',Menlo,Consolas,monospace}.wb-text.wb-font-patrick{font-family:'Patrick Hand','Comic Sans MS','Chalkboard SE',cursive}.wb-link{color:inherit;text-decoration:underline}" +
   ".wb-frame-title{font:600 14px system-ui,sans-serif;color:#495057;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   // Highlighter strokes and collapsed frames (#455).
   ".wb-pen-highlight{mix-blend-mode:multiply}.wb-frame-folded{display:flex;align-items:center;height:100%;padding:0 12px;font:12px system-ui,sans-serif;color:#868e96}" +

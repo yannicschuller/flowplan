@@ -282,7 +282,11 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       const settings = parse<DatabaseSettings | undefined>(raw?.settings, undefined);
       const rule = doneRule(fields, settings);
       const ruleVisible = !!rule && shown.includes(rule.field);
-      const ruleWritable = ruleVisible && !(await unwritableFieldIds(user, page, fields)).has(rule.field.id);
+      // As My tasks (modules/tasks/cross-records.ts, `tasks`): a database without a
+      // "done" the person sees holds no tasks – assigned events of a
+      // calendar are not overdue tasks (#1085).
+      if (!ruleVisible) continue;
+      const ruleWritable = !(await unwritableFieldIds(user, page, fields)).has(rule.field.id);
       // The database's due date (modules/database-model/database-settings-schema.ts); hidden
       // from the person or "no due date": the task shows without a date.
       const dueFound = dueField(fields, settings);

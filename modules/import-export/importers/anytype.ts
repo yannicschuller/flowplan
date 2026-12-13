@@ -31,8 +31,13 @@
 // - A page that exactly one other page links to goes below it (as AFFiNE's
 //   "nestLinked", switchable in the preview).
 // Unknown blocks become a short note and an entry of the import report.
+// Older exports (#1088) are read as well: snapshots at the top of the ZIP
+// instead of in folders (before anytype-heart 0.36), types, relations and
+// options as "SubObject"s, a snapshot without sbType (its kind from its
+// folder), names with backslashes (written on Windows, modules/platform/zip-names.ts).
 // The protobuf form (`*.pb`) and the new AnyBlock 2.0 bundle are recognised
-// and refused with what to do instead. Snapshots are parsed twice – once
+// and refused with what to do instead, as is an export none of whose
+// snapshots is readable. Snapshots are parsed twice – once
 // for the index of all objects, once per object when it is converted – so
 // only one object's blocks are in memory at a time.
 import { randomUUID } from "node:crypto";
@@ -77,6 +82,8 @@ export const ANYTYPE_PROTOBUF =
 export const ANYTYPE_V2 =
   "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann Flowplan noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.";
 export const ANYTYPE_EMPTY = "Im Anytype-Export wurden keine Objekte gefunden.";
+export const ANYTYPE_UNREADABLE =
+  "Die Objekte dieses Anytype-Exports haben eine Form, die Flowplan nicht lesen kann. Bitte aktualisiere Anytype und exportiere den Bereich noch einmal als „Any-Block“ im Format JSON.";
 
 /* ---------- the snapshot ---------- */
 
@@ -109,7 +116,8 @@ type DvSort = { RelationKey?: string; relationKey?: string; type?: string | numb
 type DvFilter = Json;
 type DvView = { id?: string; type?: string | number; name?: string; relations?: DvRelation[]; sorts?: DvSort[]; filters?: DvFilter[]; groupRelationKey?: string; coverRelationKey?: string };
 type Dataview = { source?: string[]; views?: DvView[]; relationLinks?: { key?: string; format?: string | number }[]; TargetObjectId?: string; targetObjectId?: string; isCollection?: boolean; objectOrders?: { viewId?: string; objectIds?: string[] }[] };
-type Snapshot = { sbType?: string | number; snapshot?: { data?: { blocks?: Block[]; details?: Json; objectTypes?: string[]; collections?: Json | null } } };
+type SnapshotData = { blocks?: Block[]; details?: Json; objectTypes?: string[]; collections?: Json | null };
+type Snapshot = { sbType?: string | number; snapshot?: { data?: SnapshotData }; data?: SnapshotData };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" && v ? [v] : []);
@@ -199,6 +207,18 @@ type RelationInfo = { key: string; name: string; format: string; hidden: boolean
 type OptionInfo = { name: string; color: string; relationKey: string };
 type FileInfo = { id: string; name: string; mime: string; path: string | null };
 
+// The kind of object a snapshot without (or with an older) sbType holds:
+// by its folder, or a "SubObject" of the workspace (older exports: types,
+// relations and options) by its layout.
+const SB_BY_FOLDER: Record<string, string> = { objects: "Page", types: "STType", relations: "STRelation", relationsOptions: "STRelationOption", templates: "Template", filesObjects: "FileObject" };
+const SB_BY_LAYOUT: Record<number, string> = { 4: "STType", 5: "STRelation", 13: "STRelationOption" };
+function kindOf(snap: Snapshot, data: SnapshotData, path: string) {
+  const own = sbTypeOf(snap.sbType);
+  if (own === "SubObject") return SB_BY_LAYOUT[num((data.details as Json | undefined)?.layout) ?? -1] ?? own;
+  // "Set" was a kind of its own before sets became pages with layout set.
+  if (own === "Set" || own === "Collection") return "Page";
+  return own || SB_BY_FOLDER[posix.basename(posix.dirname(path))] || "";
+}
 function readSnapshot(data: ZipData): Snapshot | null {
   try {
     const parsed = JSON.parse(zipText(data)) as unknown;
@@ -222,7 +242,8 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   const names = [...entries.keys()];
   const snapshots = names.filter((n) => JSON_SNAPSHOT.test(n));
   if (!snapshots.length) {
-    if (names.some((n) => PB_SNAPSHOT.test(n))) throw new HttpError(400, ANYTYPE_PROTOBUF);
+    // Also an older protobuf export: `<id>.pb` at the top beside `profile`.
+    if (names.some((n) => PB_SNAPSHOT.test(n)) || (names.includes("profile") && names.some((n) => /^[^/]+\.pb$/.test(n)))) throw new HttpError(400, ANYTYPE_PROTOBUF);
     if (names.some((n) => ANYBLOCK_V2.test(n))) throw new HttpError(400, ANYTYPE_V2);
     throw new HttpError(400, ANYTYPE_EMPTY);
   }
@@ -241,14 +262,16 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     archived = 0;
   for (const path of snapshots) {
     const snap = readSnapshot(entries.get(path)!);
-    const data = snap?.snapshot?.data;
-    if (!snap || !data) {
+    // pb.SnapshotWithType ({sbType, snapshot: {data}}); a bare
+    // pb.ChangeSnapshot ({data}) as well.
+    const data = snap?.snapshot?.data ?? snap?.data;
+    if (!snap || !data || typeof data !== "object") {
       unreadable++;
       continue;
     }
     const details = (data.details && typeof data.details === "object" ? data.details : {}) as Json;
     const id = str(details.id) || posix.basename(path).replace(/\.pb\.json$/, "");
-    const sbType = sbTypeOf(snap.sbType);
+    const sbType = kindOf(snap, data, path);
     if (details.isDeleted === true) continue;
     switch (sbType) {
       case "STType":
@@ -275,7 +298,8 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         const ext = str(details.fileExt);
         const base = str(details.name) || id;
         const name = ext && !base.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${base}.${ext}` : base;
-        fileObjects.set(id, { id, name: name.slice(0, 200), mime: str(details.fileMimeType) || mimeOf(name), path: str(details.source) || null });
+        // A path written on Windows may carry backslashes (#1088).
+        fileObjects.set(id, { id, name: name.slice(0, 200), mime: str(details.fileMimeType) || mimeOf(name), path: str(details.source).replaceAll("\\", "/") || null });
         continue;
       }
       case "Workspace":
@@ -304,6 +328,8 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     }
     objects.set(id, info);
   }
+  // Nothing readable at all: a form of export this importer does not know.
+  if (unreadable === snapshots.length) throw new HttpError(400, ANYTYPE_UNREADABLE);
   if (unreadable) warnings.add(`${unreadable} Anytype-Objekte konnten nicht gelesen werden.`);
   if (archived) warnings.add(`${archived} archivierte Anytype-Objekte werden nicht übernommen.`);
   // Older exports keep the type as a key ("ot-task") in objectTypes only.
@@ -694,7 +720,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   // (title, description, featured relations).
   function convert(o: ObjectInfo, key: string, embed: Ctx["embed"]) {
     const snap = readSnapshot(entries.get(o.path)!);
-    const blocks = (snap?.snapshot?.data?.blocks || []).filter((b): b is Block => !!b && typeof b === "object" && typeof (b as Block).id === "string");
+    const blocks = ((snap?.snapshot?.data ?? snap?.data)?.blocks || []).filter((b): b is Block => !!b && typeof b === "object" && typeof (b as Block).id === "string");
     const root = rootBlock(blocks, o.id);
     current = key;
     const ctx: Ctx = { key, blocks: new Map(blocks.map((b) => [b.id, b])), embed };

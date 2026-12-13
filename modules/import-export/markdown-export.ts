@@ -522,7 +522,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         image: (src) => images.url(src),
         page: async (id) => {
           const target = await readable(id);
-          return target && !locked.has(target.id) ? { title: target.title, kind: target.kind } : null;
+          return target && !locked.has(target.id) ? { title: target.title, kind: target.kind, icon: target.icon } : null;
         },
         record: async (databaseId, rowId) => {
           const db = await readable(databaseId);
@@ -530,7 +530,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
           if (!row) return null;
           const fields = (await database(db.id)).fields;
-          return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title };
+          return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
         },
         label: ct,
       },

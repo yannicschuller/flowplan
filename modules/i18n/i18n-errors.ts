@@ -6,6 +6,9 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact: Record<string, string> = {
+  // A scheduled backup whose process was killed (modules/admin/scheduled-backup.ts).
+  "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.":
+    "Aborted: the K-Note process was ended during the backup (often too little memory). Next try in an hour.",
   // Chat (#951, modules/chat/chat.ts).
   "Der Chat ist auf dieser Instanz ausgeschaltet.": "Chat is switched off on this instance.",
   "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.": "Chat is switched off in this workspace.",
@@ -952,6 +955,9 @@ const exact: Record<string, string> = {
   "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.": "A rule sets a value that does not fit the property.",
   "Einstellung verweist auf eine unbekannte Eigenschaft.": "A setting refers to an unknown property.",
   "Eine Datenbank hat höchstens eine ID-Eigenschaft.": "A database has at most one ID property.",
+  "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.": "Only a text or number property that becomes the ticket number can keep its numbers.",
+  "Die nächste Nummer muss eine ganze Zahl von 1 bis 9999999 sein.": "The next number must be a whole number from 1 to 9999999.",
+  "Die Datenbank hat keine Ticketnummer.": "The database has no ticket number.",
   "Anfrage nicht gefunden.": "Request not found.",
   "Zu viele Nachrichten. Bitte später erneut versuchen.": "Too many messages. Please try again later.",
   "Zu diesem Eintrag gibt es keine Kundenanfrage.": "There is no customer request for this record.",
@@ -1091,6 +1097,14 @@ const exact: Record<string, string> = {
   "ZIP überschreitet 100 MB.": "ZIP exceeds 100 MB.",
   "Ungültige ZIP-Datei.": "Invalid ZIP file.",
   "Beschädigtes ZIP-Archiv.": "Damaged ZIP archive.",
+  // What was wrong with a ZIP (modules/import-export/zip-errors.ts, #1088).
+  "Das ZIP-Archiv ist unvollständig: Sein Ende fehlt. Vielleicht wurde die Datei nicht ganz heruntergeladen oder kopiert.":
+    "The ZIP archive is incomplete: its end is missing. Perhaps the file was not completely downloaded or copied.",
+  "Beschädigtes ZIP-Archiv: Hinter seinem Ende stehen weitere Daten.": "Damaged ZIP archive: there is more data after its end.",
+  "Beschädigtes ZIP-Archiv: Die ZIP64-Angaben sind nicht lesbar.": "Damaged ZIP archive: its ZIP64 records are not readable.",
+  "Mehrteilige ZIP-Archive lassen sich nicht importieren. Füge die Teile zuerst zu einer Datei zusammen.":
+    "Split ZIP archives cannot be imported. Join the parts into one file first.",
+  "Beschädigtes ZIP-Archiv: Das Inhaltsverzeichnis ist nicht lesbar.": "Damaged ZIP archive: its table of contents is not readable.",
   "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge.": "ZIP contains unknown, duplicate or encrypted entries.",
   "Entpacktes Archiv überschreitet das Größenlimit.": "Unpacked archive exceeds the size limit.",
   "Bereich fehlt im Archiv.": "Space missing in the archive.",
@@ -2008,6 +2022,8 @@ const exact: Record<string, string> = {
   "Diese Anytype-Exportdatei ist im Protobuf-Format. Bitte exportiere den Bereich in Anytype noch einmal als „Any-Block“ im Format JSON.": "This Anytype export is in the Protobuf format. Please export the space in Anytype again as “Any-Block” in the JSON format.",
   "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann Flowplan noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.": "K-Note cannot read Anytype's AnyBlock 2.0 format (*.anyblock.json) yet. Please export the space in Anytype as “Any-Block” in the JSON format.",
   "Im Anytype-Export wurden keine Objekte gefunden.": "No objects were found in the Anytype export.",
+  "Die Objekte dieses Anytype-Exports haben eine Form, die Flowplan nicht lesen kann. Bitte aktualisiere Anytype und exportiere den Bereich noch einmal als „Any-Block“ im Format JSON.":
+    "The objects of this Anytype export have a form K-Note cannot read. Please update Anytype and export the space again as “Any-Block” in the JSON format.",
   "Bitte den Anytype-Export (Any-Block, JSON) als ZIP hochladen.": "Please upload the Anytype export (Any-Block, JSON) as a ZIP.",
   "Ein Anytype-Set ohne Quelle wird eine leere Datenbank.": "An Anytype set without a source becomes an empty database.",
   // Large imports (modules/import-export/importers/upload.ts).
@@ -2161,6 +2177,18 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // A ZIP entry that cannot be read (modules/import-export/zip-errors.ts, #1088).
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
+  [/^Beschädigtes ZIP-Archiv: Prüfsumme oder Größe des Eintrags „(.+)“ stimmen nicht\.$/s, "Damaged ZIP archive: the checksum or size of the entry “$1” does not match."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ lässt sich nicht entpacken\.$/s, "Damaged ZIP archive: the entry “$1” cannot be unpacked."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ hat einen unzulässigen Pfad\.$/s, "Damaged ZIP archive: the entry “$1” has a path that is not allowed."],
+  [
+    /^ZIP-Eintrag „(.+)“: Das Komprimierungsverfahren (.+) wird nicht unterstützt, nur Stored und Deflate\. Packe das Archiv mit einem anderen Programm neu\.$/s,
+    "ZIP entry “$1”: the compression method $2 is not supported, only Stored and Deflate. Pack the archive again with another program.",
+  ],
+  // "Zuweisen …" in My tasks (#1089, modules/tasks/doc-tasks.ts NOT_READABLE_MESSAGE).
+  [/^„(.+)“ kann diese Aufgabe nicht sehen\. Gib zuerst Zugriff auf die Seite\.$/, "“$1” can't see this task. Give them access to the page first."],
   // Slow mode of a channel (#951, modules/chat/chat-access.ts slowModeText).
   [/^Langsamer Modus: Du kannst in (\d+) Sekunden wieder schreiben\.$/, "Slow mode: you can write again in $1 seconds."],
   // The chat's Slack import (#951, modules/chat/chat-slack-import.ts).
@@ -2288,6 +2316,7 @@ const patterns: [RegExp, string][] = [
   [/^Unbekannter Name „(.+)“\.$/, "Unknown name “$1”."],
   // Scheduled backups and the restore while setting up (modules/admin/scheduled-backup.ts, modules/admin/setup-restore.ts).
   [/^Liste der Sicherungen: HTTP (\d+)$/, "List of backups: HTTP $1"],
+  [/^Zu wenig Speicherplatz für die Kopie: (.+) frei, nötig sind etwa (.+)\.$/, "Not enough disk space for the copy: $1 free, about $2 needed."],
   [/^Herunterladen: HTTP (\d+)$/, "Download: HTTP $1"],
   // Scopes (#136).
   [/^Diesen Tag gibt es schon im Bereich „(.+)“\.$/, "This tag already exists in the space “$1”."],
@@ -2404,6 +2433,7 @@ const patterns: [RegExp, string][] = [
   [/^„(.+)“ dürfen nur Verantwortliche der Datenbank setzen\.$/, "Only owners of the database may set “$1”."],
   [/^Automation: „(.+)“ in „(.+)“$/, "Automation: “$1” in “$2”"],
   [/^Das Präfix (.+) nutzt schon „(.+)“\.$/, "The prefix $1 is already used by “$2”."],
+  [/^Die nächste Nummer muss größer als (\d+) sein\.$/, "The next number must be greater than $1."],
   [/^(.+) hat dir eine Aufgabe in „(.+)“ gegeben: ([\s\S]*)$/, "$1 gave you a task in “$2”: $3"],
   [/^Heute fällig: ([\s\S]*) \(„(.+)“\)$/, "Due today: $1 (“$2”)"],
   [/^Hochladen: HTTP (\d+)$/, "Upload: HTTP $1"],

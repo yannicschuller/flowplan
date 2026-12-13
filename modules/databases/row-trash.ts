@@ -9,6 +9,7 @@ import { reindexRowTasks } from "./record-hooks";
 import { rowGrants } from "@/modules/record-access/row-access";
 import { trashedRole, type Payload } from "./trashed-role";
 import { cellText } from "@/modules/shared/cell-text";
+import { raiseTicketCounter } from "@/modules/database-model/ticket-numbers";
 import { ct } from "@/modules/platform/content-locale";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
@@ -163,8 +164,15 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
   }
   // A restored record is a change of its database (#369).
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
+  // The ticket number comes back too (unless another record took it); new
+  // records continue after it, also when the counter was set lower since
+  // ("Nächste Nummer", a takeover, #1087).
+  const number =
+    Number.isInteger(r.number) && !(await one("SELECT 1 FROM rows WHERE page_id=? AND number=?", page.id, r.number as number))
+      ? (r.number as number)
+      : null;
+  if (number) await raiseTicketCounter(page.id, number);
   await run(
-    // The ticket number comes back too (unless another record took it).
     "INSERT INTO rows(id,page_id,cells,position,created_at,updated_at,created_by,updated_by,content,icon,cover,recurrence,access,number,repeat) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     trashId,
     page.id,
@@ -180,9 +188,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     ["readonly", "private"].includes(String(r.access))
       ? String(r.access)
       : "inherit",
-    Number.isInteger(r.number) && !(await one("SELECT 1 FROM rows WHERE page_id=? AND number=?", page.id, r.number as number))
-      ? (r.number as number)
-      : null,
+    number,
     String(r.repeat || ""),
   );
   for (const g of payload.grants || [])

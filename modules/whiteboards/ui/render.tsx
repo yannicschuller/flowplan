@@ -40,6 +40,8 @@ import { foldView, isCollapsed } from "@/modules/whiteboards/whiteboard-collapse
 import { ownColorSet, withOwnColors } from "@/modules/whiteboards/whiteboard-own-colors";
 // Text that fits its element (#1017).
 import { hasTextFit, shownFontSize, textFitOf } from "@/modules/whiteboards/whiteboard-text-fit";
+// Typeface and a sticky note's cover picture (#1084).
+import { boardFontClass, coverHeight, stickyCover } from "@/modules/whiteboards/whiteboard-text-style";
 
 // Geometry lives in modules/whiteboards/whiteboard-geometry.ts so the server can draw boards
 // too (SVG in the Markdown export).
@@ -47,12 +49,15 @@ export { shapePath, connectorGeometry, contentBounds } from "@/modules/whiteboar
 function TextBox({
   item,
   padding = 10,
+  top = 0,
   style,
   background,
   children,
 }: {
   item: WhiteboardItem;
   padding?: number;
+  // Space above the text (a sticky note's cover picture).
+  top?: number;
   style?: CSSProperties;
   // The fill the text stands on, as shown (the canvas without one): on the
   // dark canvas the text colour is chosen to read on it.
@@ -74,15 +79,15 @@ function TextBox({
   });
   const fit = hasTextFit(item) ? textFitOf(item) : null;
   const w = Math.max(1, item.w),
-    h = Math.max(1, item.h);
+    h = Math.max(1, item.h - top);
   const markW = Math.min(22, w * 0.5),
     markH = Math.min(12, h * 0.5);
   return (
     <>
-      <foreignObject x={0} y={0} width={w} height={h}>
+      <foreignObject x={0} y={top} width={w} height={h}>
         <div
           ref={box}
-          className={`wb-text${cut ? " wb-text-cut" : ""}`}
+          className={`wb-text${boardFontClass(item)}${cut ? " wb-text-cut" : ""}`}
           data-fit={fit && fit !== "fixed" ? fit : undefined}
           data-text-cut={cut ? "" : undefined}
           style={{
@@ -101,7 +106,7 @@ function TextBox({
         </div>
       </foreignObject>
       {cut && (
-        <g data-ui className="wb-text-overflow" transform={`translate(${(w - markW) / 2} ${h - markH / 2})`}>
+        <g data-ui className="wb-text-overflow" transform={`translate(${(w - markW) / 2} ${top + h - markH / 2})`}>
           <title>{t("Der Text passt nicht in das Element", "The text does not fit the element")}</title>
           <rect width={markW} height={markH} rx={markH / 2} />
           <path d={`M ${markW / 2 - markH * 0.3} ${markH * 0.38} L ${markW / 2} ${markH * 0.64} L ${markW / 2 + markH * 0.3} ${markH * 0.38}`} />
@@ -199,6 +204,8 @@ function ShapeBody({
       return <g transform={`translate(${item.x} ${item.y})`} dangerouslySetInnerHTML={{ __html: deviceSvg(item, items, rackContext(items), t, { title: !deviceCards }) }} />;
     case "sticky": {
       const fill = colors.fill(item.fill || "#fff6b6");
+      const cover = stickyCover(item),
+        top = coverHeight(item);
       return (
         <g transform={transform}>
           <rect
@@ -208,7 +215,12 @@ function ShapeBody({
             fill={fill}
             filter="url(#wb-shadow)"
           />
-          <TextBox item={item} background={fill}>{text}</TextBox>
+          {cover && top > 0 && (
+            <svg className="wb-sticky-cover" width={Math.max(1, item.w)} height={top} overflow="hidden">
+              <BoardImage src={cover} w={item.w} h={top} fit="xMidYMid slice" />
+            </svg>
+          )}
+          <TextBox item={item} background={fill} top={top}>{text}</TextBox>
           {item.estimate && <EstimateTag value={item.estimate} width={item.w} />}
         </g>
       );
@@ -794,7 +806,7 @@ export function WhiteboardStatic({
 // An uploaded image on the board: its blurred placeholder in the same box
 // until the image has faded in (modules/files/ui/image-placeholder.ts). Images
 // from the browser's cache appear at once.
-function BoardImage({ src, w, h }: { src: string; w: number; h: number }) {
+function BoardImage({ src, w, h, fit = "xMidYMid meet" }: { src: string; w: number; h: number; fit?: string }) {
   const entry = usePlaceholder(src);
   const [state, setState] = useState<{ src: string; phase: "loaded" | "instant" | "settled" } | null>(null);
   const mounted = useRef(0);
@@ -811,13 +823,13 @@ function BoardImage({ src, w, h }: { src: string; w: number; h: number }) {
   return (
     <>
       {entry?.url && (!phase || phase === "loaded") && (
-        <image href={entry.url} width={w} height={h} preserveAspectRatio="xMidYMid meet" aria-hidden="true" />
+        <image href={entry.url} width={w} height={h} preserveAspectRatio={fit} aria-hidden="true" />
       )}
       <image
         href={src}
         width={w}
         height={h}
-        preserveAspectRatio="xMidYMid meet"
+        preserveAspectRatio={fit}
         className={fades ? `fp-fade${phase ? " is-loaded" : ""}${phase === "instant" ? " fp-instant" : ""}` : undefined}
         onLoad={() => setState({ src, phase: performance.now() - mounted.current < 60 ? "instant" : "loaded" })}
         onError={() => setState({ src, phase: "settled" })}

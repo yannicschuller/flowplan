@@ -14110,6 +14110,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: var(--text-sm);
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
+/* A menu of the bar (arrange, link, tags, "Mehr") is above the text field
+   being edited (.wb-editor, z-index 5): under it, the field took the clicks
+   meant for the menu's buttons (#1084). */
+.wb-style-bar:has(.wb-arrange-menu) {
+  z-index: 6;
+}
 .wb-style-bar .fp-select {
   padding: 4px 8px;
   font-size: var(--text-field);
@@ -14199,6 +14205,26 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-card-list small {
   color: var(--muted);
+}
+/* Records found by title in "Seite verknüpfen" (#1086): icon, title and
+   their database below it. */
+.wb-card-records {
+  display: grid;
+  gap: 2px;
+}
+.wb-card-list .wb-card-record {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.wb-card-record > span {
+  display: grid;
+  min-width: 0;
+}
+.wb-card-record > span,
+.wb-card-record small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wb-static {
   display: block;
@@ -22537,6 +22563,41 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
+   when values become ticket numbers (modules/databases/ui/ticket-numbers.tsx). */
+.ticket-takeover {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ticket-takeover legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.ticket-takeover p {
+  margin: 0;
+}
+.ticket-takeover-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ticket-takeover .button {
+  justify-self: start;
+}
+/* "Nächste Nummer" of a ticket number property. */
+.ticket-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: end;
+}
+.ticket-next small {
+  grid-column: 1 / -1;
+}
 /* A large import's progress (modules/databases/import-batches.ts). */
 .import-progress progress {
   width: 100%;
@@ -29645,6 +29706,12 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-widget-head .home-more {
   margin-left: auto;
+}
+/* A heading with a link ("Einstellungen: Instanz ↗") in a narrow widget:
+   the link goes to its own line instead of covering the wrapped title. */
+.home-widget-head:has(> .home-more) {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .home-widget-head h2 + .home-more {
   margin-left: auto;

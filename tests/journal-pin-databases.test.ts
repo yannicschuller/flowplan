@@ -49,7 +49,7 @@ await act({
   pageId: db,
   version: d.version,
   views: [...d.views, { id: "cal", name: "Kalender", type: "calendar", dateField: "when", filters: [], sorts: [] }],
-  fields: [...d.fields, { id: "when", name: "Wann", type: "date" }, { id: "who", name: "Verantwortlich", type: "person" }],
+  fields: [...d.fields, { id: "when", name: "Wann", type: "date" }, { id: "who", name: "Verantwortlich", type: "person" }, { id: "state", name: "Status", type: "select", options: ["Offen", "Erledigt"] }],
 });
 d = await api.database(db);
 const title = d.fields[0].id;

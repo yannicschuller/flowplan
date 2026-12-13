@@ -310,5 +310,5 @@ export function useTaskActions({
       reloadRecords,
     );
   };
-  return { busy, settling, change, renameTask, renameRecord, tick, moveRecord, setRecordStatus, removeTask, trashRecord, setTaskRepeat, setRecordRepeat };
+  return { busy, settling, foldAway, change, renameTask, renameRecord, tick, moveRecord, setRecordStatus, removeTask, trashRecord, setTaskRepeat, setRecordRepeat };
 }

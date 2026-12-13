@@ -184,7 +184,7 @@ import type { TaskStatus } from "@/modules/document-model/task-status";
 import { parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
 import { FOLDABLE_GROUPS, isFoldableGroup } from "@/modules/shared/my-tasks-folded";
 import { matchesSearch } from "@/modules/tasks/task-search";
-import { menuSections, recordStatusChoices, titleEditable } from "@/modules/tasks/my-task-menu";
+import { assignEditable, menuSections, recordStatusChoices, titleEditable } from "@/modules/tasks/my-task-menu";
 import { foldGroup, useFoldedGroups } from "@/modules/tasks/my-tasks-folded-client";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/modules/tasks/board-due";
 import { compareTimes, dueMinutes } from "@/modules/database-model/task-order";
@@ -204,6 +204,7 @@ import { journalDay, MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource 
 import { TaskPropertyChips } from "./task-properties";
 import { RecordRow, RecordTools, RecordViews, type RecordView, type TaskRecord } from "./my-records";
 import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
+import { MyTaskAssignDialog, type AssignItem } from "./my-task-assign-dialog";
 import { MyReminders, usePageReminders } from "./my-reminders";
 import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
 import { recordKey, searchTexts, taskKey, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
@@ -215,6 +216,9 @@ import { MyTasksFilterRow, MyTasksWidgetFilter } from "./my-tasks-filters";
 import { useTickUndo } from "./my-tasks-undo";
 import { MyTasksBulk, type BatchOp } from "./my-tasks-bulk";
 import { RowTools, TaskRow } from "./my-tasks-row";
+
+// "Zuweisen …" (#1089): one task or record to give to other people.
+type AssignTarget = { kind: "task"; key: string; task: Task } | { kind: "record"; key: string; record: TaskRecord };
 
 // A workspace's chip above the list in "Alle Arbeitsbereiche".
 const WORKSPACE_CHIP = "inline-flex items-center max-w-[13.75rem] phone-sheet:flex-none phone-sheet:h-8";
@@ -375,6 +379,8 @@ export function MyTasks({
   // #969: "In Seite verschieben …" open for this task or record.
   const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
   // #978: "Wiederholen …" open for this task or record.
+  // #1089: "Zuweisen …" – the task or record of a menu, or a selection.
+  const [assigning, setAssigning] = useState<{ key: string | null; title: string; targets: AssignTarget[] } | null>(null);
   const [repeating, setRepeating] = useState<{ key: string; kind: "task" | "record"; title: string; rule: TaskRepeat | null; due: string | null; save: (rule: TaskRepeat | null) => Promise<boolean> } | null>(null);
   // #973: the person's reminders (the rows' bells).
   const { reminders } = usePageReminders(scope === "all" ? null : workspaceId);
@@ -715,6 +721,83 @@ export function MyTasks({
       setBatchBusy(false);
     }
   };
+  // "Zuweisen …" (#1089): one command for the task of a menu or the whole
+  // selection (tasks.batch op `assign`), one "Rückgängig". Tasks given away
+  // (no longer mine) fold away before the list reloads without them.
+  const assignItem = (target: AssignTarget): AssignItem =>
+    target.kind === "task"
+      ? { kind: "task", pageId: target.task.pageId, rowId: target.task.rowId, index: target.task.index }
+      : { kind: "record", pageId: target.record.pageId, rowId: target.record.rowId };
+  const assignTo = async (targets: AssignTarget[], title: string, people: string[], names: string[], self: string) => {
+    let r: { done: number; skipped: number; reason?: string; undo: unknown[] };
+    try {
+      r = await api("/api/command", {
+        action: "tasks.batch",
+        items: targets.map((x) => (x.kind === "task" ? { ...assignItem(x), text: x.task.text } : assignItem(x))),
+        op: { kind: "assign", people },
+      });
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
+    }
+    // Nothing to change (the same people): just closed.
+    if (!r.done && !r.skipped) return true;
+    if (!r.done) {
+      onError(r.reason || t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
+      return false;
+    }
+    const single = targets.length === 1;
+    const who = names.join(", ");
+    const n = r.done;
+    const what = people.length
+      ? single
+        ? t(`„${title}“ an ${who} zugewiesen`, `“${title}” assigned to ${who}`)
+        : t(`${n} Aufgaben an ${who} zugewiesen`, `${n} tasks assigned to ${who}`)
+      : single
+        ? t(`Zuweisung von „${title}“ entfernt`, `Assignee of “${title}” removed`)
+        : t(`Zuweisung von ${n} Aufgaben entfernt`, `Assignee of ${n} tasks removed`);
+    const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
+    const mine = (x: AssignTarget) => (x.kind === "task" ? x.task.assigned : x.record.people.some((p) => p.id === self));
+    const leaving = people.includes(self) ? [] : targets.filter(mine).map((x) => x.key);
+    // After the dialog closed: the rows that leave fold away, then the list reloads.
+    void (async () => {
+      clearSelection();
+      await Promise.all(leaving.map(actions.foldAway));
+      await reloadBoth();
+      // Still listed (mine some other way): shown again.
+      for (const key of leaving) {
+        const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(key)}"]`);
+        if (!el) continue;
+        el.getAnimations?.().forEach((a) => a.cancel());
+        el.style.overflow = "";
+      }
+      showUndo(what + skipped, async () => {
+        try {
+          await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
+        } catch (e) {
+          onError((e as Error).message);
+        }
+        await reloadBoth();
+      });
+    })();
+    return true;
+  };
+  const assignTask = (task: Task) => setAssigning({ key: taskKey(task), title: task.text || t("Ohne Text", "No text"), targets: [{ kind: "task", key: taskKey(task), task }] });
+  const assignRecord = (record: TaskRecord) =>
+    setAssigning({ key: recordKey(record), title: record.title || t("Ohne Titel", "Untitled"), targets: [{ kind: "record", key: recordKey(record), record }] });
+  // The selection: those that can be given to someone (the server checks again).
+  const assignable = (entry: Entry) =>
+    entry.kind === "task" ? assignEditable({ kind: "task", editable: entry.task.editable }) : assignEditable({ kind: "record", ...entry.record });
+  const assignPicked = () => {
+    const targets = picked()
+      .filter(assignable)
+      .map((entry): AssignTarget => (entry.kind === "task" ? { kind: "task", key: entry.key, task: entry.task } : { kind: "record", key: entry.key, record: entry.record }));
+    if (!targets.length) {
+      onError(t("Keine der ausgewählten Aufgaben lässt sich hier zuweisen.", "None of the selected tasks can be assigned here."));
+      return;
+    }
+    setAssigning({ key: null, title: t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
+  };
   const batchAll = (op: BatchOp, targetTitle = "") => void runBatch(op, picked().map((entry) => ({ entry })), targetTitle);
   const filtered = source !== MY_TASKS_DEFAULTS.source || person !== MY_TASKS_DEFAULTS.person || range !== MY_TASKS_DEFAULTS.range || !!database || !!query;
 
@@ -783,6 +866,7 @@ export function MyTasks({
       select: m && !compact ? () => startSelecting(key) : undefined,
       remind: remindOf(bellOfTask(task)),
       repeat: repeatEditable({ kind: "task", editable: task.editable }) && !task.checked ? () => repeatTask(task) : undefined,
+      assign: assignEditable({ kind: "task", editable: task.editable }) ? () => assignTask(task) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void actions.removeTask(task) } : undefined,
     };
   };
@@ -816,6 +900,7 @@ export function MyTasks({
       select: compact ? undefined : () => startSelecting(m.key),
       remind: remindOf(bellOfRecord(record)),
       repeat: repeatEditable({ kind: "record", ...record }) && !record.done ? () => repeatRecord(record) : undefined,
+      assign: assignEditable({ kind: "record", ...record }) ? () => assignRecord(record) : undefined,
       remove: parts.remove ? { kind: "record", run: () => void actions.trashRecord(record) } : undefined,
     };
   };
@@ -1096,6 +1181,20 @@ export function MyTasks({
           }}
         />
       )}
+      {assigning && (
+        <MyTaskAssignDialog
+          title={assigning.title}
+          items={assigning.targets.map(assignItem)}
+          workspaceId={everywhere ? undefined : workspaceId}
+          onSave={(people, names, self) => assignTo(assigning.targets, assigning.title, people, names, self)}
+          onClose={() => {
+            const key = assigning.key;
+            setAssigning(null);
+            // Back to the row (its box), as after the menu.
+            if (key) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true }));
+          }}
+        />
+      )}
       {repeating && (
         <MyTaskRepeatDialog
           kind={repeating.kind}
@@ -1205,7 +1304,7 @@ export function MyTasks({
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
-      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
+      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onAssign={assignPicked} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
       {batchMove && (
         <MyTaskMoveDialog
           source={null}

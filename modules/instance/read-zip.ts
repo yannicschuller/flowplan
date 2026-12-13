@@ -5,7 +5,8 @@
 // lives in `instance`, not `platform`: the per-entry limit follows the
 // instance's upload limit (archiveFileLimit).
 import { fromBuffer, type Entry } from "yauzl";
-import { zipEntryName } from "@/modules/platform/zip-names";
+import { crc32 } from "node:zlib";
+import { zipEntryMismatch, zipEntryName, zipError } from "@/modules/platform/zip-names";
 import { HttpError } from "@/modules/platform/http-error";
 import { ARCHIVE_LIMIT, EXPANDED_LIMIT, MANIFEST_LIMIT, MANIFEST_TOO_LARGE } from "@/modules/platform/zip-write";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
@@ -38,6 +39,9 @@ export type ZipOptions = {
 const FOREIGN_LIMIT = 512 * 1024 * 1024;
 // A ZIP entry that unpacks to more than 1 MB and more than this times its stored size is a zip bomb (also readZipFile in modules/import-export/archive.ts).
 export const MAX_RATIO = 200;
+// Whether a file starts like a ZIP ("PK"): else it is no ZIP at all rather
+// than one whose end is missing.
+export const isZipStart = (head: Uint8Array) => head[0] === 0x50 && head[1] === 0x4b;
 export async function readZip(
   bytes: Buffer,
   options: ZipOptions = {},
@@ -45,29 +49,29 @@ export async function readZip(
   if (bytes.length > ARCHIVE_LIMIT)
     throw new HttpError(413, "ZIP darf maximal 100 MB groß sein.");
   const perFile = options.foreign ? options.own?.entryBytes ?? (await archiveFileLimit()) : 10 * 1024 * 1024;
+  // Backslashes as folder separators only in ZIPs of other programs
+  // (modules/platform/zip-names.ts, #1088).
   return new Promise((resolve, reject) =>
     fromBuffer(
       bytes,
-      { lazyEntries: true, validateEntrySizes: true, strictFileNames: true },
+      { lazyEntries: true, validateEntrySizes: true, strictFileNames: !options.foreign },
       (error, zip) => {
         if (error) {
-          reject(new HttpError(400, "Ungültige ZIP-Datei."));
+          reject(zipError(error, undefined, isZipStart(bytes)));
           return;
         }
         let total = 0,
           count = 0,
-          failed = false;
+          failed = false,
+          current: string | undefined;
         const budget = options.budget ?? { left: options.foreign ? FOREIGN_LIMIT : EXPANDED_LIMIT };
         const result = new Map<string, Buffer>();
+        // What went wrong, in words (modules/import-export/zip-errors.ts).
         const fail = (e: unknown) => {
           if (failed) return;
           failed = true;
           zip.close();
-          reject(
-            e instanceof HttpError
-              ? e
-              : new HttpError(400, "Beschädigtes ZIP-Archiv."),
-          );
+          reject(zipError(e, current));
         };
         zip.on("error", fail);
         zip.on("end", () => {
@@ -79,10 +83,11 @@ export async function readZip(
           let name: string;
           try {
             name = zipEntryName(entry);
-          } catch {
-            fail(new HttpError(400, "Beschädigtes ZIP-Archiv."));
+          } catch (error) {
+            fail(error);
             return;
           }
+          current = name;
           if (
             options.foreign &&
             (name.endsWith("/") ||
@@ -138,13 +143,15 @@ export async function readZip(
               fail(err);
               return;
             }
-            let size = 0;
+            let size = 0,
+              sum = 0;
             const chunks: Buffer[] = [];
             stream.on("error", fail);
             stream.on("data", (chunk: Buffer) => {
               size += chunk.length;
               total += chunk.length;
               budget.left -= chunk.length;
+              sum = crc32(chunk, sum);
               if (size > max || total > EXPANDED_LIMIT || budget.left < 0) {
                 stream.destroy();
                 fail(
@@ -159,6 +166,8 @@ export async function readZip(
             });
             stream.once("end", () => {
               if (failed) return;
+              // yauzl checks the sizes, not the checksum (#1088).
+              if (sum >>> 0 !== entry.crc32 >>> 0) return fail(new HttpError(400, zipEntryMismatch(name)));
               result.set(name, Buffer.concat(chunks));
               zip.readEntry();
             });

@@ -127,6 +127,12 @@ export function PeoplePicker({
   const toggle = (person: PickerPerson | undefined) => {
     if (!person) return;
     const on = chosen.includes(person.id);
+    // One person at most (My tasks' "Zuweisen …", #1089): another replaces them.
+    if (!on && reached && max === 1) {
+      onChange([person.id]);
+      if (query) clear();
+      return;
+    }
     if (!on && reached) return;
     onChange(on ? chosen.filter((x) => x !== person.id) : [...chosen, person.id]);
     if (query) clear();
@@ -309,7 +315,7 @@ export function PeoplePicker({
           }
           const p = option.person;
           const on = chosen.includes(p.id);
-          const blocked = !on && reached;
+          const blocked = !on && reached && max !== 1;
           const status = presence[p.id]?.status?.emoji;
           return (
             <li

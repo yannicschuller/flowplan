@@ -21,6 +21,8 @@ import { cleanOptions, type OptionRename } from "@/modules/databases/option-rena
 import { requirePage } from "@/modules/workspaces/permissions";
 import { rollupAggregates } from "@/modules/database-model/rollups";
 import { suggestedPrefix } from "@/modules/database-model/ticket-ids";
+import { TAKEOVER_TYPES } from "@/modules/database-model/ticket-numbers";
+import { userLocale } from "@/modules/platform/user-locale";
 import type { Field, FieldType, Identity, Page } from "@/modules/shared/types";
 
 // The types a property can get through MCP. Progress, time and sprint
@@ -73,6 +75,9 @@ const SETTING_TYPES: Record<string, readonly FieldType[]> = {
   aggregate: ["rollup"],
   formula: ["formula"],
   prefix: ["id"],
+  nextNumber: ["id"],
+  keepNumbers: ["id"],
+  keepOldValues: ["id"],
 };
 const option = z.string().trim().min(1).max(100);
 export const propertySettings = {
@@ -111,6 +116,23 @@ export const propertySettings = {
     .describe("formula: the expression as in Flowplan's formula editor, properties as {Name} or prop(\"Name\"), e.g. {Price} * {Quantity} or if({Done}, \"✓\", \"\"); read_page shows formulas in the prop(\"Name\") form"),
   prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional().describe("id: the ticket prefix in capitals, e.g. WEB for WEB-12 (default: from the database's title)"),
 };
+// Only for update_property (#1087).
+export const ticketNumberSettings = {
+  nextNumber: z
+    .number()
+    .int()
+    .min(1)
+    .max(9999999)
+    .optional()
+    .describe("id: the number the next new record gets – at least the highest number a record has + 1 (see nextNumber in the properties)"),
+  keepNumbers: z
+    .boolean()
+    .optional()
+    .describe(
+      "With type id on a text or number property: its values (17, 0042, PRJ-17) become the records' ticket numbers; empty or unreadable values and repeated numbers get new numbers after the highest, and new records continue after it. References like PRJ-17 in text then point at whichever record has that number. The database before is kept as a version. Without it the records keep their numbers",
+    ),
+  keepOldValues: z.boolean().optional().describe("With keepNumbers: keep the old values in a new text property \"<name> (old)\" (default true)"),
+};
 const name = z.string().trim().min(1).max(200);
 export const propertySpec = z.object({
   name: name.describe("Property name (unique in the database)"),
@@ -121,6 +143,13 @@ export type PropertySpec = z.infer<typeof propertySpec>;
 export type PropertyChange = Partial<PropertySpec> & {
   renameOptions?: { from: string; to: string }[];
   position?: number;
+  // The ticket number (#1087): the number of the next new record, and on
+  // converting a text or number property, whether its values become the
+  // numbers (the old values kept in a new text property unless
+  // keepOldValues is false).
+  nextNumber?: number;
+  keepNumbers?: boolean;
+  keepOldValues?: boolean;
 };
 
 const fold = (text: string) => text.trim().toLocaleLowerCase();
@@ -235,7 +264,7 @@ async function save(
   page: Page,
   db: Awaited<ReturnType<typeof current>>,
   fields: Field[],
-  extra: { optionRenames?: OptionRename[]; relation?: Record<string, unknown> } = {},
+  extra: { optionRenames?: OptionRename[]; relation?: Record<string, unknown>; ticketTakeover?: { fieldId: string; copyName?: string } } = {},
   withinTransaction = false,
 ) {
   await registeredCommandRunner()(
@@ -337,7 +366,16 @@ export async function updateProperty(user: Identity, page: Page, key: string, ch
   }
   // A formula is checked again when its expression or its type changes.
   if (!(field.type === "formula" && change.formula === undefined && type === old.type)) await links(user, page, fields, field, change);
-  await save(user, page, db, fields, renames.length ? { optionRenames: renames } : {});
+  if (change.keepNumbers && !(type === "id" && old.type !== "id" && TAKEOVER_TYPES.includes(old.type)))
+    throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
+  const ticketTakeover = change.keepNumbers
+    ? {
+        fieldId: old.id,
+        ...(change.keepOldValues === false ? {} : { copyName: `${field.name.slice(0, 190)} ${(await userLocale(user.id)) === "de" ? "(alt)" : "(old)"}` }),
+      }
+    : undefined;
+  await save(user, page, db, fields, { ...(renames.length ? { optionRenames: renames } : {}), ...(ticketTakeover ? { ticketTakeover } : {}) });
+  if (change.nextNumber !== undefined) await registeredCommandRunner()(user, { action: "ticket.next", pageId: page.id, next: change.nextNumber });
   return field.id;
 }
 

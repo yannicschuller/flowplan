@@ -51,3 +51,12 @@ export function titleEditable(entry: { kind: "task" | "record"; editable?: boole
 // (and the "Apps" key some keyboards send as it) or Shift+F10.
 export const isMenuKey = (e: { key: string; shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }) =>
   e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey);
+
+// "Zuweisen …" (#1089): a document task when the person may change its page
+// (undefined from older servers counts as yes, the server still checks); a
+// record only when the server named its assignment property and the person
+// may write it.
+export function assignEditable(entry: { kind: "task" | "record"; editable?: boolean; assignField?: string | null; assignEditable?: boolean }): boolean {
+  if (entry.editable === false) return false;
+  return entry.kind === "task" || (!!entry.assignField && entry.assignEditable === true);
+}

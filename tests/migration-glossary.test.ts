@@ -23,8 +23,16 @@ test("every tool of the introduction has its export guide and its glossary", () 
     else assert.ok(source.accept?.split(",").every((a) => /^(\.[a-z]+|[a-z]+\/[a-z.+-]+)$/.test(a)), `${source.id}: ${source.accept}`);
     // The routes the server has: the ZIP import or a known importer.
     if (source.route.kind === "source")
-      assert.ok(["auto", "affine", "confluence", "evernote", "gdocs", "obsidian", "word"].includes(source.route.source), source.id);
+      assert.ok(["auto", "affine", "anytype", "confluence", "evernote", "gdocs", "obsidian", "word"].includes(source.route.source), source.id);
   }
+});
+
+test("Anytype (#1063) is offered and goes to the Anytype importer with a ZIP", () => {
+  const anytype = MIGRATION_SOURCES.find((s) => s.id === "anytype");
+  assert.ok(anytype);
+  assert.deepEqual(anytype.route, { kind: "source", source: "anytype" });
+  assert.equal(anytype.accept, ".zip,application/zip");
+  assert.ok(MIGRATION_GLOSSARY.anytype.some((e) => e.theirs === "Set" && e.ours?.en === "Database"));
 });
 
 test("glossary entries are well-formed and honest about what is missing", () => {

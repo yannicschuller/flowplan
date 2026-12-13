@@ -458,13 +458,6 @@
       ]
     },
     {
-      "from": "modules/templates/template-catalog.ts",
-      "to": "modules/shared/catalog-dates.ts",
-      "names": [
-        "resolveCatalogDates"
-      ]
-    },
-    {
       "from": "modules/home/dashboard.ts",
       "to": "modules/document-model/dashboard-tiles.ts",
       "names": [
@@ -3897,10 +3890,35 @@
       "to": "modules/instance/read-zip.ts",
       "names": [
         "ZipOptions",
-        "readZip"
+        "readZip",
+        "isZipStart"
       ],
       "importers": [
         "modules/files/office-text.ts"
+      ]
+    },
+    {
+      "from": "modules/import-export/zip-errors.ts",
+      "to": "modules/platform/zip-names.ts",
+      "names": [
+        "ZIP_DAMAGED",
+        "ZIP_INVALID",
+        "ZIP_TRUNCATED",
+        "ZIP_TRAILING",
+        "ZIP_ZIP64",
+        "ZIP_SPLIT",
+        "ZIP_DIRECTORY",
+        "ZIP_ENCRYPTED",
+        "zipEntryMoved",
+        "zipEntryCut",
+        "zipEntryMismatch",
+        "zipEntryInflate",
+        "zipEntryPath",
+        "zipEntryMethod",
+        "zipError"
+      ],
+      "importers": [
+        "modules/instance/read-zip.ts"
       ]
     },
     {
@@ -5142,7 +5160,8 @@
         "BoardApi"
       ],
       "importers": [
-        "modules/whiteboards/ui/board-links.tsx"
+        "modules/whiteboards/ui/board-links.tsx",
+        "modules/whiteboards/ui/text-style-tools.tsx"
       ]
     },
     {

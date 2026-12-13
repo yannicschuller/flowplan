@@ -1,14 +1,17 @@
 "use client";
 // More buttons in the board's style bar: group, ungroup (one level or all
-// levels at once, #985), italic and underline, bullet and numbered lists,
-// a link (web address or an element of this board), tags on notes, "Link
-// zu diesem Element kopieren", cropping pictures, exporting the selection
+// levels at once, #985), italic and underline, a heading line (#1084),
+// bullet and numbered lists, "Mehr" (sizes, an emoji or symbol, the
+// typeface and a sticky note's cover, #1084, text-style-tools.tsx), a link
+// (web address or an element of this board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
 // and saving it as a template.
-// While a text is being edited, lists and links go into the text itself.
-import { ARRANGE_ANCHOR, ARRANGE_LINK_MENU, ARRANGE_TAGS_MENU } from "./arrange-styles";
-import { useState } from "react";
+// While a text is being edited, headings, lists and links go into the text
+// itself.
+import { useRef, useState } from "react";
+import { ARRANGE_ANCHOR, ARRANGE_LINK_MENU, ARRANGE_MORE_MENU, ARRANGE_ROW, ARRANGE_TAGS_MENU } from "./arrange-styles";
 import {
   Crop,
+  DotsThree,
   DownloadSimple,
   LinkSimple,
   ListBullets,
@@ -17,12 +20,16 @@ import {
   SelectionSlash,
   SquaresFour,
   Tag,
+  TextH,
   TextItalic,
   TextUnderline,
   Copy,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeHref } from "@/modules/whiteboards/whiteboard-links";
+import { startsWithHeading, type TextSize } from "@/modules/whiteboards/whiteboard-richtext";
+import { boardFont, stickyCover, type BoardFont } from "@/modules/whiteboards/whiteboard-text-style";
+import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/modules/whiteboards/whiteboard-tags";
 import { frameSequence } from "@/modules/whiteboards/whiteboard-frames";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -39,6 +46,8 @@ type Props = {
   onUngroupAll: () => void;
   set: (props: Partial<WhiteboardItem>) => void;
   onList: (kind: "ul" | "ol") => void;
+  onHeading: () => void;
+  textStyle: ReturnType<typeof useTextStyle>;
   onTextLink: (href: string) => boolean;
   onTags: (id: string, tags: string[]) => void;
   onCopyLink: (id: string) => void;
@@ -51,7 +60,10 @@ type Props = {
 // on the board, below the selection), and within the board's right edge –
 // within what is visible of the board when it reaches past the window, as
 // an embedded board does. Hung from the bar's edge, not from the button's
-// row: a wrapped bar would cover a menu of its first row otherwise.
+// row: a wrapped bar would cover a menu of its first row otherwise. While
+// a text is edited, the menu opens on the side of the bar away from the
+// text field where it fits there, so the text being formatted stays in
+// view (#1084, "Mehr").
 // Phones keep theirs below the bar at the top (.wb-layout-dock).
 export function fitBarMenu(menu: HTMLElement | null) {
   const anchor = menu?.offsetParent;
@@ -68,7 +80,15 @@ export function fitBarMenu(menu: HTMLElement | null) {
     right = Math.min(b.right, innerWidth) - margin;
   const below = bottom - (r.bottom + gap),
     above = r.top - gap - top;
-  const up = menu.offsetHeight > below && above > below;
+  const field = board.querySelector("textarea.wb-editor")?.getBoundingClientRect();
+  const fieldBelow = !!field && field.bottom > r.bottom && field.top >= r.top,
+    fieldAbove = !!field && field.top < r.top && field.bottom <= r.bottom;
+  const up =
+    fieldBelow && menu.offsetHeight <= above
+      ? true
+      : fieldAbove && menu.offsetHeight <= below
+        ? false
+        : menu.offsetHeight > below && above > below;
   menu.style.maxHeight = `${Math.max(120, up ? above : below)}px`;
   menu.style.overflowY = "auto";
   if (up) {
@@ -84,7 +104,7 @@ const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 export function ItemTools(props: Props) {
   const t = useT();
   const { selected, items } = props;
-  const [open, setOpen] = useState<"link" | "tags" | null>(null);
+  const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
   const [link, setLink] = useState("");
   const [tag, setTag] = useState("");
   const first = selected[0];
@@ -150,12 +170,38 @@ export function ItemTools(props: Props) {
           >
             <TextUnderline size={16} />
           </button>
+          <button
+            {...keep}
+            className={!props.editingText && startsWithHeading(first.text) ? "active" : ""}
+            aria-pressed={props.editingText ? undefined : startsWithHeading(first.text)}
+            aria-label={t("Überschrift", "Heading")}
+            title={
+              props.editingText
+                ? t("Überschrift für diese Zeile (oder „# “ am Zeilenanfang)", "Heading for this line (or “# ” at the start of a line)")
+                : t("Erste Zeile als Überschrift", "First line as heading")
+            }
+            onClick={props.onHeading}
+          >
+            <TextH size={16} />
+          </button>
           <button {...keep} aria-label={t("Aufzählung", "Bulleted list")} title={t("Aufzählung", "Bulleted list")} onClick={() => props.onList("ul")}>
             <ListBullets size={16} />
           </button>
           <button {...keep} aria-label={t("Nummerierte Liste", "Numbered list")} title={t("Nummerierte Liste", "Numbered list")} onClick={() => props.onList("ol")}>
             <ListNumbers size={16} />
           </button>
+          <span className={ARRANGE_ANCHOR}>
+            <button
+              {...keep}
+              aria-label={t("Mehr", "More")}
+              title={t("Mehr Textformate", "More text formats")}
+              aria-expanded={open === "more"}
+              onClick={() => setOpen(open === "more" ? null : "more")}
+            >
+              <DotsThree size={16} weight="bold" />
+            </button>
+            {open === "more" && <MoreMenu {...props} close={() => setOpen(null)} />}
+          </span>
         </>
       )}
       {single && single.type !== "comment" && (
@@ -294,5 +340,116 @@ export function ItemTools(props: Props) {
         <SquaresFour size={16} weight="duotone" />
       </button>
     </>
+  );
+}
+
+// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover.
+// Every choice closes it, as a menu does: left open, it stayed over the
+// board – over the text being written – after a size or a typeface.
+function MoreMenu(props: Props & { close: () => void }) {
+  const t = useT();
+  const { textStyle, selected } = props;
+  const first = selected[0];
+  const single = selected.length === 1 ? first : null;
+  const font = boardFont(first);
+  const sizes: [TextSize | null, string][] = [
+    ["s", t("Klein", "Small")],
+    [null, t("Normal", "Normal")],
+    ["l", t("Groß", "Large")],
+    ["xl", t("Sehr groß", "Extra large")],
+  ];
+  const fonts: [BoardFont | null, string][] = [
+    [null, t("Standard", "Standard")],
+    ["serif", t("Serif", "Serif")],
+    ["mono", t("Mono", "Mono")],
+    ["patrick", t("Handschrift", "Handwriting")],
+  ];
+  const cover = single?.type === "sticky" && !single.locked ? single : null;
+  const fileInput = useRef<HTMLInputElement>(null);
+  return (
+    <span ref={fitBarMenu} className={ARRANGE_MORE_MENU} role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
+      <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
+      <span className={`wb-arrange-row ${ARRANGE_ROW}`} role="group" aria-label={t("Textgröße", "Text size")}>
+        {sizes.map(([size, label]) => (
+          <button
+            key={size || "m"}
+            {...keep}
+            className={`wb-size-choice wb-size-choice-${size || "m"}`}
+            onClick={() => {
+              textStyle.onSize(size);
+              props.close();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+      <small>{t("Schrift", "Font")}</small>
+      <span className={`wb-arrange-row ${ARRANGE_ROW}`} role="group" aria-label={t("Schrift", "Font")}>
+        {fonts.map(([value, label]) => (
+          <button
+            key={value || "standard"}
+            {...keep}
+            className={`wb-font-choice${value ? ` wb-font-${value}` : ""}${font === value ? " active" : ""}`}
+            aria-pressed={font === value}
+            onClick={() => {
+              textStyle.onFont(value);
+              props.close();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+      <button
+        {...keep}
+        onClick={() => {
+          props.close();
+          textStyle.openSymbols();
+        }}
+      >
+        {t("Emoji oder Symbol einfügen …", "Insert emoji or icon …")}
+      </button>
+      {cover && (
+        <>
+          <small>{t("Titelbild", "Cover")}</small>
+          <button onClick={() => fileInput.current?.click()}>
+            {stickyCover(cover) ? t("Titelbild ersetzen …", "Replace cover …") : t("Titelbild hochladen …", "Upload cover …")}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void textStyle.uploadCover(cover.id, file);
+              props.close();
+            }}
+          />
+          <button
+            onClick={() => {
+              props.close();
+              textStyle.searchCover(cover.id);
+            }}
+          >
+            {t("Titelbild suchen …", "Search a cover …")}
+          </button>
+          {stickyCover(cover) && (
+            <button
+              onClick={() => {
+                textStyle.removeCover(cover.id);
+                props.close();
+              }}
+            >
+              {t("Titelbild entfernen", "Remove cover")}
+            </button>
+          )}
+        </>
+      )}
+    </span>
   );
 }

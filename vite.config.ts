@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig, type Plugin } from "vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import react from "@vitejs/plugin-react"
+import { zhHantCatalogComplete } from "./modules/i18n/zh-hant-auto"
 import pkg from "./package.json" with { type: "json" }
 
 const require = createRequire(import.meta.url)
@@ -65,6 +66,7 @@ const env = {
   FLOWPLAN_BUILT_AT: new Date().toISOString(),
   FLOWPLAN_SOURCE_DIRTY: !suppliedCommit && git("status", "--porcelain", "--untracked-files=no") ? "1" : "",
   FLOWPLAN_E2E_BUILD: e2e ? "1" : "",
+  FLOWPLAN_ZH_HANT_AUTO: zhHantCatalogComplete(JSON.parse(readFileSync(join(root, "locales/zh-Hant.json"), "utf8"))) ? "1" : "",
   NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: process.env.NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES || "",
 }
 // Bundle modules used together during workspace startup. Public routes,

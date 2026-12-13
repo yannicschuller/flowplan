@@ -64,6 +64,11 @@ export type TaskRecord = {
   repeat?: string;
   repeatField?: string;
   repeatEditable?: boolean;
+  // Its assignment property, whether it takes several people and whether
+  // the person may set it (#1089, "Zuweisen …"); older servers send none.
+  assignField?: string | null;
+  assignMultiple?: boolean;
+  assignEditable?: boolean;
 };
 export type RecordView = { id: string; name: string; filter: CrossFilter };
 export type RecordsResult = {

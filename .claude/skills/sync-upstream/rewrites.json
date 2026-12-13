@@ -5923,7 +5923,7 @@
       "to": [
         "modules/i18n/i18n.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: ja joined LANGUAGES and DEFAULT_LOCALE (\"ja\") is new; pickLocale falls back to DEFAULT_LOCALE instead of \"en\" when neither cookie nor browser names a supported language. Only ja/en offered (owner, 2026-12-09): LOCALES lists ja, en, en-US; offeredOr (new) maps any other to DEFAULT_LOCALE; isLocale accepts only those (plus NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES in test builds), so browser, cookie, profile and stored values in de/fr/… count as none; docsLanguage is en, except de/fr/zh recognised through the test switch (they keep their docs, for the German browser specs); CATALOG_LOCALES (new) keeps every catalogue language for content code."
+      "note": "Japanese (ja) UI language, the fork default: ja joined LANGUAGES and DEFAULT_LOCALE (\"ja\") is new; pickLocale falls back to DEFAULT_LOCALE instead of \"en\" when neither cookie nor browser names a supported language. Only ja/en offered (owner, 2026-12-09): LOCALES lists ja, en, en-US; offeredOr (new) maps any other to DEFAULT_LOCALE; isLocale accepts only those (plus NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES in test builds), so browser, cookie, profile and stored values in de/fr/… count as none; docsLanguage is en, except de/fr/zh recognised through the test switch (they keep their docs, for the German browser specs); CATALOG_LOCALES (new) keeps every catalogue language for content code. Browser matching requires both zhHantAutoDetect() and an enabled zh-Hant locale. Otherwise try enabled zh and the remaining preferences. An explicit enabled choice takes precedence."
     },
     {
       "from": "modules/document-model/block-ids-plugin.ts",
@@ -6329,7 +6329,7 @@
       "to": [
         "scripts/quality-check.mjs"
       ],
-      "note": "The fork offers only ja/en: the budgets measure German pages through NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de (set in ci.yml, job build), a page not in its expected language fails (checkPage returns lang), and a Japanese sign-in page (login (ja), entry.locale) has its own budget. The catalogue parts the screens fetch (/i18n/…) count with the scripts, and the signed-in pages have Japanese budgets too (JAPANESE)."
+      "note": "The fork offers only ja/en: the budgets measure German pages through NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de (set in ci.yml, job build), a page not in its expected language fails (checkPage returns lang), and a Japanese sign-in page (login (ja), entry.locale) has its own budget. The catalogue parts the screens fetch (/i18n/…) count with the scripts, and the signed-in pages have Japanese budgets too (JAPANESE). Apply the on-demand template catalogue savings to the corresponding Start baselines and keep Japanese measurements separate."
     },
     {
       "from": "modules/publishing/user-public-appearance.ts",
@@ -7268,7 +7268,7 @@
         "app/http-entry.ts",
         "scripts/start-server.mjs"
       ],
-      "note": "Vite applies client transforms, the Node packager traces assets, and the HTTP entry and static server handle redirects and response headers."
+      "note": "Vite applies client transforms, the Node packager traces assets, and the HTTP entry and static server handle redirects and response headers. Vite defines process.env.FLOWPLAN_ZH_HANT_AUTO for client and server from zhHantCatalogComplete on locales/zh-Hant.json."
     },
     {
       "from": "modules/offline/ui/offline.ts",
@@ -15774,7 +15774,8 @@
         ".my-task-repeat-every input",
         ".my-task-repeat-form .record-repeat-days",
         ".my-task-repeat-summary",
-        ".my-task-repeat-form .my-task-repeat-remove",
+        ".my-task-repeat-form .my-task-repeat-remove, .my-task-assign-form .my-task-repeat-remove",
+        ".my-task-assign-form",
         "@media (max-width: 600px) › .my-task-repeat-form .record-repeat-days",
         ".my-tasks-modes",
         ".my-tasks-modes-row",
@@ -15878,9 +15879,10 @@
         "modules/tasks/ui/task-date-suggest.tsx",
         "modules/tasks/ui/my-task-menu.tsx",
         "modules/tasks/ui/my-task-repeat-dialog.tsx",
+        "modules/tasks/ui/my-task-assign-dialog.tsx",
         "modules/tasks/ui/tasks-to-database.tsx"
       ],
-      "note": "Tailwind (U4+): My tasks (my-tasks.tsx: the add field and its target chip, search, filters, modes, workspaces, bulk bar, groups, others; task-classes.ts: TASK_ROW, TASK_ROW_STATUS, RECORD_ROW, ROW_*, TASK_PAGE, WORKSPACE_IN, DRAFT_CHIP, GROUP_HEADING, DONE_LABEL), records (my-records.tsx), the board (my-tasks-board.tsx), the task menu, bell, reminders, title edit, date suggestion, repeat dialog and tasks → database are utilities; variants tasks-narrow, records-narrow, tasks-touch, tasks-field-touch, transfer-narrow, pointer-fine-hover and the utilities shadow-field-glow/-similar/-card-soft/-date-suggest/-avatar-ring, animate-my-task-flash, font-task-card-title, font-task-title-edit, max-h-tasks-target-panel, max-h-tasks-filters-panel in modules/ui/ui/tailwind.css. globals.css keeps the grouped rules other modules share (:root.done-tasks-plain …, the [data-ticked] tick animation, the reduced-motion and print lists), .my-tasks-group li .my-task-text and li.checked .my-task-text (done-tasks-plain and the tick transition read them) and @keyframes my-task-flash; facade.css keeps .dropdown.task-status-menu:not(.my-task-menu). Hooks kept as class names (style-snapshot states, tests, specs, the kept rules): my-tasks*, my-task-*, my-record*, my-reminders, record-filters, record-search, record-view-name, record-view-tabs, chip-button, chip-remove, task-date-suggest, tasks-to-database(-map), task-due-add, selected, dragging, flash, checked, closed, on. Declarations that lost to a later shared rule were dropped, not converted: .my-tasks-target-panel min-width and max-width, .my-tasks-filters-panel width (.chip-popover: min-width 300px, width max-content), .my-tasks-filter label padding and font size (.segmented label), .my-tasks-active-filter max-width and gap (.toolbar-chip), .my-task-menu .dropdown-item.danger (.dropdown .dropdown-item.danger). Rules for classes no code renders were deleted: .chip-group, .my-task-new, .my-task-clear, .record-filters-label, .my-task-workspace-icon, .my-record-where, .my-tasks-reset. A shared rule that still wins over a class keeps doing so through a variant: [.modal_&]:text-md on the properties note (.modal p.muted in the phone sheet), [&_.tag:not(.tag-choice)]:text-xs (.card-properties .tag.tag-choice of app/option-colors.css). 999px → rounded-full; fixed sizes → the app's scale (14.5px → text-base, 16px → text-lg, 12/13/10.5/11.5px → text-sm/text-md/text-2xs/text-xs-plus, which grow on phones). Untangle tasks: my-tasks.tsx was cut into my-tasks-data/-prefs/-actions/-add/-search/-filters/-bulk/-row; each class moved with its markup (the add field, target chip and similar list → my-tasks-add.tsx; the filter row, panel and chips → my-tasks-filters.tsx; the search → my-tasks-search.tsx; the bulk bar → my-tasks-bulk.tsx; a task's row, the handle and \"Verschieben nach …\" → my-tasks-row.tsx)."
+      "note": "Tailwind (U4+): My tasks (my-tasks.tsx: the add field and its target chip, search, filters, modes, workspaces, bulk bar, groups, others; task-classes.ts: TASK_ROW, TASK_ROW_STATUS, RECORD_ROW, ROW_*, TASK_PAGE, WORKSPACE_IN, DRAFT_CHIP, GROUP_HEADING, DONE_LABEL), records (my-records.tsx), the board (my-tasks-board.tsx), the task menu, bell, reminders, title edit, date suggestion, repeat and assignment dialogs and tasks → database are utilities; variants tasks-narrow, records-narrow, tasks-touch, tasks-field-touch, transfer-narrow, pointer-fine-hover and the utilities shadow-field-glow/-similar/-card-soft/-date-suggest/-avatar-ring, animate-my-task-flash, font-task-card-title, font-task-title-edit, max-h-tasks-target-panel, max-h-tasks-filters-panel in modules/ui/ui/tailwind.css. globals.css keeps the grouped rules other modules share (:root.done-tasks-plain …, the [data-ticked] tick animation, the reduced-motion and print lists), .my-tasks-group li .my-task-text and li.checked .my-task-text (done-tasks-plain and the tick transition read them) and @keyframes my-task-flash; facade.css keeps .dropdown.task-status-menu:not(.my-task-menu). Hooks kept as class names (style-snapshot states, tests, specs, the kept rules): my-tasks*, my-task-*, my-record*, my-reminders, record-filters, record-search, record-view-name, record-view-tabs, chip-button, chip-remove, task-date-suggest, tasks-to-database(-map), task-due-add, selected, dragging, flash, checked, closed, on. Declarations that lost to a later shared rule were dropped, not converted: .my-tasks-target-panel min-width and max-width, .my-tasks-filters-panel width (.chip-popover: min-width 300px, width max-content), .my-tasks-filter label padding and font size (.segmented label), .my-tasks-active-filter max-width and gap (.toolbar-chip), .my-task-menu .dropdown-item.danger (.dropdown .dropdown-item.danger). Rules for classes no code renders were deleted: .chip-group, .my-task-new, .my-task-clear, .record-filters-label, .my-task-workspace-icon, .my-record-where, .my-tasks-reset. A shared rule that still wins over a class keeps doing so through a variant: [.modal_&]:text-md on the properties note (.modal p.muted in the phone sheet), [&_.tag:not(.tag-choice)]:text-xs (.card-properties .tag.tag-choice of app/option-colors.css). 999px → rounded-full; fixed sizes → the app's scale (14.5px → text-base, 16px → text-lg, 12/13/10.5/11.5px → text-sm/text-md/text-2xs/text-xs-plus, which grow on phones). Untangle tasks: my-tasks.tsx was cut into my-tasks-data/-prefs/-actions/-add/-search/-filters/-bulk/-row; each class moved with its markup (the add field, target chip and similar list → my-tasks-add.tsx; the filter row, panel and chips → my-tasks-filters.tsx; the search → my-tasks-search.tsx; the bulk bar → my-tasks-bulk.tsx; a task's row, the handle and \"Verschieben nach …\" → my-tasks-row.tsx)."
     },
     {
       "from": "app/mobile-ux.css",
@@ -16033,6 +16035,19 @@
       "note": "Untangle (tasks): the \"moment already past\" case sent the device's today with zone UTC, so on a device ahead of UTC (JST before 09:00) 00:01 UTC of the device's day was still to come and the reminder was set; it sends UTC's yesterday, which is past also in the first minute of the UTC day."
     },
     {
+      "from": "modules/tasks/ui/my-task-assign-dialog.tsx",
+      "names": [
+        "Assignable",
+        "MyTaskAssignDialog"
+      ],
+      "to": [
+        "modules/tasks/ui/my-task-assign-dialog.tsx",
+        "modules/app-shell/ui/host-registration.ts",
+        "modules/chat/ui/people-picker.tsx"
+      ],
+      "note": "MyTaskAssignDialog reads the lazy PeoplePicker slot registered by app-shell and renders it under Suspense. Assignable takes its people type from the slot props."
+    },
+    {
       "from": "modules/tasks/ui/my-tasks.tsx",
       "names": [
         "Task",
@@ -16128,7 +16143,7 @@
         "modules/tasks/ui/my-reminders.tsx",
         "modules/tasks/ui/my-tasks-undo.ts"
       ],
-      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders. Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target."
+      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders. Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target. For assignment (#1089), MyTasks opens the dialog and runs tasks.batch, MyTasksBulk calls onAssign and useTaskActions exposes foldAway for rows leaving the list."
     },
     {
       "from": "modules/tasks/ui/my-tasks.tsx",
@@ -18256,6 +18271,7 @@
     {
       "from": "app/admin-monitoring.css",
       "names": [
+        ".mon-kpis-frame",
         ".mon-kpis",
         ".mon-kpi",
         ".mon-kpi:hover",
@@ -18271,20 +18287,23 @@
         ".mon-kpi-trend",
         ".mon-kpi-meter",
         ".mon-kpi-meter.bad .mon-share-fill",
+        "@container mon-kpi (max-width: 250px) › .mon-kpi-foot",
+        "@container mon-kpi (max-width: 250px) › .mon-kpi-trend",
+        "@container mon-kpi (max-width: 250px) › .mon-kpi-meter",
         ".mon-delta",
         ".mon-delta svg",
         ".mon-delta.good",
         ".mon-delta.bad, .mon-kpi-bad",
         "[data-theme=\"dark\"] .mon-kpi-meter.bad .mon-share-fill",
         "[dir=\"rtl\"] .mon-delta svg",
-        "@container main (max-width: 1040px) › .mon-kpis",
-        "@container main (max-width: 1040px) › .mon-kpi",
-        "@container main (max-width: 1040px) › .mon-kpi:nth-child(n + 4)",
-        "@container main (max-width: 640px) › .mon-kpis",
-        "@container main (max-width: 640px) › .mon-kpi, .mon-kpi:nth-child(n + 4)",
-        "@container main (max-width: 640px) › .mon-kpi:last-child",
-        "@container main (max-width: 640px) › .mon-kpi-value",
-        "@container main (max-width: 340px) › .mon-health ul, .mon-kpis"
+        "@container mon-kpis (max-width: 1040px) › .mon-kpis",
+        "@container mon-kpis (max-width: 1040px) › .mon-kpi",
+        "@container mon-kpis (max-width: 1040px) › .mon-kpi:nth-child(n + 4)",
+        "@container mon-kpis (max-width: 620px) › .mon-kpis",
+        "@container mon-kpis (max-width: 620px) › .mon-kpi, .mon-kpi:nth-child(n + 4)",
+        "@container mon-kpis (max-width: 620px) › .mon-kpi:last-child",
+        "@container mon-kpis (max-width: 340px) › .mon-kpis",
+        "@container main (max-width: 640px) › .mon-kpi-value"
       ],
       "prefixes": [
         "mon-kpi",
@@ -18294,7 +18313,7 @@
         "modules/settings/ui/admin/monitoring-kpis.tsx",
         "modules/settings/ui/admin/monitoring-share-bar.tsx"
       ],
-      "note": "Tailwind: the five overview key figures own their grid, links, labels, values, trends, warning meter and delta tones. The 340px container rule also belongs to the shared health list."
+      "note": "Tailwind: monitoring-kpis.tsx uses the mon-kpis container for the five-card grid and each mon-kpi container for its footer, trend and meter. The value size still follows the main container."
     },
     {
       "from": "app/globals.css",
@@ -18740,8 +18759,7 @@
         ".mon-comms-health",
         "@container main (max-width: 640px) › .mon-health ul",
         "@container main (max-width: 640px) › .mon-health li:last-child",
-        "@container main (max-width: 340px) › .mon-health ul",
-        "@container main (max-width: 340px) › .mon-health ul, .mon-kpis"
+        "@container main (max-width: 340px) › .mon-health ul"
       ],
       "prefixes": [
         "mon-comms-health"
@@ -19371,6 +19389,9 @@
         ".wb-link:hover",
         ".wb-mention",
         "a.wb-mention::before",
+        "a.wb-mention:has(.wb-mention-icon)::before",
+        ".wb-mention .wb-mention-icon",
+        ".wb-mention .wb-mention-icon .page-link-glyph",
         "a.wb-mention:hover",
         ".wb-mention-person",
         ".wb-tags",
@@ -19395,7 +19416,7 @@
         "app/whiteboard-board.css",
         "modules/ui/ui/tailwind.css"
       ],
-      "note": "Tailwind: Rich board items, table links (link-card.tsx), measurement (text-fit-measure.ts) and prototype circles use the shared utilities. The tag menu keeps its button cascade in the board sheet. Standalone exports keep their board-export.ts stylesheet and hooks."
+      "note": "Tailwind: Rich board items, table links (link-card.tsx), measurement (text-fit-measure.ts) and prototype circles use the shared utilities. The tag menu keeps its button cascade in the board sheet. Standalone exports keep their board-export.ts stylesheet and hooks. In rich-styles.ts, PAGE_MENTION hides the arrow when an icon is present, MENTION_ICON inherits the text color and MENTION_GLYPH sets the spacing."
     },
     {
       "from": "app/whiteboard-diagrams.css",
@@ -20692,7 +20713,7 @@
         "MAX_RATIO"
       ],
       "to": "modules/instance/read-zip.ts",
-      "note": "Upward-edge cut (files/office-text → import-export/archive): readZip with its zip-bomb checks and the per-entry limit (archiveFileLimit, FOREIGN_LIMIT, MAX_RATIO) moved verbatim to instance/read-zip.ts (the limit reads the instance's upload size, so not platform); archive.ts re-exports readZip and ZipOptions, imports archiveFileLimit and MAX_RATIO back for readArchiveFile and readZipFile. An upstream edit to those lines is ported to read-zip.ts."
+      "note": "Upward-edge cut (files/office-text → import-export/archive): readZip with its zip-bomb checks and the per-entry limit (archiveFileLimit, FOREIGN_LIMIT, MAX_RATIO) moved verbatim to instance/read-zip.ts (the limit reads the instance's upload size, so not platform); archive.ts re-exports readZip and ZipOptions, imports archiveFileLimit and MAX_RATIO back for readArchiveFile and readZipFile. An upstream edit to those lines is ported to read-zip.ts. The in-memory and disk readers share isZipStart from instance/read-zip.ts."
     },
     {
       "from": "modules/import-export/archive.ts",
@@ -21871,7 +21892,7 @@
       "to": [
         "tests/zh-hant-1057.test.ts"
       ],
-      "note": "Enable the additional catalogue languages in this test process only. Production offers Japanese and English."
+      "note": "Enable the additional catalogue languages in this test process only. Production offers Japanese and English. Check browser detection with each Chinese locale enabled separately and compare the flag from vite.config.ts with the real catalogue because Vite supplies the build constants. The i18n reminder uses pnpm."
     },
     {
       "from": "modules/databases/database-settings-store.ts",
@@ -36843,9 +36864,10 @@
         "WorkspaceApp"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/templates/template-catalog-client.ts"
       ],
-      "note": "Load SavedTemplates through dynamic and loadView only for the online template gallery with a localized loading fallback, and keep template-catalogs statically imported for offline page creation and localized fallback names."
+      "note": "Load SavedTemplates through dynamic and loadView only for the online template gallery with a localized loading fallback. The gallery and offline page creation share the per-locale dynamic import in template-catalog-client.ts. When reopening a queued template, guard the async result against navigation and offer a retry if the chunk is unavailable."
     },
     {
       "from": "modules/app-shell/ui/prefetch.ts",
@@ -37887,7 +37909,7 @@
       "to": [
         "vite.config.ts"
       ],
-      "note": "Vite reads package and source metadata for the client and SSR build."
+      "note": "Vite reads package and source metadata for the client and SSR build. Import zhHantCatalogComplete from modules/i18n/zh-hant-auto.ts to evaluate the Traditional Chinese catalogue at build time."
     },
     {
       "from": "tests/browser/sidebar-offline-restart.spec.ts",
@@ -40907,6 +40929,145 @@
         "tests/visual/global-setup.ts"
       ],
       "note": "Fix edit times for the German K-Note welcome page and workflow alongside the other seeded pages so the home cards keep their order. Stop the test server and fail setup if a required title is missing or duplicated."
+    },
+    {
+      "from": "modules/import-export/archive.ts",
+      "names": [
+        "fileHead"
+      ],
+      "to": [
+        "modules/import-export/archive.ts"
+      ],
+      "note": "The disk readers keep fileHead here. It returns an empty buffer if the file disappears so the ZIP open callback rejects the original error."
+    },
+    {
+      "from": "modules/import-export/zip-errors.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/platform/zip-names.ts",
+        "modules/import-export/zip-errors.ts"
+      ],
+      "note": "The in-memory reader and the import readers share ZIP error handling in platform/zip-names.ts. Keep zip-errors.ts as the re-export for import-export callers."
+    },
+    {
+      "from": "modules/admin/scheduled-backup.ts",
+      "names": [
+        "recordAbandoned"
+      ],
+      "to": [
+        "modules/admin/scheduled-backup.ts"
+      ],
+      "note": "Drizzle: stateValue(RUN) reads the abandoned run from instance_state through the existing query builder. No raw SQL remains in this function."
+    },
+    {
+      "from": "modules/api/my-tasks-batch.ts",
+      "names": [
+        "taskStep",
+        "recordStep"
+      ],
+      "to": [
+        "modules/api/my-tasks-batch.ts"
+      ],
+      "note": "Drizzle: taskStep reads current assignees and text from doc_tasks. recordStep joins users and members to check new assignees in the page workspace. Neither function uses raw SQL."
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "names": [
+        "taskPeople"
+      ],
+      "to": [
+        "modules/tasks/doc-tasks.ts"
+      ],
+      "note": "Drizzle: taskPeople reads existing assignees from doc_tasks and joins users and members for the workspace membership check. No raw SQL remains in this function."
+    },
+    {
+      "from": "modules/i18n/i18n-errors.ts",
+      "names": [
+        "exact"
+      ],
+      "to": [
+        "modules/i18n/i18n-errors.ts"
+      ],
+      "note": "Keep the German lookup keys from the backup and Anytype errors and use K-Note in their English messages."
+    },
+    {
+      "from": "modules/mcp/mcp-properties.ts",
+      "names": [
+        "save",
+        "updateProperty"
+      ],
+      "to": [
+        "modules/mcp/mcp-properties.ts"
+      ],
+      "note": "The MCP property editor calls registeredCommandRunner() for database.update and ticket.next to avoid importing the API dispatcher."
+    },
+    {
+      "from": "tests/import-cancel-dialog-1088.test.ts",
+      "names": [],
+      "to": [
+        "tests/import-cancel-dialog-1088.test.ts"
+      ],
+      "note": "Set the document language to German for the original button labels, locate the close button by its accessible label and scan modules, app and src for duplicate labels in the fork’s source layout."
+    },
+    {
+      "from": "modules/database-model/ticket-numbers.ts",
+      "names": [
+        "ticketCounter",
+        "setCounter",
+        "numbered",
+        "usedNumbers",
+        "takeOverTicketNumbers"
+      ],
+      "to": [
+        "modules/database-model/ticket-numbers.ts"
+      ],
+      "note": "Drizzle: read and update rows and row_counters through the query builder, preserving the number and position sort order. The INSERT INTO search_dirty … SELECT … ON CONFLICT DO NOTHING in takeOverTicketNumbers stays raw."
+    },
+    {
+      "from": "modules/tasks/my-task-assign.ts",
+      "names": [
+        "assignablePeople"
+      ],
+      "to": [
+        "modules/tasks/my-task-assign.ts"
+      ],
+      "note": "Drizzle: read database fields and current assignees, require membership in every selected workspace and check guest status. Only the SELECT 1 expression inside EXISTS and lower(name) for sorting use SQL fragments."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "Ticket numbers: reject ticket.numbers previews of hidden properties and preserve the source property’s access rules on takeover copies. Call assertFieldsWritable for ticket.next, ticketTakeover and ticketFloor, and validateTicketPrefix before saving updated or imported ticket fields."
+    },
+    {
+      "from": "tests/browser/my-tasks-assign.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-assign.spec.ts"
+      ],
+      "note": "The Tailwind people picker has no .people-picker-chip class. Find the selected chip by its remove button and check both the name and avatar initials before and after reassignment."
+    },
+    {
+      "from": "tests/browser/whiteboard-extras.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-extras.spec.ts"
+      ],
+      "note": "The board renders the new positions on the next animation frame. Poll the sticky notes’ vertical positions after arranging them and keep the original tolerance of less than 2 pixels."
+    },
+    {
+      "from": "tests/browser/whiteboard-sticky-heading.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-sticky-heading.spec.ts"
+      ],
+      "note": "Move the caret to the end of the note with Meta+ArrowDown on macOS and Control+End elsewhere before typing a heading or inserting a symbol."
     }
   ]
 }

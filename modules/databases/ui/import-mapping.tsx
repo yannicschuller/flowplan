@@ -7,29 +7,48 @@
 // properties only for whoever may change the properties (the server checks
 // it again, rows.import). When every column is named like a property (a
 // CSV exported from Flowplan) nothing is asked: the import goes ahead.
+// A column can also go into the ticket number (#1087): the preview says how
+// many numbers are kept, and the old values can be kept in a copy.
 // A file of more than one batch (modules/databases/import-batches.ts) shows how far the
 // import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
 // two batches.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/modules/databases/import-batches";
-import { applyMapping, chooseTarget, importTargets, mappingNeeded, NEW_FIELD_TYPES, proposeMapping, type ColumnTarget, type ImportRows, type NewFieldType } from "@/modules/databases/import-mapping";
+import {
+  applyMapping,
+  chooseTarget,
+  importTargets,
+  mappingNeeded,
+  NEW_FIELD_TYPES,
+  proposeMapping,
+  ticketColumnValues,
+  ticketField,
+  type ColumnTarget,
+  type ImportRows,
+  type NewFieldType,
+} from "@/modules/databases/import-mapping";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { Field } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
+import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { Modal } from "@/modules/ui/ui/ui";
 
-export type MappedImport = ImportRows & { newFields: Field[] };
+export type MappedImport = ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] } };
 
-const valueOf = (target: ColumnTarget) => (target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : "skip");
+const valueOf = (target: ColumnTarget) =>
+  target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind === "ticket" ? "ticket" : "skip";
 const targetOf = (value: string): ColumnTarget =>
-  value.startsWith("field:")
+  value === "ticket"
+    ? { kind: "ticket" }
+    : value.startsWith("field:")
     ? { kind: "field", fieldId: value.slice(6) }
     : value.startsWith("new:") && (NEW_FIELD_TYPES as readonly string[]).includes(value.slice(4))
       ? { kind: "new", type: value.slice(4) as NewFieldType }
       : { kind: "skip" };
 
 export default function ImportMapping({
+  pageId,
   data,
   fields,
   canCreate,
@@ -37,6 +56,7 @@ export default function ImportMapping({
   onClose,
   onError,
 }: {
+  pageId: string;
   // The file's rows by column name (parseCsvFile, sheetRecords).
   data: ImportRows;
   fields: Field[];
@@ -51,6 +71,25 @@ export default function ImportMapping({
   const named = useMemo(() => ({ ...data, columns: data.columns.filter((c) => c.trim()) }), [data]);
   const needed = mappingNeeded(named.columns, fields);
   const [mappings, setMappings] = useState(() => proposeMapping(named, fields, canCreate));
+  // The ticket number column (#1087): its values for the preview (long
+  // ones hold no number), the copy of the old values and the prefix of a
+  // new ticket number property.
+  const ticketValues = useMemo(() => ticketColumnValues(mappings, named), [mappings, named]);
+  const ticketMapping = mappings.find((m) => m.target.kind === "ticket");
+  const ticketAnswer = useTicketPreview(
+    pageId,
+    ticketValues ? { numbers: ticketValues.map((v) => (v.trim().length > 40 ? null : v.trim())) } : null,
+  );
+  const [ticketChoice, setTicketChoice] = useState<TakeoverChoice>({ keep: true, keepOld: true });
+  const [ticketPrefix, setTicketPrefix] = useState<string | undefined>(undefined);
+  const ownTicket = ticketField(fields);
+  const ticketOptions = () =>
+    ticketMapping
+      ? {
+          ...(ticketChoice.keepOld ? { copyName: t(`${ticketMapping.column} (alt)`, `${ticketMapping.column} (old)`) } : {}),
+          ...(!ownTicket && ticketPrefix ? { prefix: ticketPrefix } : {}),
+        }
+      : {};
   const [busy, setBusy] = useState(false);
   // A large file: how far it is, and whether cancel was asked for.
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -127,7 +166,7 @@ export default function ImportMapping({
         className="import-mapping"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(applyMapping(mappings, named, fields));
+          void run(applyMapping(mappings, named, fields, undefined, ticketOptions()));
         }}
       >
         <p className="muted small">
@@ -164,11 +203,30 @@ export default function ImportMapping({
                     ))}
                   </optgroup>
                 )}
+                {canCreate && (
+                  <option value="ticket">
+                    {ownTicket
+                      ? t(`Ticketnummer: ${ownTicket.name}`, `Ticket number: ${ownTicket.name}`)
+                      : t("Neu: Ticketnummer", "New: Ticket number")}
+                  </option>
+                )}
                 <option value="skip">{t("Nicht übernehmen", "Skip")}</option>
               </Select>
             </li>
           ))}
         </ul>
+        {ticketMapping && (
+          <TicketTakeover
+            answer={ticketAnswer}
+            choice={ticketChoice}
+            onChoice={setTicketChoice}
+            copyName={t(`${ticketMapping.column} (alt)`, `${ticketMapping.column} (old)`)}
+            prefix={ownTicket ? ownTicket.prefix : ticketPrefix}
+            onPrefix={ownTicket ? undefined : setTicketPrefix}
+            disabled={busy}
+            fixed
+          />
+        )}
         {!canCreate && (
           <p className="muted small" role="note">
             {t(

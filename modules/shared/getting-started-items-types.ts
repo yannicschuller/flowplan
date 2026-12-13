@@ -2,7 +2,7 @@ export const ONBOARDING_GOALS = ["personal", "team", "projects", "study", "other
 
 export type OnboardingGoal = (typeof ONBOARDING_GOALS)[number];
 
-export const ONBOARDING_SOURCES = ["notion", "affine", "obsidian", "evernote", "confluence", "gdocs", "bookstack", "fresh"] as const;
+export const ONBOARDING_SOURCES = ["notion", "affine", "anytype", "obsidian", "evernote", "confluence", "gdocs", "bookstack", "fresh"] as const;
 
 export type OnboardingSource = (typeof ONBOARDING_SOURCES)[number];
 

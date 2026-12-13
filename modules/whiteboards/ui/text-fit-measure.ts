@@ -7,10 +7,23 @@
 import { hasRichText, parseRichText, type Span } from "@/modules/whiteboards/whiteboard-richtext";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import type { TextMeasure } from "@/modules/whiteboards/whiteboard-text-fit";
-import { BOARD_LINK } from "./rich-styles";
+import { boardFontClass } from "@/modules/whiteboards/whiteboard-text-style";
+import { mentionHref, parseMention } from "@/modules/whiteboards/whiteboard-links";
+import { linkIconFor } from "@/modules/editor-kit/ui/page-link-icons-store";
+import { iconType } from "@/modules/document-model/page-link-icons";
+import { BOARD_HEADING, BOARD_INLINE_ICON, BOARD_LINK, MENTION_EMOJI, MENTION_GLYPH, MENTION_ICON, PAGE_MENTION } from "./rich-styles";
 
 function spanNode(span: Span): Node {
   let node: Node = document.createTextNode(span.text);
+  // A library symbol takes 1em, as the board draws it (rich-text.tsx).
+  if (span.icon) {
+    const icon = document.createElement("span");
+    icon.className = BOARD_INLINE_ICON;
+    const box = document.createElement("span");
+    box.className = "wb-inline-icon-box";
+    icon.append(box);
+    node = icon;
+  }
   for (const [on, tag] of [
     [span.bold, "strong"],
     [span.italic, "em"],
@@ -21,9 +34,28 @@ function spanNode(span: Span): Node {
     el.append(node);
     node = el;
   }
+  if (span.size) {
+    const sized = document.createElement("span");
+    sized.className = `wb-size-${span.size}`;
+    sized.append(node);
+    node = sized;
+  }
   if (!span.href) return node;
   const link = document.createElement("span");
   link.className = BOARD_LINK;
+  // A mention of a page or record with its icon (#1086, rich-text.tsx):
+  // the icon's room, as the board draws it.
+  const mention = parseMention(span.href);
+  const name = mention?.kind === "page" ? linkIconFor(mentionHref(mention)) : null;
+  if (name) {
+    link.className = PAGE_MENTION;
+    const icon = document.createElement("span");
+    icon.className = iconType(name) === "emoji" ? MENTION_EMOJI : MENTION_ICON;
+    const glyph = document.createElement("span");
+    glyph.className = MENTION_GLYPH;
+    icon.append(glyph);
+    link.append(icon);
+  }
   link.append(node);
   return link;
 }
@@ -33,6 +65,7 @@ function fillRich(box: HTMLElement, text: string) {
   for (const block of parseRichText(text)) {
     if (block.kind === "p") {
       const p = document.createElement("p");
+      if (block.heading) p.className = BOARD_HEADING;
       if (block.spans.length) p.append(...block.spans.map(spanNode));
       else p.append(document.createElement("br"));
       rich.append(p);
@@ -52,7 +85,7 @@ function fillRich(box: HTMLElement, text: string) {
 
 // A measure for one element's text, inside `host` (the board's element).
 // The hidden box stays in the board for the next measurement.
-export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem, "text" | "bold" | "italic" | "underline">): TextMeasure | null {
+export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem, "type" | "text" | "bold" | "italic" | "underline" | "font">): TextMeasure | null {
   if (!host) return null;
   let wrap = host.querySelector<HTMLElement>(":scope > .wb-fit-measure");
   if (!wrap) {
@@ -62,7 +95,7 @@ export function textMeasure(host: HTMLElement | null, item: Pick<WhiteboardItem,
     host.append(wrap);
   }
   const box = document.createElement("div");
-  box.className = "wb-text";
+  box.className = `wb-text${boardFontClass(item)}`;
   box.style.fontWeight = item.bold ? "700" : "400";
   box.style.fontStyle = item.italic ? "italic" : "";
   box.style.textDecoration = item.underline ? "underline" : "";

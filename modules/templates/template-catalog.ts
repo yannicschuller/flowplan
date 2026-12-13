@@ -634,3 +634,6 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
 
 export type TemplateKey = keyof typeof templateCatalog;
 export const templateKeys = Object.keys(templateCatalog) as [TemplateKey, ...TemplateKey[]];
+
+// "@+3" → date in three days (modules/shared/catalog-dates.ts).
+export { resolveCatalogDates } from "@/modules/shared/catalog-dates";

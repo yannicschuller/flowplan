@@ -31,7 +31,7 @@ import { instanceStateTable } from "@/modules/platform/db-schema/instance-state"
 import { HttpError } from "@/modules/platform/http-error";
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { encryptionEnabled, sealStream } from "@/modules/platform/encryption";
-import { BACKUP_FILE, beyondKeep, copyPath, databaseCopy } from "./backup-copy";
+import { BACKUP_FILE, beyondKeep, copyPath, databaseCopy, sweepCopies } from "./backup-copy";
 import { DELETED_UPLOADS, deletedName, newestDeleted, oldestBackup, parseDeleted, purgeable, type DeletedCopy } from "@/modules/platform/deleted-uploads";
 import {
   HostKeyError,
@@ -487,7 +487,9 @@ export async function startSftpBackup(now = Date.now()): Promise<{ run: SftpRunS
     let path = "";
     let result: SftpRun | null = null;
     try {
-      path = copyPath();
+      // This run holds the SFTP lock: what a killed run left goes first.
+      sweepCopies("sftp");
+      path = copyPath("sftp");
       let made: Awaited<ReturnType<typeof databaseCopy>>;
       try {
         made = await databaseCopy(now, path);

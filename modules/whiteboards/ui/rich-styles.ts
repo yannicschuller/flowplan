@@ -8,7 +8,16 @@ export const BOARD_MENTION =
   "wb-own-page:px-[0.25em] wb-own-page:py-0 no-underline";
 export const PAGE_MENTION =
   `${BOARD_LINK_BASE} ${BOARD_MENTION} wb-own-page:hover-any:bg-wb-mention-hover ` +
-  "wb-own-page:before:mr-[0.15em] before:text-[0.8em] before:opacity-70 wb-own-page:before:content-['↗']";
+  "wb-own-page:before:mr-[0.15em] before:text-[0.8em] before:opacity-70 wb-own-page:before:content-['↗'] " +
+  "wb-own-page:has-[.wb-mention-icon]:before:content-none";
+export const MENTION_ICON = "page-link-icon wb-mention-icon text-inherit";
+export const MENTION_EMOJI = `${MENTION_ICON} page-link-emoji`;
+export const MENTION_IMAGE = "page-image-icon";
+export const MENTION_GLYPH = "page-link-glyph mr-[0.25em]";
+
+// The text measure and the exported SVG use the same hooks as RichText.
+export const BOARD_HEADING = "wb-heading";
+export const BOARD_INLINE_ICON = "wb-inline-icon";
 
 // Both the prototype circle and the icon inside the HTML link use this paint.
 export const BOARD_LINK_BADGE =
