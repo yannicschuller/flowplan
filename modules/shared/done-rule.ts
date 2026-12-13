@@ -27,7 +27,7 @@ export const plainName = (name: string) =>
     .trim();
 
 // Statuses that mean "finished", when nothing is configured: German,
-// English, French, Italian, Spanish and Chinese. Only words that clearly
+// English, French, Italian, Spanish, Chinese and Japanese. Only words that clearly
 // mean done – "Expiré"/"Abgelaufen" does not (an expired voucher is not a
 // finished task); such databases set it under "Status rules and done".
 const DONE_WORDS = new RegExp(
@@ -39,6 +39,7 @@ const DONE_WORDS = new RegExp(
       "completato|completata|fatto|fatta|chiuso|chiusa|risolto|risolta",
       "hecho|hecha|terminado|terminada|cerrado|cerrada|completado|completada|resuelto|resuelta",
       "已完成|完成|已关闭|已解决|已结束",
+      "完了",
     ].join("|") +
     ")$",
 );

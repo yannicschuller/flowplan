@@ -41068,6 +41068,16 @@
         "tests/browser/whiteboard-sticky-heading.spec.ts"
       ],
       "note": "Move the caret to the end of the note with Meta+ArrowDown on macOS and Control+End elsewhere before typing a heading or inserting a symbol."
+    },
+    {
+      "from": "modules/database-model/database-settings-schema.ts",
+      "names": [
+        "DONE_WORDS"
+      ],
+      "to": [
+        "modules/shared/done-rule.ts"
+      ],
+      "note": "Keep the exact match for 完了, the default Japanese task database’s Done option, when updating automatic status detection. 未完了 must remain open."
     }
   ]
 }
