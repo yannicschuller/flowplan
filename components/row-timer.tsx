@@ -36,12 +36,14 @@ export const timerChanged = () => window.dispatchEvent(new CustomEvent(TIMER_CHA
 // two minutes, once the timer was stopped, or for anyone else.
 export function offerUndoStart(
   t: ReturnType<typeof useT>,
-  started: { pageId: string; entryId?: string; title: string },
+  // text: the notice when the caller words it itself (the start page's
+  // "Zeit läuft auf …", #1107).
+  started: { pageId: string; entryId?: string; title: string; text?: string },
   after?: () => void,
 ) {
-  const { pageId, entryId, title } = started;
+  const { pageId, entryId, title, text } = started;
   if (!entryId) return;
-  showUndo(t(`Timer gestartet: ${title}`, `Timer started: ${title}`), async () => {
+  showUndo(text || t(`Timer gestartet: ${title}`, `Timer started: ${title}`), async () => {
     try {
       const result = await api<{ resumed: RunningTimer }>("/api/command", { action: "time.undoStart", pageId, entryId });
       publish(result.resumed ?? null);

@@ -169,6 +169,27 @@
       "issues": [
         1104
       ]
+    },
+    {
+      "de": "Zeiterfassung: Startest du auf der Startseite im Fokus-Widget einen Timer („Worauf buchen?“), bietet die Meldung jetzt auch „Rückgängig“ – der neue Timer verschwindet, und ein dabei gestoppter läuft weiter, als wäre nichts gewesen.",
+      "en": "Time tracking: starting a timer from the focus widget on the start page (“Track time on…”) now offers “Undo” in its notice too – the new timer goes, and one it stopped runs on as if nothing happened.",
+      "issues": [
+        1107
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Die Erinnerungsglocke bei Datenbank-Einträgen erscheint jetzt wie bei Aufgaben aus Dokumenten erst beim Darüberfahren, mit der Tastatur oder wenn eine Erinnerung gesetzt ist. Auf dem Handy ist sie so groß wie bei Aufgaben.",
+      "en": "My tasks: the reminder bell of database records now shows like the one of document tasks – on hover, with the keyboard or while a reminder is set. On phones it is as big to tap as a task's.",
+      "issues": [
+        1108
+      ]
+    },
+    {
+      "de": "Seitenleiste: Der kleine Pfeil zum Einklappen der Navigation steht beim Darüberfahren jetzt mittig in der Zeile „Suchen“ statt an ihrer oberen Ecke; eingeklappt sitzt er mittig neben der Symbolleiste.",
+      "en": "Sidebar: the small arrow that folds the navigation now sits centred in the “Search” row on hover instead of at its top corner; folded, it sits centred next to the row of icons.",
+      "issues": [
+        1109
+      ]
     }
   ]
 }

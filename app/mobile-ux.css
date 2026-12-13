@@ -827,7 +827,11 @@ label.hit-check {
   .main-nav > .main-nav-toggle {
     width: 44px;
     height: 44px;
-    top: 2px;
+  }
+  .main-nav:not(.compact) > .main-nav-toggle {
+    margin-right: 0;
+  }
+  .main-nav.compact > .main-nav-toggle {
     right: 10px;
   }
   .main-nav.compact {
@@ -964,6 +968,9 @@ label.hit-check {
      other, the filter field close below. */
   .main-nav {
     padding-bottom: 4px;
+  }
+  .main-nav.compact > .main-nav-toggle {
+    bottom: 4px;
   }
   .main-nav > button {
     margin: 0;
@@ -1283,6 +1290,12 @@ label.hit-check {
   }
   .my-task-bell:not(.on) {
     visibility: hidden;
+  }
+  /* A record's bell (#1108): as big to hit as a task's. */
+  .my-record-meta .my-task-bell {
+    width: 40px;
+    height: 40px;
+    margin-block: -10px;
   }
   /* A due group's header folds it (#961): 40 px high to hit. */
   .my-tasks-group-toggle {

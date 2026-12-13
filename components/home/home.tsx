@@ -110,12 +110,12 @@ export default function HomeScreen(props: HomeProps) {
   const action = useCallback(
     async (body: Record<string, unknown>) => {
       try {
-        await api("/api/home/action", body);
+        const result = await api<Record<string, unknown>>("/api/home/action", body);
         reload();
-        return true;
+        return result ?? {};
       } catch (e) {
         notifyError(e);
-        return false;
+        return null;
       }
     },
     [reload, notifyError],
