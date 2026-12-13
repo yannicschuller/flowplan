@@ -1,0 +1,51 @@
+# Deletes malware lures: comments and issues by first-time or unaffiliated
+# accounts that tell people to paste a download-and-execute command
+# ("open PowerShell (Win+X) and paste: iex (irm …)"). The decision and the
+# removal live in scripts/spam-guard.mjs, which reads the event from
+# GITHUB_EVENT_PATH – no text of the event ever reaches a shell here. On a
+# hit the job summary names the author and the matched rules, with links to
+# block and report the account.
+#
+# Comments are deleted; an issue (GITHUB_TOKEN cannot delete one) is closed
+# as not planned, its title and body replaced with a neutral note, and
+# locked. Review comments on pull requests from forks get a read-only token:
+# then the job fails and the summary asks to remove the comment by hand.
+name: Spam guard
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  discussion_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  guard:
+    # Only authors the script checks at all; owners, members, collaborators
+    # and contributors never start a runner.
+    if: contains(fromJSON('["NONE","FIRST_TIMER","FIRST_TIME_CONTRIBUTOR"]'), github.event.comment.author_association || github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The guard from the default branch, never from a pull request.
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/spam-guard.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/spam-guard.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
