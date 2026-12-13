@@ -4363,6 +4363,10 @@ export default function WorkspaceApp({
       // The list scrolls with the finger anywhere below or above it (over
       // the phone's bottom bar too), as before.
       scrollReach: Infinity,
+      // …but not past the pages: with the tabs (#1082) the list below the
+      // navigation is short, and "Mehr" and "Erste Schritte" after the
+      // tree could fill it.
+      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id]"),
       onMove: (point) => {
         const target = touchTarget(point.x, point.y);
         if (target && target.id !== source) markTreeRow(target.row, target.placement);

@@ -31,6 +31,7 @@ import {
   MOUSE_THRESHOLD,
   pastThreshold,
   SCROLL_EDGE,
+  stepWithinTargets,
   TOUCH_SLOP,
   TOUCH_THRESHOLD,
   towards,
@@ -88,6 +89,15 @@ export type PointerDragOptions = {
    * finger rests on the bar below it to scroll it on.
    */
   scrollReach?: number;
+  /**
+   * The elements the drag can land on, in their order. A box that scrolls
+   * them does not scroll past them: once the last (or first) is in view, a
+   * whole edge zone inside, its edge stops – what follows them (the
+   * sidebar's "Mehr" and "Erste Schritte" below the page tree) cannot push
+   * every target out of a short list (with the sidebar's tabs, #1082, the
+   * page list is the part below the navigation and the tab row).
+   */
+  scrollTargets?: () => ArrayLike<Element> | null | undefined;
   /** Return false to refuse the drag after all. */
   onStart?: (point: DragPoint) => boolean | void;
   onMove?: (point: DragPoint) => void;
@@ -418,6 +428,29 @@ export function startPointerDrag(
     cleanup();
     if (was === "active") dragCursor(false);
   };
+  // The step cut at the drop targets inside `el` (options.scrollTargets):
+  // the first and last of them that are laid out, measured against the part
+  // of the box nothing sticks over (its scroll-padding: the sidebar's filter
+  // field).
+  const withinTargets = (el: HTMLElement, axis: "x" | "y", step: number) => {
+    const all = options.scrollTargets?.();
+    if (!all?.length || el === document.scrollingElement) return step;
+    const rects: DOMRect[] = [];
+    for (const target of Array.from(all)) {
+      if (!el.contains(target)) continue;
+      const r = target.getBoundingClientRect();
+      if (r.width || r.height) rects.push(r);
+    }
+    if (!rects.length) return step;
+    const box = boxOf(el),
+      style = getComputedStyle(el),
+      pad = (value: string) => parseFloat(value) || 0;
+    const [from, to, first, last] =
+      axis === "x"
+        ? [box.left + pad(style.scrollPaddingLeft), box.right - pad(style.scrollPaddingRight), Math.min(...rects.map((r) => r.left)), Math.max(...rects.map((r) => r.right))]
+        : [box.top + pad(style.scrollPaddingTop), box.bottom - pad(style.scrollPaddingBottom), Math.min(...rects.map((r) => r.top)), Math.max(...rects.map((r) => r.bottom))];
+    return stepWithinTargets(step, from, to, first, last);
+  };
   // Near an edge the innermost box that can still scroll that way scrolls.
   const autoScroll = () => {
     frame = 0;
@@ -443,10 +476,12 @@ export function startPointerDrag(
         );
       });
       if (!el) continue;
-      const step = autoScrollStep(boxOf(el), point.x, point.y)[axis];
+      let step = autoScrollStep(boxOf(el), point.x, point.y)[axis];
       // Only towards where the pointer went: a drag that starts near the
       // top does not scroll up while it moves sideways.
       if (!step || !towards(step, axis === "x" ? point.x - x0 : point.y - y0)) continue;
+      step = withinTargets(el, axis, step);
+      if (!step) continue;
       const key = axis === "x" ? "scrollLeft" : "scrollTop";
       const before = el[key];
       el[key] = before + step;
