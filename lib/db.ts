@@ -1955,6 +1955,10 @@ function migrate(d: DatabaseSync) {
   // lib/requester-mail.ts): requester_known, inbound_addresses.replies_unknown
   // and requester_mails.recipients.
   migrateRequesterKnown(d);
+  // The values a page turned from a record carries (#1098,
+  // lib/page-record-values.ts): page_record_origins. An older version
+  // ignores the table, so no new number.
+  migratePageRecordOrigins(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3645,6 +3649,15 @@ export function migrateRequesterKnown(d: DatabaseSync) {
   if (!columns("requester_mails").includes("recipients")) d.exec("ALTER TABLE requester_mails ADD COLUMN recipients INTEGER");
   d.exec(`CREATE TABLE IF NOT EXISTS requester_known(row_id TEXT NOT NULL,page_id TEXT NOT NULL,address_id TEXT,hash TEXT NOT NULL,source TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,hash,source));
     CREATE INDEX IF NOT EXISTS requester_known_address ON requester_known(address_id,hash);`);
+}
+// page_record_origins (#1098): a page made from a record ("In Seite
+// umwandeln" with the properties kept as a list) remembers, per listed
+// property, the database, the property's id and type, the text the list
+// shows and the value it had. Moving the page back into a database takes
+// the value where the list still shows that text, so the round trip
+// restores the values exactly. Goes with the page.
+export function migratePageRecordOrigins(d: DatabaseSync) {
+  d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

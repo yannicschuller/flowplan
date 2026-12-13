@@ -93,6 +93,13 @@
       "issues": [
         1088
       ]
+    },
+    {
+      "de": "In Datenbank verschieben: Eigenschaften der Seite – auch die Liste von „In Seite umwandeln“ – gehen in gleichnamige Eigenschaften der Datenbank, wo der Typ passt; zurück in dieselbe Datenbank stimmen die Werte genau. Die Vorschau zeigt, was passt; der Rest bleibt als „Weitere Eigenschaften“.",
+      "en": "Move into database: the page's properties, including the list “Turn into page” left, go into the database's properties of the same name, converted where types fit; back in the same database the values are restored exactly. The preview shows what fits; the rest stays as “Other properties”.",
+      "issues": [
+        1098
+      ]
     }
   ]
 }

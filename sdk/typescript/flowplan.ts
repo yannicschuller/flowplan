@@ -4541,7 +4541,7 @@ export type CommandWhiteboardToRecordsResult = {
   }[];
 };
 
-/** Move a page into a database. Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Databases, journal days and synced blocks are refused (400). All in one transaction. */
+/** Move a page into a database. Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Property values (#1098): the page's properties and, on a page made by record.toPage, the values it listed go into the database's properties of the same name (case and surrounding spaces ignored; into the property they came from for that database), converted where the types fit (text, number, date, select and multi-select – missing options are added –, checkbox, person, URL, e-mail, phone, a relation to the same database, files of the page); back into the same database the values are restored exactly. Only properties you may change are filled; what does not fit stays as a list “Other properties” at the top of the record's text (in mode `subpage` it stays on the page). pages.toRecordsPlan with `databaseId` shows which values come along. Databases, journal days and synced blocks are refused (400). All in one transaction. */
 export type CommandPageToRecord = {
   action: "page.toRecord";
   /** The page to move */
@@ -4568,6 +4568,8 @@ export type CommandPagesToRecordsPlan = {
   action: "pages.toRecordsPlan";
   workspaceId: string;
   pageIds: string[];
+  /** A database you may write to: also answer `properties` for it */
+  databaseId?: string;
 };
 
 export type CommandPagesToRecordsPlanResult = {
@@ -4590,6 +4592,18 @@ export type CommandPagesToRecordsPlanResult = {
     space: string;
     [key: string]: unknown;
   }[];
+  /** With `databaseId` */
+  properties?: {
+    /** Page property values (and values listed by “Turn into page”) the database takes: the page's name and the property it goes into */
+    matched: {
+      name: string;
+      field: string;
+    }[];
+    /** Values that fit no property you may change: kept as a list “Other properties” at the top of the record's text */
+    unmatched: {
+      name: string;
+    }[];
+  };
 };
 
 /** Move several pages into a database. page.toRecord for up to 1000 pages of the workspace, in one transaction: every page is checked and converted like a single one (same rights and modes; `fileField` and `createFileField` apply to the file pages among them). A page that cannot go is skipped and listed in `skipped` with the reason, without stopping the others; a database you may not write to refuses the whole call (400). A page below another selected one becomes a record too. */
