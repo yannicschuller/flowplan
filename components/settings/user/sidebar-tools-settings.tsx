@@ -3,12 +3,14 @@
 // lib/sidebar-tools-pref.ts): a checkbox per symbol of the sidebar's bottom
 // row. Each change is saved at once (profile.sidebarTools, all devices);
 // "Alle anzeigen" shows every symbol again. The row's own menu ("Leiste
-// anpassen …", components/sidebar-tools.tsx) leads here.
+// anpassen …", components/sidebar-tools.tsx) leads here. Above it
+// "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts, all devices).
 import { Cards, GearSix, Graph, Images, Question, SquaresFour, Tag, Trash, type Icon } from "@phosphor-icons/react";
 import { SIDEBAR_TOOL_IDS, setSidebarToolShown, type SidebarToolId } from "@/lib/sidebar-tools-pref";
 import { saveHiddenSidebarTools, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
 import { useT } from "../../i18n";
-import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
+import { SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
+import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
 import { useUserSettings } from "../user-context";
 
 type Say = (de: string, en: string) => string;
@@ -32,9 +34,34 @@ export function SidebarToolsSettings() {
   const hidden = useHiddenSidebarTools();
   const [status, run] = useSaveState();
   const names = sidebarToolNames(t);
+  const tabs = useSidebarTabsPref();
+  const [tabsStatus, runTabs] = useSaveState();
+  const chooseTabs = (on: boolean) => {
+    const before = sidebarTabsPref();
+    setSidebarTabsLocal(on);
+    void runTabs(async () => {
+      try {
+        await mutate({ action: "profile.sidebarTabs", sidebarTabs: on });
+      } catch (e) {
+        setSidebarTabsLocal(before);
+        throw e;
+      }
+    });
+  };
   const save = (next: SidebarToolId[]) => void run(() => saveHiddenSidebarTools(next, (delta) => mutate({ action: "profile.sidebarTools", ...delta })));
   return (
     <SettingGroup id="sidebar" title={t("Seitenleiste", "Sidebar")}>
+      <SettingRow
+        anchor="sidebar-tabs"
+        label={t("Seitenleiste mit Tabs", "Sidebar with tabs")}
+        description={t(
+          "Unter der Navigation wechseln Tabs zwischen Seiten, Chat und Kalender – jeder mit der ganzen Höhe der Seitenleiste. Chat und Kalender erscheinen nur, wenn sie eingeschaltet sind; ohne beide gibt es keine Tabs. Aus: alles untereinander in einer Liste. Gilt auf allen Geräten.",
+          "Below the navigation, tabs switch between pages, chat and calendar – each with the sidebar's whole height. Chat and calendar only show while they are on; without both there are no tabs. Off: everything in one list. Applies on all devices.",
+        )}
+      >
+        <SaveState status={tabsStatus} />
+        <Switch checked={tabs} label={t("Seitenleiste mit Tabs", "Sidebar with tabs")} onChange={chooseTabs} />
+      </SettingRow>
       <SettingRow
         anchor="sidebar-tools"
         wide

@@ -705,6 +705,44 @@ const pages: Scene[] = [
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
+  // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
+  // or meetings on); on phones in the slide-out sidebar.
+  {
+    id: "sidebar-tab-pages",
+    group: "Pages",
+    title: "Sidebar – Pages tab",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Pages" }).click();
+    },
+  },
+  {
+    id: "sidebar-tab-chat",
+    group: "Pages",
+    title: "Sidebar – Chat tab with filter and “Unread first”",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
+      await page.locator("aside.sidebar [data-chat-nav]").waitFor();
+    },
+  },
+  {
+    id: "sidebar-tab-calendar",
+    group: "Pages",
+    title: "Sidebar – Calendar tab: month, today, meetings",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+    },
+  },
   { id: "tasks", group: "Pages", title: "My tasks", path: "#tasks" },
   // "Filters" (#612): a panel below the chip on larger screens, the bottom
   // sheet on phones – the same choices.

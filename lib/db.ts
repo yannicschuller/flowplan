@@ -1883,6 +1883,10 @@ function migrate(d: DatabaseSync) {
   // nullable column an older version leaves alone, so the schema number
   // stays.
   migratePageOpenPref(d);
+  // "Seitenleiste mit Tabs" per person (#1082, lib/sidebar-tabs-pref.ts): a
+  // new nullable column an older version leaves alone, so the schema
+  // number stays.
+  migrateSidebarTabsPref(d);
   // A spotlight for everyone in a call (calls package, lib/calls/
   // spotlight.ts): a new nullable column an older version leaves alone, so
   // the schema number stays.
@@ -3484,6 +3488,12 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 export function migratePageOpenPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
+}
+// users.sidebar_tabs (#1082, lib/sidebar-tabs-pref.ts): NULL = the default
+// (tabs), 0 = off, 1 = on. Only the interface reads it.
+export function migrateSidebarTabsPref(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tabs"))
+    d.exec("ALTER TABLE users ADD COLUMN sidebar_tabs INTEGER");
 }
 // page_reminders.paused_at (#1025, lib/page-reminders.ts): when the worker
 // last found the reminder due while its task was done (NULL: not paused).

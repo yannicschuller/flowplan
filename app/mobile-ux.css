@@ -314,6 +314,7 @@ label.hit-check {
   :is(
       .sidebar-top,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .sidebar-tools,
       .history-nav,
@@ -333,6 +334,7 @@ label.hit-check {
   :where(
       .sidebar-top,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,
@@ -352,6 +354,7 @@ label.hit-check {
   :where(
       .sidebar-top,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,

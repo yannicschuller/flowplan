@@ -93,6 +93,9 @@ import { docsLanguage } from "@/lib/i18n";
 import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
+import { SidebarTabBar, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
+import { currentSidebarTab, sidebarTabShortcut, sidebarTabsShown, storeSidebarTab, storedSidebarTab, tabForPlace, type SidebarTab } from "@/lib/sidebar-tabs";
+import { setSidebarTabsLocal, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
 import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/lib/phone-media";
 import { ASK_OVERLAY_MEDIA, writeAskPinned, writeAskWidth } from "@/lib/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/lib/side-dock";
@@ -555,6 +558,8 @@ const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: fal
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
+// The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
+const SidebarCalendar = dynamic(() => import("./sidebar-calendar"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
@@ -633,6 +638,17 @@ type PageData = DatabaseData & {
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (lib/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
+// One tab's content in the sidebar (#1082): a tabpanel while there are
+// tabs – hidden, not unmounted, when another tab shows (the page tree keeps
+// its state) –, else its content as part of the one list.
+function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; active: boolean; shown: boolean; children: React.ReactNode }) {
+  if (!active) return <>{children}</>;
+  return (
+    <div className={`sidebar-panel sidebar-panel-${tab}`} role="tabpanel" id={sidebarPanelId(tab)} aria-labelledby={sidebarTabId(tab)} hidden={!shown}>
+      {children}
+    </div>
+  );
+}
 // Typing there: "?" is a character, not the shortcut overlay.
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
@@ -962,6 +978,8 @@ export default function WorkspaceApp({
   // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).
   useEffect(() => setCommentMarginLocal(boot.commentMargin), [boot.commentMargin]);
   useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
+  // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
+  useEffect(() => setSidebarTabsLocal(boot.sidebarTabs), [boot.sidebarTabs]);
   // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
   useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
   useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
@@ -1535,6 +1553,8 @@ export default function WorkspaceApp({
   bootRef.current = boot;
   // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, lib/workspace-shortcuts.ts).
   const favoriteOpenersRef = useRef<(() => void)[]>([]);
+  // Alt + 1 / 2 / 3: the sidebar's tabs (#1082); true when it chose one.
+  const sidebarTabKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   // How a page may be kept: never for journals (a PIN may guard them), only
@@ -2691,6 +2711,13 @@ export default function WorkspaceApp({
           return;
         }
       }
+      // The sidebar's tabs (#1082, lib/sidebar-tabs.ts): Alt + 1 / 2 / 3,
+      // not under a dialog, an own shortcut on it comes first.
+      if (!e.defaultPrevented && !document.querySelector('[role="dialog"][aria-modal="true"]') && !ownDigitShortcut(e, keymap, mac) && sidebarTabKeyRef.current(e)) {
+        e.preventDefault();
+        cancelPendingSequence();
+        return;
+      }
       const { action, waiting } = matchKey(e, isTyping(e.target) || inKeyWidget(e.target));
       // The first key of a sequence ("G", then T, #967): a small hint while
       // the second is awaited – unless an undo offer is showing.
@@ -3419,6 +3446,54 @@ export default function WorkspaceApp({
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
     return { journals: list("journal"), databases: list("database") };
   }, [activePages, writableSpaces, boot.workspace.role, t]);
+  // Tabs in the sidebar (#1082, lib/sidebar-tabs.ts): Pages, Chat while
+  // chat is on, Calendar while calendar or scheduled meetings are on – none
+  // without both, or when switched off (Settings → Appearance). The tab is
+  // remembered on this device; the Pages tab stays mounted (hidden) so its
+  // tree keeps its state, the others mount when first shown.
+  const sidebarTabsOn = useSidebarTabsPref();
+  const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
+  const sidebarTabs = useMemo(
+    () => sidebarTabsShown({ on: sidebarTabsOn, chat: chatShown, calendar: calendarShown }),
+    [sidebarTabsOn, chatShown, calendarShown],
+  );
+  const tabsActive = sidebarTabs.length > 0;
+  const [chosenTab, setChosenTab] = useState<SidebarTab>("pages");
+  useEffect(() => setChosenTab(storedSidebarTab()), []);
+  const sidebarTab = currentSidebarTab(chosenTab, sidebarTabs);
+  const [tabsVisited, setTabsVisited] = useState<ReadonlySet<SidebarTab>>(() => new Set(["pages"]));
+  if (tabsActive && !tabsVisited.has(sidebarTab)) setTabsVisited(new Set([...tabsVisited, sidebarTab]));
+  // Each tab keeps where its list was scrolled to.
+  const tabScroll = useRef<Partial<Record<SidebarTab, number>>>({});
+  const chooseSidebarTab = useCallback(
+    (tab: SidebarTab) => {
+      const scroller = treeRoot.current;
+      if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
+      setChosenTab(tab);
+      storeSidebarTab(tab);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sidebarTab],
+  );
+  useLayoutEffect(() => {
+    if (treeRoot.current && tabsActive) treeRoot.current.scrollTop = tabScroll.current[sidebarTab] ?? 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sidebarTab]);
+  // Opening a conversation from anywhere (a notification, a link, the
+  // quick search) shows the Chat tab.
+  const placeTab = tabForPlace(screen);
+  const chatOpened = screen === "chat" ? (chatPlace?.channelId ?? "") : null;
+  useEffect(() => {
+    if (placeTab && sidebarTabs.includes(placeTab) && placeTab !== sidebarTab) chooseSidebarTab(placeTab);
+    // Only when a place opens, not when the tab is changed by hand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeTab, chatOpened]);
+  sidebarTabKeyRef.current = (e) => {
+    const tab = sidebarTabShortcut(e, sidebarTabs, isMacPlatform(), isTyping(e.target));
+    if (!tab) return false;
+    chooseSidebarTab(tab);
+    return true;
+  };
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
@@ -5735,6 +5810,101 @@ export default function WorkspaceApp({
       }}
     />
   ) : null;
+  // The navigation at the top of the sidebar (#452 folds it into a row of icons).
+  const mainNav = (
+    <nav className={`main-nav${navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+      <button title={navCompact ? t("Suchen", "Search") : undefined} onClick={() => openSearch()}>
+        <MagnifyingGlass size={19} />
+        <span className="main-nav-label">{t("Suchen", "Search")}</span>
+        {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
+      </button>
+      {canAsk && (
+        <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
+          <Sparkle size={19} />
+          <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
+        </button>
+      )}
+      <button title={navCompact ? t("Startseite", "Home") : undefined}
+        className={screen === "home" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
+      >
+        <House size={19} />
+        <span className="main-nav-label">{t("Startseite", "Home")}</span>
+      </button>
+      {/* The library (#329): only with a space shown as a library. */}
+      {hasLibrary && (
+        <button title={navCompact ? t("Bibliothek", "Library") : undefined}
+          className={screen === "library" && !libraryPlace ? "selected" : ""}
+          data-open-place=""
+          aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
+          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
+          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
+        >
+          <Books size={19} />
+          <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
+        </button>
+      )}
+      <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
+        className={screen === "inbox" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
+      >
+        <Bell size={19} />
+        <span className="main-nav-label">{t("Posteingang", "Inbox")}</span>
+        {unreadNotifications > 0 && (
+          <span className="notification-count">
+              {unreadNotifications}
+          </span>
+        )}
+      </button>
+      {/* Scheduled meetings (#953): only while switched on. */}
+      {meetingsShown && (
+        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
+          <CalendarCheck size={19} />
+          <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
+        </button>
+      )}
+      {/* Hidden by the workspace (#564) – while open, it stays. */}
+      {(placeShown("tasks") || screen === "tasks") && (
+      <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
+        className={screen === "tasks" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
+      >
+        <CheckSquare size={19} />
+        <span className="main-nav-label">{t("Meine Aufgaben", "My tasks")}</span>
+        {/* Given to me by others since I last opened My tasks (#208). */}
+        {!!boot.newTasks && screen !== "tasks" && (
+          <span
+            className="notification-count new-tasks"
+            title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+            aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+          >
+            {boot.newTasks > 99 ? "99+" : boot.newTasks}
+          </span>
+        )}
+        {!!boot.dueTasks && (
+          <span className="notification-count" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
+            {boot.dueTasks}
+          </span>
+        )}
+      </button>
+      )}
+      <button
+        className="main-nav-toggle"
+        aria-expanded={!navCompact}
+        aria-label={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
+        title={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
+        onClick={() => folds.change({ "g:nav": !navCompact })}
+      >
+        {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
+      </button>
+    </nav>
+  );
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
@@ -5966,101 +6136,15 @@ export default function WorkspaceApp({
             </Dropdown.Content>
           </Dropdown.Portal>
         </Dropdown.Root>
+        {/* With tabs (#1082) the navigation and the tab row stay above the
+            list; without, the navigation scrolls with it as before. */}
+        {tabsActive && mainNav}
+        {tabsActive && (
+          <SidebarTabBar tabs={sidebarTabs} current={sidebarTab} onChoose={chooseSidebarTab} workspaceId={boot.workspace.id} mac={isMacPlatform()} />
+        )}
         <div className="sidebar-scroll" ref={treeRoot}>
-          {/* The navigation folds into one row of icons (#452): g:nav, stored
-              like the other sidebar folds. */}
-          <nav className={`main-nav${navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
-            <button title={navCompact ? t("Suchen", "Search") : undefined} onClick={() => openSearch()}>
-              <MagnifyingGlass size={19} />
-              <span className="main-nav-label">{t("Suchen", "Search")}</span>
-              {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
-            </button>
-            {canAsk && (
-              <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
-                <Sparkle size={19} />
-                <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
-              </button>
-            )}
-            <button title={navCompact ? t("Startseite", "Home") : undefined}
-              className={screen === "home" ? "selected" : ""}
-              data-open-place=""
-              onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
-              onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
-            >
-              <House size={19} />
-              <span className="main-nav-label">{t("Startseite", "Home")}</span>
-            </button>
-            {/* The library (#329): only with a space shown as a library. */}
-            {hasLibrary && (
-              <button title={navCompact ? t("Bibliothek", "Library") : undefined}
-                className={screen === "library" && !libraryPlace ? "selected" : ""}
-                data-open-place=""
-                aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
-                onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
-                onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
-              >
-                <Books size={19} />
-                <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
-              </button>
-            )}
-            <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
-              className={screen === "inbox" ? "selected" : ""}
-              data-open-place=""
-              onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
-              onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
-            >
-              <Bell size={19} />
-              <span className="main-nav-label">{t("Posteingang", "Inbox")}</span>
-              {unreadNotifications > 0 && (
-                <span className="notification-count">
-                    {unreadNotifications}
-                </span>
-              )}
-            </button>
-            {/* Scheduled meetings (#953): only while switched on. */}
-            {meetingsShown && (
-              <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
-                <CalendarCheck size={19} />
-                <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
-              </button>
-            )}
-            {/* Hidden by the workspace (#564) – while open, it stays. */}
-            {(placeShown("tasks") || screen === "tasks") && (
-            <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
-              className={screen === "tasks" ? "selected" : ""}
-              data-open-place=""
-              onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
-              onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
-            >
-              <CheckSquare size={19} />
-              <span className="main-nav-label">{t("Meine Aufgaben", "My tasks")}</span>
-              {/* Given to me by others since I last opened My tasks (#208). */}
-              {!!boot.newTasks && screen !== "tasks" && (
-                <span
-                  className="notification-count new-tasks"
-                  title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-                  aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-                >
-                  {boot.newTasks > 99 ? "99+" : boot.newTasks}
-                </span>
-              )}
-              {!!boot.dueTasks && (
-                <span className="notification-count" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
-                  {boot.dueTasks}
-                </span>
-              )}
-            </button>
-            )}
-            <button
-              className="main-nav-toggle"
-              aria-expanded={!navCompact}
-              aria-label={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
-              title={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
-              onClick={() => folds.change({ "g:nav": !navCompact })}
-            >
-              {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
-            </button>
-          </nav>
+          {!tabsActive && mainNav}
+          <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
           <div className="tree-filter">
             <MagnifyingGlass size={14} aria-hidden="true" />
             <input
@@ -6178,7 +6262,7 @@ export default function WorkspaceApp({
               </Collapse>
             </section>
           )}
-          {!filterMatches && !branchPage && chatShown && (
+          {!tabsActive && !filterMatches && !branchPage && chatShown && (
             <ChatNav
               workspaceId={boot.workspace.id}
               userId={boot.user.id}
@@ -6558,6 +6642,39 @@ export default function WorkspaceApp({
               <Plus size={15} />
               {t("Bereich hinzufügen", "Add space")}
             </button>
+          )}
+          </SidebarPanel>
+          {tabsActive && chatShown && tabsVisited.has("chat") && (
+            <SidebarPanel tab="chat" active shown={sidebarTab === "chat"}>
+              <ChatNav
+                workspaceId={boot.workspace.id}
+                userId={boot.user.id}
+                userName={boot.user.name}
+                spaces={boot.spaces}
+                current={screen === "chat" ? (chatPlace?.channelId ?? "") : null}
+                folded={false}
+                onFold={() => {}}
+                onOpen={openChatPlace}
+                onNewChannel={canCreate ? () => setNewChat("channel") : null}
+                onNewDirect={() => setNewChat("direct")}
+                inTab
+              />
+            </SidebarPanel>
+          )}
+          {tabsActive && calendarShown && tabsVisited.has("calendar") && (
+            <SidebarPanel tab="calendar" active shown={sidebarTab === "calendar"}>
+              <SidebarCalendar
+                workspaceId={boot.workspace.id}
+                me={{ id: boot.user.id, name: boot.user.name }}
+                meetings={meetingsShown}
+                calls={featureShown("calls")}
+                visible={sidebarTab === "calendar"}
+                onNavigate={(hash) => {
+                  setMobile(false);
+                  location.hash = hash;
+                }}
+              />
+            </SidebarPanel>
           )}
           {/* On a phone in the hand "Mehr" is an entry of the list, right
               below the spaces – no bar of its own above the tab bar (#629);

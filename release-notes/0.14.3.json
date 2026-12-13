@@ -4,6 +4,11 @@
       "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
       "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
       "issues": [1087]
+    },
+    {
+      "de": "Seitenleiste mit Tabs: Seiten, Chat und Kalender haben je einen eigenen Tab mit der ganzen Höhe – der Kalender mit Monat, heutigen Terminen und „Jetzt beitreten“ für Meetings. Ungelesenes steht am Chat-Tab, Alt+1/2/3 wechselt. Abschaltbar unter Einstellungen → Darstellung.",
+      "en": "Sidebar with tabs: pages, chat and calendar each get a tab with the full height – the calendar with a month, today's events and “Join now” for meetings. Unread messages show on the Chat tab, Alt+1/2/3 switches. Can be switched off under Settings → Appearance.",
+      "issues": [1082]
     }
   ],
   "improvements": [

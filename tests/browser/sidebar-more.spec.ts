@@ -43,7 +43,8 @@ test("on phones the less used places open from Mehr as a labelled list", async (
   // others (16 px, #639) and on the axes of Startseite (#629) – no bar of
   // its own above the tab bar; still a 44 px target.
   await expect(sidebar(page).locator(".sidebar-bottom")).toHaveCount(0);
-  await expect(sidebar(page).locator(".sidebar-scroll > .add-space + .sidebar-more")).toHaveCount(1);
+  // (With the sidebar's tabs, #1082, "Bereich hinzufügen" ends the Pages tab.)
+  await expect(sidebar(page).locator(".sidebar-scroll > :is(.add-space, .sidebar-panel-pages:has(> .add-space:last-child)) + .sidebar-more")).toHaveCount(1);
   // (Measured in one frame: the drawer may still be sliding in.)
   const [button, add, home] = await sidebar(page).evaluate((aside) =>
     [".sidebar-more", ".add-space", ".main-nav > button.selected"].map((selector) => {

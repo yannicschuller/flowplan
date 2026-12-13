@@ -21,6 +21,7 @@ import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
+import { setUserSidebarTabs, userSidebarTabs } from "./user-sidebar-tabs";
 import { inWorkspaceOrder, setWorkspaceOrder } from "./user-workspace-order";
 import { setUserPageMode, userPageMode } from "./user-page-mode";
 import { spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "./page-mode";
@@ -558,6 +559,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     whiteboardCanvas: await userWhiteboardCanvas(user.id),
     // "Seiten öffnen: ganz / in der Mitte / daneben" (#859, lib/page-open-pref.ts).
     pageOpen: await userPageOpen(user.id),
+    // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
+    sidebarTabs: await userSidebarTabs(user.id),
     // "Seiten öffnen zum: Bearbeiten / Lesen" (#938, lib/page-mode.ts).
     pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
@@ -1468,6 +1471,10 @@ async function runCommand(
       // How clicks in overviews, database views and the search open pages (#859, lib/page-open-pref.ts).
       case "profile.pageOpen":
         result = await setUserPageOpen(user, b.pageOpen);
+        break;
+      // Tabs in the sidebar or one stacked list (#1082, lib/sidebar-tabs-pref.ts).
+      case "profile.sidebarTabs":
+        result = await setUserSidebarTabs(user, b.sidebarTabs);
         break;
       // The own order of the workspaces (#991, lib/user-workspace-order.ts).
       case "profile.workspaceOrder":
