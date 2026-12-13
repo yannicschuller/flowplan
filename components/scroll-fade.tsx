@@ -2,9 +2,11 @@
 // A horizontal scroller (table, board, view tabs) in a wrapper that shows a
 // fade at the right edge while more content lies beyond it, so clipped
 // columns and tabs are never mistaken for the end.
-import { useEffect, useRef, type HTMLAttributes } from "react";
+import { useEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 
-export function ScrollFade({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+// `after`: beside the scroller, inside the wrapper (a table's stuck
+// scrollbar, components/sticky-table-foot.ts).
+export function ScrollFade({ children, after, ...rest }: HTMLAttributes<HTMLDivElement> & { after?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -33,6 +35,7 @@ export function ScrollFade({ children, ...rest }: HTMLAttributes<HTMLDivElement>
       <div ref={ref} {...rest}>
         {children}
       </div>
+      {after}
     </div>
   );
 }
