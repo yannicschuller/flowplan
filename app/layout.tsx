@@ -72,6 +72,7 @@ import "./home-tasks-widget.css";
 import "./postpone-options.css";
 import "./checklist-view.css";
 import "./record-activity.css";
+import "./desktop-chrome.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

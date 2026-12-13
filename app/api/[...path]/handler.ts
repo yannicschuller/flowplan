@@ -36,6 +36,7 @@ import { backendDiagnostics, installMethod } from "@/lib/diagnostics";
 import { offlineChanges, parseSince } from "@/lib/offline-changes";
 import { offlineAssets } from "@/lib/offline-assets-server";
 import { notificationFeed } from "@/lib/notification-feed";
+import { notificationAction } from "@/lib/notification-actions";
 import { INBOX_PAGE, inboxNotifications } from "@/lib/notification-inbox";
 import { avatarFor, deleteAvatar, uploadAvatar } from "@/lib/avatars";
 import { mediaLibrary } from "@/lib/media-library";
@@ -1999,6 +2000,13 @@ async function handlePOST(
       );
     }
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+    // The buttons on the desktop app's system notifications (flowplan-desktop
+    // 1.5.0): "done", "tomorrow", "reply" and "read" on one of the person's
+    // notifications, with the session of its profile – what the phone's
+    // buttons do with the device token (POST /api/mobile/notifications,
+    // lib/notification-actions.ts), without approvals.
+    if (path.length === 2 && path[0] === "notifications" && path[1] === "action")
+      return NextResponse.json(await notificationAction(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });
     // Workflows (#168, lib/workflows/rest.ts): the commands as REST routes.
     if (path[0] === "workflows" || path[0] === "workflow-runs" || path[0] === "workflow-approvals") {
       const answer = await workflowPost(user, path, await req.json().catch(() => ({})));

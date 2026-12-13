@@ -1,0 +1,94 @@
+/* The desktop app's window frame (flowplan-desktop 1.5.0, its README
+   "Window frame", contract version 1; lib/desktop-chrome.ts opts in).
+   The app sets the attributes on <html> and the custom properties itself;
+   without them – a browser, an older app, full screen – nothing here
+   applies.
+
+   data-desktop-titlebar="inset" (macOS): the traffic lights sit at the top
+   left of the window, over whatever is there – the sidebar's head while the
+   sidebar is shown, the document list's head when it is the first column,
+   the top bar otherwise. That one leaves --desktop-titlebar-inset-left
+   (88 px) free. The top bar and the heads are the window's drag area; what
+   can be clicked or typed in them is not. */
+/* The app writes its own number into <html>'s inline style (the CSSOM),
+   which wins over this stand-in: the traffic lights' width and a gap. */
+html[data-desktop-titlebar="inset"] {
+  --desktop-titlebar-inset-left: 88px;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) {
+  --desktop-inset: var(--desktop-titlebar-inset-left, 0px);
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) :is(.topbar, .sidebar-top, .doclist-head) {
+  -webkit-app-region: drag;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  :is(.topbar, .sidebar-top, .doclist-head)
+  :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
+  -webkit-app-region: no-drag;
+}
+/* The sidebar's head is at the top left whenever the sidebar shows: in its
+   column, or over the page (a collapsed sidebar pulled in, narrow windows). */
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .sidebar-top {
+  padding-left: max(19px, var(--desktop-inset));
+}
+/* Narrow windows: the sidebar is a drawer, the top bar is at the left. */
+@media (max-width: 767.98px) {
+  html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .topbar {
+    padding-left: max(27px, var(--desktop-inset));
+  }
+}
+/* A collapsed sidebar or focus mode: the top bar is at the left – unless
+   the document list is the first column (from 1024 px). */
+@media (min-width: 768px) {
+  html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .app-shell:is(.desktop-collapsed, .focus-mode) .topbar {
+    padding-left: max(27px, var(--desktop-inset));
+  }
+}
+@media (min-width: 1024px) {
+  html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .app-shell.desktop-collapsed.doclist-open:not(.focus-mode) .topbar {
+    padding-left: 27px;
+  }
+  html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .app-shell.desktop-collapsed.doclist-open:not(.focus-mode) > .doclist .doclist-head {
+    padding-left: max(14px, var(--desktop-inset));
+  }
+}
+
+/* The sign-in pages (components/auth-layout.tsx) have no top bar: their
+   background is the drag area, as on the app's own pages; the traffic
+   lights sit above the panel's logo and the centred column. */
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .login {
+  -webkit-app-region: drag;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  .login
+  :is(button, a, input, select, textarea, label, summary, form, [role], [tabindex], [contenteditable], .fp-select) {
+  -webkit-app-region: no-drag;
+}
+
+/* data-desktop-material="mica" (Windows 11): the window's background is
+   transparent and Mica shows wherever the page leaves it so – behind the
+   sidebar only. The sidebar keeps a wash of its own colour, so its text
+   stays readable whether the system's Mica is light or dark and whichever
+   look Flowplan has; the page and the panels keep their background. */
+html[data-desktop-material="mica"],
+html[data-desktop-material="mica"] body,
+html[data-desktop-material="mica"] .app-shell {
+  background: transparent;
+}
+/* Only in its column: a sidebar over the page (collapsed and pulled in,
+   narrow windows) keeps its solid background. */
+@media (min-width: 768px) {
+  html[data-desktop-material="mica"] .app-shell:not(.desktop-collapsed) > .sidebar {
+    background: color-mix(in srgb, var(--sidebar) 62%, transparent);
+  }
+}
+html[data-desktop-material="mica"] .app-shell > .main,
+html[data-desktop-material="mica"] .app-shell > .side-dock-root:not(:empty) {
+  background: var(--bg);
+}
+/* Pages without the workspace (sign-in, shared pages, errors) keep the
+   plain background. */
+html[data-desktop-material="mica"]:not(:has(.app-shell)),
+html[data-desktop-material="mica"] body:not(:has(.app-shell)) {
+  background: var(--bg);
+}

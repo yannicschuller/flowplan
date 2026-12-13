@@ -247,6 +247,7 @@
   "“@” mentions pages, records, people and dates; “[[” links a page.": "«@» упоминает страницы, записи, людей и даты; «[[» вставляет ссылку на страницу.",
   "“/” on an empty line opens all blocks – as you are used to.": "«/» в пустой строке открывает все блоки – как обычно.",
   "“>” creates": "«>» создаёт",
+  "“Available offline” needs offline use on this device. Switch it on and Flowplan keeps the page here.": "Для «Доступно офлайн» нужен офлайн-режим на этом устройстве. Включите его, и Flowplan сохранит страницу здесь.",
   "“Browser only” keeps it out of the desktop app and the apps – e.g. for promoting the apps.": "«Только в браузере» не показывает его в приложении для компьютера и мобильных приложениях – например, для рекламы приложений.",
   "“Connect” saves this and fetches the events for the first time.": "«Подключить» сохраняет это и впервые загружает события.",
   "“Create” makes it right away – with one space; you can change everything else later in the settings. “Continue setting up” takes you through purpose, features, spaces, members and look.": "«Создать» создаёт его сразу – с одним пространством; всё остальное можно изменить позже в настройках. «Продолжить настройку» проведёт через назначение, функции, пространства, участников и внешний вид.",

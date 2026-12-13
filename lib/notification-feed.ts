@@ -8,7 +8,10 @@
 // 1.4.4, #955) also the chat's notifications that go to push only (direct
 // messages, mentions, channels set to all messages) – never a call's ring,
 // which the window shows itself – and whether the person is silenced now
-// (do not disturb, quiet hours: `quiet`).
+// (do not disturb, quiet hours: `quiet`). Each item names its `subtype`
+// (lib/notification-kinds.ts: "assignment", "task_due", "chat_mention" …)
+// and the `actions` the desktop app may offer as buttons (0.14.3,
+// POST /api/notifications/action).
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
@@ -20,6 +23,7 @@ import { hiddenRowIds } from "./row-access";
 import { LOCKED_NOTICE, lockedNotification } from "./journal-extras";
 import type { Field, Identity, Page } from "./types";
 import { mapAsync } from "./each-async";
+import { categoryActions, notificationCategory } from "./notification-targets";
 
 const LIMIT = 50;
 // Without `since`: the latest few, enough for an app to know what is old.
@@ -36,6 +40,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
   const rows = await all<{
     id: string;
     kind: string | null;
+    subtype: string | null;
     body: string | null;
     page_id: string | null;
     row_id: string | null;
@@ -45,7 +50,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
     created_at: string;
     push: number;
   }>(
-    `SELECT n.id,n.kind,n.body,n.page_id,n.row_id,n.thread_id,n.link,n.read_at,n.created_at,
+    `SELECT n.id,n.kind,n.subtype,n.body,n.page_id,n.row_id,n.thread_id,n.link,n.read_at,n.created_at,
        ${notificationOn("push", "n.user_id", "n.kind")} push
      FROM notifications n WHERE n.user_id=? AND ${options.pushOnly ? "(n.push_only IS NULL OR (n.kind='chat' AND COALESCE(n.subtype,'')<>'call_ring'))" : "n.push_only IS NULL"} ${since === null ? "" : "AND n.created_at>=?"}
      ORDER BY n.created_at DESC, n.seq DESC LIMIT ?`,
@@ -85,15 +90,20 @@ export async function notificationFeed(user: Identity, since: number | null, opt
         const cells = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", n.row_id, page.id);
         if (cells) detail = cellText((JSON.parse(cells.cells) as Record<string, unknown>)[fields[0]?.id || "title"]).trim();
       }
+      // Buttons only on what can be read: nothing but "read" on a page or
+      // record gone or hidden, or behind a journal PIN.
+      const actions = gone || secret ? (["read"] as const) : categoryActions(await notificationCategory(n, true));
       return {
         id: n.id,
         kind: n.kind,
+        subtype: n.subtype || null,
         text: localizedMessage(secret ? LOCKED_NOTICE : n.body || "", locale).slice(0, 300),
         detail: detail.slice(0, 120),
         url: gone ? "/#inbox" : notificationUrl(n),
         createdAt: toIso(n.created_at),
         read: !!n.read_at,
         push: !!n.push && !gone,
+        actions: [...actions],
       };
     }),
   };

@@ -247,6 +247,7 @@
   "“@” mentions pages, records, people and dates; “[[” links a page.": "“@”可提及页面、记录、人员和日期；“[[”可链接页面。",
   "“/” on an empty line opens all blocks – as you are used to.": "在空行输入“/”可打开所有区块——和你习惯的一样。",
   "“>” creates": "“>”创建",
+  "“Available offline” needs offline use on this device. Switch it on and Flowplan keeps the page here.": "“离线可用”需要在此设备上开启离线使用。开启后，Flowplan 会在此保留该页面。",
   "“Browser only” keeps it out of the desktop app and the apps – e.g. for promoting the apps.": "“仅限浏览器”将其排除在桌面应用和其他应用之外——例如，用于推广这些应用。",
   "“Connect” saves this and fetches the events for the first time.": "“连接”会保存这些设置并首次获取日程。",
   "“Create” makes it right away – with one space; you can change everything else later in the settings. “Continue setting up” takes you through purpose, features, spaces, members and look.": "“创建”会立即创建它——带一个空间；其他一切稍后都可在设置中更改。“继续设置”会带你完成用途、功能、空间、成员和外观。",

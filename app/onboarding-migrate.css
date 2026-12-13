@@ -467,6 +467,11 @@
 .offline-offer .offline-offer-panel > p:first-child {
   margin-top: 8px;
 }
+/* Asked for by the desktop app's "Available offline" (desktop 1.5.0). */
+.offline-offer-request {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
 #getting-started-title {
   overflow: hidden;
   white-space: nowrap;
