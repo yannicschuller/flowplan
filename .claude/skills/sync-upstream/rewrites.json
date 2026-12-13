@@ -16203,7 +16203,7 @@
         "modules/tasks/ui/my-reminders.tsx",
         "modules/tasks/ui/my-tasks-undo.ts"
       ],
-      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders. Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target. For assignment (#1089), MyTasks opens the dialog and runs tasks.batch, MyTasksBulk calls onAssign and useTaskActions exposes foldAway for rows leaving the list. MyTasks handles rejected actions and reloads, clears a matching view only after deletion succeeds and returns whether a batch changed any items. MyTasksAdd handles target selection errors and offers a retry when destination loading fails. Port reminder load errors to usePageReminders in my-reminders.tsx."
+      "note": "Untangle tasks: MyTasks keeps the list, its groups, the selection, dragging and the menus; the rest of its body is cut by feature: loading → my-tasks-data.ts useMyTasksData, device choices → my-tasks-prefs.ts useDeviceChoices, the row changes (change, renameTask, renameRecord, tick, moveRecord, removeTask, setRecordStatus, trashRecord, setTaskRepeat, setRecordRepeat, foldAway) → my-tasks-actions.ts useTaskActions, the add field → my-tasks-add.tsx, the search → my-tasks-search.tsx useTaskSearch, the filter row → my-tasks-filters.tsx, the bulk bar → my-tasks-bulk.tsx, a task's row → my-tasks-row.tsx, the reminders' loading → my-reminders.tsx usePageReminders. Share cancellable destination reads between the open picker and Alt+Arrow shortcuts, preserving draft text and the confirmed task target. For assignment (#1089), MyTasks opens the dialog and runs tasks.batch, MyTasksBulk calls onAssign and useTaskActions exposes foldAway for rows leaving the list. MyTasks handles rejected actions and reloads, clears a matching view only after deletion succeeds and returns whether a batch changed any items. MyTasksAdd handles target selection errors and offers a retry when destination loading fails. Port reminder load errors to usePageReminders in my-reminders.tsx. In MyTasksAdd, useTaskTargets shares destination reads across open pickers, delivers results and errors through each current field’s callbacks, ignores stale selections and scopes Alt+Arrow errors to the initiating field."
     },
     {
       "from": "modules/tasks/ui/my-tasks.tsx",
@@ -52286,6 +52286,16 @@
       "note": "Invalidate old page lists during debounce and report safe errors."
     },
     {
+      "from": "modules/documents/ui/page-embed-node.tsx",
+      "names": [
+        "PageEmbedNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/page-embed-node.tsx"
+      ],
+      "note": "In PageEmbedNodeView.addInputRules, remove the redundant escape for the opening bracket while still excluding both brackets and newlines from the page name."
+    },
+    {
       "from": "modules/documents/ui/page-embed-view.tsx",
       "names": [
         "PageEmbedView",
@@ -53316,7 +53326,7 @@
       "to": [
         "modules/databases/ui/related-record.tsx"
       ],
-      "note": "Scope refreshes to the active page and distinguish completed writes from failed refreshes."
+      "note": "Scope refreshes to the active page and distinguish completed writes from failed refreshes. RelatedRecordBody keeps the latest committed parent refresh callback for the saved row through reload and dialog close, even if another row opens."
     },
     {
       "from": "modules/databases/ui/rich-text-editor.tsx",

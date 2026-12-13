@@ -453,18 +453,18 @@ function longest(run, table, boundaryOk) {
   return null;
 }
 const RIGHT_OK = (run, i) => i === run.length ? true : run[i] === "/" || (run[i] === "." && !/[\w]/.test(run[i + 1] ?? ""));
-const PLAIN = /(?<![\w@.\-\/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/[\w\-.\/]*)/g;
+const PLAIN = /(?<![\w@.\-/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/[\w\-./]*)/g;
 // A path with *, **, ? and {a,b} in it; one with any of them is a glob. A
 // trailing ? is part of it unless a space or the end follows (prose: "lib/x.ts?").
-const GLOB = /(?<![\w@.\-\/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/(?:[\w\-.\/*?]|\{[\w\-.,\/*?]*\})*(?:[\w\-*]|\?(?!\s|$)|\{[\w\-.,\/*?]*\}))/g;
+const GLOB = /(?<![\w@.\-/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/(?:[\w\-./*?]|\{[\w\-.,/*?]*\})*(?:[\w\-*]|\?(?!\s|$)|\{[\w\-.,/*?]*\}))/g;
 const GLOB_CHARS = /[*?]|\{[^}]*,[^}]*\}/;
 // A glob that goes on with [, ( or an unclosed { (character classes,
 // extglobs) or an escaped character (\. or \\. in a string, not an escaped
 // quote), or a path that goes on with [ (lib/x/[jp]*.ts), is a pattern the
 // tool does not evaluate. (A path's own [ is a route folder, app/api/[id]/,
 // below a folder where nothing moves, so it is not reported.)
-const GLOB_UNSUPPORTED_NEXT = /^[\w\-.\/*?]*(?:[[({]|\\[^\w\s"'`])/;
-const PATH_UNSUPPORTED_NEXT = /^[\w\-.\/]*\[/;
+const GLOB_UNSUPPORTED_NEXT = /^[\w\-./*?]*(?:[[({]|\\[^\w\s"'`])/;
+const PATH_UNSUPPORTED_NEXT = /^[\w\-./]*\[/;
 function globRe(glob) {
   let out = "";
   for (let i = 0; i < glob.length; ) {
@@ -480,9 +480,9 @@ function globRe(glob) {
   }
   return out;
 }
-const WRAPPED = /(?<![\w@.\-\/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/(?:[\w\-.\/]*[\-\/])?)(\n[ \t]*(?:\/\/+|\*|#)?[ \t]*)([\w\-.\/]+)/g;
-const ESCAPED = /(?<![\w@\-])((?:lib|components|app)\\\/(?:[\w\-]|\\\.|\\\/)*)/g;
-const SEGMENTS = /(["'])(lib|components|app)\1((?:\s*,\s*(["'])[\w.\-]+\4)+)/g;
+const WRAPPED = /(?<![\w@.\-/\\:])(@\/|\/|(?:\.{1,2}\/)*)((?:lib|components|app)\/(?:[\w\-./]*[-/])?)(\n[ \t]*(?:\/\/+|\*|#)?[ \t]*)([\w\-./]+)/g;
+const ESCAPED = /(?<![\w@-])((?:lib|components|app)\\\/(?:[\w-]|\\\.|\\\/)*)/g;
+const SEGMENTS = /(["'])(lib|components|app)\1((?:\s*,\s*(["'])[\w.-]+\4)+)/g;
 
 function pathPass(file, text, table, stats) {
   const { files, stems } = table;
@@ -495,7 +495,7 @@ function pathPass(file, text, table, stats) {
   const lookup = (run, prose) => {
     const f = longest(run, files, RIGHT_OK);
     const d = longest(run, dirs, (r, i) => i === r.length || r[i] === "/" || (r[i] === "." && !/[\w]/.test(r[i + 1] ?? "")));
-    const s = longest(run, stems, (r, i) => i === r.length || !/[\w\-.\/*]/.test(r[i]) || (r[i] === "." && !/[\w]/.test(r[i + 1] ?? "")));
+    const s = longest(run, stems, (r, i) => i === r.length || !/[\w\-./*]/.test(r[i]) || (r[i] === "." && !/[\w]/.test(r[i + 1] ?? "")));
     const cands = [f && [f, files], d && [d, { get: (k) => dirs.get(k, prose) }], s && [s, stems]].filter(Boolean).sort((a, b) => b[0].length - a[0].length);
     return cands[0] ? [cands[0][0], cands[0][1].get(cands[0][0])] : null;
   };
@@ -610,7 +610,7 @@ function pathPass(file, text, table, stats) {
     });
     const segmentsComment = commentsOf(changed);
     changed = changed.replace(SEGMENTS, (whole, q, head, rest, _q2, offset) => {
-      const segs = [head, ...[...rest.matchAll(/(["'])([\w.\-]+)\1/g)].map((m) => m[2])];
+      const segs = [head, ...[...rest.matchAll(/(["'])([\w.-]+)\1/g)].map((m) => m[2])];
       for (let k = segs.length; k >= 2; k--) {
         const key = segs.slice(0, k).join("/");
         const to = files.get(key) ?? (dirs.has(key) ? dirs.get(key, () => segmentsComment(offset)) : undefined);

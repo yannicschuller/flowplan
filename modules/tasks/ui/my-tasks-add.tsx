@@ -11,9 +11,11 @@
 // #1024: the due date the text names ("morgen", "Freitag 15:00", or the
 // first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
 // (modules/tasks/task-draft-due.ts).
-import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useMemo, useRef, useState } from "react";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
 import { MagnifyingGlass, Plus, Tray } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
@@ -93,18 +95,46 @@ function unassignedText(t: T, result: AddResult) {
     : t(`${who} kann „${name}“ nicht öffnen, der Name bleibt im Text.`, `${who} cannot open “${name}”, so the name stays in the text.`);
 }
 
-function useTaskTargets(workspaceId: string, open: boolean, onTarget: (target: TaskTarget) => void, onError: (message: string) => void) {
+function useTaskTargets(workspaceId: string, open: boolean, personal: Personal, onTarget: (target: TaskTarget) => void, onError: (message: string) => void) {
   type Targets = { databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget };
-  return usePanelQuery(["task-targets", workspaceId, open], async (signal) => {
-    try {
-      const result = await api<Targets>(`/api/tasks/targets?workspace=${workspaceId}`, undefined, {}, signal);
-      if (open && !signal.aborted && result.target) onTarget(result.target);
-      return result;
-    } catch (error) {
-      if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
-      throw error;
+  const key = ["task-targets", workspaceId];
+  const { target, canAdd } = personal;
+  const active = open && canAdd;
+  const targets = usePanelQuery([...key, active], (signal) =>
+    api<Targets>(`/api/tasks/targets?workspace=${workspaceId}`, undefined, {}, signal), active);
+  const scope = JSON.stringify(usePanelKey(key));
+  const context = useMemo(() => ({ scope, canAdd }), [scope, canAdd]);
+  const selection = target && target.kind !== "page" ? `${target.kind}:${target.id}` : "page";
+  const latest = useLiveRef({ context, selection, active, onError, onTarget });
+  const currentField = () => latest.current?.context === context ? latest.current : null;
+
+  const { isFetching, error, isError } = targets;
+  const current = targets.data?.target;
+  const pending = useRef<{ context: typeof context; selection: string } | null>(null);
+  const applyTarget = useEffectEvent(onTarget);
+  const reportFailure = useEffectEvent(onError);
+  useLayoutSync(() => {
+    if (!active || isFetching) {
+      pending.current = active ? latest.current : null;
+      return;
     }
-  }, open);
+    const started = pending.current;
+    pending.current = null;
+    if (isError) reportFailure(error instanceof Error ? error.message : String(error));
+    else if (current && started?.context === context && started.selection === latest.current?.selection) applyTarget(current);
+  }, [context, active, isFetching, error, isError, current, latest]);
+
+  const readForShortcut = async () => {
+    const result = await targets.refetch({ cancelRefetch: false });
+    const field = currentField();
+    if (!field || field.active !== active || field.selection !== selection) return;
+    if (!active && result.isError) {
+      field.onError(result.error instanceof Error ? result.error.message : String(result.error));
+      return;
+    }
+    return result.data;
+  };
+  return { targets, readForShortcut, currentField };
 }
 
 export function MyTasksAdd({
@@ -126,7 +156,6 @@ export function MyTasksAdd({
   compact?: boolean;
   // Ids and radio groups of their own: a start page may hold two widgets.
   uid: (name: string) => string;
-  // Stable (useCallback): the chip's panel loads when it changes.
   onTarget: (target: TaskTarget) => void;
   // A similar task chosen: shown in the list.
   onShow: (key: string) => void;
@@ -154,7 +183,7 @@ export function MyTasksAdd({
   const [similarActive, setSimilarActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const target = personal.target;
-  const targets = useTaskTargets(workspaceId, targetOpen, onTarget, onError);
+  const { targets, readForShortcut, currentField } = useTaskTargets(workspaceId, targetOpen, personal, onTarget, onError);
   const targetDatabases = targets.data?.databases;
   const targetJournals = targets.data?.journals ?? [];
   const openTargets = (open: boolean) => {
@@ -168,12 +197,14 @@ export function MyTasksAdd({
     setTargetBusy(true);
     try {
       const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId, journalId });
-      onTarget(r.target);
+      const field = currentField();
+      if (!field) return;
+      field.onTarget(r.target);
       setNotice("");
       setTargetOpen(false);
       requestAnimationFrame(() => input.current?.focus());
     } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
+      currentField()?.onError(e instanceof Error ? e.message : String(e));
     } finally {
       setTargetBusy(false);
     }
@@ -201,7 +232,7 @@ export function MyTasksAdd({
   // Alt+↓ / Alt+↑ in the field (#1023): the next or previous destination at once.
   const cycleTarget = async (step: number) => {
     if (targetBusy || targets.isFetching) return;
-    const { data } = targets.data ? targets : await targets.refetch({ cancelRefetch: false });
+    const data = targets.data ?? await readForShortcut();
     if (!data) return;
     const choices = targetChoices(data.databases, data.journals ?? []);
     const next = choices[stepCaptureTarget(Math.max(0, choices.findIndex(isCurrentTarget)), step, choices.length)];

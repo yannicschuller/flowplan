@@ -8,7 +8,7 @@
 // entry of the tab's history with the same address (modules/databases/related-record.ts):
 // Back closes it, closing it goes back to the entry before.
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { reportBackgroundError, reportDatabaseError, useLatestRequest } from "./database-action";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -148,15 +148,20 @@ function RelatedRecordBody({
     }, 10000) : undefined;
     return () => clearInterval(timer);
   }, [data?.database, reload]);
-  const changed = useLiveRef(onChanged);
+  const parent = useRef({ rowId: target.rowId, onChanged });
+  useLayoutSync(() => {
+    if (parent.current.rowId === target.rowId) parent.current.onChanged = onChanged;
+    else parent.current = { rowId: target.rowId, onChanged };
+  }, [target.rowId, onChanged]);
   const mutate = useCallback<DatabaseViewProps["mutate"]>(
     async (body) => {
+      const origin = parent.current;
       const result = await api("/api/command", body);
       await reload().catch(reportBackgroundError);
-      (changed.current ?? onChanged)().catch(reportBackgroundError);
+      origin.onChanged().catch(reportBackgroundError);
       return result;
     },
-    [reload, changed, onChanged],
+    [reload],
   );
   const usable = !!data?.database && !data.locked && data.rows.some((r) => r.id === target.rowId);
   if (data && usable)

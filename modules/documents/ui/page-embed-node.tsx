@@ -85,7 +85,7 @@ export const PageEmbedNodeView = PageEmbed.extend<Options>({
     const options = this.options;
     return [
       new InputRule({
-        find: /^!\[\[[^\[\]\n]+\]\]$/,
+        find: /^!\[\[[^[\]\n]+\]\]$/,
         handler: ({ state, range, match }) => {
           const $from = state.doc.resolve(range.from);
           const paragraph = $from.parent;
