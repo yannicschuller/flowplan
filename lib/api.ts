@@ -103,6 +103,8 @@ import { restoreBlock } from "./restore-block";
 import { saveSurvey } from "./survey-server";
 import { transferRows } from "./row-transfer";
 import { clientSettings, databaseSettings, updateDatabaseSettings } from "./database-settings";
+import { commentLocked, mayRemoveComments } from "./comment-lock-server";
+import { COMMENT_LOCKED, COMMENT_REMOVED, COMMENT_REMOVE_OWNERS, COMMENT_REMOVE_UNLOCKED, commentsLockedBy } from "./comment-lock";
 import {
   restoreWhiteboardSnapshot,
   syncWhiteboard,
@@ -818,17 +820,28 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // Formatted comments (#450) as this person sees them: page mentions with
   // the titles they may read, missing files marked (lib/comment-extras.ts).
   const presentComment = commentPresenter(user, p.workspace_id);
-  const comments = await mapAsync((await all<{ id: string; row_id: string | null; body: string; rich_body: string | null }>(
-    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,u.name,c.version,c.edited_at FROM comments c JOIN users u ON u.id=c.author_id WHERE page_id=?
-     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at FROM shared_comments WHERE page_id=? ORDER BY created_at`,
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // lib/comment-lock.ts): a record comment of such a database is `locked`,
+  // `removable` for the workspace's owners; a removed one shows only who
+  // removed it and when.
+  const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid)),
+    remover = locking && (await mayRemoveComments(user, p.workspace_id));
+  const comments = await mapAsync((await all<{ id: string; row_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null }>(
+    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,u.name,c.version,c.edited_at,c.removed_by,c.removed_at FROM comments c JOIN users u ON u.id=c.author_id WHERE page_id=?
+     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at FROM shared_comments WHERE page_id=? ORDER BY created_at`,
     pid,
     pid,
   ))
-    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, ...c }) => ({
-      ...c,
-      ...(await presentComment(rich_body ? richCommentSchema.parse(JSON.parse(rich_body)) : null, c.body)),
-      reactions: await commentReactions(user, c.id),
-    }));
+    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, ...c }) => {
+      const locked = locking && !!c.row_id && !!(c as { author_id?: string | null }).author_id;
+      if (removed_at) return { ...c, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
+      return {
+        ...c,
+        ...(await presentComment(rich_body ? richCommentSchema.parse(JSON.parse(rich_body)) : null, c.body)),
+        reactions: await commentReactions(user, c.id),
+        ...(locked ? { locked: true, ...(remover ? { removable: true } : {}) } : {}),
+      };
+    });
   const snapshots = await all(
     "SELECT id,title,created_at,kind FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 50",
     pid,
@@ -4152,13 +4165,15 @@ async function runCommand(
         // Comments behind a journal PIN not entered stay as they are.
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null }>(
-          "SELECT row_id FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; removed_at: string | null }>(
+          "SELECT row_id,removed_at FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
         if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
         if (comment.row_id) await requireRow(user, p.id, comment.row_id);
+        // A removed comment (#1090) has no reactions any more.
+        if (comment.removed_at) throw new HttpError(409, COMMENT_REMOVED);
         const emoji = reactionEmoji.parse(b.emoji);
         if (b.active === false)
           await run(
@@ -4271,14 +4286,20 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number }>(
-          "SELECT row_id,author_id,body,rich_body,version FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number; removed_at: string | null }>(
+          "SELECT row_id,author_id,body,rich_body,version,removed_at FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
         if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
         if (comment.row_id) await requireRow(user, p.id, comment.row_id);
         if (comment.author_id !== user.id) throw new HttpError(403, "Nur eigene Kommentare können geändert werden.");
+        // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+        // lib/comment-lock.ts): a record comment of such a database stays
+        // as sent – also when the edit was queued before the switch; a
+        // removed one stays a marker, even after the switch is off again.
+        if (comment.removed_at) throw new HttpError(409, COMMENT_REMOVED);
+        if (await commentLocked(p.id, comment.row_id)) throw new HttpError(403, COMMENT_LOCKED);
         if (Number(comment.version) !== z.number().int().positive().parse(b.version))
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
@@ -4321,6 +4342,42 @@ async function runCommand(
           await trashDroppedAttachments(user, p, stored, null);
           result = { ok: true };
         }
+        break;
+      }
+      // A workspace owner removes a record comment that can't be changed
+      // any more (#1090, lib/comment-lock.ts), e.g. for legal reasons: text,
+      // formatted content and reactions go, its attachments to the file
+      // trash when nothing else uses them; a marker with the owner's name
+      // keeps its place. The audit log names the comment, the record and
+      // the author – never the text.
+      case "comment.remove": {
+        const p = await requirePage(user, pid());
+        await requireUnlocked(user, p);
+        const commentId = uuid.parse(b.commentId);
+        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null }>(
+          "SELECT row_id,author_id,rich_body,removed_at FROM comments WHERE id=? AND page_id=?",
+          commentId,
+          p.id,
+        );
+        if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
+        if (comment.row_id) await requireRow(user, p.id, comment.row_id);
+        if (!(await mayRemoveComments(user, p.workspace_id))) throw new HttpError(403, COMMENT_REMOVE_OWNERS);
+        if (comment.removed_at) {
+          result = { ok: true };
+          break;
+        }
+        if (!(await commentLocked(p.id, comment.row_id))) throw new HttpError(400, COMMENT_REMOVE_UNLOCKED);
+        const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
+        await run("DELETE FROM comment_reactions WHERE comment_id=?", commentId);
+        await run(
+          "UPDATE comments SET body='',rich_body=NULL,removed_by=?,removed_at=?,version=version+1 WHERE id=?",
+          user.name,
+          nowText(),
+          commentId,
+        );
+        if (comment.author_id) await trashDroppedAttachments(user, p, stored, null, comment.author_id);
+        await audit(user.id, "comment.remove", p.id, `comment=${commentId} row=${comment.row_id ?? ""} author=${comment.author_id ?? ""}`);
+        result = { ok: true };
         break;
       }
       case "row.appearance":
@@ -5440,6 +5497,8 @@ async function runCommand(
         "study.reviews",
         "study.reminder",
         "study.undo",
+        // Logged with its details where it happens (#1090).
+        "comment.remove",
         // Own reminders are private (#810): no trace in the activity log.
         "pageReminder.set",
         "pageReminder.delete",

@@ -274,6 +274,22 @@
   height: 26px;
   color: var(--muted);
 }
+/* Can't be changed after sending (#1090, lib/comment-lock.ts): the lock
+   beside the reactions with its hint, and the marker of a removed comment. */
+.page-comment-locked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+  cursor: help;
+}
+.comment-removed-note {
+  margin: 2px 0 4px;
+  color: var(--muted);
+  font-style: italic;
+}
 .page-comment-edit .inline-comment-actions {
   margin-top: 6px;
 }

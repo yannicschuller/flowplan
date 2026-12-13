@@ -649,8 +649,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         return "";
       }
     };
-    const comments = await all<{ name: string | null; body: string; rich_body: string | null; resolved: number; created_at: string }>(
-      `SELECT u.name,c.body,c.rich_body,c.resolved,c.created_at FROM comments c LEFT JOIN users u ON u.id=c.author_id
+    const comments = await all<{ name: string | null; body: string; rich_body: string | null; resolved: number; created_at: string; removed_by: string | null }>(
+      `SELECT u.name,c.body,c.rich_body,c.resolved,c.created_at,c.removed_by FROM comments c LEFT JOIN users u ON u.id=c.author_id
        WHERE c.page_id=? AND ${rowId ? "c.row_id=?" : "c.row_id IS NULL"} ORDER BY c.created_at`,
       ...(rowId ? [pageId, rowId] : [pageId]),
     );
@@ -661,7 +661,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const when = (at: string) => at.replace("T", " ").slice(0, 16);
     let text = "";
     for (const c of comments)
-      text += `## ${markdownText(c.name || ct("Unbekannt", "Unknown"))} · ${when(c.created_at)}${c.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${[markdownText(commentBody(c.body)), markdownText(files(c.rich_body))].filter(Boolean).join("\n\n")}\n\n`;
+      text += `## ${markdownText(c.name || ct("Unbekannt", "Unknown"))} · ${when(c.created_at)}${c.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${c.removed_by !== null ? `_${markdownText(ct(`Kommentar entfernt von ${c.removed_by}`, `Comment removed by ${c.removed_by}`))}_` : [markdownText(commentBody(c.body)), markdownText(files(c.rich_body))].filter(Boolean).join("\n\n")}\n\n`;
     for (const thread of threads) {
       let quote = "";
       try {

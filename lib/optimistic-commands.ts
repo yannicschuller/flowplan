@@ -539,6 +539,20 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       if (!pageId || !id) return null;
       return { page: onPage((data) => ({ ...data, comments: data.comments?.filter((c) => c.id !== id) })) };
     }
+    case "comment.remove": {
+      // A workspace owner removes a comment that can't be changed (#1090):
+      // the marker shows at once; the server's answer replaces it.
+      const id = str(b.commentId);
+      if (!pageId || !id) return null;
+      return {
+        page: onPage((data) => ({
+          ...data,
+          comments: data.comments?.map((c) =>
+            c.id === id ? { ...c, body: "", content: null, reactions: [], removable: false, removed: { by: ctx.userName, at: sqlNow(now) } } : c,
+          ),
+        })),
+      };
+    }
     case "comment.react": {
       const id = str(b.commentId),
         emoji = str(b.emoji);

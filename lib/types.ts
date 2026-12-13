@@ -387,6 +387,13 @@ export type Comment = {
   // an edit or deletion names, and when it was last edited (null: never).
   version?: number;
   edited_at?: string | null;
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // lib/comment-lock.ts): a record comment that can't be edited or deleted
+  // any more; `removable` for the workspace's owners; `removed`: who
+  // removed it and when (text, content and reactions are gone).
+  locked?: boolean;
+  removable?: boolean;
+  removed?: { by: string; at: string };
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {

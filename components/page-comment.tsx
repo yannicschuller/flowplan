@@ -6,9 +6,12 @@
 // (components/inline-comment-thread.tsx): pencil and bin beside the
 // reactions, "· bearbeitet" after an edit, a confirmation before deleting.
 // The composer loads only when an edit starts (components/page-comment-edit.tsx).
+// Where comments can't be changed after sending (#1090, lib/comment-lock.ts)
+// a lock with a short hint replaces pencil and bin, the workspace's owners
+// get "Kommentar entfernen" instead, and a removed comment shows who removed it.
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
-import { PencilSimple, Trash } from "@phosphor-icons/react";
+import { LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
 import type { Comment } from "@/lib/types";
 import { CommentBody } from "./comment-body";
 import { Reactions } from "./reactions";
@@ -43,6 +46,25 @@ export function PageComment({
   // Guests' comments have no author; a comment still being sent has no id yet.
   const mine = !!userId && comment.author_id === userId && !comment.id.startsWith("pending-");
   const edited = !!comment.edited_at;
+  const removed = comment.removed;
+  // Locked (#1090): the author sees why pencil and bin are gone.
+  const lockedHint = t(
+    "Nicht mehr änderbar: In dieser Datenbank bleiben Kommentare, wie sie gesendet wurden. Für eine Korrektur schreib einen neuen Kommentar.",
+    "Can't be changed: in this database comments stay as they were sent. For a correction, write a new comment.",
+  );
+  const [removing, setRemoving] = useState(false);
+  if (removed)
+    return (
+      <div className={`comment comment-removed ${comment.resolved ? "resolved" : ""}`}>
+        <Avatar name={comment.name} small />
+        <div>
+          <strong>{comment.name}</strong>
+          {time && <small>{time}</small>}
+          <p className="comment-removed-note">{t(`Kommentar entfernt von ${removed.by}`, `Comment removed by ${removed.by}`)}</p>
+          {children}
+        </div>
+      </div>
+    );
   return (
     <div className={`comment ${comment.resolved ? "resolved" : ""}`}>
       <Avatar name={comment.name} small />
@@ -59,7 +81,7 @@ export function PageComment({
         ) : (
           <CommentBody content={comment.content} body={comment.body} />
         )}
-        {!editing && (comment.author_id || mine) && (
+        {!editing && (comment.author_id || mine || comment.removable) && (
           <div className="page-comment-actions">
             {comment.author_id && (
               <Reactions
@@ -75,7 +97,24 @@ export function PageComment({
                 }
               />
             )}
-            {mine && (
+            {mine && comment.locked && (
+              <span className="page-comment-locked" role="img" title={lockedHint} aria-label={lockedHint}>
+                <LockSimple aria-hidden="true" />
+              </span>
+            )}
+            {comment.removable && (
+              <button
+                type="button"
+                className="icon-button"
+                title={t("Kommentar entfernen", "Remove comment")}
+                aria-label={t("Kommentar entfernen", "Remove comment")}
+                disabled={busy}
+                onClick={() => setRemoving(true)}
+              >
+                <Prohibit />
+              </button>
+            )}
+            {mine && !comment.locked && (
               <>
                 <button
                   type="button"
@@ -121,6 +160,28 @@ export function PageComment({
           {t("Kommentar endgültig löschen", "Delete comment permanently")}
         </button>
       </Modal>
+      {comment.removable && (
+        <Modal sheet open={removing} onClose={() => setRemoving(false)} title={t("Kommentar entfernen", "Remove comment")}>
+          <p>
+            {t(
+              "Kommentare dieser Datenbank lassen sich nach dem Absenden nicht mehr ändern. Als Eigentümer des Arbeitsbereichs kannst du diesen trotzdem entfernen, etwa aus rechtlichen Gründen: Text, Anhänge und Reaktionen verschwinden, an seiner Stelle steht „Kommentar entfernt von“ mit deinem Namen. Das Entfernen wird im Protokoll vermerkt.",
+              "Comments in this database can't be changed after sending. As an owner of the workspace you can still remove this one, for example for legal reasons: its text, attachments and reactions go, and “Comment removed by” with your name takes its place. The removal is recorded in the audit log.",
+            )}
+          </p>
+          <button
+            className="button danger"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const result = await act({ action: "comment.remove", pageId, commentId: comment.id });
+              setBusy(false);
+              if (result) setRemoving(false);
+            }}
+          >
+            {t("Kommentar entfernen", "Remove comment")}
+          </button>
+        </Modal>
+      )}
     </div>
   );
 }
