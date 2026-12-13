@@ -25,49 +25,22 @@
 // goes with the page or the file (foreign keys). Moving the file to the
 // trash hides it everywhere, as before.
 import { z } from "zod";
-import { asc, eq } from "drizzle-orm";
 import { audit, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
-import { filesTable } from "@/modules/platform/db-schema/files";
 import { fileLinksTable } from "./db-schema/file-links";
 import { HttpError } from "@/modules/platform/http-error";
-import { pageRole, requirePage } from "@/modules/workspaces/permissions";
-import { journalLocked, requireUnlocked, SHIELDED_FILE, shieldsCover } from "@/modules/page-locks/page-locks";
-import { hiddenRowFileIds } from "@/modules/databases/row-files";
+import { requirePage } from "@/modules/workspaces/permissions";
+import { requireUnlocked, SHIELDED_FILE, shieldsCover } from "@/modules/page-locks/page-locks";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { pageUsesFile } from "./file-usage";
 import type { Identity, Page } from "@/modules/shared/types";
+import type { LinkedFile } from "./file-link-read";
+
+export { readableThroughLink, type LinkedFile } from "./file-link-read";
 
 const uuid = z.string().uuid();
 
-export type LinkedFile = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at?: string | null };
-
 export async function linkFile(fileId: string, pageId: string, userId: string | null) {
   await orm.insert(fileLinksTable).values({ file_id: fileId, page_id: pageId, created_by: userId }).onConflictDoNothing();
-}
-
-// Whether the person may read the file through one of its links (see above).
-export async function readableThroughLink(user: Identity, file: Pick<LinkedFile, "id" | "deleted_at"> & { page_id?: string | null }): Promise<boolean> {
-  if (file.deleted_at) return false;
-  const owner = file.page_id ?? (await orm.select({ page_id: filesTable.page_id }).from(filesTable).where(eq(filesTable.id, file.id)).limit(1))[0]?.page_id;
-  if (!owner) return false;
-  const l = fileLinksTable;
-  const links = await orm.select({ page_id: l.page_id }).from(l).where(eq(l.file_id, file.id)).orderBy(asc(l.page_id)).limit(200);
-  for (const { page_id } of links) {
-    // Raw: read as a Page.
-    const page = await one<Page>("SELECT * FROM pages WHERE id=?", page_id);
-    if (!page || page.deleted_at || !(await pageRole(user, page))) continue;
-    if (await journalLocked(user, page)) continue;
-    if (await isEncryptedPage(page)) continue;
-    // A file of a protected page or a PIN journal only where the same lock
-    // keeps the page shut (modules/page-locks/page-locks.ts shieldsCover).
-    if (!(await shieldsCover(owner, page.id))) continue;
-    if ((await hiddenRowFileIds(user, page)).has(file.id)) continue;
-    if (await pageUsesFile(page.workspace_id, page.id, file.id)) return true;
-  }
-  // A chat message the person may read shows it (#951, modules/chat/chat.ts).
-  // Loaded when needed: modules/chat/chat-access.ts reaches modules/files/file-access.ts.
-  return await (await import("@/modules/chat/chat-access")).readableThroughChat(user, file.id, owner);
 }
 
 // The page a file is to be used on: the person may edit it, it is not

@@ -41,7 +41,10 @@ import { sanitizeFileName, stripLocationFile, uploadMime } from "@/modules/files
 import { sha256File } from "@/modules/files/file-hashes";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import type { Identity } from "@/modules/shared/types";
-import { CHAT_TEXTS, chatAccess, chatRole, mayReadChannel, requireChannel, uuid, type ChatChannel } from "./chat-access";
+import { CHAT_TEXTS, chatAccess, chatRole, requireChannel, uuid, type ChatChannel } from "./chat-access";
+import { attached } from "./chat-file-read";
+
+export { readableChatFile } from "./chat-file-read";
 
 export const CHAT_FILE_GRACE_MS = 24 * 3_600_000;
 export const CHAT_FILE_TEXTS = {
@@ -101,25 +104,6 @@ export async function storeChatUpload(
   return { id: fid, url: `/api/files/${fid}`, name, mime, size: file.size };
 }
 
-// Whether the person may read a chat file (see above).
-export async function readableChatFile(user: Identity, file: { id: string; chat_channel_id?: string | null; created_by?: string | null; deleted_at?: string | null }) {
-  if (!file.chat_channel_id || file.deleted_at) return false;
-  // raw: the whole chat_channels row is the ChatChannel mayReadChannel reads
-  const channel = await one<ChatChannel>("SELECT * FROM chat_channels WHERE id=?", file.chat_channel_id);
-  if (!channel || !(await mayReadChannel(user, channel))) return false;
-  const a = chatAttachmentsTable;
-  const m = chatMessagesTable;
-  const [shown] = await orm
-    .select({ x: q`1` })
-    .from(a)
-    .innerJoin(m, eq(m.id, a.message_id))
-    .where(and(eq(a.file_id, file.id), eq(m.channel_id, channel.id), isNull(m.deleted_at)))
-    .limit(1);
-  if (shown) return true;
-  // Not sent yet: its uploader only.
-  return file.created_by === user.id && !(await attached(file.id));
-}
-
 // What a chat file is to an attachment of `channel` by `user`: null when it
 // is no chat file (a file of the media library: modules/chat/chat-messages.ts checks it);
 // else whether it may be attached – uploaded into this conversation by
@@ -135,10 +119,6 @@ export async function chatFileAttachable(user: Pick<Identity, "id">, channel: Pi
   if (file.chat_channel_id !== channel.id || file.created_by !== user.id || file.deleted_at) return false;
   return !(await attached(file.id));
 }
-// Whether a message shows the file (or one sent later will).
-const attached = async (fileId: string) =>
-  (await orm.select({ x: q`1` }).from(chatAttachmentsTable).where(eq(chatAttachmentsTable.file_id, fileId)).limit(1)).length > 0;
-
 // Deletes chat files for good: the upload once the transaction commits
 // (pending_file_deletions, modules/platform/db.ts), the object storage copy by the
 // storage worker.
