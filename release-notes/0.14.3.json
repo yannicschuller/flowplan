@@ -148,6 +148,13 @@
       "issues": [
         1102
       ]
+    },
+    {
+      "de": "Chat: Wer gerade in einem Dokument schreibt oder sonst in Flowplan arbeitet, erscheint in den Direktnachrichten als „Online“ statt „Abwesend“ – auch wenn die Seitenleiste den Tab Seiten oder Kalender zeigt. Vorher zählte nur, was jemand im Chat selbst tat.",
+      "en": "Chat: someone writing in a document or otherwise working in Flowplan now shows as “Online” instead of “Away” in direct messages, even while the sidebar shows the Pages or Calendar tab. Before, only what they did in the chat itself counted.",
+      "issues": [
+        1103
+      ]
     }
   ]
 }

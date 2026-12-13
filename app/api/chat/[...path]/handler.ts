@@ -12,6 +12,7 @@
 //   GET /api/chat/presence?workspace=&active=1  online, away, in a call, status of
 //                                            the workspace's full members (lib/chat-presence.ts);
 //                                            active=1: this tab is in use
+//   POST /api/chat/presence?workspace=       this tab is in use (#1103), 204
 //   GET /api/chat/status                     one's own status, do not disturb, quiet hours
 //   GET /api/chat/retention?workspace=       how long the workspace keeps messages
 //   GET /api/chat/typing?channel=            who is writing there now (lib/chat-typing.ts)
@@ -21,7 +22,7 @@
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { HttpError, requireUser } from "@/lib/auth";
+import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { withReadMemo } from "@/lib/read-memo";
 import { channelInfo, channelMessages, listChannels, searchChat, threadMessages } from "@/lib/chat";
@@ -33,6 +34,28 @@ const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
 const seq = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 type Context = { params: Promise<{ path: string[] }> };
+
+const failed = (e: unknown) => {
+  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(e instanceof HttpError)) console.error(e);
+  return NextResponse.json(
+    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: e instanceof HttpError ? e.status : serverError(e) },
+  );
+};
+
+export const POST = withRequestLocale(async (req: Request, { params }: Context) => {
+  try {
+    await checkOrigin(req);
+    const user = await requireUser();
+    const { path } = await params;
+    if (path.join("/") !== "presence") throw new HttpError(404, "Nicht gefunden.");
+    await (await import("@/lib/chat-presence")).workspaceActive(user, new URL(req.url).searchParams.get("workspace"));
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    return failed(e);
+  }
+});
 
 export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
   try {
@@ -86,11 +109,6 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     });
     return NextResponse.json(answer, noStore);
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
-    if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
-      { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-      { status: e instanceof HttpError ? e.status : serverError(e) },
-    );
+    return failed(e);
   }
 });

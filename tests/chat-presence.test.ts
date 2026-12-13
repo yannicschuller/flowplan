@@ -108,6 +108,31 @@ test("presence: only full members of the same workspace, only the state", async 
   stopOlga();
 });
 
+test("any use of a workspace tab marks one active (#1103): POST /api/chat/presence", async () => {
+  presence.resetPresence();
+  // Ed has the workspace open but works in a document: the chat's list is
+  // not on screen, his tab says it is in use – online for Olga.
+  const stop = watchWorkspace(ed, wid, () => {});
+  const later = Date.now() + presence.ACTIVE_MS + 1000;
+  assert.equal((await presence.workspacePresence(olga, wid, {}, later)).people[ed.id].state, "away");
+  await presence.workspaceActive(ed, wid, later);
+  assert.equal((await presence.workspacePresence(olga, wid, {}, later)).people[ed.id].state, "online");
+  // Only full members of the workspace; API tokens are never "active".
+  assert.equal(await status(() => presence.workspaceActive(gus, wid)), 403);
+  assert.equal(await status(() => presence.workspaceActive(far, wid)), 403);
+  assert.equal(await status(() => presence.workspaceActive(ed, "nope")), 400);
+  presence.resetPresence();
+  const token = { ...ed, apiScope: "write" } as Identity;
+  await presence.workspaceActive(token, wid);
+  assert.equal(presence.presenceOf(ed.id), "offline");
+  stop();
+  // Through the route: same origin only, no answer, nothing about the others.
+  const { POST } = await import("../app/api/chat/[...path]/handler");
+  const context = { params: Promise.resolve({ path: ["presence"] }) };
+  const foreign = await POST(new Request(`http://localhost:3000/api/chat/presence?workspace=${wid}`, { method: "POST", headers: { origin: "https://evil.example" } }), context);
+  assert.equal(foreign.status, 403);
+});
+
 test("custom status, do not disturb, quiet hours: own commands, shown to the workspace", async () => {
   const now = Date.now();
   const set = (await act(ed, { action: "chat.status", emoji: "🌴", text: "Im Urlaub", expiresAt: now + 3_600_000 })) as unknown as { text: string };

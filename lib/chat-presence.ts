@@ -4,9 +4,11 @@
 // Presence is derived from what exists, never stored:
 //   - a tab follows the workspace's live channel (/api/live,
 //     lib/workspace-live.ts watchWorkspace): the person is there;
-//   - the chat's tab says while someone works in it (GET /api/chat/presence
-//     with active=1 at most every minute, and every message one sends or
-//     reads): they are active.
+//   - a workspace tab says while someone works in it – any input, whatever
+//     it shows (#1103, components/activity-report.ts: POST
+//     /api/chat/presence, or GET with active=1 from the chat's views, at
+//     most every minute), and every message one sends or reads: they are
+//     active.
 //   online   a live tab and active within ACTIVE_MS;
 //   away     a live tab but idle, or active within RECENT_MS ("recently");
 //   offline  otherwise.
@@ -213,6 +215,17 @@ export async function workspacePresence(user: Identity, workspaceId: unknown, op
     if (entry.state !== "offline" || Object.keys(entry).length > 1) out[person] = entry;
   }
   return { people: out };
+}
+
+// POST /api/chat/presence?workspace=: the asking tab is in use (#1103) –
+// any input in the workspace, whatever it shows. Only marks the person
+// active (nothing to answer, nothing about the others); a full member of
+// the workspace only, as for the GET.
+export async function workspaceActive(user: Identity, workspaceId: unknown, now = Date.now()) {
+  const wid = uuid.parse(workspaceId);
+  const { chatRole } = await import("./chat");
+  if (!(await chatRole(user, wid))) throw new HttpError(403, "Der Chat ist nur für Mitglieder des Arbeitsbereichs.");
+  if (!user.apiScope) noteActive(user.id, now);
 }
 
 // ---- One's own status ----

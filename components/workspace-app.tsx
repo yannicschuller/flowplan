@@ -368,6 +368,7 @@ import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { knownConversation as knownChat } from "./chat/chat-store";
+import { useActivityReport } from "./activity-report";
 import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
 import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "./calendar-wizard-event";
@@ -3425,6 +3426,10 @@ export default function WorkspaceApp({
   // The chat (#951): on for the workspace (an opt-in feature) and only for
   // full members, never guests.
   const chatShown = featureShown("chat") && !boot.workspace.guest;
+  // Working here – in a document, the pages, the calendar, whichever tab
+  // the sidebar shows – makes one "online" in the chat (#1103), not only
+  // while the chat's list is on screen.
+  useActivityReport(chatShown ? boot.workspace.id : null);
   const chatPages = useMemo(
     () => activePages.map((p) => ({ id: p.id, title: p.title, icon: shownPageIcon(p.icon, p.kind), kind: p.kind, space_id: p.space_id })),
     [activePages],
