@@ -104,6 +104,13 @@
     {
       "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, Erledigt, Morgen und Antworten wirken direkt an Mitteilungen, und die Instanzleiste zeigt Symbol und Akzentfarbe des Arbeitsbereichs.",
       "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, Done, Tomorrow and Reply act right on notifications, and the instance rail shows the workspace's icon and accent."
+    },
+    {
+      "de": "Schnell erfassen: Eine Aufgabe in eine Seite oder den heutigen Journaltag landet als neuer Punkt in der Aufgabenliste, mit der die Seite endet – statt jedes Mal eine eigene Liste anzufangen. „Rückgängig“ nimmt nur diesen Punkt zurück. Gilt auch für das Erfassen-Widget der Apps.",
+      "en": "Quick capture: a task captured into a page or today's journal entry joins the task list the page ends with as a new item, instead of starting a list of its own each time. Undo takes back just that item. The apps' capture widget does the same.",
+      "issues": [
+        1111
+      ]
     }
   ],
   "fixes": [

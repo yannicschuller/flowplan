@@ -1,9 +1,14 @@
 // One new task in a document (#208): "Aufgabe hinzufügen" in My tasks
-// (lib/personal-tasks.ts) and the workflow node "Aufgabe erstellen"
-// (lib/workflows/nodes/pages.ts). The task joins the task list it follows –
-// at the end of the document, or at the end of the section below a heading
-// (made at the end when there is none) – instead of starting a list of its
-// own each time. Plain functions on ProseMirror nodes, no database.
+// (lib/personal-tasks.ts), the workflow node "Aufgabe erstellen"
+// (lib/workflows/nodes/pages.ts) and quick capture as a task (#1111: the
+// desktop app's capture, lib/desktop-capture.ts, and the mobile capture
+// widget, lib/mobile-widget-actions.ts). The task joins the task list it
+// follows – at the end of the document, or at the end of the section below a
+// heading (made at the end when there is none) – instead of starting a list
+// of its own each time. Only a top-level task list right before the place
+// counts, and the task becomes its last top-level item (never one of a
+// nested list's); a list inside a toggle, callout, column or synced block is
+// not at the place. Plain functions on ProseMirror nodes, no database.
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { taskAssigneesValue } from "./task-assignee";
 
@@ -53,4 +58,22 @@ export function appendTask(doc: PMNode, schema: Schema, item: Json, heading = ""
     }
   }
   return doc.type.create(doc.attrs, kept, doc.marks);
+}
+
+// Blocks appended at the end of the document (quick capture, #1111): when
+// the first is a task list and the document ends with one, its items join
+// that list and the rest follows. `merged`: how many items joined (0 when
+// the blocks were appended as they are). A document that is only an empty
+// paragraph is replaced by a task list, as appendTask does.
+export function appendBlocks(doc: PMNode, nodes: PMNode[]): { doc: PMNode; merged: number } {
+  const children: PMNode[] = [];
+  doc.content.forEach((n) => children.push(n));
+  const [first, ...rest] = nodes;
+  const kept = isEmptyDoc(children) && first?.type.name === "taskList" ? [] : children;
+  const last = kept[kept.length - 1];
+  if (first?.type.name === "taskList" && last?.type.name === "taskList" && first.childCount) {
+    kept[kept.length - 1] = last.copy(last.content.append(first.content));
+    return { doc: doc.type.create(doc.attrs, [...kept, ...rest], doc.marks), merged: first.childCount };
+  }
+  return { doc: doc.type.create(doc.attrs, [...kept, ...nodes], doc.marks), merged: 0 };
 }

@@ -16,6 +16,8 @@
 //   POST /api/capture/undo     takes a capture back within a few minutes:
 //                              a record or sub page to the trash (row.delete,
 //                              page.delete), appended blocks removed again
+//                              (a task that joined the page's last task
+//                              list, #1111: that item)
 //
 // Saving goes through the same commands and target checks as the mobile
 // apps' capture (lib/mobile-capture.ts, captureTarget): pages of end-to-end
@@ -43,6 +45,7 @@ import { recordPageEdit } from "./page-activity";
 import { pageLocationHash } from "./page-location";
 import { rowTemplates } from "./row-documents";
 import { syncDocTasks } from "./doc-tasks";
+import { appendBlocks } from "./task-append";
 import { transcribe, transcriptionEnabled } from "./transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { allDayRange, parseCapture, type CaptureMember, type CaptureProperty } from "./capture-parse";
@@ -303,6 +306,11 @@ const paragraphs = (text: string) =>
     .filter(Boolean)
     .map((p) => `<p>${escaped(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
+const itemsOf = (list: PMNode) => {
+  const items: PMNode[] = [];
+  list.forEach((item) => items.push(item));
+  return items;
+};
 const digest = (nodes: PMNode[]) => createHash("sha256").update(JSON.stringify(nodes.map((n) => n.toJSON()))).digest("hex").slice(0, 32);
 
 type TextFile = { name: string; html: string; text: string };
@@ -450,7 +458,13 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       ].join(""),
     );
     const nodes: PMNode[] = [...htmlNodes(html, schema), ...contentNodes("", "", prepared)];
-    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.fromArray(nodes)), doc.marks));
+    // A task joins the task list the page ends with (#1111, lib/task-append.ts).
+    let merged = 0;
+    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
+      const next = appendBlocks(doc, nodes);
+      merged = next.merged;
+      return next.doc;
+    });
     if (changed) {
       publish = changed.publish;
       if (task) await syncDocTasks(writer, page, null, changed.ydoc);
@@ -462,7 +476,8 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       url: url(page.id),
       title,
       target: journal ? journal.title : page.title,
-      undo: { blocks: nodes.length, digest: digest(nodes) },
+      // Joined a list: its last `items` items and the `blocks` after it.
+      undo: merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) },
     };
   }, writer);
   publish();
@@ -480,12 +495,17 @@ function htmlNodes(html: string, schema: Awaited<ReturnType<typeof rewriteSchema
 
 export const undoSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("record"), pageId: z.uuid(), rowId: z.uuid() }),
-  z.object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(1).max(200), digest: z.string().regex(/^[a-f0-9]{32}$/) }),
+  // `items`: a task that joined the task list the page ended with (#1111) –
+  // the last items of the list before the `blocks`.
+  z
+    .object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
+    .refine((v) => v.blocks + (v.items || 0) > 0),
 ]);
 
 // A record goes to the trash (row.delete – "Rückgängig" in the trash brings
 // it back); appended blocks are removed while they are still the last ones,
-// unchanged. Anything edited since stays.
+// unchanged, and a task that joined a list (`items`) while it is still that
+// list's last item, unchanged. Anything edited since stays.
 export async function captureUndo(user: Identity, raw: unknown) {
   const input = undoSchema.parse(raw);
   const writer = writerOf(user);
@@ -502,12 +522,18 @@ export async function captureUndo(user: Identity, raw: unknown) {
   let publish: () => void = () => {};
   await transaction(async () => {
     const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
-      if (doc.childCount < input.blocks) return null;
+      const items = input.items || 0;
+      if (doc.childCount < input.blocks + (items ? 1 : 0)) return null;
       const tail: PMNode[] = [];
       for (let i = doc.childCount - input.blocks; i < doc.childCount; i++) tail.push(doc.child(i));
-      if (digest(tail) !== input.digest) return null;
+      const list = items ? doc.child(doc.childCount - input.blocks - 1) : null;
+      if (list && (list.type.name !== "taskList" || list.childCount < items)) return null;
+      const joined = list ? itemsOf(list).slice(-items) : [];
+      if (digest([...joined, ...tail]) !== input.digest) return null;
       const kept: PMNode[] = [];
-      for (let i = 0; i < doc.childCount - input.blocks; i++) kept.push(doc.child(i));
+      for (let i = 0; i < doc.childCount - input.blocks - (list ? 1 : 0); i++) kept.push(doc.child(i));
+      // The list without the task (gone when nothing else is left in it).
+      if (list && list.childCount > items) kept.push(list.copy(Fragment.fromArray(itemsOf(list).slice(0, -items))));
       // A document keeps at least an empty paragraph.
       if (!kept.length) kept.push(rewriteSchema().nodes.paragraph.create());
       undone = true;
