@@ -41,7 +41,9 @@
     {
       "de": "Google Drive und Docs einbetten: Dateien aus Drive sowie Docs, Tabellen, Präsentationen und Formulare erscheinen in Seiten und Whiteboards zuerst als Karte – erst „Mit Google laden“ kontaktiert Google. Auf Wunsch immer laden; Admins können Google-Einbettungen abschalten.",
       "en": "Embed Google Drive and Docs: Drive files and Docs, Sheets, Slides and Forms show in pages and whiteboards as a card first; only “Load from Google” contacts Google. Optionally always load; admins can switch Google embeds off.",
-      "issues": [1095]
+      "issues": [
+        1095
+      ]
     }
   ],
   "improvements": [
@@ -99,6 +101,13 @@
       "en": "Move into database: the page's properties, including the list “Turn into page” left, go into the database's properties of the same name, converted where types fit; back in the same database the values are restored exactly. The preview shows what fits; the rest stays as “Other properties”.",
       "issues": [
         1098
+      ]
+    },
+    {
+      "de": "Marketplace: Eine heruntergeladene Vorlage, der der Browser „.zip“ angehängt hat (Safari, Firefox), lässt sich unter „Deine Vorlagen → Vorlage importieren“ übernehmen – vorher endete das etwa bei der Rezeptsammlung mit „Keine gültige Flowplan-Vorlage“.",
+      "en": "Marketplace: a downloaded template that the browser saved with “.zip” appended (Safari, Firefox) can be imported under Your templates → Import template; before, the recipe collection, for example, ended in “Not a valid Flowplan template”.",
+      "issues": [
+        1097
       ]
     }
   ]

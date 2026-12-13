@@ -17163,6 +17163,7 @@
   "This link sets up an instance and is meant for administrators.": "此链接用于设置实例，面向管理员。",
   "This link was already used or has expired, or the message has been switched off or sent meanwhile. Simply sign in to Flowplan – every sign-in counts as a sign of life. See where things stand under Settings → Account & security → Inactivity message.": "此链接已被使用或已过期，或者该消息已在此期间关闭或发送。只需登录 Flowplan——每次登录都算作生存信号。可在 设置 → 账户与安全 → 不活动消息 中查看状态。",
   "This linked database (id=) is not in this text. Read it again with read_page; ::database{source=…} creates a new one.": "此文本中没有这个关联数据库（id=）。请用 read_page 重新读取；::database{source=…} 会新建一个。",
+  "This marketplace template is not a page or database template – take it over with “Import template from file”.": "此市场模板不是页面或数据库模板——请通过“从文件导入模板”导入。",
   "This meeting block is a copy and gets a recording of its own.": "此会议块是副本，将获得独立的录音。",
   "This meeting is recorded and transcribed. Everyone taking part has been informed and agrees.": "本次会议将被录音并转录。所有参与者均已知悉并同意。",
   "This membership is managed through SSO groups. A change here lasts only until the person's next SSO sign-in – then the mapping sets the role again.": "此会员资格通过 SSO 组进行管理。此处的更改仅持续到该人员下次 SSO 登录时——然后映射会再次设置角色。",
