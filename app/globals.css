@@ -1,4 +1,5 @@
 :root {
+  --desktop-titlebar-inset-right: 0px;
   /* The app's styles arrived (the check in lib/stale-copy.ts, #61). */
   --flowplan-styles: 1;
   /* Paper and ink: warm neutrals, one confident ultramarine accent. */
@@ -1304,7 +1305,10 @@ kbd,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 27px;
+  /* The desktop app's update button (1.5.0) sits over the right end of the
+     top bar; while it shows, the app sets --desktop-titlebar-inset-right on
+     <html> (48 px) and the bar leaves that room. 0 everywhere else. */
+  padding: 0 max(27px, var(--desktop-titlebar-inset-right)) 0 27px;
   gap: 15px;
 }
 .breadcrumb {
