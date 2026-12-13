@@ -94,7 +94,9 @@
 // unfolds them again. Which groups are folded is kept per person on the
 // server (lib/my-tasks-folded.ts, command `tasks.folded`, delivered with the
 // bootstrap), so every device shows the same; the board's columns do not
-// fold.
+// fold. #1115: while the search has text, every group with hits shows
+// unfolded; a group folded by hand then stays folded only for this search.
+// The stored folds are not touched – clearing the search brings them back.
 //
 // #962: a double click on a title (mouse and pen) makes it a field in its
 // place (components/task-title-edit.tsx) – Enter or leaving it saves,
@@ -192,7 +194,7 @@ import { assignEditable, menuSections, recordStatusChoices, titleEditable } from
 import { TaskTitleEdit } from "./task-title-edit";
 import { journalDay, MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
 import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
-import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
+import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type FoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showUndo, UNDO_COMBO } from "./toast";
@@ -1554,6 +1556,15 @@ export function MyTasks({
   entries.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.due ? compareTimes(a.time, b.time) : 0));
   // The search (#865): the title, or the name of the page or database.
   const searching = search.trim() !== "";
+  // #1115: the groups folded by hand during this search (all open at its
+  // start), forgotten when it is cleared.
+  const [searchFolded, setSearchFolded] = useState<FoldableGroup[]>([]);
+  const [foldSearching, setFoldSearching] = useState(searching);
+  if (foldSearching !== searching) {
+    setFoldSearching(searching);
+    setSearchFolded([]);
+  }
+  const shownFolds = shownFolded(folded, searching ? searchFolded : null);
   const searchTexts = (entry: Entry) =>
     entry.kind === "task" ? [entry.task.text, entry.task.title, entry.task.record?.title ?? ""] : [entry.record.title, entry.record.database, entry.record.key];
   const found = searching ? entries.filter((entry) => matchesSearch(search, searchTexts(entry))) : entries;
@@ -3135,7 +3146,7 @@ export function MyTasks({
           const target = DROP_TARGETS.includes(name as BoardColumn);
           // #961: folded – unless a row in it is shown on request or edited.
           const foldable = isFoldableGroup(name) && group.length > 0;
-          const isFolded = foldable && folded.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
+          const isFolded = foldable && shownFolds.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
           const listId = `my-tasks-group-${FOLDABLE_GROUPS.indexOf(name as (typeof FOLDABLE_GROUPS)[number])}`;
           return (
             <section
@@ -3167,7 +3178,11 @@ export function MyTasks({
                     aria-expanded={!isFolded}
                     aria-controls={listId}
                     title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}
-                    onClick={() => void foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError((e as Error).message))}
+                    onClick={() =>
+                      searching
+                        ? setSearchFolded((list) => withGroupFolded(list, name, !isFolded))
+                        : void foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError((e as Error).message))
+                    }
                   >
                     <CaretRight className="my-tasks-group-caret" size={12} weight="bold" aria-hidden="true" />
                     {dueGroupName(name, t)} <small>{group.length}</small>

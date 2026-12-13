@@ -104,6 +104,13 @@
     {
       "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, Erledigt, Morgen und Antworten wirken direkt an Mitteilungen, und die Instanzleiste zeigt Symbol und Akzentfarbe des Arbeitsbereichs.",
       "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, Done, Tomorrow and Reply act right on notifications, and the instance rail shows the workspace's icon and accent."
+    },
+    {
+      "de": "Meine Aufgaben: Beim Suchen klappen alle Gruppen mit Treffern – Heute, Nächste 7 Tage, Ohne Datum usw. – von selbst auf. Ist die Suche leer, sind die Gruppen wieder so zugeklappt wie vorher; was du während der Suche zuklappst, gilt nur für diese Suche.",
+      "en": "My tasks: while searching, every group with hits – Today, Next 7 days, No date and so on – unfolds by itself. Once the search is cleared, the groups are folded as before; what you fold during a search applies to that search only.",
+      "issues": [
+        1115
+      ]
     }
   ],
   "fixes": [
