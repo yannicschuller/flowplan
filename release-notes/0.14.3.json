@@ -146,6 +146,13 @@
       "issues": [
         1121
       ]
+    },
+    {
+      "de": "Schnellerfassung in Seiten: #Überschrift legt Aufgabe oder Notiz ans Ende dieses Abschnitts statt ans Seitenende, in die Aufgabenliste dort. Groß-/Kleinschreibung und Akzente zählen nicht, Leerzeichen als - („#morgen-routine“). Der Chip zeigt „Unter: …“; ohne passende Überschrift bleibt # Text.",
+      "en": "Quick capture into pages: #heading puts the task or note at the end of that heading's section, not the page's end, joining a task list there. Case and accents don't count; type spaces as - (“#morning-routines”). The chip shows “Under: …”; with no matching heading # stays text.",
+      "issues": [
+        1122
+      ]
     }
   ],
   "fixes": [

@@ -17916,6 +17916,7 @@
   "unclear": "unklar",
   "Unconfirmed accounts marked for deletion": "Unbestätigte Konten zur Löschung vorgemerkt",
   "Unconfirmed addresses": "Unbestätigte Adressen",
+  "Under": "Unter",
   "under “{0}”": "unter „{0}“",
   "under 1 min": "unter 1 Min.",
   "Under constant attack, put fail2ban or CrowdSec in front of the reverse proxy – see Setup.": "Bei dauerhaftem Beschuss fail2ban oder CrowdSec vor den Reverse Proxy setzen – die Anleitung steht unter Anbindung.",
