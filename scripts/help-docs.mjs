@@ -42,6 +42,8 @@ const docsSyntax = (markdown) =>
   markdown
     .replace(/\{\{facts\.([a-zA-Z]+)(?:\|[a-z]+)?\}\}/g, (all, key) => (key in facts ? String(facts[key]) : ""))
     .replace(/^.*\{\{reference:[a-z]+\}\}.*$/gm, "")
+    // Screenshots from the UI gallery (flowplan-docs#914): pictures, not help text.
+    .replace(/^\s*\{\{\s*screenshot:[a-z0-9-]+\s*\}\}\s*$/gm, "")
     .replace(/^\s*:::.*$/gm, "")
     .replace(/^\s*==\s+(.+)$/gm, "$1:")
     .replace(/\+\+(.+?)\+\+(?!\+)/g, "$1")

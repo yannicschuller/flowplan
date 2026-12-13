@@ -1609,6 +1609,8 @@ const databaseScenes: Scene[] = [
       ["chart", "Chart"],
       ["feed", "Feed"],
       ["checklist", "Checklist"],
+      // The form designer – the docs' page on forms shows it (flowplan-docs#914).
+      ["form", "Form"],
     ] as const
   ).map(
     ([id, name]): Scene => ({
