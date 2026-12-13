@@ -560,14 +560,28 @@ kbd,
 .main-nav {
   position: relative;
 }
+/* Unfolded, the caret shares the first row's cell ("Suchen"), centred on
+   its height whatever the text size (#1109: it sat at the row's top). */
+.main-nav:not(.compact) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.main-nav:not(.compact) > button:first-child {
+  grid-area: 1 / 1;
+}
+.main-nav:not(.compact) > .main-nav-toggle {
+  grid-area: 1 / 1;
+  justify-self: end;
+  align-self: center;
+  position: relative;
+  z-index: 1;
+  margin-right: 4px;
+}
 .main-nav > .main-nav-toggle {
-  position: absolute;
-  top: 2px;
-  right: 14px;
   width: 24px;
   height: 24px;
   padding: 0;
-  margin: 0;
+  margin-block: 0;
   justify-content: center;
   color: var(--muted);
   opacity: 0;
@@ -619,9 +633,14 @@ kbd,
   font-size: 9px;
   line-height: 14px;
 }
+/* Folded: centred on the row of icons, between the navigation's padding
+   (2 px above, 8 px below; it sat 3 px low on 50 %, #1109). */
 .main-nav.compact > .main-nav-toggle {
-  top: 50%;
-  transform: translateY(-50%);
+  position: absolute;
+  top: 2px;
+  bottom: 8px;
+  right: 14px;
+  margin: auto 0;
 }
 /* Not on a segment: segmented controls show their pressed segment raised
    (.segmented button[aria-pressed], #736). */

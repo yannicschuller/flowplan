@@ -183,6 +183,13 @@
       "issues": [
         1108
       ]
+    },
+    {
+      "de": "Seitenleiste: Der kleine Pfeil zum Einklappen der Navigation steht beim Darüberfahren jetzt mittig in der Zeile „Suchen“ statt an ihrer oberen Ecke; eingeklappt sitzt er mittig neben der Symbolleiste.",
+      "en": "Sidebar: the small arrow that folds the navigation now sits centred in the “Search” row on hover instead of at its top corner; folded, it sits centred next to the row of icons.",
+      "issues": [
+        1109
+      ]
     }
   ]
 }

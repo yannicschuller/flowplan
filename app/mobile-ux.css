@@ -827,7 +827,11 @@ label.hit-check {
   .main-nav > .main-nav-toggle {
     width: 44px;
     height: 44px;
-    top: 2px;
+  }
+  .main-nav:not(.compact) > .main-nav-toggle {
+    margin-right: 0;
+  }
+  .main-nav.compact > .main-nav-toggle {
     right: 10px;
   }
   .main-nav.compact {
@@ -964,6 +968,9 @@ label.hit-check {
      other, the filter field close below. */
   .main-nav {
     padding-bottom: 4px;
+  }
+  .main-nav.compact > .main-nav-toggle {
+    bottom: 4px;
   }
   .main-nav > button {
     margin: 0;
