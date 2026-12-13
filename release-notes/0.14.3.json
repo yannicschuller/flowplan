@@ -41,7 +41,9 @@
     {
       "de": "Google Drive und Docs einbetten: Dateien aus Drive sowie Docs, Tabellen, Präsentationen und Formulare erscheinen in Seiten und Whiteboards zuerst als Karte – erst „Mit Google laden“ kontaktiert Google. Auf Wunsch immer laden; Admins können Google-Einbettungen abschalten.",
       "en": "Embed Google Drive and Docs: Drive files and Docs, Sheets, Slides and Forms show in pages and whiteboards as a card first; only “Load from Google” contacts Google. Optionally always load; admins can switch Google embeds off.",
-      "issues": [1095]
+      "issues": [
+        1095
+      ]
     }
   ],
   "improvements": [
@@ -92,6 +94,13 @@
       "en": "Import: Anytype exports made on Windows are read; their ZIPs separate folders with backslashes and counted as a “Damaged ZIP archive”. Older Anytype exports are recognised, ZIP errors say what is wrong, and the cancel question no longer has two “Cancel” buttons.",
       "issues": [
         1088
+      ]
+    },
+    {
+      "de": "iPhone-App: Ein Tipp auf eine Seite in der Seitenleiste bewegt die Liste nicht mehr – war sie etwas gescrollt, sprang sie vor dem Öffnen auf und ab. Der Tipp setzt den Fokus auf die Zeile, ohne zu scrollen; in der Rahmen-Leiste des Whiteboards scrollt der Griff erst, wenn er gezogen wird.",
+      "en": "iPhone app: tapping a page in the sidebar no longer moves the list; scrolled a little, it jumped up and down before the page opened. The tap focuses the row without scrolling, and in the whiteboard's frames panel the grip only scrolls the list once it is dragged.",
+      "issues": [
+        1100
       ]
     }
   ]

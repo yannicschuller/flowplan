@@ -26,6 +26,11 @@ export const ROW =
  *  view that are not editable) and what opts out. */
 export const NO_PRESS = 'input, textarea, select, [data-no-press]';
 
+/** The rows of the lists with a roving tab stop (the page tree with its
+ *  records and journal days, the document list): a finger's tap focuses
+ *  the row itself, without scrolling (#1100, components/touch-feedback.tsx). */
+export const TAP_FOCUS_ROW = '[role="treeitem"][tabindex], [role="option"][tabindex]';
+
 /** Wait this long before showing it: the start of a scroll does not flash. */
 export const PRESS_DELAY_MS = 60;
 /** A finger that moved this far scrolls (or drags); the press ends. */

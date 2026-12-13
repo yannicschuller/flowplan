@@ -24,6 +24,7 @@ import { useBoardColors } from "./board-colors";
 import { connectorPoint, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { frameMembers } from "@/lib/whiteboard-frames";
 import type { FrameFolding } from "./frame-collapse";
+import { pastThreshold, TOUCH_SLOP, towards } from "@/lib/pointer-drag";
 
 const FrameThumb = memo(function FrameThumb({
   frame,
@@ -99,7 +100,8 @@ export function FramesPanel({
 }) {
   const t = useT();
   const [notesOpen, setNotesOpen] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  // `y`: where the grip was pressed; `roamed`: the pointer has left it since.
+  const [drag, setDrag] = useState<{ from: number; to: number; y: number; roamed: boolean } | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const shownCount = frames.filter((f) => !f.presentHidden).length;
   const allItems = folding?.all;
@@ -121,17 +123,22 @@ export function FramesPanel({
     if (!editable) return;
     e.preventDefault();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    setDrag({ from: index, to: index });
+    setDrag({ from: index, to: index, y: e.clientY, roamed: false });
   };
   const gripMove = (e: ReactPointerEvent) => {
     if (!drag) return;
+    // A grip pressed and let go is no drag (#1100): nothing moves – neither
+    // the order nor the list – before the pointer has left it.
+    const roamed = drag.roamed || pastThreshold(0, e.clientY - drag.y, TOUCH_SLOP);
+    if (!roamed) return;
     const to = target(e.clientY);
-    if (to !== drag.to) setDrag({ ...drag, to });
-    // Long lists scroll while dragging near their edges.
+    if (to !== drag.to || !drag.roamed) setDrag({ ...drag, to, roamed });
+    // Long lists scroll while dragging near their edges – only the way the
+    // pointer went: a grip near the top does not scroll up on its own.
     const box = list.current?.getBoundingClientRect();
     if (box && list.current) {
-      if (e.clientY < box.top + 24) list.current.scrollTop -= 12;
-      else if (e.clientY > box.bottom - 24) list.current.scrollTop += 12;
+      const step = e.clientY < box.top + 24 ? -12 : e.clientY > box.bottom - 24 ? 12 : 0;
+      if (step && towards(step, e.clientY - drag.y)) list.current.scrollTop += step;
     }
   };
   const gripUp = () => {
