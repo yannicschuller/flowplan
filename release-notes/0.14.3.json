@@ -111,6 +111,13 @@
       "issues": [
         1111
       ]
+    },
+    {
+      "de": "Schnell erfassen: Erinnerungen wie in „Aufgabe hinzufügen“ – „!“ erinnert zur Fälligkeit, „!30m“, „!1h“ oder „!1d“ so lange vorher. Das Kürzel verschwindet aus dem Titel und zeigt sich vorher als 🔔-Chip; nur bei Aufgaben mit Datum, eine Notiz behält ihren Text.",
+      "en": "Quick capture: reminders as in “Add a task” – “!” reminds you at the due time, “!30m”, “!1h” or “!1d” that long before. The token leaves the title and shows as a 🔔 chip first; only for tasks with a date, a note keeps its text.",
+      "issues": [
+        1116
+      ]
     }
   ],
   "fixes": [

@@ -65,3 +65,23 @@ test("quick capture twice into the same page: one task list with two items (#111
   expect(await undone.json()).toEqual({ undone: true });
   await expect.poll(() => lists(page), { timeout: 15_000 }).toEqual([["Erste Aufgabe"]]);
 });
+
+// #1116: the reminder shorthand of My tasks in quick capture – a chip in the
+// preview, the token out of the task's text, a note left as typed.
+test("quick capture reads the reminder shorthand of a task, not of a note (#1116)", async ({ page }) => {
+  const pageId = await setup(page);
+  await open(page, pageId);
+  const preview = await (
+    await page.request.post("/api/capture/preview", { headers: { origin }, data: { targetId: pageId, text: "Anrufen morgen 15 Uhr !30m", task: true, today, locale: "de" } })
+  ).json();
+  const chip = (preview.chips as { kind: string; raw: string; at: string }[]).find((c) => c.kind === "reminder");
+  expect(chip?.raw).toBe("!30m");
+  expect(chip?.at).toMatch(/T14:30$/);
+  expect(preview.title).toBe("Anrufen");
+  const saved = await capture(page, pageId, "Anrufen morgen 15 Uhr !30m");
+  expect(typeof (saved as { reminder?: unknown }).reminder).toBe("string");
+  await expect.poll(() => lists(page), { timeout: 15_000 }).toEqual([["Anrufen"]]);
+  const note = await page.request.post("/api/capture/save", { headers: { origin }, data: { targetId: pageId, text: "Gedanke morgen !30m", task: false, today, timeZone: "UTC" } });
+  expect(note.ok()).toBe(true);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true }).getByText("Gedanke morgen !30m")).toBeVisible({ timeout: 15_000 });
+});
