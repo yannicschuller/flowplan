@@ -31,8 +31,8 @@
       ]
     },
     {
-      "de": "Antworten an Anfragende: Kam ein Eintrag per E-Mail, wählst du im Kommentarfeld „Intern“ oder „Antwort an Anfragende“ – die Antwort geht per E-Mail raus, die Rückmeldung kommt als Kommentar zurück. E-Mail-Eingänge nehmen auf Wunsch ganze Domains oder alle an, mit Prüfliste.",
-      "en": "Replies to requesters: on a record that came in by e-mail, choose “Internal” or “Reply to requester” in the comment box; the reply goes out by e-mail and the answer comes back as a comment. Inbound addresses can accept whole domains or everyone, with a review list.",
+      "de": "Antworten an Anfragende: Kam ein Eintrag per E-Mail, wählst du im Kommentarfeld „Intern“ oder „Antwort an Anfragende“ – sie geht per E-Mail an Adressen, die schon geschrieben haben; die Rückmeldung kommt als Kommentar zurück. E-Mail-Eingänge nehmen auch ganze Domains oder alle an, mit Prüfliste.",
+      "en": "Replies to requesters: on a record that came in by e-mail, choose “Internal” or “Reply to requester” in the comment box; the reply goes by e-mail to addresses that already wrote in, and the answer comes back as a comment. Inbound addresses can accept whole domains or everyone, with a review list.",
       "issues": [
         1093,
         1064

@@ -3,8 +3,8 @@
 // "Antwort an Anfragende" (action.record.reply, lib/workflows/nodes/
 // records.ts) answers the requester of a solved ticket through the reply
 // path of #1093 – as the person who activated it, with their rights; a
-// ticket without a requester address is skipped; without replies on the
-// step fails.
+// ticket without a requester address, or whose address never wrote in, is
+// skipped with a warning; without replies on the step fails.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -24,6 +24,8 @@ const { withContentLocale } = await import("../lib/content-locale");
 const { setMailSender, flushMailQueue } = await import("../lib/mail");
 const { drainWorkflows } = await import("../lib/workflows/queue");
 const { nodeSpec } = await import("../lib/workflows/catalog");
+const inbound = await import("../lib/inbound-mail");
+const { REPLY_UNKNOWN } = await import("../lib/requester-mail");
 
 const sent: { to: string; subject: string; text: string; replyTo?: string }[] = [];
 setMailSender(async (m) => {
@@ -96,6 +98,11 @@ test("a draft: solving a ticket sends nothing until the workflow is activated", 
 test("activated: a solved ticket answers its requester through the reply path, as the activating person", async () => {
   const result = await act({ action: "workflow.activate", pageId: flow });
   assert.equal(result.ok, true, JSON.stringify(result.issues));
+  // Kim wrote to the support address before: her address is known.
+  const token = (await one<{ token: string }>("SELECT token FROM inbound_addresses WHERE page_id=?", tickets))!.token;
+  const mailed = await inbound.receiveInboundMail(token, { from: "kim@customer.test", to: ["inbox@example.test"], subject: "Drucker", text: "Hallo", html: "", messageId: "<kim-1@customer.test>", date: null, attachments: [] });
+  assert.equal(mailed.status, "stored");
+  await flush();
   const rid = await ticket({ title: "VPN geht nicht", requester: "kim@customer.test" });
   const number = (await one<{ number: number }>("SELECT number FROM rows WHERE id=?", rid))!.number;
   await flush();
@@ -123,6 +130,21 @@ test("a ticket without a requester address is skipped; nothing goes out", async 
   assert.equal((await runs()).at(-1)!.status, "succeeded");
   assert.equal((await flush()).length, 0);
   assert.deepEqual(await replies(rid), []);
+});
+
+test("a ticket whose address never wrote in is skipped with a warning in the run log; nothing goes out", async () => {
+  const rid = await ticket({ title: "Am Telefon", requester: "mallory@evil.test" });
+  await setStatus(rid, "Gelöst");
+  await drainWorkflows();
+  assert.equal((await runs()).at(-1)!.status, "succeeded");
+  assert.equal((await flush()).length, 0);
+  assert.deepEqual(await replies(rid), []);
+  const steps = await all<{ input: string; output: string }>(
+    "SELECT s.input,s.output FROM workflow_steps s JOIN workflow_runs r ON r.id=s.run_id WHERE r.page_id=? AND s.output LIKE '%\"sent\":0%'",
+    flow,
+  );
+  assert.ok(steps.some((s) => (JSON.parse(s.input).warnings || []).includes(REPLY_UNKNOWN)), JSON.stringify(steps));
+  assert.doesNotMatch(JSON.stringify(steps.map((s) => JSON.parse(s.input).warnings)), /mallory/);
 });
 
 test("the runner's rights count: a reader can't activate it, and without replies on the step fails", async () => {

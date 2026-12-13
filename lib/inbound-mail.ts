@@ -90,6 +90,8 @@ type AddressRow = {
   // that takes the sender's address.
   replies?: number;
   requester_field?: string | null;
+  // 1: replies also to addresses typed in by hand (owners decide).
+  replies_unknown?: number;
 };
 // "Everyone" in an allow-list (#1093): per-sender limits, the sender check
 // and the review list instead of the list.
@@ -162,6 +164,9 @@ const saveSchema = z.object({
   // property (an e-mail property; empty: found or created by name).
   replies: z.boolean().optional(),
   requesterField: z.string().max(100).nullable().optional(),
+  // "Antworten auch an neu eingetragene Adressen": replies also to
+  // addresses nobody saw write in (off by default).
+  repliesUnknown: z.boolean().optional(),
 });
 
 export async function saveInboundAddress(user: Identity, raw: unknown) {
@@ -181,19 +186,21 @@ export async function saveInboundAddress(user: Identity, raw: unknown) {
   const requesterField = replies
     ? await ensureRequesterField(target.id, input.requesterField !== undefined ? input.requesterField : existing?.page_id === target.id ? existing.requester_field : null)
     : (existing?.page_id === target.id ? existing.requester_field ?? null : null);
+  const repliesUnknown = replies && (input.repliesUnknown ?? (existing ? !!existing.replies_unknown : false));
   if (existing) {
     const secret = input.secret === undefined ? existing.secret : input.secret ? sealSecret(input.secret, `inbound:${existing.id}`) : "";
     await run(
-      "UPDATE inbound_addresses SET page_id=?,label=?,senders=?,secret=?,replies=?,requester_field=? WHERE id=?",
+      "UPDATE inbound_addresses SET page_id=?,label=?,senders=?,secret=?,replies=?,requester_field=?,replies_unknown=? WHERE id=?",
       input.pageId,
       input.label,
       JSON.stringify(senders),
       secret,
       replies ? 1 : 0,
       requesterField,
+      repliesUnknown ? 1 : 0,
       existing.id,
     );
-    await audit(user.id, "inbound.update", existing.id, `${everyoneAllowed(senders) ? "everyone" : "list"}${replies ? ", replies" : ""}`);
+    await audit(user.id, "inbound.update", existing.id, `${everyoneAllowed(senders) ? "everyone" : "list"}${replies ? ", replies" : ""}${repliesUnknown ? ", unknown addresses" : ""}`);
     return { id: existing.id };
   }
   // In the command's transaction: one workspace's new addresses are counted one at a time.
@@ -202,7 +209,7 @@ export async function saveInboundAddress(user: Identity, raw: unknown) {
     throw new HttpError(409, "Höchstens 50 E-Mail-Eingänge pro Arbeitsbereich.");
   const addressId = id();
   await run(
-    "INSERT INTO inbound_addresses(id,workspace_id,page_id,label,token,secret,senders,created_by,created_at,replies,requester_field) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO inbound_addresses(id,workspace_id,page_id,label,token,secret,senders,created_by,created_at,replies,requester_field,replies_unknown) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     addressId,
     input.workspaceId,
     input.pageId,
@@ -214,8 +221,9 @@ export async function saveInboundAddress(user: Identity, raw: unknown) {
     now,
     replies ? 1 : 0,
     requesterField,
+    repliesUnknown ? 1 : 0,
   );
-  await audit(user.id, "inbound.create", addressId);
+  await audit(user.id, "inbound.create", addressId, repliesUnknown ? "unknown addresses" : undefined);
   return { id: addressId };
 }
 
@@ -272,6 +280,7 @@ export async function listInboundAddresses(user: Identity, workspaceId: string) 
       everyone: everyoneAllowed(JSON.parse(r.senders) as string[]),
       replies: !!r.replies,
       requesterFieldId: r.requester_field || null,
+      repliesUnknown: !!r.replies && !!r.replies_unknown,
       requesterField: r.requester_field
         ? ((JSON.parse(r.fields || "[]") as Field[]).find((f) => f.id === r.requester_field && f.type === "email")?.name ?? null)
         : null,
@@ -874,7 +883,12 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
     await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), target.id);
     await rowCreated(user, target, rowId);
     // The record's reply token right away (#1093): answers find it.
-    if (requesterField && from) await (await import("./requester-mail")).ensureThread(rowId, target.id, address.id, now);
+    // The sender has written to this address: known for replies.
+    if (requesterField && from) {
+      const requester = await import("./requester-mail");
+      await requester.ensureThread(rowId, target.id, address.id, now);
+      await requester.noteKnownRequesters(rowId, target.id, address.id, requester.requesterAddresses(from), "mail", now);
+    }
     const payload = { pageId: target.id, rowId, cells, source: "email" };
     await emitWebhook(target.workspace_id, "row.created", payload);
   } else {

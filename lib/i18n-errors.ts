@@ -1815,6 +1815,8 @@ const exact: Record<string, string> = {
   "Antworten an Anfragende können keine Personen oder Seiten erwähnen – sie gehen nach außen.": "Replies to requesters can't mention people or pages – they go outside.",
   "Zu viele Antworten per E-Mail in kurzer Zeit. Bitte später erneut versuchen.": "Too many replies by e-mail in a short time. Please try again later.",
   "Antworten an Anfragende darf nur, wer den Eintrag bearbeiten darf.": "Only people who may edit the record can reply to requesters.",
+  "Diese Adresse hat noch nicht an den E-Mail-Eingang geschrieben. Antworten gehen nur an Adressen, die geschrieben oder ein Formular der Datenbank abgeschickt haben.":
+    "This address hasn't written to the inbound address yet. Replies only go to addresses that wrote in or sent a form of the database.",
   "Antworten an Anfragende gibt es nur bei Einträgen einer Datenbank.": "Replies to requesters are only possible on database records.",
   "Antworten an Anfragende gibt es nur für E-Mail-Eingänge in eine Datenbank.": "Replies to requesters are only possible for inbound addresses into a database.",
   "Die Eigenschaft für anfragende Personen muss eine E-Mail-Eigenschaft der Datenbank sein.": "The requester property must be an e-mail property of the database.",

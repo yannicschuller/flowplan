@@ -6,7 +6,8 @@
 // allow-list takes whole domains and, explicitly, everyone (limits per
 // sender, the sender check, a review list); a database target can switch
 // on replies to requesters (the sender goes into the requester property,
-// records answer by e-mail). Held-back mail waits below its address for an
+// records answer by e-mail; only to addresses that wrote in, unless
+// "Antworten auch an neu eingetragene Adressen" is on). Held-back mail waits below its address for an
 // owner to approve or reject it.
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
@@ -36,6 +37,7 @@ type Address = {
   replies?: boolean;
   requesterField?: string | null;
   requesterFieldId?: string | null;
+  repliesUnknown?: boolean;
   emailFields?: { id: string; name: string }[];
   review?: { id: string; kind: "new" | "answer"; reason: "auth" | "requester"; sender: string; subject: string; receivedAt: number }[];
 };
@@ -55,6 +57,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
   const [everyone, setEveryone] = useState(false);
   const [replies, setReplies] = useState(false);
   const [requesterField, setRequesterField] = useState("");
+  const [repliesUnknown, setRepliesUnknown] = useState(false);
   // The address being changed (null: a new one).
   const [editing, setEditing] = useState<Address | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,6 +87,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
     setEveryone(false);
     setReplies(false);
     setRequesterField("");
+    setRepliesUnknown(false);
     setEditing(null);
     setAdding(false);
   };
@@ -96,6 +100,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
     setEveryone(!!a.everyone);
     setReplies(!!a.replies);
     setRequesterField(a.requesterFieldId || "");
+    setRepliesUnknown(!!a.repliesUnknown);
     setAdding(true);
   };
   const targetKind = targets.find((p) => p.id === pageId)?.kind;
@@ -115,7 +120,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
           label: label.trim(),
           senders: [...(everyone ? ["*"] : []), ...senders.split(/[\s,;]+/).filter(Boolean)],
           ...(secret.trim() ? { secret: secret.trim() } : {}),
-          ...(targetKind === "database" ? { replies, ...(replies ? { requesterField: requesterField || null } : {}) } : { replies: false }),
+          ...(targetKind === "database" ? { replies, ...(replies ? { requesterField: requesterField || null, repliesUnknown } : {}) } : { replies: false }),
         });
         setBusy(false);
         if (ok) reset();
@@ -181,6 +186,20 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                 ))}
               </Select>
             </div>
+          )}
+          {replies && (
+            <label className="ws-check">
+              <input type="checkbox" checked={repliesUnknown} onChange={(e) => setRepliesUnknown(e.target.checked)} />
+              <span>
+                {t("Antworten auch an neu eingetragene Adressen", "Replies also to newly entered addresses")}
+                <small>
+                  {t(
+                    "Sonst gehen Antworten nur an Adressen, die schon an diese Adresse geschrieben oder ein Formular der Datenbank abgeschickt haben. Die erste Antwort an jede neu eingetragene Adresse steht im Audit-Log.",
+                    "Otherwise replies only go to addresses that already wrote to this address or sent a form of the database. The first reply to each newly entered address is noted in the audit log.",
+                  )}
+                </small>
+              </span>
+            </label>
           )}
         </>
       )}
@@ -253,6 +272,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                     {t("Absender", "Senders")}: {[...(a.everyone ? [t("alle", "everyone")] : []), ...a.senders.filter((x) => x !== "*")].join(", ")}
                     {a.signed ? ` · ${t("signiert", "signed")}` : ""}
                     {a.replies ? ` · ${t("Antworten an Anfragende", "Replies to requesters")}${a.requesterField ? ` (${a.requesterField})` : ""}` : ""}
+                    {a.repliesUnknown ? ` · ${t("auch an neu eingetragene Adressen", "also to newly entered addresses")}` : ""}
                   </small>
                   <small>
                     {t(`${a.received} empfangen, zuletzt ${when(a.lastReceivedAt)}`, `${a.received} received, last ${when(a.lastReceivedAt)}`)}

@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 202;
+export const SCHEMA_VERSION = 203;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1951,6 +1951,10 @@ function migrate(d: DatabaseSync) {
   // and attachment columns, requester_threads, requester_mails,
   // inbound_review and inbound_sender_hits.
   migrateRequesterMail(d);
+  // Schema 203 – replies only to known requester addresses (#1093,
+  // lib/requester-mail.ts): requester_known, inbound_addresses.replies_unknown
+  // and requester_mails.recipients.
+  migrateRequesterKnown(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3620,6 +3624,27 @@ export function migrateRequesterMail(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS inbound_sender_hits(address_id TEXT NOT NULL,sender TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS inbound_sender_hits_sender ON inbound_sender_hits(address_id,sender,at);
     CREATE INDEX IF NOT EXISTS inbound_sender_hits_at ON inbound_sender_hits(at);`);
+}
+// Schema 203 – replies go only to known requester addresses (#1093,
+// lib/requester-mail.ts):
+// - requester_known: per record the addresses that mailed in (the mail that
+//   made the record or an answer to it, source 'mail'), sent a form of the
+//   database ('form') or already got a reply ('reply'), each only as a hash
+//   of the database and the address; address_id the inbound address a mail
+//   came to (a sender of one record counts for every record of that
+//   address). Cleared with the requester address (retention).
+// - inbound_addresses.replies_unknown (1: replies may also go to addresses
+//   typed in by hand; owners decide).
+// - requester_mails.recipients: the number of recipients of a reply sent
+//   from now on; NULL for replies sent before, whose recipients count as
+//   known (ongoing threads keep working).
+// An older version would send replies to any address, hence the number.
+export function migrateRequesterKnown(d: DatabaseSync) {
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!columns("inbound_addresses").includes("replies_unknown")) d.exec("ALTER TABLE inbound_addresses ADD COLUMN replies_unknown INTEGER NOT NULL DEFAULT 0");
+  if (!columns("requester_mails").includes("recipients")) d.exec("ALTER TABLE requester_mails ADD COLUMN recipients INTEGER");
+  d.exec(`CREATE TABLE IF NOT EXISTS requester_known(row_id TEXT NOT NULL,page_id TEXT NOT NULL,address_id TEXT,hash TEXT NOT NULL,source TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,hash,source));
+    CREATE INDEX IF NOT EXISTS requester_known_address ON requester_known(address_id,hash);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
