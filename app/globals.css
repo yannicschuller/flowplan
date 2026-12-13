@@ -29159,13 +29159,24 @@ h3 .block-reactions {
   margin: 0;
 }
 .my-record-status {
+  gap: 4px;
   max-width: 160px;
+  overflow: hidden;
+}
+.my-record-status-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .my-record-people {
   display: inline-flex;
   align-items: center;
+}
+.my-record-people > .chip-type-icon {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 1;
 }
 .my-record-people .avatar + .avatar {
   margin-left: -6px;
@@ -47841,8 +47852,23 @@ td > span > .required-missing:only-child {
 .my-task-prop {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
+}
+/* #1121: the icon of the chip's property type (components/field-type-icon.tsx)
+   – as large as the chip's text, in its colour but quieter, never shrunk.
+   Its box is the text's em, so the chip keeps its height. */
+.chip-type-icon {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  color: currentColor;
+  opacity: 0.72;
+}
+.my-task-prop > .chip-type-icon {
+  color: var(--muted);
+  opacity: 1;
 }
 .my-task-prop .tag {
   font-size: 11px;

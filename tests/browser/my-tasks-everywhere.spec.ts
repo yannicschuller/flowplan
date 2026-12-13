@@ -185,6 +185,10 @@ test("Records show their board's properties; “Eigenschaften” chooses them pe
   await expect(row.locator(".my-task-props .tag")).toHaveText("REV");
   await expect(row.locator(".my-task-props .relation-links a")).toHaveText(project);
   await expect(row.locator(".my-task-props")).not.toContainText("Nur auf Wunsch");
+  // #1121: each chip starts with its property type's icon, decorative.
+  await expect(row.locator('.my-task-props > .my-task-prop[data-type="select"] > svg.chip-type-icon:first-child[aria-hidden="true"]')).toHaveCount(1);
+  await expect(row.locator('.my-task-props > .my-task-prop[data-type="relation"] > svg.chip-type-icon:first-child[aria-hidden="true"]')).toHaveCount(1);
+  await expect(row.locator(".my-task-props > .my-task-prop:not(:has(> svg.chip-type-icon:first-child))")).toHaveCount(0);
   // "Eigenschaften": the note instead of the type – only for me, kept on the server.
   const properties = page.getByRole("button", { name: /^Eigenschaften/ });
   await properties.click();

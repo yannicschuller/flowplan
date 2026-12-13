@@ -65,12 +65,15 @@ test("preview of a task: the reminder as a chip, the token out of the title – 
   assert.equal(chip.offset, 30);
   assert.equal(chip.applies, true);
   assert.equal(chip.field?.id, "reminder");
+  // #1121: a bell, not a property type's icon.
+  assert.equal(chip.type, "reminder");
   assert.equal("Call Anna tomorrow 3pm !30m".slice(chip.start, chip.end), "!30m");
   // The same moment My tasks' "Add a task" computes.
   assert.equal(quickReminder("Call Anna tomorrow 3pm !30m", { today: TODAY, locale: "en" })!.wall, chip.at);
   // The date chip keeps its place.
   const date = p.chips.find((c) => c.kind === "date")!;
   assert.equal("Call Anna tomorrow 3pm !30m".slice(date.start, date.end), "tomorrow 3pm");
+  assert.equal(date.type, "date");
   // "!" alone: at the due time; "!1d": a day before; no time: from 09:00.
   assert.equal((await preview({ text: "Standup tomorrow 9:15 !", task: true })).chips.find((c) => c.kind === "reminder")?.at, `${TOMORROW}T09:15`);
   assert.equal((await preview({ text: "Rent tomorrow !1d", task: true })).chips.find((c) => c.kind === "reminder")?.at, `${TODAY}T09:00`);

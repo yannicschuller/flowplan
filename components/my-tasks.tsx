@@ -130,15 +130,21 @@
 // due date property) – components/my-task-repeat-dialog.tsx. A record that
 // repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
 // ("jeden Montag", "every 2 weeks", lib/task-repeat-parse.ts) shows as a
-// 🔁 chip below the field before saving.
+// repeat chip below the field before saving.
 //
 // #1023: Tab in "Aufgabe hinzufügen …" searches the destination as quick
 // capture does (lib/capture-target-keys.ts): the target chip's panel opens
 // with a search field; Alt+↓/↑ switch the destination directly.
 //
 // #1024: the due date the text names ("morgen", "Freitag 15:00", or the
-// first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
-// (lib/task-draft-due.ts).
+// first day of a repeat) shows as a date chip before the repeat and
+// reminder ones (lib/task-draft-due.ts).
+//
+// #1121: every chip – these three, a record's state, people and due date,
+// its properties (components/task-properties.tsx) – starts with the icon of
+// its property's type, as in the table's column headers
+// (components/field-type-icon.tsx); the reminder with a bell, the repeat
+// with the repeat icon.
 //
 // #1026: ticking a task or record off shows "… erledigt · Rückgängig";
 // ⌘Z / Ctrl+Z (not while typing in a field or the editor, not with a
@@ -211,6 +217,7 @@ import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
 import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
 import { RecordRow, RecordTools, RecordViews, type RecordsResult, type RecordView, type TaskRecord } from "./my-records";
 import { ChipPopover } from "./chip-popover";
+import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "./field-type-icon";
 import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
@@ -2698,22 +2705,25 @@ export function MyTasks({
           {targetChip()}
           {/* What the text sets besides the task: its due date (#1024), its
               repeat (#978) and its reminder (#973), on a line of their own
-              below the field. */}
+              below the field – with the icons of the property chips (#1121). */}
           {(draftDate || draftRepeat || draftReminder) && (
             <span className="my-tasks-add-chips">
               {draftDate && (
                 <span className="my-tasks-date-chip" title={t("Fälligkeit", "Due date")}>
-                  <span aria-hidden="true">📅</span> {draftDate}
+                  <PropertyChipIcon type="date" />
+                  {draftDate}
                 </span>
               )}
               {draftRepeat && (
                 <span className="my-tasks-repeat-chip" title={t("Wiederholung", "Repeat")}>
-                  <span aria-hidden="true">🔁</span> {draftRepeat}
+                  <PropertyChipIcon icon={REPEAT_ICON} />
+                  {draftRepeat}
                 </span>
               )}
               {draftReminder && (
                 <span className="my-tasks-reminder-chip" title={t("Erinnerung", "Reminder")}>
-                  <span aria-hidden="true">🔔</span> {draftReminder}
+                  <PropertyChipIcon icon={REMINDER_ICON} />
+                  {draftReminder}
                 </span>
               )}
             </span>

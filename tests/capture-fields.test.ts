@@ -137,6 +137,8 @@ test("preview: >Title and >Property: Title as relation chips, ambiguous ones off
       ["relation", "Projekt", "094 - Højkant"],
     ],
   );
+  // #1121: each chip names the type of the property it fills, for its icon.
+  assert.deepEqual(p.chips.map((c) => c.type), ["date", "person", "select", "relation"]);
   // Without the name: the exact title wins over "Højkant ApS".
   const exact = await en(() => D.capturePreview(anna, { targetId: tasks, text: "Production day tomorrow >094 - Højkant", today: TODAY }));
   assert.equal(exact.title, "Production day");

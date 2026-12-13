@@ -16,6 +16,7 @@ import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/lib/my-task-
 import type { RecordStatuses } from "@/lib/cross-records";
 import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
+import { PropertyChipIcon } from "./field-type-icon";
 import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
 
 export type TaskRecord = {
@@ -248,9 +249,17 @@ export function RecordRow({
         </button>
       )}
       <span className="my-record-meta">
-        {r.status && !settling && <span className={`${statusChipClass(r)} my-record-status`}>{r.status}</span>}
+        {/* Each with the icon of its property's type (#1121): the state is a
+            select, the people a person property, the date a date. */}
+        {r.status && !settling && (
+          <span className={`${statusChipClass(r)} my-record-status`}>
+            <PropertyChipIcon type="select" />
+            <span className="my-record-status-text">{r.status}</span>
+          </span>
+        )}
         {r.people.length > 0 && (
           <span className="my-record-people">
+            <PropertyChipIcon type="person" />
             {r.people.slice(0, 3).map((p) => (
               <Avatar key={p.id} name={p.name} userId={p.id} small />
             ))}
