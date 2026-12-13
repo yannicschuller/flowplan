@@ -123,6 +123,13 @@
       "issues": [
         1097
       ]
+    },
+    {
+      "de": "iPhone-App: Ein Tipp auf eine Seite in der Seitenleiste bewegt die Liste nicht mehr – war sie etwas gescrollt, sprang sie vor dem Öffnen auf und ab. Der Tipp setzt den Fokus auf die Zeile, ohne zu scrollen; in der Rahmen-Leiste des Whiteboards scrollt der Griff erst, wenn er gezogen wird.",
+      "en": "iPhone app: tapping a page in the sidebar no longer moves the list; scrolled a little, it jumped up and down before the page opened. The tap focuses the row without scrolling, and in the whiteboard's frames panel the grip only scrolls the list once it is dragged.",
+      "issues": [
+        1100
+      ]
     }
   ]
 }
