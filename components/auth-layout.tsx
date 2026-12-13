@@ -4,7 +4,8 @@
 // on the left a panel in Flowplan's colours with the logo and one line, on
 // the right the page's own column. Phones and narrow windows show only the
 // column (app/globals.css, "Sign-in: split layout").
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { optInDesktopChrome } from "@/lib/desktop-chrome";
 import { BrandMark } from "./brand-mark";
 import { useT } from "./i18n";
 
@@ -26,6 +27,12 @@ export function AuthLayout({
   busy?: boolean;
 }) {
   const t = useT();
+  // The desktop app's window frame (desktop 1.5.0, app/desktop-chrome.css):
+  // the sign-in pages leave the traffic lights room too, so a signed-out
+  // window keeps its frame.
+  useEffect(() => {
+    optInDesktopChrome();
+  }, []);
   return (
     <main className={`login auth-split${className ? ` ${className}` : ""}`} data-signed-out={signedOut ? "" : undefined}>
       <div className="auth-panel">

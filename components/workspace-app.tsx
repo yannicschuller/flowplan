@@ -118,7 +118,9 @@ import {
 import { appCopyHolds } from "@/lib/offline-assets";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useOfflineRefresh } from "./offline-refresh";
-import { useOfflineKeep } from "./use-offline-keep";
+import { useDesktopOfflineKeep, useOfflineKeep } from "./use-offline-keep";
+import { optInDesktopChrome } from "@/lib/desktop-chrome";
+import type { KeepItem } from "@/lib/offline-keep";
 import { joinRefusalText } from "./join-refusal";
 import { useAppOfflineOffer } from "./app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/lib/offline-store";
@@ -366,7 +368,7 @@ import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { knownConversation as knownChat } from "./chat/chat-store";
-import { parseMeetingHash } from "./scheduling/meeting-format";
+import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
 import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "./calendar-wizard-event";
 import type { ChatContext } from "./chat/chat-view";
@@ -2552,6 +2554,21 @@ export default function WorkspaceApp({
             },
           });
         }
+      } else if (parseMeetingJoinHash(fragment)) {
+        // A meeting to join at once (desktop 1.5.0): the meeting stays in
+        // the address without "join", so back or a reload does not join again.
+        const id = parseMeetingJoinHash(fragment)!;
+        window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#meeting/${id}`);
+        navigate();
+        void import("./calls/call-store")
+          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: boot.user.id, name: boot.user.name }, undefined, undefined, { check: true }))
+          .catch(notifyError);
+      } else if (fragment === "journal/today") {
+        // Today's journal page (desktop 1.5.0), like "Journal: Heute".
+        const back =
+          screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
+        window.history.replaceState(null, "", `${location.pathname}${location.search}#${back}`);
+        shortcutRef.current("journalToday");
       } else if (parseMeetingHash(fragment)) {
         setMeetingId(parseMeetingHash(fragment)!.id);
         if (screenRef.current !== "meetings") {
@@ -2815,6 +2832,16 @@ export default function WorkspaceApp({
   const appOfflineNotice = useAppOfflineOffer(boot.user.id, boot.workspace.id, !!boot.workspace.guest, !!boot.user.demo);
   // "Offline behalten" in the space and page menus while offline use is on (#417).
   const offlineKeep = useOfflineKeep(boot.user.id);
+  // The desktop app's "File → Available Offline" (desktop 1.5.0): the same
+  // switch; while offline use is off here, the offer to switch it on first,
+  // after which the page is kept.
+  const [desktopOfflineAsk, setDesktopOfflineAsk] = useState<KeepItem | null>(null);
+  useDesktopOfflineKeep(boot.user.id, offlineKeep.toggle, setDesktopOfflineAsk);
+  // The desktop app's window frame (desktop 1.5.0, app/desktop-chrome.css):
+  // the workspace makes room for it on every load.
+  useEffect(() => {
+    optInDesktopChrome();
+  }, []);
   // Pages made offline (#370) open in the editor, a database, a board or a
   // notebook. While the device's copy of the app's files does not hold
   // this page's build completely (an update whose files are not stored yet,
@@ -8299,8 +8326,20 @@ export default function WorkspaceApp({
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
           per device, not while it is open. */}
-      {!onboarding && boot.gettingStarted && (
+      {!onboarding && boot.gettingStarted && !desktopOfflineAsk && (
         <OfflineOfferPrompt userId={boot.user.id} workspaceId={boot.workspace.id} guest={!!boot.workspace.guest} demo={!!boot.user.demo} />
+      )}
+      {desktopOfflineAsk && (
+        <OfflineOfferPrompt
+          key={desktopOfflineAsk.id}
+          userId={boot.user.id}
+          workspaceId={boot.workspace.id}
+          guest={!!boot.workspace.guest}
+          demo={!!boot.user.demo}
+          request
+          onEnabled={() => void offlineKeep.toggle(desktopOfflineAsk, true)}
+          onClosed={() => setDesktopOfflineAsk(null)}
+        />
       )}
       {/* #marketplace-import and "Vorlage aus Datei importieren" (components/marketplace.tsx). */}
       <MarketplaceReceiver

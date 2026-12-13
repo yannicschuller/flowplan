@@ -246,6 +246,7 @@
   "“@” mentions pages, records, people and dates; “[[” links a page.": "“@” menciona páginas, registos, pessoas e datas; “[[” liga a uma página.",
   "“/” on an empty line opens all blocks – as you are used to.": "“/” numa linha vazia abre todos os blocos – como já está habituado.",
   "“>” creates": "“>” cria",
+  "“Available offline” needs offline use on this device. Switch it on and Flowplan keeps the page here.": "«Disponível offline» precisa da utilização offline neste dispositivo. Ative-a e o Flowplan guarda a página aqui.",
   "“Browser only” keeps it out of the desktop app and the apps – e.g. for promoting the apps.": "“Apenas no navegador” mantém-no fora da aplicação de computador e das aplicações – por ex., para promover as aplicações.",
   "“Connect” saves this and fetches the events for the first time.": "“Ligar” guarda isto e obtém os eventos pela primeira vez.",
   "“Create” makes it right away – with one space; you can change everything else later in the settings. “Continue setting up” takes you through purpose, features, spaces, members and look.": "“Criar” cria-o já – com um espaço; pode alterar tudo o resto mais tarde nas definições. “Continuar a configurar” guia-o pelo objetivo, funcionalidades, espaços, membros e aparência.",

@@ -266,7 +266,8 @@ export function useFrameTabs({
   );
 
   // The layout of a workspace: this browser tab's (a reload), else the
-  // device's last one when the app opens without a place of its own; the
+  // device's last one when the app opens without a place of its own (and
+  // the desktop app does not say otherwise); the
   // place in the address joins it (activated, or the active tab goes there).
   const load = useCallback(
     (workspace: string, here: string | null, check: (place: string) => boolean): Layout => {
@@ -274,7 +275,9 @@ export function useFrameTabs({
       const legacy = legacySplit();
       let next = restore(readStored(() => sessionStorage, key), check, legacy);
       const plain = !here || here === "home";
-      if (!next && plain) next = restore(readStored(() => localStorage, key), check, legacy);
+      // The desktop app with "Restore windows and tabs" off (desktop 1.5.0,
+      // restoreLayout false) starts without the device's kept layout.
+      if (!next && plain && desktopApp()?.restoreLayout !== false) next = restore(readStored(() => localStorage, key), check, legacy);
       // The page of the right frame in the address (?split=<id>, which the
       // address keeps): it shows there also when this browser tab has a
       // layout of its own already – an address opened in it (a link, a

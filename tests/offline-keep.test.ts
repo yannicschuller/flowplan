@@ -6,8 +6,15 @@ import {
   GB,
   MB,
   budgetChoices,
+  byRank,
   defaultBudget,
+  desktopKeepRequest,
+  desktopKeptPages,
+  desktopOfflineWish,
   isKept,
+  keepRank,
+  pageBytes,
+  shownBudgetChoices,
   keptPageIds,
   offlineBudget,
   planRelease,
@@ -39,10 +46,10 @@ test("budget: 2 GB in the desktop app, 200 MB in browsers, a chosen one where it
   assert.equal(DESKTOP_BUDGET, 2 * GB);
   assert.equal(defaultBudget("browser"), BROWSER_BUDGET);
   assert.equal(BROWSER_BUDGET, 200 * MB);
-  assert.deepEqual(budgetChoices("desktop"), [200 * MB, GB, 2 * GB, 5 * GB, 10 * GB]);
+  assert.deepEqual(budgetChoices("desktop"), [200 * MB, 500 * MB, GB, 2 * GB, 5 * GB, 10 * GB]);
   assert.deepEqual(budgetChoices("browser"), budgetChoices("desktop"));
   // The iPhone and iPad app keeps at most 2 GB per profile for everything.
-  assert.deepEqual(budgetChoices("app"), [200 * MB, GB]);
+  assert.deepEqual(budgetChoices("app"), [200 * MB, 500 * MB, GB]);
   assert.equal(offlineBudget(undefined, "desktop"), 2 * GB);
   assert.equal(offlineBudget(5 * GB, "browser"), 5 * GB);
   assert.equal(offlineBudget(5 * GB, "app"), 200 * MB, "not offered in the app");
@@ -148,4 +155,58 @@ test("storage per space: pages, records and files", () => {
   });
   assert.equal(rowPage(`/api/pages/${p3.toUpperCase()}/rows/${r1}`), p3);
   assert.equal(rowPage(`/api/pages/${p3}`), null);
+});
+
+// The desktop app's "Available offline" (desktop 1.5.0, FlowplanDesktop.offline).
+test("desktop: its limit is the budget while none was chosen here", () => {
+  assert.equal(defaultBudget("desktop", 500 * MB), 500 * MB);
+  assert.equal(offlineBudget(undefined, "desktop", 1000 * MB), 1000 * MB, "the app's 1000 MB, though no choice here");
+  assert.equal(offlineBudget(5 * GB, "desktop", 500 * MB), 5 * GB, "a choice made here wins");
+  assert.equal(offlineBudget(undefined, "desktop", 0), DESKTOP_BUDGET, "no limit: the default");
+  assert.equal(offlineBudget(undefined, "desktop", 10), DESKTOP_BUDGET);
+  assert.equal(offlineBudget(undefined, "desktop", Number.NaN), DESKTOP_BUDGET);
+  assert.equal(offlineBudget(undefined, "browser", 500 * MB), BROWSER_BUDGET, "only in the desktop app");
+  assert.deepEqual(shownBudgetChoices("desktop", 1000 * MB), [200 * MB, 500 * MB, 1000 * MB, GB, 2 * GB, 5 * GB, 10 * GB]);
+  assert.deepEqual(shownBudgetChoices("desktop", GB), budgetChoices("desktop"));
+});
+
+test("desktop: what it wants kept is checked; its pages alone, never encrypted or already kept", () => {
+  assert.equal(desktopOfflineWish(null), null);
+  assert.equal(desktopOfflineWish({ version: 2, limit: GB, pages: [p1] }), null);
+  assert.deepEqual(desktopOfflineWish({ version: 1, limit: 500 * MB, pages: [p1.toUpperCase(), p1, "x", 3, p5] }), { limit: 500 * MB, pages: [p1, p5] });
+  assert.deepEqual(desktopOfflineWish({ version: 1, limit: 0, pages: "nope" }), { limit: null, pages: [] });
+  const personal = keptPageIds([{ kind: "page", id: p4 }], pages);
+  assert.deepEqual(desktopKeptPages([p1, p4, id(6), id(9), p5], pages, new Set([s3]), personal), [p1, p5], "no subtree, not p4 twice, not the encrypted or unknown page");
+  const rank = keepRank(personal, new Set([p1, p5]));
+  assert.equal(rank([p4]), 0);
+  assert.equal(rank([p5]), 1);
+  assert.equal(rank([p2]), 2, "below a desktop page: not kept");
+  assert.equal(rank([p5, p4]), 0, "a file of both: the person's first");
+  assert.deepEqual(byRank(["c", "a2", "b", "a1"], (x) => ({ a1: 0, a2: 0, b: 1, c: 2 })[x]!), ["a2", "a1", "b", "c"]);
+});
+
+test("desktop: the bytes per page it fits its pages by, and its menu's event", () => {
+  const sizes: [string, number][] = [
+    [`/api/pages/${p3}`, 100],
+    [`/api/pages/${p3}/rows/${r1}`, 20],
+    [`/api/pages/${p3}/rows/${r2}`, 5],
+    [`/api/pages/${p5}/rows/${r2}`, 30],
+    [`/api/files/${f1}`, 1000],
+    [`/api/files/${f2}?download=1`, 2000],
+    [`/api/files/${f3}`, 4000],
+  ];
+  const fileOwner = new Map([
+    [f1, p3],
+    [f2, p5],
+  ]);
+  assert.deepEqual(pageBytes({ sizes, fileOwner }), { [p5]: 2030, [p3]: 1025 });
+  assert.deepEqual(Object.keys(pageBytes({ sizes, fileOwner, max: 1 })), [p5], "the largest first");
+
+  assert.deepEqual(desktopKeepRequest(JSON.stringify({ kind: "page", id: p1.toUpperCase(), on: true })), { item: { kind: "page", id: p1 }, on: true });
+  assert.deepEqual(desktopKeepRequest(JSON.stringify({ kind: "page", id: p1, on: false })), { item: { kind: "page", id: p1 }, on: false });
+  for (const bad of [{ kind: "space", id: p1, on: true }, { kind: "page", id: "x", on: true }, { kind: "page", id: p1, on: "yes" }])
+    assert.equal(desktopKeepRequest(JSON.stringify(bad)), null);
+  assert.equal(desktopKeepRequest({ kind: "page", id: p1, on: true }), null, "only JSON text");
+  assert.equal(desktopKeepRequest("{"), null);
+  assert.equal(desktopKeepRequest("x".repeat(201)), null);
 });

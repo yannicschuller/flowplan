@@ -6200,13 +6200,14 @@ export class FlowplanClient {
     return this.json<RecentVisit[]>("GET", `/api/search/recent`, { query }, options);
   }
 
-  /** My newest notifications — What the inbox shows, in short: the line in the reader's language (`Accept-Language` or the language cookie), the record title as `detail`, where it leads and whether push is switched on for its kind (`push`, false for a page that is gone or no longer readable). Without `since` the latest 20; with `since` (server time, e.g. a previous `createdAt`) up to 50 from that second on, newest first. `unread` counts every unread notification. The desktop app polls this instead of Web Push. Marked read with `notification.mark` or `notification.read` via POST /api/command. (GET /api/notifications) */
+  /** My newest notifications — What the inbox shows, in short: the line in the reader's language (`Accept-Language` or the language cookie), the record title as `detail`, where it leads and whether push is switched on for its kind (`push`, false for a page that is gone or no longer readable). Without `since` the latest 20; with `since` (server time, e.g. a previous `createdAt`) up to 50 from that second on, newest first. `unread` counts every unread notification. The desktop app polls this instead of Web Push. `subtype` names the notification's type within its kind (e.g. `assignment`, `task_due`, `comment_mention`, `chat_mention`), `actions` the buttons a client may offer for it with POST /api/notifications/action (`read` always; `done` and `tomorrow` on a task due, a reminder or a task given to you; `reply` on comments, thread mentions and chat messages; only `read` on a page or record gone, hidden or behind a journal PIN). Marked read with `notification.mark` or `notification.read` via POST /api/command, or with the action `read`. (GET /api/notifications) */
   async notifications(query?: { since?: string }, options?: RequestOptions): Promise<{
     now: string;
     unread: number;
     notifications: ({
       id: string;
       kind: string | null;
+      subtype: string | null;
       text: string;
       detail: string;
       /** Path on this instance, e.g. `/#page=…` */
@@ -6214,6 +6215,7 @@ export class FlowplanClient {
       createdAt: string;
       read: boolean;
       push: boolean;
+      actions: ("done" | "tomorrow" | "reply" | "read")[];
     })[];
   }> {
     return this.json<{
@@ -6222,6 +6224,7 @@ export class FlowplanClient {
     notifications: ({
       id: string;
       kind: string | null;
+      subtype: string | null;
       text: string;
       detail: string;
       /** Path on this instance, e.g. `/#page=…` */
@@ -6229,8 +6232,33 @@ export class FlowplanClient {
       createdAt: string;
       read: boolean;
       push: boolean;
+      actions: ("done" | "tomorrow" | "reply" | "read")[];
     })[];
   }>("GET", `/api/notifications`, { query }, options);
+  }
+
+  /** Act on one of my notifications — What a button on a notification does, without opening it (the desktop app's system notifications): `done` ticks off the task the notification is about, `tomorrow` moves its due date to the day after `today` (the client's day, `YYYY-MM-DD`; the server's otherwise) – never earlier than it was –, `reply` answers a comment thread, comment or chat message with `text` (as `thread.reply`, `comment.create` or `chat.send`), `read` only marks it read. The task or thread comes from the notification itself; every change goes through the same command, permission checks, locks and activity log as in the web app. Afterwards the notification is read. Which actions a notification takes: `actions` of GET /api/notifications. Workflow approvals are decided only on the phone. 30 actions per person and minute. 404 for a notification that is not yours; 409 when the task changed meanwhile. (POST /api/notifications/action) */
+  async notificationAction(body: {
+    action: "done" | "tomorrow" | "reply" | "read";
+    notificationId: string;
+    /** Only for `tomorrow` */
+    today?: string;
+    /** Only for `reply` */
+    text?: string;
+  }, options?: RequestOptions): Promise<{
+    ok: true;
+    action: string;
+    /** `tomorrow`: the new due date */
+    due?: string;
+    unread: number;
+  }> {
+    return this.json<{
+    ok: true;
+    action: string;
+    /** `tomorrow`: the new due date */
+    due?: string;
+    unread: number;
+  }>("POST", `/api/notifications/action`, { json: body, idempotent: true }, options);
   }
 
   /** Older inbox notifications — The inbox's rows after the newest 100 of the bootstrap, 50 at a time, newest first: `before` is the id of the last one you have. Each row has its German `body` and, where known, `actor_id`, `subtype`, `severity`, `params` (JSON) and `excerpt` the inbox builds its line from. `more` tells whether older ones follow. Several are marked read, unread or removed with `notification.bulk` via POST /api/command. (GET /api/notifications/inbox) */
