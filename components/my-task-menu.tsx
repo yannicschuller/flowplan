@@ -19,9 +19,12 @@
 //
 // #978: "Wiederholen …" (after "Erinnerung") sets, changes or removes the
 // repeat rule (components/my-task-repeat-dialog.tsx).
+//
+// #1089: "Zuweisen …" (after it) gives the task or record to other people
+// (components/my-task-assign-dialog.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash, UserPlus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
@@ -53,6 +56,8 @@ export type TaskMenuTarget = {
   remind?: { on: boolean; paused?: boolean; choices: { key: string; label: string; checked?: boolean; run: () => void }[] };
   // "Wiederholen …" (#978): only where the person may set the rule.
   repeat?: () => void;
+  // "Zuweisen …" (#1089): only where the person may change who has it.
+  assign?: () => void;
   remove?: { kind: "task" | "record"; run: () => void };
 };
 type Anchor = { left: number; top: number; width: number; height: number };
@@ -284,6 +289,12 @@ export function useTaskMenu(): {
               <Dropdown.Item className="dropdown-item" onSelect={target.repeat}>
                 <Repeat aria-hidden="true" />
                 {t("Wiederholen …", "Repeat …")}
+              </Dropdown.Item>
+            )}
+            {target.assign && (
+              <Dropdown.Item className="dropdown-item" onSelect={target.assign}>
+                <UserPlus aria-hidden="true" />
+                {t("Zuweisen …", "Assign …")}
               </Dropdown.Item>
             )}
             {target.select && (

@@ -15,6 +15,11 @@
       "de": "Whiteboards: „Seite verknüpfen“ findet jetzt auch Datenbankeinträge direkt über ihren Titel – mit Datenbank und Symbol. Erwähnungen in Notizen und Texten zeigen das Symbol der Seite oder des Eintrags, auch im Export. „In Seite umwandeln“ sagt klarer, dass der Eintrag seine Datenbank verlässt.",
       "en": "Whiteboards: “Link page” now also finds database records directly by their title, with their database and icon. Mentions in notes and texts show the page's or record's icon, in exports too. “Turn into page” says more clearly that the record leaves its database.",
       "issues": [1086]
+    },
+    {
+      "de": "Meine Aufgaben: „Zuweisen …“ im Menü einer Aufgabe und in der Auswahl gibt Aufgaben aus Dokumenten und Datenbankeinträge anderen Personen – nur wer sie sehen darf, bei Bedarf mehrere. Die Person wird wie im Editor benachrichtigt, „Rückgängig“ holt die Zuweisung zurück.",
+      "en": "My tasks: “Assign …” in a task's menu and in the selection gives document tasks and database records to other people – only people who may see them, several where allowed. They are notified as in the editor, and “Undo” brings the old assignee back.",
+      "issues": [1089]
     }
   ],
   "fixes": [

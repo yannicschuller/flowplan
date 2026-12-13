@@ -2166,6 +2166,8 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // "Zuweisen …" in My tasks (#1089, lib/doc-tasks.ts NOT_READABLE_MESSAGE).
+  [/^„(.+)“ kann diese Aufgabe nicht sehen\. Gib zuerst Zugriff auf die Seite\.$/, "“$1” can't see this task. Give them access to the page first."],
   // Slow mode of a channel (#951, lib/chat.ts slowModeText).
   [/^Langsamer Modus: Du kannst in (\d+) Sekunden wieder schreiben\.$/, "Slow mode: you can write again in $1 seconds."],
   // The chat's Slack import (#951, lib/chat-slack-import.ts).

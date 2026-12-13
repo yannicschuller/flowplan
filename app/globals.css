@@ -36134,8 +36134,15 @@ tr:hover .row-open-mark,
   margin: 0;
   line-height: 1.5;
 }
-.my-task-repeat-form .my-task-repeat-remove {
+.my-task-repeat-form .my-task-repeat-remove,
+.my-task-assign-form .my-task-repeat-remove {
   margin-right: auto;
+}
+/* "Zuweisen …" in My tasks (#1089, components/my-task-assign-dialog.tsx):
+   the people picker, then the buttons. */
+.my-task-assign-form {
+  display: grid;
+  gap: 12px;
 }
 @media (max-width: 600px) {
   .my-task-repeat-form .record-repeat-days {

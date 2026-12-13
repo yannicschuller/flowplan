@@ -122,6 +122,7 @@ import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
 import { moveMyTask, taskMoveTargets, undoMoveMyTask } from "./my-task-move";
+import { assignablePeople } from "./my-task-assign";
 import { runTasksBatch, undoTasksBatch } from "./my-tasks-batch";
 import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
@@ -2535,6 +2536,10 @@ async function runCommand(
         break;
       case "tasks.batch.undo":
         result = await undoTasksBatch(user, b);
+        break;
+      // "Zuweisen …" in My tasks (#1089, lib/my-task-assign.ts): whom to offer.
+      case "tasks.assignable":
+        result = await assignablePeople(user, b);
         break;
       case "task.moveTargets":
         result = {
