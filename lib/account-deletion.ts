@@ -384,6 +384,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await run("UPDATE spaces SET owner_id=NULL WHERE owner_id=?", userId);
   // Who made records done (schema 96): nobody any more.
   await run("UPDATE row_status_log SET user_id=NULL WHERE user_id=?", userId);
+  // The records' activity keeps the changes, without the person (#1091).
+  await run("UPDATE row_activity SET user_id=NULL WHERE user_id=?", userId);
   // Share links keep working for those who have them; who created one is
   // no reason to keep the account as a shell.
   await run("UPDATE share_links SET created_by=NULL WHERE created_by=?", userId);

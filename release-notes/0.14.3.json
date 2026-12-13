@@ -4,6 +4,11 @@
       "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
       "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
       "issues": [1087]
+    },
+    {
+      "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
+      "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
+      "issues": [1091, 1064]
     }
   ],
   "improvements": [

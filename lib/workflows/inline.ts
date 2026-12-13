@@ -8,6 +8,7 @@
 // Writes on the triggering record are collected and made in one update at
 // the end; they cause no further rules or immediate parts (no loops).
 import { all, nowText, one, run } from "../db";
+import { withRowActivity } from "../row-activity-context";
 import { cellText } from "../cell-text";
 import { computedCells } from "../database";
 import { databaseSettings } from "../database-settings";
@@ -124,7 +125,10 @@ async function batchFor(page: Page, rowId: string): Promise<InlineBatch | null> 
 async function flush(batch: InlineBatch, actor: Identity | null) {
   if (Object.keys(batch.patch).length) {
     const settings = await databaseSettings(batch.databasePage.id);
-    await run("UPDATE rows SET cells=?,version=version+1,updated_at=? WHERE id=?", JSON.stringify({ ...batch.row.cells, ...batch.patch }), nowText(), batch.rowId);
+    // The record's activity names the rule or workflow (#1091).
+    const write = () => run("UPDATE rows SET cells=?,version=version+1,updated_at=? WHERE id=?", JSON.stringify({ ...batch.row.cells, ...batch.patch }), nowText(), batch.rowId);
+    if (batch.via) await withRowActivity({ k: "automation", name: batch.via.name }, write, batch.via.by ?? actor?.id ?? null);
+    else await write();
     // Who set the done rule's field counts (a rule's creator, a workflow's runner).
     const status = doneRule(batch.fields, settings)?.field.id;
     const by = status && status in batch.setBy ? batch.setBy[status] : null;

@@ -304,6 +304,7 @@ import {
 } from "@/lib/field-format";
 import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
+import { RecordActivity } from "./record-activity";
 import { PageCommentField } from "./page-comment-field";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
@@ -8826,23 +8827,27 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                {commentsShown && <div className="settings-section">
-                  <h3>{t("Kommentare", "Comments")}</h3>
-                  {data.comments
-                    .filter((c) => c.row_id === selected.id)
-                    .map((c) => (
-                      <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} />
-                    ))}
-                  {/* Formatted, with attachments and page mentions (#450). */}
-                  <PageCommentField
-                    key={`comment-${selected.id}`}
-                    placeholder={t("Kommentar schreiben …", "Write a comment …")}
+                {/* The comments, and the record's activity beside them (#1091). */}
+                {commentsShown && (
+                  <RecordActivity
                     pageId={page.id}
                     rowId={selected.id}
-                    act={act}
-                    submitLabel={t("Senden", "Send")}
+                    refreshKey={selected.version}
+                    comments={data.comments.filter((c) => c.row_id === selected.id)}
+                    renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
+                    composer={
+                      /* Formatted, with attachments and page mentions (#450). */
+                      <PageCommentField
+                        key={`comment-${selected.id}`}
+                        placeholder={t("Kommentar schreiben …", "Write a comment …")}
+                        pageId={page.id}
+                        rowId={selected.id}
+                        act={act}
+                        submitLabel={t("Senden", "Send")}
+                      />
+                    }
                   />
-                </div>}
+                )}
               </div>
             </div>
             {selectedEditable && !phoneRecord && (

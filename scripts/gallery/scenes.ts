@@ -1903,6 +1903,44 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Record");
     },
   },
+  // The record's activity beside its comments (#1091): "Alles" shows the
+  // changes (old → new) and a comment, grouped by day.
+  {
+    id: "record-activity",
+    group: "Databases",
+    title: "Record – comments and activity",
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          ...database.fields,
+          { id: "state", name: "State", type: "select", options: ["Planned", "In progress", "Done"], optionColors: { Planned: "gray", "In progress": "blue", Done: "green" } },
+          { id: "due", name: "Due", type: "date" },
+          { id: "notes", name: "Notes", type: "text" },
+        ],
+        views: database.views,
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Press release", state: "Planned" } });
+      const update = async (cells: Record<string, unknown>) => {
+        const version = (await read()).rows.find((r: { id: string }) => r.id === row.id).version;
+        await ctx.command({ action: "row.update", pageId: db, rowId: row.id, version, cells });
+      };
+      await update({ state: "In progress", due: "2026-11-20" });
+      await ctx.command({ action: "comment.create", pageId: db, rowId: row.id, body: "Draft is in the shared folder." });
+      await update({ notes: "Quotes from the beta testers still missing; ask the support team for two short statements before Friday." });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.getByRole("button", { name: "All", exact: true }).click();
+      await record.locator(".record-feed-day .activity-entry").first().waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
   // A property of the record opened for editing (#519): the panel below
   // the compact value.
   {

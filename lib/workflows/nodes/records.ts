@@ -5,6 +5,7 @@
 // click in the browser. In the immediate part (and for the database rules)
 // writes on the triggering record are collected (lib/workflows/inline.ts).
 import { all, id, one, run, nowText } from "../../db";
+import { withRowActivity } from "../../row-activity-context";
 import { requirePage } from "../../permissions";
 import { assertRowAccess, visibleRows } from "../../row-access";
 import { assertFieldsWritable, unwritableFieldIds } from "../../field-access";
@@ -150,6 +151,7 @@ export const recordUpdate: NodeImpl = async (ctx) => {
     const before = Object.fromEntries(Object.keys(values).map((k) => [k, { ...batch.row.cells, ...batch.patch }[k] ?? null]));
     Object.assign(batch.patch, values);
     for (const k of Object.keys(values)) batch.setBy[k] = setter(ctx);
+    if (Object.keys(values).length) batch.via ??= { name: ctx.legacy ? ctx.legacy.ruleName || "Automation" : ctx.workflowPage?.title || "Workflow", by: setter(ctx) };
     if (ctx.legacy) return { port: "out", output: { updated: Object.keys(values) } };
     return { port: "out", output: { record: await recordValue(ctx.runner, batch.rowId, batch.patch), before } };
   }
@@ -270,7 +272,8 @@ export async function applyTemplateOnce(page: Page, rowId: string, key: string, 
   const applied = await applyTemplate({ page, row, template, actor, mode });
   if (Object.keys(applied.cells).length) {
     const next = { ...row.cells, ...applied.cells };
-    await run("UPDATE rows SET cells=?,version=version+1,updated_at=? WHERE id=?", JSON.stringify(next), nowText(), row.id);
+    // The record's activity names the rule or workflow (#1091).
+    await withRowActivity({ k: "automation", name: label }, () => run("UPDATE rows SET cells=?,version=version+1,updated_at=? WHERE id=?", JSON.stringify(next), nowText(), row.id), by ?? actor?.id ?? null);
     await recordStatusChange(page.id, row.id, fields, settings, row.cells, next, by);
   }
   await auditApply(actor?.id || "system", row.id, template, `${label} · ${applied.document}`);

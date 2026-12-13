@@ -245,6 +245,8 @@ export async function startRetentionWorker() {
     if (await workersPaused()) return;
     try {
       await pruneSnapshots();
+      // The records' activity (#1091): as long as the versions.
+      await (await import("./row-activity")).pruneRowActivity(await retentionDays());
       // Pages, spaces, records and templates after the trash period (#123).
       await expireTrash();
       // Drafts of template contents left alone (#461, lib/template-drafts.ts).
