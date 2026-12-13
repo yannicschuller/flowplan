@@ -134,9 +134,9 @@ test("read_page writes every phase-1 block as a directive, and a section round t
   assert.match(markdown, /::toc\{depth=2\}/);
   assert.match(markdown, /::subpages\{depth=2 sort=title\}/);
   assert.match(markdown, new RegExp(`::embed\\[Handbuch\\]\\{page=${handbook} section=h-setup heading=Einrichtung\\}`));
-  assert.match(markdown, /::synced\{keep=[0-9a-f]{12}\}/);
-  assert.match(markdown, /::query\{keep=[0-9a-f]{12}\}/);
-  assert.match(markdown, /::database\[Aufgaben\]\{keep=[0-9a-f]{12}\}/);
+  assert.match(markdown, new RegExp(`::synced\\{id=${synced}\\}`));
+  assert.match(markdown, /::query\{mode=items\}/);
+  assert.match(markdown, new RegExp(`::database\\[Aufgaben\\]\\{id=ld1 source=${tasksDb}\\}`));
   // The section with all of them back as it was: nothing changes.
   const section = markdown.slice(markdown.indexOf("## Oben"), markdown.indexOf("## Unten"));
   await ok(benMcp, "update_page", { pageId: doc, section: "Oben", markdown: section, revision });
@@ -227,8 +227,6 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   const fake = await call(benMcp, "update_page", { pageId: doc, markdown: "::synced{keep=0123456789ab}" });
   assert.equal(fake.error, true);
   assert.match(fake.text, /Platzhalter/);
-  const fresh = await call(benMcp, "update_page", { pageId: doc, markdown: "::query" });
-  assert.equal(fresh.error, true);
   // Raw HTML still stays text.
   await ok(benMcp, "update_page", { pageId: doc, markdown: `<span data-mention="${olga.id}">@Olga</span>` });
   assert.equal((await html(doc)).includes("<span data-mention"), false);

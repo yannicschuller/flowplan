@@ -16,10 +16,16 @@
 //                ::embed[Page]{page=<id> section=<block id> heading="Section"}
 //                ![[Page#Section]]                  the same, by title (Obsidian's syntax)
 //                ::toc{depth=3}   ::subpages{depth=1 sort=tree}   ::recent{scope=space limit=10}
+//                ::synced{id=<synced block id>}     a synced block (phase 2): one that exists
+//                ::query[Title]{mode=items query="…" display=table …}
+//                                                   a query block (lib/query-block-directive.ts)
+//                ::database[Title]{source=<database id> view=<view id>}
+//                                                   a new linked database (a copy of the view)
+//                ::database[Title]{id=<block id> source=<id> compact=true width=full}
+//                                                   one this text holds (read_page writes these)
 //                ::synced{keep=<key>}  ::query{keep=<key>}  ::database[Title]{keep=<key>}
-//                                                   placeholders of blocks Markdown cannot
-//                                                   write yet: written back unchanged, they
-//                                                   keep the block they name
+//                                                   placeholders of phase 1: written back
+//                                                   unchanged, they keep the block they name
 //   container    ::::columns
 //                :::column{width=40}
 //                …Markdown…
@@ -28,6 +34,9 @@
 //                …
 //                :::
 //                ::::
+//                :::synced                          a new synced block with this content
+//                …Markdown…
+//                :::
 //
 // Attributes are name=value pairs, a value in double quotes when it holds
 // spaces ("&quot;" and "&amp;" inside). Labels are Markdown text ("\]"
@@ -43,13 +52,13 @@ import type { Token, TokenizerAndRendererExtension } from "marked";
 import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "./columns-block";
 import { inlineStart } from "./marked-start";
 import { chipFromIso, chipIso } from "./date-chip";
+import { queryDirectiveConfig } from "./query-block-directive";
 
 export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date"] as const;
 export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
-export const CONTAINER_DIRECTIVES = ["columns", "column"] as const;
+export const CONTAINER_DIRECTIVES = ["columns", "column", "synced"] as const;
 // Placeholders: the node type a kept block has, by directive name.
 export const KEPT_BLOCKS: Record<string, string> = { synced: "syncedBlock", query: "queryBlock", database: "linkedDatabase" };
-export const KEPT_DIRECTIVE: Record<string, string> = Object.fromEntries(Object.entries(KEPT_BLOCKS).map(([name, type]) => [type, name]));
 
 // A directive that cannot be written; its message is German like the
 // server's (lib/i18n-errors.ts has the English).
@@ -240,6 +249,13 @@ export function dateDirectiveExtension(escaped: Escape): TokenizerAndRendererExt
 //   ("title", title)        → { id, title }  the page "![[Title]]" names
 //   ("day", date)           → { id, title }  the journal day of that date
 //   ("keep", name, key)     → { html }       the block a placeholder keeps
+//   ("synced", id)          → { html }       an existing synced block
+//   ("syncedNew", markdown, n) → { id }      a new synced block of that content
+//                                            (made once the whole text converted)
+//   ("query", config)       → { html }       a query block (the stored one when unchanged)
+//   ("linked", id, source, compact, width) → { html }  a linked database this text holds
+//   ("database", source, view, compact, width, n) → { html }  a new linked database
+// (`n` counts the blocks of one text, so two alike stay two.)
 //   ("image", url, image)   → { image }      a link card's picture ("" for none)
 export type DirectiveLookup = (kind: string, ...args: string[]) => Record<string, string> | null;
 
@@ -270,6 +286,37 @@ type Nested = Token & { name?: string; attrs?: Record<string, string>; tokens?: 
 // editor's schema still decide what is kept.
 export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, settings: Settings): Extension[] {
   const label = (parser: { parseInline: (tokens: Token[]) => string }, tokens: Token[] | undefined) => plainLabel(parser.parseInline(tokens || []));
+  // New blocks of this text, counted in their order (the same in every pass).
+  let count = 0;
+  // Synced, query and linked database blocks (#920, phase 2).
+  const blockDirective = (name: string, title: string, attrs: Record<string, string>): Record<string, string> | null => {
+    if (name === "synced") {
+      if (attrs.id === undefined) throw new DirectiveError("::synced braucht id= eines bestehenden synchronisierten Blocks; einen neuen legt :::synced … ::: an.");
+      if (!isId(attrs.id)) throw new DirectiveError(`Unbekannter synchronisierter Block: ${attrs.id.slice(0, 60)}`);
+      return lookup("synced", attrs.id.toLowerCase());
+    }
+    if (name === "query") {
+      const result = queryDirectiveConfig(title, attrs);
+      if ("errors" in result) throw new DirectiveError(result.errors[0]);
+      return lookup("query", result.config);
+    }
+    // ::database: options of the block, then the one this text holds or a new one.
+    for (const key of Object.keys(attrs))
+      if (!["id", "source", "view", "compact", "width"].includes(key)) throw new DirectiveError(`Unbekanntes Attribut „${key}“ in ::database (erlaubt: id, source, view, compact, width).`);
+    if (attrs.compact !== undefined && !["true", "false"].includes(attrs.compact)) throw new DirectiveError(`Ungültiger Wert „${attrs.compact.slice(0, 40)}“ für compact in ::database (erlaubt: true, false).`);
+    if (attrs.width !== undefined && !["full", "normal"].includes(attrs.width)) throw new DirectiveError(`Ungültiger Wert „${attrs.width.slice(0, 40)}“ für width in ::database (erlaubt: full, normal).`);
+    const compact = attrs.compact === "true" ? "true" : "",
+      width = attrs.width === "full" ? "full" : "";
+    if (attrs.source !== undefined && !isId(attrs.source)) throw new DirectiveError(`Unbekannte Datenbank in ::database: ${attrs.source.slice(0, 60)}`);
+    const source = (attrs.source ?? "").toLowerCase();
+    if (attrs.id !== undefined) {
+      if (attrs.view !== undefined) throw new DirectiveError("view= gibt es nur bei einem neuen ::database-Block (ohne id=).");
+      return lookup("linked", attrs.id, source, compact, width);
+    }
+    if (!source) throw new DirectiveError("::database braucht source=<Datenbank-ID> (oder id= eines Blocks dieses Texts).");
+    if (attrs.view !== undefined && !/^[\w-]{1,64}$/.test(attrs.view)) throw new DirectiveError(`Unbekannte Ansicht in ::database: ${attrs.view.slice(0, 60)}`);
+    return lookup("database", source, attrs.view ?? "", compact, width, String(++count));
+  };
   const inline: Extension = {
     name: "flowDirective",
     level: "inline",
@@ -378,10 +425,13 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
         case "recent":
           return `<div data-recent-pages="${escaped(settings.recent({ scope: attrs.scope, limit: Number(attrs.limit) || 10, journal: attrs.journal === "true" }))}"></div>\n`;
         default: {
-          // A placeholder: the block it names, as stored in this text.
-          if (!attrs.keep) throw new DirectiveError(`::${String(token.name)} kann noch nicht neu angelegt werden; nur ein unveränderter Platzhalter aus read_page behält seinen Block.`);
-          const kept = lookup("keep", String(token.name), attrs.keep);
-          return kept ? `${kept.html}\n` : "";
+          // A placeholder of phase 1: the block it names, as stored in this text.
+          if (attrs.keep) {
+            const kept = lookup("keep", String(token.name), attrs.keep);
+            return kept ? `${kept.html}\n` : "";
+          }
+          const found = blockDirective(String(token.name), text(), attrs);
+          return found ? `${found.html}\n` : "";
         }
       }
     },
@@ -396,9 +446,18 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
     tokenizer(src: string) {
       const found = scanContainer(src);
       if (!found) return undefined;
+      // A new synced block's content is converted on its own (it becomes a page).
+      if (found.name === "synced") return { type: "flowContainer", raw: found.raw, name: found.name, attrs: found.attrs, body: found.body, tokens: [] };
       return { type: "flowContainer", raw: found.raw, name: found.name, attrs: found.attrs, tokens: this.lexer.blockTokens(found.body, []) };
     },
     renderer(token) {
+      if (token.name === "synced") {
+        if (Object.keys(token.attrs as Record<string, string>).length) throw new DirectiveError("Ein neuer :::synced-Block nimmt keine Attribute; einen bestehenden zeigt ::synced{id=…}.");
+        const body = String(token.body || "").trim();
+        if (!body) throw new DirectiveError("Ein neuer :::synced-Block braucht Inhalt.");
+        const made = lookup("syncedNew", body, String(++count));
+        return made ? `<div data-synced-block="${escaped(made.id)}"></div>\n` : "";
+      }
       if (token.name === "column") throw new DirectiveError("Eine :::column gehört in einen ::::columns-Block.");
       const columns = ((token.tokens || []) as Nested[]).filter((t) => t.type !== "space");
       if (columns.some((t) => t.type !== "flowContainer" || t.name !== "column") || columns.length < 2 || columns.length > 3)

@@ -975,7 +975,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           ? (await render(content, recordContext, page))
           : markdownText(content) + "\n";
         // The record's own sub-pages (#231).
-        const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id);
+        const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id && !(options.directives && child.synced));
         if (subPages.length)
           document +=
             `\n\n${zip ? "##" : "###"} ${ct("Unterseiten", "Sub-pages")}\n\n` +
@@ -988,8 +988,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         else markdown += "\n\n" + document;
       }
     }
-    // Pages below a record are listed with their record.
-    const children = visible.filter((child) => child.parent_id === page.id && !child.parent_row_id);
+    // Pages below a record are listed with their record. The content of a
+    // synced block is no sub-page (not in the page tree); with directives
+    // (MCP) its ::synced{id=…} names it, and listed it would be written
+    // back into the text (#920).
+    const children = visible.filter((child) => child.parent_id === page.id && !child.parent_row_id && !(options.directives && child.synced));
     if (children.length)
       markdown +=
         `\n\n## ${ct("Unterseiten", "Sub-pages")}\n\n` +

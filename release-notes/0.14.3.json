@@ -30,6 +30,11 @@
       "de": "Meine Aufgaben: „Zuweisen …“ im Menü einer Aufgabe und in der Auswahl gibt Aufgaben aus Dokumenten und Datenbankeinträge anderen Personen – nur wer sie sehen darf, bei Bedarf mehrere. Die Person wird wie im Editor benachrichtigt, „Rückgängig“ holt die Zuweisung zurück.",
       "en": "My tasks: “Assign …” in a task's menu and in the selection gives document tasks and database records to other people – only people who may see them, several where allowed. They are notified as in the editor, and “Undo” brings the old assignee back.",
       "issues": [1089]
+    },
+    {
+      "de": "MCP: KI-Assistenten legen jetzt auch synchronisierte Blöcke, Abfrage-Blöcke und verknüpfte Datenbanken an – als Direktiven wie :::synced, ::query{…} und ::database{source=…}, mit denselben Rechten wie im Editor. Beim Lesen kommen sie genau so zurück, wie sie sich wieder schreiben lassen.",
+      "en": "MCP: AI assistants can now also create synced blocks, query blocks and linked databases – as directives like :::synced, ::query{…} and ::database{source=…}, with the same rights as in the editor. Reading a page returns them exactly as they can be written back.",
+      "issues": [920]
     }
   ],
   "fixes": [
