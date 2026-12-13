@@ -89,8 +89,13 @@
   justify-self: end;
   margin: 0;
 }
+/* A record as a task (#1110): the same columns – the title next to the box
+   where a task's text starts, below it the database where a task's page
+   starts and, on the same line, its status, people and date, ending where a
+   task's date ends. The title and database stay one button over both lines
+   that lays them into the row's columns (subgrid). */
 .my-tasks-compact .my-tasks-group li.my-record {
-  grid-template-columns: auto minmax(0, 1fr) var(--my-task-move);
+  grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-move);
   gap: 2px 8px;
   padding: 6px 2px;
   font-size: inherit;
@@ -98,14 +103,31 @@
 .my-tasks-compact .my-tasks-group li.my-record > input[type="checkbox"] {
   grid-row: 1;
   grid-column: 1;
+  margin-right: 0;
 }
 .my-tasks-compact .my-tasks-group li.my-record > .my-record-main {
+  grid-row: 1 / 3;
+  grid-column: 2 / -2;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  gap: inherit;
+  align-items: center;
+}
+.my-tasks-compact .my-tasks-group li.my-record > .my-record-main > .my-record-title {
   grid-row: 1;
-  grid-column: 2;
+  grid-column: 1 / -1;
+  align-self: start;
+}
+.my-tasks-compact .my-tasks-group li.my-record > .my-record-main > :is(.my-record-db, .my-record-where) {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: start;
+  min-width: 0;
 }
 .my-tasks-compact .my-tasks-group li.my-record > .my-record-meta {
   grid-row: 2;
-  grid-column: 2;
+  grid-column: 3 / -1;
+  justify-self: end;
   justify-content: flex-end;
   flex-wrap: wrap;
 }

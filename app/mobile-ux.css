@@ -1282,7 +1282,8 @@ label.hit-check {
     --my-task-clear: 40px;
     --my-task-bell: 40px;
   }
-  /* The bell (#973): 40 px to hit; set in the row's menu, shown when on. */
+  /* The bell (#973), a record's too (#1108): 40 px to hit; set in the row's
+     menu, shown when on. */
   .my-task-bell {
     width: 40px;
     height: 40px;
@@ -1290,12 +1291,6 @@ label.hit-check {
   }
   .my-task-bell:not(.on) {
     visibility: hidden;
-  }
-  /* A record's bell (#1108): as big to hit as a task's. */
-  .my-record-meta .my-task-bell {
-    width: 40px;
-    height: 40px;
-    margin-block: -10px;
   }
   /* A due group's header folds it (#961): 40 px high to hit. */
   .my-tasks-group-toggle {

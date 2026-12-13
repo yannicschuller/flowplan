@@ -22031,17 +22031,13 @@ button.task-assignee {
 .reminder-choice.paused > .fp-select {
   opacity: 0.6;
 }
-/* A record's bell sits among its status, date and people (#1108): the
-   same as a task's. */
+/* Quiet until the row is hovered or focused, or a reminder is set (#1108);
+   a record's bell sits in the same column as a task's (#1110), so hiding
+   it moves nothing. */
 @media (hover: hover) {
-  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]),
-  .my-tasks-group li.my-record:not(:hover, :focus-within) > .my-record-meta > .my-task-bell:not(.on, [aria-expanded="true"]) {
+  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
     opacity: 0;
   }
-}
-.my-record-meta .my-task-bell {
-  width: 24px;
-  height: 24px;
 }
 .my-task-bell-menu .dropdown-hint {
   max-width: 240px;
@@ -29065,12 +29061,23 @@ h3 .block-reactions {
 }
 
 /* A record among the tasks: box, title with its database below, then
-   status, due date and people (the row's border and padding are those of
-   .my-tasks-group li). */
+   status, people and due date (the row's border and padding are those of
+   .my-tasks-group li). The columns from the date on are a task's (#1110):
+   the date ends where a task's does, then the column of "×" (empty: a
+   record's date is changed in the record), the bell and "Verschieben
+   nach …". */
 .my-tasks-group li.my-record {
-  grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-move);
+  grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
   gap: 4px 10px;
   font-size: var(--text-md-plus);
+}
+.my-tasks-group li.my-record > .my-record-meta {
+  grid-row: 1;
+  grid-column: 3;
+}
+.my-tasks-group li.my-record > .my-task-bell {
+  grid-row: 1;
+  grid-column: -3;
 }
 /* Centred on the title's first line (line-height 1.4, below; #677). */
 .my-tasks-group li.my-record > input[type="checkbox"] {
@@ -29172,15 +29179,52 @@ h3 .block-reactions {
     flex: 1;
     min-width: 0;
   }
+}
+/* Narrow (#958, #1110): as a task's row – the title on the first line with
+   the whole width; on the second, flush right as a task's page, the
+   database, status, people and date, then the bell and "Verschieben nach …"
+   in a task's columns. The title and database stay one button: it spans
+   both lines and lays them into the row's columns (subgrid). The start
+   page's widget does the same (app/home-tasks-widget.css). */
+@container main (max-width: 700px) {
   .my-tasks-group li.my-record {
-    grid-template-columns: auto minmax(0, 1fr) var(--my-task-move);
-    padding: 11px 4px;
+    gap: 8px 6px;
   }
-  /* Flush right, as a task's date (#958). */
-  .my-record-meta {
-    grid-column: 2;
-    justify-content: flex-end;
+  .my-tasks-group li.my-record > input[type="checkbox"] {
+    grid-row: 1;
+    grid-column: 1;
+    margin-right: 7px;
+  }
+  .my-tasks-group li.my-record > .my-record-main {
+    grid-row: 1 / 3;
+    grid-column: 2 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: inherit;
+    align-items: center;
+  }
+  .my-tasks-group li.my-record > .my-record-main > .my-record-title {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-self: start;
+  }
+  .my-tasks-group li.my-record > .my-record-main > :is(.my-record-db, .my-record-where) {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: end;
+    min-width: 0;
+  }
+  .my-tasks-group li.my-record > .my-record-meta {
+    grid-row: 2;
+    grid-column: 3;
+    justify-self: end;
     flex-wrap: wrap;
+  }
+  .my-tasks-group li.my-record > .my-task-bell {
+    grid-row: 2;
+  }
+  .my-tasks-group li.my-record > .my-task-move {
+    grid-row: 2;
   }
 }
 

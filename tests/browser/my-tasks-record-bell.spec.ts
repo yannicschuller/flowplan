@@ -60,7 +60,8 @@ async function setUp(page: Page) {
   await expect(record(ringing).locator(".my-task-bell")).toHaveClass(/\bon\b/, { timeout: 15_000 });
   return { quiet: record(quiet), ringing: record(ringing) };
 }
-const bell = (row: Locator) => row.locator(".my-record-meta > .my-task-bell");
+// In the row's own bell column, as a task's (#1110).
+const bell = (row: Locator) => row.locator(":scope > .my-task-bell");
 
 test("#1108: a record's bell shows on hover, to the keyboard and while set", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a mouse and a keyboard: the desktop; the phone has its own test below");
