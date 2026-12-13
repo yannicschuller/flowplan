@@ -808,7 +808,8 @@ export function ImportWizard({
       busyLabel={t("Import läuft …", "Importing …")}
       dirty={filesDirty && !outcome}
       discardText={t("Den Import abbrechen? Die gewählte Datei und die Verbindung werden vergessen.", "Cancel the import? The chosen file and the connection are forgotten.")}
-      discardLabel={t("Abbrechen", "Cancel")}
+      discardLabel={t("Import abbrechen", "Cancel import")}
+      keepLabel={t("Weiter importieren", "Keep importing")}
       onSubmit={start}
       onClose={() => {
         discard();
