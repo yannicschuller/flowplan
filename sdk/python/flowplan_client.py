@@ -4021,6 +4021,11 @@ ListRowsQuery = TypedDict("ListRowsQuery", {
     "columns": str,  # With `format=csv`: property IDs, comma-separated
 }, total=False)
 
+RowActivityQuery = TypedDict("RowActivityQuery", {
+    "before": str,  # The `next` of the previous page
+    "limit": int,  # Entries per page (1–200, default 50)
+}, total=False)
+
 RowSnapshotChangesQuery = TypedDict("RowSnapshotChangesQuery", {
     "against": str,  # Compare with this version instead
 }, total=False)
@@ -4895,6 +4900,10 @@ class FlowplanClient:
         """Records relating to this one (GET /api/pages/{pageId}/rows/{rowId}/backlinks)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/backlinks", headers=headers)
 
+    def row_activity(self, page_id: str, row_id: str, query: Optional["RowActivityQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Who changed what in a record, and when — Since 0.14.3. The record's activity, newest first: changed properties (`field`, `from` → `to` as readable values – option names with their colours, people's names, record titles, dates as stored, long texts shortened), and when it was created, duplicated, moved, imported, deleted and restored. Edits of one property by one person within two minutes are one entry; `automation` names the rule or workflow that acted as its owner. Only properties you may read; kept as long as the database's versions. `next` is the `before` of the next page (null: no more). (GET /api/pages/{pageId}/rows/{rowId}/activity)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/activity", query=dict(query) if query else None, headers=headers)
+
     def row_unlinked_mentions(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Texts naming this record without a link (GET /api/pages/{pageId}/rows/{rowId}/unlinked)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/unlinked", headers=headers)
@@ -5444,7 +5453,7 @@ class FlowplanClient:
         return self._json("POST", "/api/workflow-approvals/" + _p(approval_id), json_body=body, headers=headers)
 
     def mcp(self, body: "McpRequest", headers: Optional[dict[str, str]] = None) -> "McpResponse":
-        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
+        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
         return self._json("POST", "/api/mcp", json_body=body, headers=headers)
 
 

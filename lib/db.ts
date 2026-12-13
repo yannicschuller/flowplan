@@ -11,6 +11,7 @@ import { restoreAtThisStart } from "./cluster/processes";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { flushRelationChanges } from "./relation-sync";
+import { RECORD_WRITE, activityScope } from "./row-activity-context";
 import type { Identity } from "./types";
 import { notificationDefaults, notificationOn } from "./notification-kinds";
 import { noteStatement, noteTransaction as noteTransactionMetric, runtimeMetricsOn } from "./runtime-metrics";
@@ -41,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 200;
+export const SCHEMA_VERSION = 201;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1930,6 +1931,10 @@ function migrate(d: DatabaseSync) {
   // lib/comment-lock.ts): comments.locked_at, and a comment removed by a
   // workspace owner: comments.removed_by and comments.removed_at.
   migrateCommentRemoved(d);
+  // Schema 201 – the activity of records (#1091, lib/row-activity.ts):
+  // row_activity, row_activity_queue and the triggers that fill the queue.
+  // (200 is #1090; this step needs nothing of it.)
+  migrateRowActivity(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3532,6 +3537,27 @@ export function migrateWhiteboardCards(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS whiteboard_cards_update AFTER UPDATE OF state ON whiteboards BEGIN ${mark} END;
     CREATE TRIGGER IF NOT EXISTS whiteboard_cards_delete AFTER DELETE ON whiteboards BEGIN DELETE FROM whiteboard_cards WHERE board_id=OLD.page_id; DELETE FROM whiteboard_card_dirty WHERE board_id=OLD.page_id; END;`);
 }
+// Schema 201 – the activity of records (#1091, lib/row-activity.ts): every
+// write of a record's cells or database notes the cells before and after
+// in row_activity_queue (one insert per write, the person from
+// rows.updated_by / created_by, the time in ms); a new record only its
+// creation. lib/row-activity.ts drains the queue before each commit, before
+// reading and in the retention job into row_activity: one entry per changed
+// property (bounded values, coalesced per person and property within two
+// minutes), created / duplicated / moved / imported / restored. No foreign
+// key to rows: a restored version brings records back under their ids with
+// their activity; the trash keeps a deleted record's entries, the
+// retention job removes those of records that are gone.
+export function migrateRowActivity(d: DatabaseSync) {
+  const note = (old: string, before: string, after: string, editor: string) =>
+    `INSERT INTO row_activity_queue(row_id,page_id,old_page,old_cells,new_cells,editor,at) VALUES(NEW.id,NEW.page_id,${old},${before},${after},${editor},unixepoch()*1000);`;
+  d.exec(`CREATE TABLE IF NOT EXISTS row_activity(id INTEGER PRIMARY KEY AUTOINCREMENT,row_id TEXT NOT NULL,kind TEXT NOT NULL,field_id TEXT NOT NULL DEFAULT '',old_value TEXT,new_value TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,via TEXT,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS row_activity_row ON row_activity(row_id,at);
+    CREATE INDEX IF NOT EXISTS row_activity_at ON row_activity(at);
+    CREATE TABLE IF NOT EXISTS row_activity_queue(id INTEGER PRIMARY KEY AUTOINCREMENT,row_id TEXT NOT NULL,page_id TEXT NOT NULL,old_page TEXT,old_cells TEXT,new_cells TEXT,editor TEXT,via TEXT,at INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS row_activity_insert AFTER INSERT ON rows BEGIN ${note("NULL", "NULL", "NULL", "NEW.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_activity_update AFTER UPDATE OF cells,page_id ON rows WHEN OLD.cells!=NEW.cells OR OLD.page_id!=NEW.page_id BEGIN ${note("OLD.page_id", "OLD.cells", "NEW.cells", "NEW.updated_by")} END;`);
+}
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }
@@ -3851,7 +3877,11 @@ async function cleanDeletedFiles() {
 // (lib/db-driver/context.ts): the relation sync before the commit, the
 // upload cleanup after it; on PostgreSQL's first use what opening the
 // SQLite file does.
-dbContext.hooks.beforeCommit = (actor) => flushRelationChanges(actor as Identity | undefined);
+dbContext.hooks.beforeCommit = async (actor) => {
+  await flushRelationChanges(actor as Identity | undefined);
+  // The records' activity (#1091) – never a reason to fail the commit.
+  await (await import("./row-activity")).drainRowActivitySafely();
+};
 dbContext.hooks.afterCommit = () => cleanDeletedFiles();
 dbContext.hooks.open = async (backend) => {
   if (backend === "postgres") {
@@ -4330,7 +4360,24 @@ export function all<T = Record<string, unknown>>(sql: string, ...params: Param[]
 }
 // A write; `changes` is the number of rows it touched.
 export function run(sql: string, ...params: Param[]): Promise<{ changes: number }> {
+  // A record write of an import, an automation, a restore …: its notes for
+  // the activity (#1091) say so (lib/row-activity-context.ts).
+  const scope = RECORD_WRITE.test(sql) ? activityScope() : undefined;
+  if (scope) return stampedRecordWrite(scope, sql, params);
   return database().run(sql, ...params);
+}
+async function stampedRecordWrite(scope: NonNullable<ReturnType<typeof activityScope>>, sql: string, params: Param[]) {
+  const before = Number((await one<{ n: number | null }>("SELECT MAX(id) n FROM row_activity_queue"))?.n ?? 0);
+  const result = await database().run(sql, ...params);
+  if (result.changes)
+    await database().run(
+      "UPDATE row_activity_queue SET via=?,editor=CASE WHEN ? THEN ? ELSE editor END WHERE id>? AND via IS NULL",
+      JSON.stringify(scope.via),
+      scope.by === undefined ? 0 : 1,
+      scope.by ?? null,
+      before,
+    );
+  return result;
 }
 const isPostgres = () => database().backend === "postgres";
 // The schema as it is, read the same way on both databases (SQLite:

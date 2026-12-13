@@ -3,6 +3,7 @@ import { fillPagePlaceholders } from "./page-placeholders";
 import { replacedState } from "./document-lineage";
 import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
 import { withReadMemo } from "./read-memo";
+import { withRowActivity } from "./row-activity-context";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
 import { noteRequestAction } from "./request-context";
@@ -3263,8 +3264,10 @@ async function runCommand(
               restoredHighest = Math.max(restoredHighest, r.number);
             }
           await raiseTicketCounter(p.id, restoredHighest);
+          // "Version wiederhergestellt" in each record's activity (#1091);
+          // the records keep their earlier entries (same ids).
           for (const r of data.rows)
-            await run(
+            await withRowActivity({ k: "version" }, async () => await run(
               "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access,repeat,number) VALUES(?,?,?,?,COALESCE((SELECT id FROM users WHERE id=?),?),?,?,?,?,?,?,?,?)",
               r.id,
               p.id,
@@ -3280,7 +3283,7 @@ async function runCommand(
               ["readonly", "private"].includes(r.access) ? r.access : "inherit",
               typeof r.repeat === "string" && parseRepeat(r.repeat) ? r.repeat : "",
               restoredNumbers.get(r.id) ?? null,
-            );
+            ), user.id);
           for (const r of data.rows)
             for (const g of Array.isArray(r.grants) ? r.grants : [])
               await run(
@@ -3578,7 +3581,9 @@ async function runCommand(
             fields.splice(fields.indexOf(after) + 1, 0, copy);
           }
           await databaseSnapshot(user, await write());
-          result = { ticketNumbers: await takeOverTicketNumbers(pid(), before, d.fields, copy), ...(copy ? { copyField: copy.id } : {}) };
+          // One entry per record in its activity, not one per value (#1091).
+          const numbers = await withRowActivity({ k: "tickets" }, () => takeOverTicketNumbers(pid(), before, d.fields, copy), user.id);
+          result = { ticketNumbers: numbers, ...(copy ? { copyField: copy.id } : {}) };
         }
         await run(
           "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
@@ -3896,7 +3901,8 @@ async function runCommand(
         // when the batches of one file follow each other within seconds.
         const last = (await one<{ p: number | null }>("SELECT MAX(position) AS p FROM rows WHERE page_id=?", pid()))?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
-        await forEachAsync(imported, async (cells, i) => {
+        // One "imported" entry per record in its activity (#1091).
+        await withRowActivity({ k: "import" }, () => forEachAsync(imported, async (cells, i) => {
           const rid = id();
           const html = documents?.[i] ? cleanHtml(documents[i]) : "";
           await run(
@@ -3922,7 +3928,7 @@ async function runCommand(
             ticketNumbers?.[i] ?? null,
           );
           if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
-        });
+        }));
         break;
       }
       case "row.update": {

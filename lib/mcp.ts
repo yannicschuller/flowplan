@@ -3,6 +3,7 @@
 // exactly their rights: reads go through requirePage, the journal lock and
 // record access; writes go through command() like an edit in the browser
 // (versions, notifications, webhooks). Read tokens only get read tools.
+import { rowActivity } from "./row-activity";
 import { workspaceNavigation } from "./workspace-navigation-server";
 import { isMultiPerson } from "./person-values";
 import { showsLinkIcon } from "./cell-links";
@@ -1233,6 +1234,17 @@ const tools: Tool[] = [
     write: false,
     thirdParty: true,
     run: getRecord as Tool["run"],
+  },
+  {
+    name: "record_activity",
+    title: "Activity of a database record",
+    description:
+      "Who changed which property of a record and when (old → new, readable values), and when it was created, duplicated, moved, imported, deleted or restored – newest first, only properties you may read. Edits of one property by one person within two minutes are one entry; `automation` names a rule or workflow. Pass `next` as `before` for older entries.",
+    input: z.object({ databaseId: id("Page ID of the database"), recordId: id("Record ID"), before: z.string().max(40).optional(), limit: z.number().int().min(1).max(200).optional() }),
+    write: false,
+    thirdParty: true,
+    run: (async (user: Identity, args: { databaseId: string; recordId: string; before?: string; limit?: number }) =>
+      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50 })) as Tool["run"],
   },
   {
     name: "my_tasks",

@@ -9,6 +9,11 @@
       "de": "Feste Kommentare: Eine Datenbank lässt sich so einstellen, dass Kommentare zu Einträgen nach dem Absenden nicht mehr bearbeitet oder gelöscht werden – Korrekturen sind ein neuer Kommentar. Eigentümer des Arbeitsbereichs können einen trotzdem entfernen; das wird protokolliert und bleibt sichtbar.",
       "en": "Locked comments: a database can be set so that comments on its records can't be edited or deleted once sent; corrections are a new comment. Owners of the workspace can still remove a comment; that is logged and stays visible as “Comment removed by …”.",
       "issues": [1090, 1064]
+    },
+    {
+      "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
+      "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
+      "issues": [1091, 1064]
     }
   ],
   "improvements": [

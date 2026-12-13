@@ -12,6 +12,8 @@ import { raiseTicketCounter } from "./ticket-numbers";
 import { ct } from "./content-locale";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
+import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
+import { withRowActivity } from "./row-activity-context";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages, type TrashedSubPages } from "./record-pages";
 
 // Deleted records keep their content, document and comments in the trash so
@@ -30,6 +32,8 @@ type Payload = {
   reactions?: Record<string, unknown>[];
   // Its sub-pages, moved to the trash with it (#231, lib/record-pages.ts).
   subPages?: TrashedSubPages;
+  // Its activity (#1091, lib/row-activity.ts); none before schema 201.
+  activity?: TrashedActivity;
 };
 export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
   await roleWithGrants(
@@ -92,6 +96,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       page.id,
       rowId,
     ),
+    activity: await takeRowActivity(rowId),
   };
   await run(
     "INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET page_id=excluded.page_id,workspace_id=excluded.workspace_id,title=excluded.title,payload=excluded.payload,deleted_by=excluded.deleted_by,deleted_at=excluded.deleted_at",
@@ -140,8 +145,8 @@ export async function listRowTrash(user: Identity, workspaceId: string) {
 const input = z.object({ trashId: z.string().uuid() });
 async function entry(user: Identity, raw: unknown) {
   const { trashId } = input.parse(raw);
-  const found = await one<{ page_id: string; payload: string }>(
-    "SELECT page_id,payload FROM row_trash WHERE id=?",
+  const found = await one<{ page_id: string; payload: string; deleted_by: string | null; deleted_at: string }>(
+    "SELECT page_id,payload,deleted_by,deleted_at FROM row_trash WHERE id=?",
     trashId,
   );
   if (!found) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
@@ -153,10 +158,10 @@ async function entry(user: Identity, raw: unknown) {
   if (!role) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
   if (role === "viewer")
     throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
-  return { trashId, page, payload };
+  return { trashId, page, payload, deletedBy: found.deleted_by, deletedAt: Date.parse(`${String(found.deleted_at).replace(" ", "T")}Z`) || Date.now() };
 }
 export async function restoreTrashedRow(user: Identity, raw: unknown) {
-  const { trashId, page, payload } = await entry(user, raw);
+  const { trashId, page, payload, deletedBy, deletedAt } = await entry(user, raw);
   if (await one("SELECT 1 FROM rows WHERE id=?", trashId))
     throw new HttpError(
       409,
@@ -193,7 +198,9 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       ? (r.number as number)
       : null;
   if (number) await raiseTicketCounter(page.id, number);
-  await run(
+  // Its activity comes back, with "deleted" and "restored" (#1091).
+  await returnRowActivity(trashId, payload.activity);
+  await withRowActivity({ k: "restore", by: deletedBy, at: deletedAt }, () => run(
     "INSERT INTO rows(id,page_id,cells,position,created_at,updated_at,created_by,updated_by,content,icon,cover,recurrence,access,number,repeat) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     trashId,
     page.id,
@@ -211,7 +218,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       : "inherit",
     number,
     String(r.repeat || ""),
-  );
+  ), user.id);
   for (const g of payload.grants || [])
     await run(
       "INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

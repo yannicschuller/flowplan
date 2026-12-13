@@ -131,6 +131,7 @@ const exact: Record<string, string> = {
   "Wähle einen Bereich, in dem du Seiten anlegen darfst.": "Choose a space where you may create pages.",
   "Der Beginn liegt zu weit in der Vergangenheit.": "The start is too far in the past.",
   "Ungültige Zeit.": "Invalid time.",
+  "Ungültiger Cursor.": "Invalid cursor.",
   "Zeitraum zu groß.": "Time span too large.",
   "Zu viele Zeiten.": "Too many times.",
   "Keine Berechtigung für dieses Meeting.": "No permission for this meeting.",

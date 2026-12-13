@@ -182,6 +182,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "row_templates.created_by": "move",
   "row_trash.deleted_by": "move",
   "row_status_log.user_id": "move",
+  // Who changed a record (#1091, lib/row-activity.ts).
+  "row_activity.user_id": "move",
   "row_favorites.user_id": "move",
   "favorites.user_id": "move",
   "today_favorites.user_id": "move",
