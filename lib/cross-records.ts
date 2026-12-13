@@ -20,6 +20,8 @@ import type { Field, Identity, Page, Row, View } from "./types";
 import { parseRepeat } from "./recurrence";
 import { formatTaskRepeat } from "./task-repeat";
 import { recordRepeatAsTask } from "./my-task-repeat";
+import { assignField } from "./my-task-assign";
+import { isMultiPerson } from "./person-values";
 
 // A database's status options for My tasks' menu (#882).
 export type RecordStatuses = {
@@ -137,6 +139,12 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     repeat?: string;
     repeatField?: string;
     repeatEditable: boolean;
+    // #1089 ("Zuweisen …" in My tasks): the property it is given to someone
+    // through (the first person property, when the reader sees it),
+    // whether it takes several people and whether the person may write it.
+    assignField: string | null;
+    assignMultiple: boolean;
+    assignEditable: boolean;
     // The record's priority (lib/task-order.ts, 0 the most urgent), null
     // without one; and its database's space (the query block, #808).
     priority: number | null;
@@ -212,6 +220,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const doneWritable = !!rule && !unwritable.has(rule.field.id);
     const titleText = titleField && titleField.type === "text" ? titleField : undefined;
     const titleWritable = !!titleText && !unwritable.has(titleText.id);
+    const assign = assignField(fields, hidden);
+    const assignWritable = !!assign && !unwritable.has(assign.id);
     const writer = (rowRole: string | null | undefined) =>
       (rowRole === "editor" || rowRole === "owner") && !page.locked && user.apiScope !== "read";
     // #978: a record's rule, when its property is one the reader sees.
@@ -277,6 +287,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         titleField: titleText?.id ?? null,
         titleEditable: writer(r.role) && titleWritable,
         ...repeatOf(r),
+        assignField: assign?.id ?? null,
+        assignMultiple: isMultiPerson(assign ?? undefined),
+        assignEditable: writer(r.role) && assignWritable,
         priority: priority ? priorityRank(priority, r.cells[priority.id]) : null,
         spaceId: page.space_id,
       });

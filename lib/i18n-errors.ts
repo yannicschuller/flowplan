@@ -2186,6 +2186,8 @@ const patterns: [RegExp, string][] = [
     /^ZIP-Eintrag „(.+)“: Das Komprimierungsverfahren (.+) wird nicht unterstützt, nur Stored und Deflate\. Packe das Archiv mit einem anderen Programm neu\.$/s,
     "ZIP entry “$1”: the compression method $2 is not supported, only Stored and Deflate. Pack the archive again with another program.",
   ],
+  // "Zuweisen …" in My tasks (#1089, lib/doc-tasks.ts NOT_READABLE_MESSAGE).
+  [/^„(.+)“ kann diese Aufgabe nicht sehen\. Gib zuerst Zugriff auf die Seite\.$/, "“$1” can't see this task. Give them access to the page first."],
   // Slow mode of a channel (#951, lib/chat.ts slowModeText).
   [/^Langsamer Modus: Du kannst in (\d+) Sekunden wieder schreiben\.$/, "Slow mode: you can write again in $1 seconds."],
   // The chat's Slack import (#951, lib/chat-slack-import.ts).

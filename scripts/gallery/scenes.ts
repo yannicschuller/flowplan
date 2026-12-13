@@ -757,6 +757,22 @@ const pages: Scene[] = [
       await dialog.getByRole("button", { name: "Th", exact: true }).click();
     },
   },
+  // "Assign …" in a task's menu (#1089): the people who may see the task,
+  // the person choosing first – a bottom sheet on phones.
+  {
+    id: "tasks-assign",
+    group: "Pages",
+    title: "My tasks – assign a task",
+    covers: ["components/my-task-assign-dialog.tsx"],
+    path: "#tasks",
+    steps: async (page) => {
+      await page.getByRole("checkbox", { name: /^Book a room for the workshop/ }).focus();
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "Assign …" }).click();
+      const dialog = page.getByRole("dialog", { name: /^Assign/ });
+      await dialog.getByRole("listbox").waitFor();
+    },
+  },
   // "Move to …" (#1031): the person's postpone options with where each
   // moves the task, then "Pick a date …" and "No date".
   {

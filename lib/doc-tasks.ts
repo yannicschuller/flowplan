@@ -32,7 +32,7 @@ import { firstTaskDue, parseTaskRepeat, taskRepeatValue } from "./task-repeat";
 import { nextRepeatTask } from "./task-repeat-node";
 import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
 import { cleanTaskText, editTaskLine } from "./task-line-edit";
-import { parseTaskAssignees, taskAssigneesValue } from "./task-assignee";
+import { parseTaskAssignees, taskAssigneesValue, TASK_ASSIGNEES_MAX, type TaskAssignee } from "./task-assignee";
 import { taskRecordContexts, type TaskRecordContext } from "./task-record-context";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
@@ -459,6 +459,10 @@ export const taskChangeSchema = z
     // attribute `assignees` (#998); null takes the person and every mention
     // out of the line.
     assignee: z.uuid().nullable().optional(),
+    // "Zuweisen …" in My tasks (#1089): everyone the task is given to, in
+    // order (an empty list: nobody); wins over `assignee`. A mention in its
+    // line of someone who stays stays; the others go.
+    assignees: z.array(z.uuid()).max(TASK_ASSIGNEES_MAX).optional(),
     // The repeat rule (#810, lib/task-repeat.ts: "weekly/1/d=1" or
     // { freq, interval, weekdays, day, done }); null makes it a one-off.
     repeat: z.union([z.string().max(60), z.object({}).passthrough()]).nullable().optional(),
@@ -477,8 +481,9 @@ export const taskChangeSchema = z
   })
   .refine((change) => change.text !== undefined || change.key !== undefined, { message: "text or key" });
 // The task's first paragraph with its mentions (its assignees) replaced by
-// `mention`, or without any when null.
-function withAssignee(paragraph: PMNode, mention: PMNode | null) {
+// `mention`, or without any when null; `keep`: the people whose mention
+// stays (#1089).
+function withAssignee(paragraph: PMNode, mention: PMNode | null, keep: ReadonlySet<string> = new Set()) {
   const schema = paragraph.type.schema;
   // Text as [text, marks] so a space can be taken off without empty nodes.
   type Part = PMNode | { text: string; marks: PMNode["marks"] };
@@ -488,7 +493,7 @@ function withAssignee(paragraph: PMNode, mention: PMNode | null) {
   const kept: Part[] = [];
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
-    if (isText(part) || part.type.name !== "mention") {
+    if (isText(part) || part.type.name !== "mention" || keep.has(String(part.attrs.userId || "").toLowerCase())) {
       kept.push(part);
       continue;
     }
@@ -523,14 +528,16 @@ export async function changeDocTask(user: Identity, input: unknown) {
   const rowId = change.rowId || null;
   const page = await writableTaskDocument(user, change.pageId, rowId);
   // Only to a member of the page's workspace.
-  const assignee = change.assignee
+  const assignee = change.assignee && change.assignees === undefined
     ? await one<{ id: string; name: string }>(
         "SELECT u.id,u.name FROM users u JOIN members m ON m.user_id=u.id WHERE u.id=? AND m.workspace_id=?",
         change.assignee,
         page.workspace_id,
       )
     : null;
-  if (change.assignee && !assignee) throw new HttpError(400, "Die Person ist kein Mitglied dieses Arbeitsbereichs.");
+  if (change.assignee && change.assignees === undefined && !assignee) throw new HttpError(400, "Die Person ist kein Mitglied dieses Arbeitsbereichs.");
+  // #1089: the whole list – members who may read the page (and record).
+  const assignees = change.assignees === undefined ? undefined : await taskPeople(page, rowId, change.index, change.assignees);
   const repeat = change.repeat === undefined || change.repeat === null ? change.repeat : taskRepeatValue(change.repeat);
   if (change.repeat && !repeat) throw new HttpError(400, "Ungültige Wiederholung.");
   const today = change.today || localToday();
@@ -598,7 +605,11 @@ export async function changeDocTask(user: Identity, input: unknown) {
       // The assignee is the task's attribute (#998, lib/task-assignee.ts); a
       // mention in its own line (its first paragraph – how tasks were given
       // before) goes, so the new person is the only one.
-      if (target && change.assignee !== undefined) {
+      if (target && assignees !== undefined) {
+        const first = children.findIndex((child) => child.type.name === "paragraph");
+        if (first >= 0) children[first] = withAssignee(children[first], null, new Set(assignees.map((p) => p.id)));
+        attrs = { ...attrs, assignees: taskAssigneesValue(assignees) };
+      } else if (target && change.assignee !== undefined) {
         const first = children.findIndex((child) => child.type.name === "paragraph");
         if (first >= 0) children[first] = withAssignee(children[first], null);
         attrs = { ...attrs, assignees: assignee ? taskAssigneesValue([assignee]) : null };
@@ -619,6 +630,33 @@ export async function changeDocTask(user: Identity, input: unknown) {
   }))!;
   await syncDocTasks(user, page, rowId, result.ydoc);
   return result.publish;
+}
+
+// The people a task is given to from My tasks (#1089, `assignees`): each a
+// member of the page's workspace who may read the page and, in a record's
+// document, the record – else the change is refused, naming them. Who has
+// the task already (an undo putting them back) is not asked again.
+export const NOT_READABLE_MESSAGE = (name: string) => `„${name}“ kann diese Aufgabe nicht sehen. Gib zuerst Zugriff auf die Seite.`;
+async function taskPeople(page: Page, rowId: string | null, index: number, ids: readonly string[]): Promise<TaskAssignee[]> {
+  const wanted = [...new Set(ids.map((x) => x.toLowerCase()))];
+  if (!wanted.length) return [];
+  const had = new Set(
+    (await all<{ assignee: string | null }>("SELECT assignee FROM doc_tasks WHERE page_id=? AND row_id=? AND idx=?", page.id, rowId || "", index))
+      .map((t) => t.assignee)
+      .filter((x): x is string => !!x),
+  );
+  const out: TaskAssignee[] = [];
+  for (const uid of wanted) {
+    const member = await one<{ id: string; name: string }>(
+      "SELECT u.id,u.name FROM users u JOIN members m ON m.user_id=u.id WHERE u.id=? AND m.workspace_id=?",
+      uid,
+      page.workspace_id,
+    );
+    if (!member) throw new HttpError(400, "Die Person ist kein Mitglied dieses Arbeitsbereichs.");
+    if (!had.has(uid) && !(await mayHear(uid, page, rowId))) throw new HttpError(400, NOT_READABLE_MESSAGE(member.name));
+    out.push(member);
+  }
+  return out;
 }
 
 // "Aufgabe löschen" in My tasks (#882): the task item – with its subtasks –
