@@ -6616,13 +6616,14 @@ export class FlowplanClient {
   }>("GET", `/api/capture/targets`, {}, options);
   }
 
-  /** Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. Nothing is saved. (POST /api/capture/preview) */
+  /** Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. A task's first line also takes the reminder shorthand of "Add a task" in My tasks (flowplan#1116): `!` on its own reminds at the due time, `!30m`, `!1h`, `!1d` that long before – chip kind `reminder` with `at` (local wall time YYYY-MM-DDTHH:MM) and `offset` (minutes), id `reminder:<token>`; only with a date in the text (or, with `dueToday`, today), otherwise the `!` stays text. A note keeps it as text. Nothing is saved. (POST /api/capture/preview) */
   async capturePreview(body: {
     targetId?: string;
     text: string;
     today: string;
     literal?: string[];
     task?: boolean;
+    dueToday?: boolean;
     locale?: "de" | "en" | "fr";
   }, options?: RequestOptions): Promise<{
     title?: string;
@@ -6640,7 +6641,7 @@ export class FlowplanClient {
   }>("POST", `/api/capture/preview`, { json: body }, options);
   }
 
-  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
+  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task – into a page or journal entry that ends with a task list as a new item of that list, else as a new task list at the end; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. A reminder token in a task's first line (`!`, `!30m`, `!1h`, `!1d`, as in My tasks, flowplan#1116) leaves the title and sets your reminder of the page or record, counted from the task's date in `timeZone`; `reminder` in the answer is its moment (null when it has passed). Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
   async captureSave(body: {
     targetId?: string;
     text?: string;
@@ -6670,6 +6671,7 @@ export class FlowplanClient {
     undo?: Record<string, unknown>;
     files?: string[];
     skipped?: string[];
+    reminder?: string | null;
     [key: string]: unknown;
   }> {
     return this.json<{
@@ -6682,6 +6684,7 @@ export class FlowplanClient {
     undo?: Record<string, unknown>;
     files?: string[];
     skipped?: string[];
+    reminder?: string | null;
     [key: string]: unknown;
   }>("POST", `/api/capture/save`, { json: body }, options);
   }
@@ -6736,12 +6739,13 @@ export class FlowplanClient {
   }>("GET", `/api/capture/records`, { query }, options);
   }
 
-  /** Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged (`undo` from the save's answer). (POST /api/capture/undo) */
+  /** Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged, and a task that joined the task list the page ended with (`items`) while it is still that list's last item, unchanged (`undo` from the save's answer, sent back as it is). (POST /api/capture/undo) */
   async captureUndo(body: {
     kind: "record" | "append";
     pageId: string;
     rowId?: string;
     blocks?: number;
+    items?: number;
     digest?: string;
   }, options?: RequestOptions): Promise<{
     undone: boolean;

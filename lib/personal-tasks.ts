@@ -161,7 +161,9 @@ export async function addPersonalTask(user: Identity, raw: unknown, afterCommit:
 // page or record (lib/page-reminders.ts) with the task's text as it shows in
 // My tasks as its note. None when the moment has passed (the answer's
 // `reminder` is null then).
-async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: string | null; target?: string }, wall: string, zone: string | undefined) {
+// Also quick capture's tasks (#1116, lib/desktop-capture.ts), with `note`
+// the task's text when it is known.
+export async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: string | null; target?: string; note?: string }, wall: string, zone: string | undefined) {
   const timeZone = zone && validZone(zone) ? zone : "UTC";
   let at: number;
   try {
@@ -170,8 +172,9 @@ async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: s
     return null;
   }
   if (at < Date.now()) return null;
-  let note = "";
-  if (added.target === "database" && added.rowId) {
+  let note = added.note || "";
+  if (note) note = note.trim();
+  else if (added.target === "database" && added.rowId) {
     // A record: its title.
     const { cellText } = await import("./cell-text");
     const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", added.rowId);

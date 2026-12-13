@@ -7,7 +7,6 @@
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { Fragment } from "@tiptap/pm/model";
 import { audit, id, one, onTransactionRollback, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { command } from "./api";
@@ -16,6 +15,7 @@ import { doneRule, writableDueField } from "./database-settings-schema";
 import { databaseSettings } from "./database-settings";
 import { cleanHtml, escaped, htmlState } from "./document-server";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
+import { appendTask as appendTaskItem, taskItemJson } from "./task-append";
 import { indexPageTasks, syncDocTasks } from "./doc-tasks";
 import { enforceQuota } from "./instance-ops";
 import { pageModule, requireModule } from "./instance-modules";
@@ -97,13 +97,11 @@ export async function subPage(writer: Identity, target: Page, title: string, htm
   return created.id;
 }
 
-// A task at the end of a document, as if typed there.
+// A task at the end of a document, as if typed there: into the task list
+// the document ends with, else a new one (#1111, lib/task-append.ts).
 async function appendTask(writer: Identity, page: Page, text: string, due?: string) {
-  const node = rewriteSchema().nodeFromJSON({
-    type: "taskList",
-    content: [{ type: "taskItem", attrs: { checked: false, ...(due ? { due } : {}) }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] }],
-  });
-  const result = (await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.from(node)), doc.marks)))!;
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due });
+  const result = (await rewriteDocument(page.id, null, writer.id, (doc) => appendTaskItem(doc, rewriteSchema(), item)))!;
   await syncDocTasks(writer, page, null, result.ydoc);
   await recordPageEdit(writer, page.id);
   await audit(writer.id, "task.create", page.id);
