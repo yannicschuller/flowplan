@@ -17916,6 +17916,7 @@
   "unclear": "不明確",
   "Unconfirmed accounts marked for deletion": "未確認的帳號已標記為待刪除",
   "Unconfirmed addresses": "未確認的地址",
+  "Under": "位於",
   "under “{0}”": "在「{0}」下",
   "under 1 min": "不到 1 分鐘",
   "Under constant attack, put fail2ban or CrowdSec in front of the reverse proxy – see Setup.": "在持續攻擊下，將 fail2ban 或 CrowdSec 放在反向代理前面 – 參見設定。",

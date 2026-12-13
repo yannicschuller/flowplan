@@ -17916,6 +17916,7 @@
   "unclear": "неясно",
   "Unconfirmed accounts marked for deletion": "Неподтверждённые учётные записи отмечены для удаления",
   "Unconfirmed addresses": "Неподтверждённые адреса",
+  "Under": "Под",
   "under “{0}”": "под «{0}»",
   "under 1 min": "менее 1 мин",
   "Under constant attack, put fail2ban or CrowdSec in front of the reverse proxy – see Setup.": "При постоянных атаках поставьте fail2ban или CrowdSec перед обратным прокси – см. «Установка».",

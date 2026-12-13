@@ -25,12 +25,19 @@
 // 30m", "für 2 Std.", "pendant 1h", "(30 min)") is an "end" token. It goes
 // into the end date property that belongs to the start's property (see
 // endProperty()); without one it stays text.
+//
+// "#Heading" (#1122): into a page or the journal (no database, so "#" is
+// no tag there) "#word" in the first line names an existing heading of the
+// page (`headings` in the context, h1–h3 in document order): the capture
+// goes to the end of that heading's section. Case, accents and the spaces of
+// the heading (typed as "-" or "_") do not matter; the first match counts.
 import { guessDueField } from "./database-settings-schema";
 
-export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation";
+export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation" | "heading";
 // A record ">Title" can link: one of a relation property's database.
 export type CaptureRecord = { id: string; title: string };
 export type RelationMatch = { field: { id: string; name: string }; id: string; title: string };
+export type HeadingMatch = { index: number; title: string };
 export type CaptureToken = {
   // Stable while the text around it changes: kind and the words as typed.
   id: string;
@@ -41,8 +48,9 @@ export type CaptureToken = {
   // date: { date: YYYY-MM-DD, time?: HH:MM }; end: { date, time } (the
   // next day over midnight); tag/person: the word without
   // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
-  // mean (one: found; more: ambiguous, the preview offers them).
-  value: { date: string; time?: string } | string | number | { matches: RelationMatch[] };
+  // mean (one: found; more: ambiguous, the preview offers them); heading:
+  // the heading's place in `headings` and its text (#1122).
+  value: { date: string; time?: string } | string | number | { matches: RelationMatch[] } | HeadingMatch;
   // A date token that is only a time ("15 Uhr": today at 15:00). A task
   // line's date suggestion (#996, lib/task-date-suggest.ts) leaves it out.
   timeOnly?: true;
@@ -55,6 +63,9 @@ export type ParseContext = {
   literal?: readonly string[];
   // Relation properties with the records ">" may link (`records`).
   relations?: readonly CaptureProperty[];
+  // A page's headings (#1122): "#word" may name one of them. Only given for
+  // a page or the journal's day; a database's "#" is a tag.
+  headings?: readonly string[];
 };
 
 export const MAX_PARSE_TEXT = 20_000;
@@ -473,11 +484,15 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   // like "high" ("094 - Højkant", "Launch 24.12.").
   for (const span of relationTokens(text, context.relations || [])) push("relation", span, span.value);
   // Tags, people and the priority next: "#2026-12-24" is a tag, not a date.
+  const firstLine = text.indexOf("\n") < 0 ? text.length : text.indexOf("\n");
   for (const m of text.matchAll(TAG)) {
     const start = m.index! + m[1].length;
     const word = m[2].replace(/[-/]+$/, "");
     if (/^\d+$/.test(word)) continue; // "#27" is an issue number
-    if (free(start, start + 1 + word.length)) push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
+    // The first "#word" of the first line that names a heading of the page (#1122).
+    const heading = context.headings && start < firstLine && !found.some((t) => t.kind === "heading") ? matchHeading(word, context.headings) : -1;
+    if (heading >= 0 && free(start, start + 1 + word.length)) push("heading", { start, end: start + 1 + word.length, raw: `#${word}` }, { index: heading, title: context.headings![heading] });
+    else if (free(start, start + 1 + word.length)) push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
   }
   for (const m of text.matchAll(PERSON)) {
     const start = m.index! + m[1].length;
@@ -570,6 +585,19 @@ export const norm = (value: string) =>
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+// "#morning-routines" → the heading "Morning routines" (#1122): compared
+// as norm() compares (case and accents do not count, "-" and "_" are
+// spaces), else without any spaces ("#morningroutines"). The index of the
+// first heading that fits – an exact one before one without spaces – or -1.
+export function matchHeading(word: string, headings: readonly string[]) {
+  const key = norm(word);
+  if (!key) return -1;
+  const keys = headings.map((h) => norm(h));
+  const exact = keys.indexOf(key);
+  if (exact >= 0) return exact;
+  const compact = key.replace(/ /g, "");
+  return keys.findIndex((k) => !!k && k.replace(/ /g, "") === compact);
+}
 const PRIORITY_LEVELS: Record<number, string[]> = {
   1: ["dringend", "urgent", "urgente", "kritisch", "critical", "critique", "sehr hoch", "very high", "tres haute", "tres eleve", "tres elevee", "hochste", "highest", "p1"],
   2: ["hoch", "high", "haute", "haut", "elevee", "eleve", "wichtig", "important", "p2"],
@@ -711,6 +739,10 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       const f = matches.length === 1 ? properties.find((p) => p.id === matches[0].field.id && p.type === "relation") : undefined;
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: [matches[0].id], label: matches[0].title };
       else if (matches.length > 1) chip.candidates = matches;
+    } else if (token.kind === "heading") {
+      // Where the capture goes in the page (#1122): the heading's place and text.
+      const value = token.value as HeadingMatch;
+      chip = { ...chip, field: { id: "heading", name: "" }, cell: value.index, label: value.title };
     } else if (token.kind === "priority") {
       const f = properties.find(isPriorityField);
       const option = f && priorityOption(f.options, token.value as number);
@@ -765,6 +797,7 @@ export function parseCapture(
   const [first, ...rest] = cleaned.split("\n");
   const taskChip = chips.find((c) => c.field?.id === "task" && c.kind === "date");
   const assignee = chips.find((c) => c.field?.id === "task" && c.kind === "person");
+  const heading = chips.find((c) => c.kind === "heading" && c.field);
   return {
     chips,
     cells: cellsOf(chips, context.properties || []),
@@ -772,5 +805,8 @@ export function parseCapture(
     text: rest.join("\n").trim(),
     due: (taskChip?.cell as string | undefined) || undefined,
     assignee: (assignee?.cell as string | undefined) || undefined,
+    // #1122: the heading the capture goes under – `word` as typed (without
+    // "#"), matched again against the page when it is written.
+    heading: heading ? { ...(heading.value as HeadingMatch), word: heading.raw.slice(1) } : undefined,
   };
 }

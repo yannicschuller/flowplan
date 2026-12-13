@@ -9,7 +9,8 @@
 //   POST /api/capture/preview  the shorthand of a text as chips for a target
 //                              (lib/capture-parse.ts; a task's reminder,
 //                              "!", "!30m", as in My tasks, #1116; nothing
-//                              is saved)
+//                              is saved; into a page "#Heading" names one
+//                              of its headings, #1122)
 //   GET  /api/capture/fields   the properties "+ Eigenschaft" can set, and
 //   GET  /api/capture/records  records for a relation (lib/capture-fields.ts)
 //   POST /api/capture/save     text (parsed again), a link with its preview,
@@ -19,7 +20,8 @@
 //                              a record or sub page to the trash (row.delete,
 //                              page.delete), appended blocks removed again
 //                              (a task that joined the page's last task
-//                              list, #1111: that item)
+//                              list, #1111: that item; under a heading,
+//                              #1122: at `at`)
 //
 // Saving goes through the same commands and target checks as the mobile
 // apps' capture (lib/mobile-capture.ts, captureTarget): pages of end-to-end
@@ -33,7 +35,7 @@ import { all, one, transaction } from "./db";
 import { HttpError } from "./auth";
 import { command, database } from "./api";
 import { ct } from "./content-locale";
-import { cleanHtml, escaped, htmlJson } from "./document-server";
+import { cleanHtml, escaped, htmlJson, htmlState } from "./document-server";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { readableDatabase, readOnlyFieldIds, visibleFields } from "./field-access";
 import { writableDueField } from "./database-settings-schema";
@@ -47,7 +49,9 @@ import { recordPageEdit } from "./page-activity";
 import { pageLocationHash } from "./page-location";
 import { rowTemplates } from "./row-documents";
 import { syncDocTasks } from "./doc-tasks";
-import { appendBlocks } from "./task-append";
+import { appendBlocks, documentHeadings } from "./task-append";
+import { yDocToProsemirrorJSON } from "y-prosemirror";
+import * as Y from "yjs";
 import { reminderToken, reminderWallTime, type ReminderToken } from "./task-reminder-parse";
 import { contentLocale } from "./content-locale";
 import { transcribe, transcriptionEnabled } from "./transcribe";
@@ -177,6 +181,36 @@ async function resolveTarget(user: Identity, targetId: string, today: string, cr
   return { page, journal: null, properties: page.kind === "database" ? (await captureProperties(user, page)) : [] };
 }
 
+// ---- "#Heading" (#1122) ----
+
+// The headings of a page "#word" may name (lib/task-append.ts
+// documentHeadings: top-level h1–h3 in document order), read without
+// changing it; the save matches the word again in the document it writes.
+export async function pageHeadingTitles(pageId: string): Promise<string[]> {
+  const stored = await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId);
+  if (!stored) return [];
+  const ydoc = new Y.Doc();
+  try {
+    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html));
+    const doc = rewriteSchema().nodeFromJSON(yDocToProsemirrorJSON(ydoc, "default"));
+    return documentHeadings(doc).map((h) => h.title.slice(0, 200)).slice(0, 200);
+  } catch {
+    return [];
+  } finally {
+    ydoc.destroy();
+  }
+}
+// The page a capture into the target writes to, for its headings: a
+// document, or the journal's day of `today` while it exists (the preview
+// makes none; the save reads the day it rolled).
+async function headingsOf(page: Page, journal: Page | null, today: string) {
+  if (journal) {
+    const day = await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journal.id, today);
+    return day ? await pageHeadingTitles(day.id) : [];
+  }
+  return page.kind === "document" ? await pageHeadingTitles(page.id) : [];
+}
+
 // The person's own page "Aufgaben" of My tasks (lib/personal-tasks.ts,
 // personal_task_pages): a capture into it is always a task, with "As a
 // task" ticked or not – a plain paragraph there never shows under My tasks.
@@ -226,7 +260,7 @@ type PreviewChip = {
   type: string;
 };
 // The type a chip's kind fills when the target has no property for it.
-const KIND_TYPES: Record<string, string> = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation" };
+const KIND_TYPES: Record<string, string> = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation", heading: "heading" };
 function chipType(kind: string, field: { id: string } | null, properties: readonly { id: string; type: string }[]) {
   const property = field ? properties.find((p) => p.id === field.id) : undefined;
   return property?.type ?? KIND_TYPES[kind] ?? "text";
@@ -287,12 +321,15 @@ export const previewSchema = z.object({
 
 export async function capturePreview(user: Identity, raw: unknown) {
   const input = previewSchema.parse(raw);
-  const { page, properties } = await resolveTarget(user, input.targetId, input.today, false);
+  const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, false);
   const task = input.task || (await ownTaskPage(user, page));
+  // A page or the journal's day: "#word" may name one of its headings (#1122).
+  const headings = page.kind === "database" ? undefined : await headingsOf(page, journal, input.today);
   const context = {
     today: input.today,
     locale: input.locale,
     literal: input.literal,
+    headings,
     // ">Title": the relations with the records the text may mean (#821).
     properties: [...properties, ...(await relationProperties(user, page, input.text))],
     members: await members(page.workspace_id),
@@ -317,7 +354,8 @@ export async function capturePreview(user: Identity, raw: unknown) {
         start: c.start,
         end: c.end,
         label: c.label,
-        field: c.field,
+        // "Unter: Routines" (#1122): the heading the capture goes under.
+        field: c.kind === "heading" && c.field ? { id: "heading", name: ct("Unter", "Under") } : c.field,
         applies: !!c.field,
         // ">" that may mean more than one record: those to pick from.
         ...(c.candidates ? { candidates: c.candidates } : {}),
@@ -326,6 +364,9 @@ export async function capturePreview(user: Identity, raw: unknown) {
       // #1116: "🔔 Erinnerung: 15:00", removable like the others.
       ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale)] : []),
     ],
+    // #1122: the headings "#" may name in a page or the journal's day (for
+    // suggestions while typing "#"); left out for a database.
+    ...(headings ? { headings } : {}),
   };
 }
 
@@ -451,12 +492,14 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       await enforceUserStorage(user, size);
     }
     const relations = input.parse ? await relationProperties(user, page, text) : [];
-    const shorthand = { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task };
+    // A page or the journal's day (rolled above): "#word" names a heading (#1122).
+    const headings = input.parse && page.kind !== "database" ? await pageHeadingTitles(page.id) : undefined;
+    const shorthand = { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
     // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps its text.
     const reminder = task && input.parse ? reminderIn(text, input.literal) : null;
     let parsed = input.parse
       ? parseCapture(reminder ? reminder.text : text, shorthand)
-      : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined };
+      : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined, heading: undefined };
     const reminderAt = reminder ? reminderWall(reminder.token, parsed.chips, input.dueToday ? input.today : null) : null;
     // Without a date to count from the "!" stays text.
     if (reminder && !reminderAt) parsed = parseCapture(text, shorthand);
@@ -560,11 +603,14 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       ].join(""),
     );
     const nodes: PMNode[] = [...htmlNodes(html, schema), ...contentNodes("", "", prepared)];
-    // A task joins the task list the page ends with (#1111, lib/task-append.ts).
+    // A task joins the task list the page ends with (#1111, lib/task-append.ts)
+    // – or, with "#Heading" (#1122), the one that ends that heading's section.
     let merged = 0;
+    let at: number | undefined;
     const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
-      const next = appendBlocks(doc, nodes);
+      const next = appendBlocks(doc, nodes, { under: parsed.heading?.word });
       merged = next.merged;
+      at = next.at;
       return next.doc;
     });
     if (changed) {
@@ -581,7 +627,11 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       title,
       target: journal ? journal.title : page.title,
       // Joined a list: its last `items` items and the `blocks` after it.
-      undo: merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) },
+      // `at` (#1122): where the blocks start when not at the page's end.
+      undo: {
+        ...(merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) }),
+        ...(at !== undefined ? { at } : {}),
+      },
       reminder: reminded,
     };
   }, writer);
@@ -603,12 +653,14 @@ export const undoSchema = z.discriminatedUnion("kind", [
   // `items`: a task that joined the task list the page ended with (#1111) –
   // the last items of the list before the `blocks`.
   z
-    .object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
+    // `at` (#1122): the blocks start there (under a heading), not at the end.
+    .object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
     .refine((v) => v.blocks + (v.items || 0) > 0),
 ]);
 
 // A record goes to the trash (row.delete – "Rückgängig" in the trash brings
-// it back); appended blocks are removed while they are still the last ones,
+// it back); appended blocks are removed while they are still the last ones
+// (under a heading, #1122: still at `at`, or the one place they are now),
 // unchanged, and a task that joined a list (`items`) while it is still that
 // list's last item, unchanged. Anything edited since stays.
 export async function captureUndo(user: Identity, raw: unknown) {
@@ -628,17 +680,28 @@ export async function captureUndo(user: Identity, raw: unknown) {
   await transaction(async () => {
     const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
       const items = input.items || 0;
-      if (doc.childCount < input.blocks + (items ? 1 : 0)) return null;
-      const tail: PMNode[] = [];
-      for (let i = doc.childCount - input.blocks; i < doc.childCount; i++) tail.push(doc.child(i));
-      const list = items ? doc.child(doc.childCount - input.blocks - 1) : null;
-      if (list && (list.type.name !== "taskList" || list.childCount < items)) return null;
-      const joined = list ? itemsOf(list).slice(-items) : [];
-      if (digest([...joined, ...tail]) !== input.digest) return null;
-      const kept: PMNode[] = [];
-      for (let i = 0; i < doc.childCount - input.blocks - (list ? 1 : 0); i++) kept.push(doc.child(i));
+      const children: PMNode[] = [];
+      doc.forEach((n) => children.push(n));
+      // The capture's blocks start at `start` (a joined list right before it).
+      const fits = (start: number) => {
+        if (start < (items ? 1 : 0) || start + input.blocks > children.length) return false;
+        const list = items ? children[start - 1] : null;
+        if (list && (list.type.name !== "taskList" || list.childCount < items)) return false;
+        return digest([...(list ? itemsOf(list).slice(-items) : []), ...children.slice(start, start + input.blocks)]) === input.digest;
+      };
+      let start = input.at === undefined ? children.length - input.blocks : input.at;
+      // Under a heading (#1122): blocks added or removed above it since move
+      // the place – then the one place that still fits, if there is one.
+      if (input.at !== undefined && !fits(start)) {
+        const places = children.map((_n, i) => i).filter(fits);
+        start = places.length === 1 ? places[0] : -1;
+      }
+      if (!fits(start)) return null;
+      const list = items ? children[start - 1] : null;
+      const kept: PMNode[] = children.slice(0, start - (list ? 1 : 0));
       // The list without the task (gone when nothing else is left in it).
       if (list && list.childCount > items) kept.push(list.copy(Fragment.fromArray(itemsOf(list).slice(0, -items))));
+      kept.push(...children.slice(start + input.blocks));
       // A document keeps at least an empty paragraph.
       if (!kept.length) kept.push(rewriteSchema().nodes.paragraph.create());
       undone = true;
