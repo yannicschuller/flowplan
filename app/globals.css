@@ -16892,8 +16892,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     display: none;
   }
 }
+/* Links to pages inside the text as chips with a page symbol – not the
+   links of the blocks' own lists and bars (sub-pages and "recently
+   updated", query results, the heads of embeds, synced blocks), which draw
+   the target's icon themselves: one icon, not two (#1104). */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"]) {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *) {
   display: inline;
   padding: 1px 6px 1px 5px;
   border: 1px solid var(--border);
@@ -16909,12 +16913,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     border-color 0.14s ease;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"]):hover {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *):hover {
   background: var(--blue-light);
   border-color: color-mix(in srgb, var(--blue) 30%, transparent);
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"])::before {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *)::before {
   content: "";
   display: inline-block;
   width: 0.85em;
