@@ -93,6 +93,13 @@
       "issues": [
         1088
       ]
+    },
+    {
+      "de": "MCP: Textfarben und farbige Markierungen gehen nicht mehr verloren. Eine Seite liefert sie als [Text]{.highlight-red} oder [Text]{color=#rrggbb}, das Schreiben liest sie zurück – unverändert zurückgeschrieben bleibt die Seite gleich. Was Markdown nicht tragen kann, nennt das Update als Warnung.",
+      "en": "MCP: text colours and coloured highlights are no longer lost. Reading a page gives them as [text]{.highlight-red} or [text]{color=#rrggbb}, writing reads them back – a page written back unchanged stays as it was. The update warns about formatting Markdown can't carry.",
+      "issues": [
+        1101
+      ]
     }
   ]
 }

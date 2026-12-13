@@ -24,6 +24,7 @@ import { toggleHeading } from "./document-schema";
 import { badgeText } from "./page-blocks-node";
 import { embedSyntax } from "./page-embed";
 import { columnsDepth, formatAttributes } from "./markdown-directives";
+import { HEX_COLOR, highlightColorByHex, textColorByHex } from "./text-colors";
 import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "./tag-mention";
 import { recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
@@ -143,6 +144,30 @@ function wrapMark(text: string, delimiter: string, close = delimiter) {
   return match[2]
     ? match[1] + delimiter + match[2] + close + match[3]
     : text;
+}
+// Text and highlight colours for MCP (#1101), in the bracketed span of
+// lib/markdown-directives.ts: a palette colour by name ({.color-red},
+// {.highlight-gray}), any other "#rrggbb" as such ({color=#123456},
+// {highlight=#e2e1dd}). The marks it writes, or null: a highlight without
+// colour stays <mark>, a colour that is no hex is not written (the update
+// names it as lost, lib/mcp.ts).
+function colorSpan(node: Node): { attributes: string; marks: readonly Mark[] } | null {
+  const classes: string[] = [],
+    pairs: string[] = [],
+    marks: Mark[] = [];
+  for (const mark of node.marks) {
+    const color = String(mark.attrs.color || "").toLowerCase();
+    if (!HEX_COLOR.test(color) || (mark.type.name !== "textColor" && mark.type.name !== "highlight")) continue;
+    const kind = mark.type.name === "textColor" ? "color" : "highlight";
+    const name = kind === "color" ? textColorByHex(color) : highlightColorByHex(color);
+    if (name) classes.push(`.${kind}-${name}`);
+    else pairs.push(`${kind}=${color}`);
+    marks.push(mark);
+  }
+  // Text colour first, then the highlight: one form for the same colours.
+  const order = (part: string) => (/^\.?color/.test(part) ? 0 : 1);
+  const parts = [...classes.sort((a, b) => order(a) - order(b)), ...pairs.sort((a, b) => order(a) - order(b))];
+  return marks.length ? { attributes: `{${parts.join(" ")}}`, marks } : null;
 }
 // "**Note:**text" is no bold in Markdown: a delimiter between punctuation
 // inside and a letter outside does not open or close. There the marks are
@@ -479,18 +504,36 @@ export function htmlToMarkdown(
           .join("");
     }
     if (!node.isText) {
+      // Text and highlight colours as one bracketed span around each run
+      // of neighbours that share them (#1101): [text]{.highlight-red}.
+      const spans: (ReturnType<typeof colorSpan> | null)[] = [];
+      node.forEach((child) => spans.push(directives ? colorSpan(child) : null));
       let result = "";
-      node.forEach((child, _offset, index) => {
-        const previous = index > 0 ? edge(node.child(index - 1), true) : "",
-          next = index < node.childCount - 1 ? edge(node.child(index + 1), false) : "";
-        const piece = inline(child, inTable, previous, next, result.slice(-1));
+      for (let index = 0; index < node.childCount; ) {
+        const span = spans[index];
+        let piece: string;
+        if (span) {
+          const nodes: Node[] = [];
+          while (index < node.childCount && spans[index]?.attributes === span.attributes) {
+            const child = node.child(index);
+            nodes.push(child.mark(child.marks.filter((mark) => !spans[index]!.marks.includes(mark))));
+            index++;
+          }
+          piece = `[${inline(node.type.create(node.attrs, nodes), inTable)}]${span.attributes}`;
+        } else {
+          const child = node.child(index);
+          const previous = index > 0 ? (spans[index - 1] ? "}" : edge(node.child(index - 1), true)) : "",
+            next = index < node.childCount - 1 ? (spans[index + 1] ? "[" : edge(node.child(index + 1), false)) : "";
+          piece = inline(child, inTable, previous, next, result.slice(-1));
+          index++;
+        }
         // "!" or "^" right before a link would make it an image or an
         // inline footnote ("^[…]"): escaped there.
         if (piece[0] === "[" && /[!^]$/.test(result)) result = result.slice(0, -1) + "\\" + result.slice(-1);
         // ":badge" right before a link would read as a directive (#920).
         if (directives && piece[0] === "[" && /:[a-z]+$/.test(result)) result = result.replace(/:([a-z]+)$/, "\\:$1");
         result += piece;
-      });
+      }
       return result;
     }
     const isCode = node.marks.some((mark) => mark.type.name === "code");
@@ -505,6 +548,8 @@ export function htmlToMarkdown(
     // ("**a**<strong>[b](…)</strong>"), which the import reads.
     return /^[*~]/.test(marked) && marked[0] === glued ? wrapMarks(node, text, before, after, true) : marked;
   }
+  // A mark as HTML: for MCP with the spaces at its edges inside (#1101).
+  const wrapTag = (text: string, tag: string) => (directives ? `<${tag}>${text}</${tag}>` : wrapMark(text, `<${tag}>`, `</${tag}>`));
   function wrapMarks(node: Node, text: string, before: string, after: string, allHtml = false) {
     // What a delimiter has inside it, as far as needsHtmlMarks goes: the
     // text with the links, HTML and other delimiters around it
@@ -516,12 +561,18 @@ export function htmlToMarkdown(
       runChar = "";
     for (const mark of node.marks) {
       const char = DELIMITERS[mark.type.name],
-        html = allHtml || needsHtmlMarks(char && char === runChar ? run : result, before, after),
+        // Spaces at the edges stay outside "**" (Markdown reads no bold
+        // there); for MCP (#1101) they stay inside, as HTML, so a round
+        // trip does not split the marks around them.
+        html = allHtml || needsHtmlMarks(char && char === runChar ? run : result, before, after) || (!!char && directives && /^\s|\s$/.test(result)),
         inside = result;
-      if (mark.type.name === "bold") result = html ? wrapMark(result, "<strong>", "</strong>") : wrapMark(result, "**");
-      if (mark.type.name === "italic") result = html ? wrapMark(result, "<em>", "</em>") : wrapMark(result, "*");
-      if (mark.type.name === "strike") result = html ? wrapMark(result, "<s>", "</s>") : wrapMark(result, "~~");
+      if (mark.type.name === "bold") result = html ? wrapTag(result, "strong") : wrapMark(result, "**");
+      if (mark.type.name === "italic") result = html ? wrapTag(result, "em") : wrapMark(result, "*");
+      if (mark.type.name === "strike") result = html ? wrapTag(result, "s") : wrapMark(result, "~~");
       if (mark.type.name === "underline") result = `<u>${result}</u>`;
+      // MCP (#1101): superscript and subscript as the HTML the import reads.
+      if ((mark.type.name === "superscript" || mark.type.name === "subscript") && directives)
+        result = `<${mark.type.name === "superscript" ? "sup" : "sub"}>${result}</${mark.type.name === "superscript" ? "sup" : "sub"}>`;
       if (mark.type.name === "highlight" && !(source && mark.attrs.color)) result = `<mark>${result}</mark>`;
       if (mark.type.name === "link") {
         const url = context.url(String(mark.attrs.href || ""));

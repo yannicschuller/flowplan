@@ -12,6 +12,10 @@
 //                :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin}  with a time
 //                :badge[Done]{color=green}          a status badge
 //                :spoiler[hidden *text*]            spoiler text
+//                [text]{.color-red}  [text]{color=#123456}        text colour (#1101)
+//                [text]{.highlight-gray}  [text]{highlight=#e2e1dd}  highlight colour
+//                (Pandoc's bracketed span; a palette name or "#rrggbb", both
+//                at once too: [text]{.color-red .highlight-gray})
 //   leaf block   ::linkcard[Title]{url="https://…" provider="…" description="…" image="https://…"}
 //                ::embed[Page]{page=<id> section=<block id> heading="Section"}
 //                ![[Page#Section]]                  the same, by title (Obsidian's syntax)
@@ -53,6 +57,7 @@ import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "./columns-block";
 import { inlineStart } from "./marked-start";
 import { chipFromIso, chipIso } from "./date-chip";
 import { queryDirectiveConfig } from "./query-block-directive";
+import { HEX_COLOR, highlightColorById, textColorById } from "./text-colors";
 
 export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date"] as const;
 export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
@@ -239,6 +244,59 @@ export function dateDirectiveExtension(escaped: Escape): TokenizerAndRendererExt
       return { type: "flowDate", raw: src.slice(0, found.end), label: found.label.trim(), attrs: found.attrs };
     },
     renderer: (token) => dateChipHtml(String(token.label), token.attrs as Record<string, string>, escaped),
+  };
+}
+
+// Text and highlight colours (#1101): "[text]{.color-red .highlight-gray}",
+// "[text]{color=#123456 highlight=#e2e1dd}". Braces of classes and
+// name=value pairs make a span; only the palette names and "#rrggbb" give a
+// colour – any other class, name or value is dropped, the text stays (as
+// plain text, with its other formatting). Anything else in the braces is
+// no span: marked reads it as it would without this.
+type SpanColors = { color?: string; highlight?: string };
+export function parseSpanAttributes(text: string): SpanColors | null {
+  const colors: SpanColors = {};
+  const re = /\s*(?:\.([a-z][\w-]{0,40})|([a-z][\w-]{0,40})=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`{}]+)))/iy;
+  if (!text.trim()) return null;
+  for (let at = 0; at < text.length && !/^\s*$/.test(text.slice(at)); at = re.lastIndex) {
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (!m) return null;
+    if (m[1]) {
+      const color = /^color-([a-z]+)$/.exec(m[1]),
+        highlight = /^highlight-([a-z]+)$/.exec(m[1]);
+      if (color && textColorById(color[1])) colors.color = textColorById(color[1]);
+      if (highlight && highlightColorById(highlight[1])) colors.highlight = highlightColorById(highlight[1]);
+      continue;
+    }
+    const key = m[2].toLowerCase(),
+      value = (m[3] ?? m[4] ?? m[5]).trim().toLowerCase();
+    if ((key === "color" || key === "highlight") && HEX_COLOR.test(value)) colors[key] = value;
+  }
+  return colors;
+}
+export function colorSpanExtension(): TokenizerAndRendererExtension {
+  return {
+    name: "flowColorSpan",
+    level: "inline",
+    start: (src: string) => inlineStart(src, "[", 1),
+    tokenizer(src: string) {
+      const label = scanLabel(src, 0);
+      if (!label || src[label.end] !== "{") return undefined;
+      const close = src.indexOf("}", label.end);
+      if (close < 0 || close - label.end > 400 || src.slice(label.end, close).includes("\n")) return undefined;
+      const colors = parseSpanAttributes(src.slice(label.end + 1, close));
+      if (!colors) return undefined;
+      return { type: "flowColorSpan", raw: src.slice(0, close + 1), colors, tokens: this.lexer.inlineTokens(label.label) };
+    },
+    renderer(token) {
+      const { color, highlight } = token.colors as SpanColors;
+      let html = this.parser.parseInline(token.tokens || []);
+      // Validated above: "#" and six hex digits, nothing else.
+      if (color) html = `<span style="color: ${color}">${html}</span>`;
+      if (highlight) html = `<mark data-color="${highlight}" style="background-color: ${highlight}">${html}</mark>`;
+      return html;
+    },
   };
 }
 
@@ -470,5 +528,5 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
       return `<div data-columns="true">${inner.join("")}</div>\n`;
     },
   };
-  return [container, leaf, inline];
+  return [container, leaf, inline, colorSpanExtension()];
 }

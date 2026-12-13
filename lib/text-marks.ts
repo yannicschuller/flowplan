@@ -1,23 +1,13 @@
 import { Mark } from "@tiptap/core";
 import Code from "@tiptap/extension-code";
-import { textColorList } from "./text-colors";
+import { highlightColorList, textColorList } from "./text-colors";
 
 // Text colours strong enough to stand out on the light and the dark
 // background; highlight colours clearly tinted (the text on them stays
 // dark, also in the dark theme – see globals.css).
 // The palette lives in lib/text-colors.ts (shared with inline Markdown).
 export const textColors = textColorList.map((c) => [c.de, c.hex] as const);
-export const highlightColors = [
-  ["Grau", "#e2e1dd"],
-  ["Braun", "#efd9c7"],
-  ["Orange", "#ffd8a8"],
-  ["Gelb", "#ffec99"],
-  ["Grün", "#c3eecb"],
-  ["Blau", "#c5e0fa"],
-  ["Lila", "#e3d3fa"],
-  ["Pink", "#fcc9dc"],
-  ["Rot", "#ffcaca"],
-] as const;
+export const highlightColors = highlightColorList.map((c) => [c.de, c.hex] as const);
 const HEX = /^#[0-9a-f]{6}$/i;
 function styleColor(element: HTMLElement) {
   const value = /(?:^|;)\s*color\s*:\s*(#[0-9a-f]{6})\b/i.exec(
