@@ -1102,12 +1102,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           view: params.get("view") || undefined,
           query: params.get("q") || undefined,
           columns: (params.get("columns") || "").split(",").filter(Boolean).slice(0, 500),
+          content: params.get("content") === "1",
         });
         const encoder = new TextEncoder();
         const chunks = out.chunks();
         const body = new ReadableStream<Uint8Array>({
-          pull(controller) {
-            const next = chunks.next();
+          async pull(controller) {
+            const next = await chunks.next();
             if (next.done) controller.close();
             else controller.enqueue(encoder.encode(next.value));
           },

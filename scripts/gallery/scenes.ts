@@ -1752,7 +1752,8 @@ const databaseScenes: Scene[] = [
     },
   },
   // A CSV whose columns the database does not have (#779): where each
-  // column goes – a property, a new one, or nowhere. Nothing is imported.
+  // column goes – a property, a new one, the records' content (#1096) or
+  // nowhere. Nothing is imported.
   {
     id: "database-import-mapping",
     group: "Databases",
@@ -1763,7 +1764,7 @@ const databaseScenes: Scene[] = [
       await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
         name: "Expenses.csv",
         mimeType: "text/csv",
-        buffer: Buffer.from("Item,Amount,Paid on,Done,Receipt\nRent,950,2026-11-02,yes,https://example.org/rent\nPower,52.5,2026-11-05,no,\n"),
+        buffer: Buffer.from('Item,Amount,Paid on,Done,Receipt,Content\nRent,950,2026-11-02,yes,https://example.org/rent,"Paid by transfer\nReceipt in the folder"\nPower,52.5,2026-11-05,no,,\n'),
       });
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },

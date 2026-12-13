@@ -428,6 +428,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "contentMark": bool,
     "tintColumns": bool,
     "phoneFields": list[str],
     "timerField": str,
@@ -2855,12 +2856,13 @@ CommandPageTasksToDatabaseUndoResult = TypedDict("CommandPageTasksToDatabaseUndo
     "removed": Required[int],
 }, total=False)
 
-# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
+# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
 CommandRowsImport = TypedDict("CommandRowsImport", {
     "action": Required[Literal["rows.import"]],
     "pageId": Required[str],
     "rows": Required[list[dict[str, Any]]],
     "documents": list[Optional[str]],
+    "contents": list[Optional[str]],
     "timeZone": str,
     "newFields": list[dict[str, Any]],
     "ticketFloor": int,  # #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).

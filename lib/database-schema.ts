@@ -204,6 +204,9 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table: "Inhaltshinweis anzeigen" (#1096) – a mark in the title cell
+    // of records with content (lib/content-mark.ts); unset is on, false off.
+    contentMark: z.boolean().optional(),
     // Board: "Spalten einfärben" (#1014) – each column (and swimlane cell)
     // lightly tinted with its option's colour; unset is on, false off.
     tintColumns: z.boolean().optional(),

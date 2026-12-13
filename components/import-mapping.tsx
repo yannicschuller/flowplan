@@ -8,7 +8,8 @@
 // it again, rows.import). When every column is named like a property (a
 // CSV exported from Flowplan) nothing is asked: the import goes ahead.
 // A column can also go into the ticket number (#1087): the preview says how
-// many numbers are kept, and the old values can be kept in a copy.
+// many numbers are kept, and the old values can be kept in a copy. One
+// column can go into the records' content (#1096).
 // A file of more than one batch (lib/import-batches.ts) shows how far the
 // import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
 // two batches.
@@ -34,13 +35,15 @@ import { Select } from "./select";
 import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { Modal } from "./ui";
 
-export type MappedImport = ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] } };
+export type MappedImport = ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] };
 
 const valueOf = (target: ColumnTarget) =>
-  target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind === "ticket" ? "ticket" : "skip";
+  target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind;
 const targetOf = (value: string): ColumnTarget =>
   value === "ticket"
     ? { kind: "ticket" }
+    : value === "content"
+    ? { kind: "content" }
     : value.startsWith("field:")
     ? { kind: "field", fieldId: value.slice(6) }
     : value.startsWith("new:") && (NEW_FIELD_TYPES as readonly string[]).includes(value.slice(4))
@@ -159,6 +162,7 @@ export default function ImportMapping({
   const targets = importTargets(fields);
   const used = mappings.filter((m) => m.target.kind !== "skip").length;
   const added = mappings.filter((m) => m.target.kind === "new").length;
+  const contentMapping = mappings.find((m) => m.target.kind === "content");
   const records = data.rows.length;
   return (
     <Modal sheet open onClose={onClose} title={t("Spalten zuordnen", "Match the columns")}>
@@ -210,6 +214,7 @@ export default function ImportMapping({
                       : t("Neu: Ticketnummer", "New: Ticket number")}
                   </option>
                 )}
+                <option value="content">{t("Inhalt des Eintrags", "Record content")}</option>
                 <option value="skip">{t("Nicht übernehmen", "Skip")}</option>
               </Select>
             </li>
@@ -226,6 +231,14 @@ export default function ImportMapping({
             disabled={busy}
             fixed
           />
+        )}
+        {contentMapping && (
+          <p className="muted small" role="note">
+            {t(
+              `„${contentMapping.column}“ wird zum Inhalt der Einträge: Markdown wird umgewandelt, sonst wird jede Zeile ein Absatz. Leere Werte ergeben keinen Inhalt.`,
+              `“${contentMapping.column}” becomes the records' content: Markdown is converted, otherwise each line becomes a paragraph. Empty values add no content.`,
+            )}
+          </p>
         )}
         {!canCreate && (
           <p className="muted small" role="note">
