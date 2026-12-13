@@ -22,6 +22,11 @@
       "de": "Widgets: Einträge einer Datenbank ohne Status oder Erledigt-Kästchen (etwa Termine mit Datum und Teilnehmern) zählen nicht mehr als Aufgaben – wie in „Meine Aufgaben“. Das gestrige Meeting erscheint nicht mehr als überfällig.",
       "en": "Widgets: records of a database without a status or done checkbox (such as events with a date and participants) no longer count as tasks, as in My tasks. Yesterday's meeting no longer shows as overdue.",
       "issues": [1085]
+    },
+    {
+      "de": "Import: Anytype-Exporte von Windows werden gelesen – ihre ZIPs trennen Ordner mit Backslashes und galten als „Beschädigtes ZIP-Archiv“. Ältere Anytype-Exporte werden erkannt, ZIP-Fehler sagen genau, was nicht stimmt, und die Rückfrage beim Abbrechen hat nicht mehr zwei Knöpfe „Abbrechen“.",
+      "en": "Import: Anytype exports made on Windows are read; their ZIPs separate folders with backslashes and counted as a “Damaged ZIP archive”. Older Anytype exports are recognised, ZIP errors say what is wrong, and the cancel question no longer has two “Cancel” buttons.",
+      "issues": [1088]
     }
   ]
 }

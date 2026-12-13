@@ -77,7 +77,9 @@ import { zipEntryName } from "./zip-names";
 import { ZipFile } from "yazl";
 import { Readable } from "node:stream";
 import { lazyZipEntry, readZipEntrySync, type ZipData, type ZipEntryRef } from "./zip-file";
+import { zipEntryMethod, zipEntryMismatch, zipError } from "./zip-errors";
 import { createHash } from "node:crypto";
+import { crc32 } from "node:zlib";
 import {
   closeSync,
   constants as fsConstants,
@@ -921,6 +923,19 @@ export type ZipOptions = {
 };
 const FOREIGN_LIMIT = 512 * 1024 * 1024,
   MAX_RATIO = 200;
+// Whether a file starts like a ZIP ("PK"): else it is no ZIP at all rather
+// than one whose end is missing.
+const isZipStart = (head: Uint8Array) => head[0] === 0x50 && head[1] === 0x4b;
+function fileHead(path: string) {
+  const fd = openSync(path, "r");
+  try {
+    const head = Buffer.alloc(4);
+    readSync(fd, head, 0, 4, 0);
+    return head;
+  } finally {
+    closeSync(fd);
+  }
+}
 export async function readZip(
   bytes: Buffer,
   options: ZipOptions = {},
@@ -928,29 +943,29 @@ export async function readZip(
   if (bytes.length > ARCHIVE_LIMIT)
     throw new HttpError(413, "ZIP darf maximal 100 MB groß sein.");
   const perFile = options.foreign ? options.own?.entryBytes ?? (await archiveFileLimit()) : 10 * 1024 * 1024;
+  // Backslashes as folder separators only in ZIPs of other programs
+  // (lib/zip-names.ts, #1088).
   return new Promise((resolve, reject) =>
     fromBuffer(
       bytes,
-      { lazyEntries: true, validateEntrySizes: true, strictFileNames: true },
+      { lazyEntries: true, validateEntrySizes: true, strictFileNames: !options.foreign },
       (error, zip) => {
         if (error) {
-          reject(new HttpError(400, "Ungültige ZIP-Datei."));
+          reject(zipError(error, undefined, isZipStart(bytes)));
           return;
         }
         let total = 0,
           count = 0,
-          failed = false;
+          failed = false,
+          current: string | undefined;
         const budget = options.budget ?? { left: options.foreign ? FOREIGN_LIMIT : EXPANDED_LIMIT };
         const result = new Map<string, Buffer>();
+        // What went wrong, in words (lib/zip-errors.ts).
         const fail = (e: unknown) => {
           if (failed) return;
           failed = true;
           zip.close();
-          reject(
-            e instanceof HttpError
-              ? e
-              : new HttpError(400, "Beschädigtes ZIP-Archiv."),
-          );
+          reject(zipError(e, current));
         };
         zip.on("error", fail);
         zip.on("end", () => {
@@ -962,10 +977,11 @@ export async function readZip(
           let name: string;
           try {
             name = zipEntryName(entry);
-          } catch {
-            fail(new HttpError(400, "Beschädigtes ZIP-Archiv."));
+          } catch (error) {
+            fail(error);
             return;
           }
+          current = name;
           if (
             options.foreign &&
             (name.endsWith("/") ||
@@ -1021,13 +1037,15 @@ export async function readZip(
               fail(err);
               return;
             }
-            let size = 0;
+            let size = 0,
+              sum = 0;
             const chunks: Buffer[] = [];
             stream.on("error", fail);
             stream.on("data", (chunk: Buffer) => {
               size += chunk.length;
               total += chunk.length;
               budget.left -= chunk.length;
+              sum = crc32(chunk, sum);
               if (size > max || total > EXPANDED_LIMIT || budget.left < 0) {
                 stream.destroy();
                 fail(
@@ -1042,6 +1060,8 @@ export async function readZip(
             });
             stream.once("end", () => {
               if (failed) return;
+              // yauzl checks the sizes, not the checksum (#1088).
+              if (sum >>> 0 !== entry.crc32 >>> 0) return fail(new HttpError(400, zipEntryMismatch(name)));
               result.set(name, Buffer.concat(chunks));
               zip.readEntry();
             });
@@ -1068,22 +1088,19 @@ export async function readArchiveFile(
       { lazyEntries: true, validateEntrySizes: true, strictFileNames: true },
       (error, zip) => {
         if (error) {
-          reject(new HttpError(400, "Ungültige ZIP-Datei."));
+          reject(zipError(error, undefined, isZipStart(fileHead(path))));
           return;
         }
         let total = 0,
           count = 0,
-          failed = false;
+          failed = false,
+          current: string | undefined;
         const result = new Map<string, ArchiveEntry>();
         const fail = (e: unknown) => {
           if (failed) return;
           failed = true;
           zip.close();
-          reject(
-            e instanceof HttpError
-              ? e
-              : new HttpError(400, "Beschädigtes ZIP-Archiv."),
-          );
+          reject(zipError(e, current));
         };
         const tooLarge = () =>
           fail(
@@ -1099,6 +1116,7 @@ export async function readArchiveFile(
         zip.on("entry", (entry: Entry) => {
           if (failed) return;
           count++;
+          current = entry.fileName;
           if (
             count > MAX_ARCHIVE_FILES + 1 ||
             entry.isEncrypted() ||
@@ -1178,7 +1196,6 @@ export async function readArchiveFile(
 // through lib/zip-file.ts.
 export const LAZY_ZIP_TOTAL = 2 * 1024 * 1024 * 1024;
 export const LAZY_ZIP_TEXT = 512 * 1024 * 1024;
-const damagedZip = () => new HttpError(400, "Beschädigtes ZIP-Archiv.");
 export type ZipFileOptions = {
   maxEntries: number;
   // Entries read at once (text); all others stay lazy.
@@ -1193,19 +1210,21 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
   const totalLimit = options.totalBytes ?? Math.max(LAZY_ZIP_TOTAL, 2 * statSync(path).size);
   let textLeft = options.textBytes ?? LAZY_ZIP_TEXT;
   const refs = await new Promise<Map<string, ZipEntryRef>>((finish, reject) =>
-    openZip(path, { lazyEntries: true, validateEntrySizes: true, strictFileNames: true, autoClose: true }, (error, zip) => {
-      if (error) return reject(new HttpError(400, "Ungültige ZIP-Datei."));
+    // Backslashes as folder separators (lib/zip-names.ts, #1088); what went
+    // wrong in words (lib/zip-errors.ts).
+    openZip(path, { lazyEntries: true, validateEntrySizes: true, strictFileNames: false, autoClose: true }, (error, zip) => {
+      if (error) return reject(zipError(error, undefined, isZipStart(fileHead(path))));
       let total = 0,
         count = 0,
         failed = false;
       const result = new Map<string, ZipEntryRef>();
-      const fail = (e: HttpError) => {
+      const fail = (e: unknown) => {
         if (failed) return;
         failed = true;
         zip.close();
-        reject(e);
+        reject(zipError(e));
       };
-      zip.on("error", () => fail(damagedZip()));
+      zip.on("error", fail);
       zip.on("end", () => {
         if (!failed) finish(result);
       });
@@ -1214,22 +1233,22 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         let name: string;
         try {
           name = zipEntryName(entry);
-        } catch {
-          return fail(damagedZip());
+        } catch (error) {
+          return fail(error);
         }
         if (name.endsWith("/") || /(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(name)) return zip.readEntry();
         count++;
         if (count > options.maxEntries || entry.isEncrypted() || result.has(name))
           return fail(new HttpError(400, "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge."));
-        if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(damagedZip());
-        if (entry.compressionMethod === 0 && entry.compressedSize !== entry.uncompressedSize) return fail(damagedZip());
+        if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(new HttpError(400, zipEntryMethod(name, entry.compressionMethod)));
+        if (entry.compressionMethod === 0 && entry.compressedSize !== entry.uncompressedSize) return fail(new HttpError(400, zipEntryMismatch(name)));
         const size = entry.uncompressedSize;
         const max = /\.zip$/i.test(name) || options.largeEntries?.test(name) ? Math.max(ARCHIVE_LIMIT, perFile) : perFile;
         total += size;
         if (options.eager(name)) textLeft -= size;
         if (size > max || total > totalLimit || textLeft < 0 || (size > 1024 * 1024 && size > entry.compressedSize * MAX_RATIO))
           return fail(new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit."));
-        result.set(name, { path, offset: entry.relativeOffsetOfLocalHeader, compressedSize: entry.compressedSize, size, method: entry.compressionMethod, crc: entry.crc32 });
+        result.set(name, { path, name, offset: entry.relativeOffsetOfLocalHeader, compressedSize: entry.compressedSize, size, method: entry.compressionMethod, crc: entry.crc32 });
         zip.readEntry();
       });
       zip.readEntry();

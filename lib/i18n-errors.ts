@@ -1097,6 +1097,14 @@ const exact: Record<string, string> = {
   "ZIP überschreitet 100 MB.": "ZIP exceeds 100 MB.",
   "Ungültige ZIP-Datei.": "Invalid ZIP file.",
   "Beschädigtes ZIP-Archiv.": "Damaged ZIP archive.",
+  // What was wrong with a ZIP (lib/zip-errors.ts, #1088).
+  "Das ZIP-Archiv ist unvollständig: Sein Ende fehlt. Vielleicht wurde die Datei nicht ganz heruntergeladen oder kopiert.":
+    "The ZIP archive is incomplete: its end is missing. Perhaps the file was not completely downloaded or copied.",
+  "Beschädigtes ZIP-Archiv: Hinter seinem Ende stehen weitere Daten.": "Damaged ZIP archive: there is more data after its end.",
+  "Beschädigtes ZIP-Archiv: Die ZIP64-Angaben sind nicht lesbar.": "Damaged ZIP archive: its ZIP64 records are not readable.",
+  "Mehrteilige ZIP-Archive lassen sich nicht importieren. Füge die Teile zuerst zu einer Datei zusammen.":
+    "Split ZIP archives cannot be imported. Join the parts into one file first.",
+  "Beschädigtes ZIP-Archiv: Das Inhaltsverzeichnis ist nicht lesbar.": "Damaged ZIP archive: its table of contents is not readable.",
   "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge.": "ZIP contains unknown, duplicate or encrypted entries.",
   "Entpacktes Archiv überschreitet das Größenlimit.": "Unpacked archive exceeds the size limit.",
   "Bereich fehlt im Archiv.": "Space missing in the archive.",
@@ -2014,6 +2022,8 @@ const exact: Record<string, string> = {
   "Diese Anytype-Exportdatei ist im Protobuf-Format. Bitte exportiere den Bereich in Anytype noch einmal als „Any-Block“ im Format JSON.": "This Anytype export is in the Protobuf format. Please export the space in Anytype again as “Any-Block” in the JSON format.",
   "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann Flowplan noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.": "Flowplan cannot read Anytype's AnyBlock 2.0 format (*.anyblock.json) yet. Please export the space in Anytype as “Any-Block” in the JSON format.",
   "Im Anytype-Export wurden keine Objekte gefunden.": "No objects were found in the Anytype export.",
+  "Die Objekte dieses Anytype-Exports haben eine Form, die Flowplan nicht lesen kann. Bitte aktualisiere Anytype und exportiere den Bereich noch einmal als „Any-Block“ im Format JSON.":
+    "The objects of this Anytype export have a form Flowplan cannot read. Please update Anytype and export the space again as “Any-Block” in the JSON format.",
   "Bitte den Anytype-Export (Any-Block, JSON) als ZIP hochladen.": "Please upload the Anytype export (Any-Block, JSON) as a ZIP.",
   "Ein Anytype-Set ohne Quelle wird eine leere Datenbank.": "An Anytype set without a source becomes an empty database.",
   // Large imports (lib/importers/upload.ts).
@@ -2166,6 +2176,16 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // A ZIP entry that cannot be read (lib/zip-errors.ts, #1088).
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
+  [/^Beschädigtes ZIP-Archiv: Prüfsumme oder Größe des Eintrags „(.+)“ stimmen nicht\.$/s, "Damaged ZIP archive: the checksum or size of the entry “$1” does not match."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ lässt sich nicht entpacken\.$/s, "Damaged ZIP archive: the entry “$1” cannot be unpacked."],
+  [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ hat einen unzulässigen Pfad\.$/s, "Damaged ZIP archive: the entry “$1” has a path that is not allowed."],
+  [
+    /^ZIP-Eintrag „(.+)“: Das Komprimierungsverfahren (.+) wird nicht unterstützt, nur Stored und Deflate\. Packe das Archiv mit einem anderen Programm neu\.$/s,
+    "ZIP entry “$1”: the compression method $2 is not supported, only Stored and Deflate. Pack the archive again with another program.",
+  ],
   // Slow mode of a channel (#951, lib/chat.ts slowModeText).
   [/^Langsamer Modus: Du kannst in (\d+) Sekunden wieder schreiben\.$/, "Slow mode: you can write again in $1 seconds."],
   // The chat's Slack import (#951, lib/chat-slack-import.ts).
