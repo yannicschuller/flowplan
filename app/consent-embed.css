@@ -1,0 +1,150 @@
+/* Click-to-load embeds (#1095, components/consent-embed.tsx): Google Drive,
+   Docs, Sheets, Slides and Forms. The stored card is a link
+   (div.consent-embed > a) – what exports, print and pages without script
+   show; the browser turns it into the card with "Load from Google" and,
+   after the click, into the frame. */
+.consent-embed {
+  margin: 16px 0;
+  max-width: 100%;
+}
+/* The stored link, before the card is drawn (and without script). */
+.consent-embed > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.consent-embed-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.consent-embed.is-selected .consent-embed-card,
+.consent-embed.is-selected .consent-embed-live {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.consent-embed-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.consent-embed-text {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.consent-embed-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.consent-embed-url {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.consent-embed-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.consent-embed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.consent-embed-load {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--blue);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.consent-embed-load:hover {
+  background: var(--accent-strong);
+}
+.consent-embed-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blue);
+  font-size: 13px;
+  text-decoration: none;
+}
+.consent-embed-open:hover {
+  text-decoration: underline;
+}
+.consent-embed-always {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.consent-embed-card[data-off] .consent-embed-icon {
+  background: var(--hover);
+  color: var(--muted);
+}
+.consent-embed-live {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.consent-embed-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.consent-embed-bar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.consent-embed-live iframe {
+  width: 100%;
+  height: min(640px, 75vh);
+  border: 0;
+  background: #ffffff;
+}
+@media print {
+  /* Never printed as a frame: the card with its link. */
+  .consent-embed-live iframe,
+  .consent-embed-load,
+  .consent-embed-always {
+    display: none;
+  }
+}

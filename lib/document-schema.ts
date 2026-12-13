@@ -13,7 +13,7 @@ import { TagMention } from "./tag-mention";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
-import { embedProvider } from "./embed-providers";
+import { embedOpenUrl, embedProvider } from "./embed-providers";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -1287,6 +1287,16 @@ export const Media = Node.create({
         kind: "embed",
       }),
     },
+    // A click-to-load embed (#1095, Google Drive and Docs): stored as a card
+    // with the original's link, never as a frame (below).
+    {
+      tag: "div[data-consent-embed]",
+      priority: 60,
+      getAttrs: (el) => {
+        const src = (el as HTMLElement).getAttribute("data-consent-embed") || "";
+        return embedProvider(src)?.consent ? { src, kind: "embed", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
+      },
+    },
     // PDF with a preview of its first page (components/pdf-viewer.tsx).
     {
       tag: "div[data-pdf]",
@@ -1350,6 +1360,20 @@ export const Media = Node.create({
   renderHTML: ({ node }) => {
     const { src, kind, title } = node.attrs;
     const provider = kind === "embed" ? embedProvider(src || "") : undefined;
+    // Click-to-load (#1095): a card with the link; the browser creates the
+    // frame only after a click (components/consent-embed.tsx). Exports,
+    // print and published pages that do not run it keep the link.
+    if (provider?.consent)
+      return [
+        "div",
+        {
+          "data-consent-embed": src,
+          "data-title": title || "",
+          class: "consent-embed",
+          ...widthStyle(node.attrs.width),
+        },
+        ["a", { href: embedOpenUrl(src), rel: "noopener noreferrer" }, title || provider.name],
+      ];
     if (provider)
       return [
         "iframe",

@@ -452,6 +452,8 @@ export type Bootstrap = {
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
+  // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
+  googleEmbedsAuto?: boolean;
   // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
   formattingToolbar?: import("./toolbar-pref").FormattingToolbarPref;
   // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
@@ -601,6 +603,8 @@ export type Bootstrap = {
     mail?: boolean;
     // Invitation links switched on (lib/invite-links.ts).
     inviteLinks?: boolean;
+    // Google embeds allowed by the administrators (#1095).
+    googleEmbeds?: boolean;
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (lib/marketplace-config.ts); null: switched off.

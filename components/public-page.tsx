@@ -1,5 +1,7 @@
 import { PublicOutline } from "./document-outline";
 import { moduleOff, pageModule } from "@/lib/instance-modules";
+import { instanceSettings } from "@/lib/instance-settings";
+import { EmbedPolicy } from "./consent-embed";
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "./link-cell";
 import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
@@ -344,6 +346,8 @@ async function renderPublishedPage({
       <WorkspaceThemeStyle look={withPublicationAccent(await workspaceLook(root.workspace_id), theme?.accent)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
       {/* The sharer's font over it (#512, #526): only the bundled faces. */}
       <PersonalFontStyle font={look.font} />
+      {/* Google embeds (#1095): a link card while the administrators switched them off. */}
+      <EmbedPolicy google={(await instanceSettings()).googleEmbeds} />
       <header className="public-header">
         {theme?.logo ? (
           <a href={href(root.id)} className="public-brand public-logo">

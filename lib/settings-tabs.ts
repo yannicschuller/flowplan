@@ -85,6 +85,7 @@ export const SECTION_TABS = {
           "text-size",
           "page-icon",
           "external-link-icon",
+          "google-embeds",
           "discovery",
           "discovery-related",
           "discovery-backlinks",

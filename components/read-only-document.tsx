@@ -1,5 +1,6 @@
 "use client";
-import { useT } from "./i18n";
+import { useLocale, useT } from "./i18n";
+import { mountConsentEmbeds } from "./consent-embed";
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { WhiteboardEmbedView } from "./whiteboard/embed";
@@ -51,6 +52,7 @@ export function ReadOnlyDocument({
   title?: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -143,6 +145,9 @@ export function ReadOnlyDocument({
         for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken }));
       });
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
+    // Click-to-load embeds (#1095): their card; on share links and published
+    // pages never loaded on their own.
+    const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
     // Images: an Expand button each (#1046, the viewer of images and diagrams).
     const undecorateImages = decorateExpandImages(root);
     // Code blocks: highlighting, line numbers, preview and collapsing
@@ -277,6 +282,7 @@ export function ReadOnlyDocument({
     return () => {
       undecorate();
       undecorateImages();
+      unmountConsent();
       undecorateIssues();
       pluginHandles.forEach((handle) => handle.destroy());
       workflowHandles.forEach((handle) => handle.destroy());
@@ -291,7 +297,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain]);
+  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale]);
   return (
     <div
       ref={ref}

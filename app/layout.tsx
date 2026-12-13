@@ -67,6 +67,7 @@ import "./group-access.css";
 import "./settings-dialog.css";
 import "./database-phone.css";
 import "./block-display.css";
+import "./consent-embed.css";
 import "./home-tasks-widget.css";
 import "./postpone-options.css";
 import "./checklist-view.css";

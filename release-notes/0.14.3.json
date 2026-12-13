@@ -37,6 +37,11 @@
         1093,
         1064
       ]
+    },
+    {
+      "de": "Google Drive und Docs einbetten: Dateien aus Drive sowie Docs, Tabellen, Präsentationen und Formulare erscheinen in Seiten und Whiteboards zuerst als Karte – erst „Mit Google laden“ kontaktiert Google. Auf Wunsch immer laden; Admins können Google-Einbettungen abschalten.",
+      "en": "Embed Google Drive and Docs: Drive files and Docs, Sheets, Slides and Forms show in pages and whiteboards as a card first; only “Load from Google” contacts Google. Optionally always load; admins can switch Google embeds off.",
+      "issues": [1095]
     }
   ],
   "improvements": [

@@ -73,6 +73,11 @@ export const instanceSettingsSchema = z.object({
   // photos from Pexels, only while a Pexels API key is saved (or in
   // PEXELS_API_KEY); off, the tab is gone and the server never asks Pexels.
   imageLibrary: z.boolean().default(true),
+  // "Google-Einbettungen erlauben" (#1095, lib/embed-providers.ts): Google
+  // Drive, Docs, Sheets, Slides and Forms as click-to-load embeds. Off, new
+  // ones are refused, existing ones show as link cards and the Content
+  // Security Policy (proxy.ts) no longer allows Google's frames.
+  googleEmbeds: z.boolean().default(true),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -191,6 +196,7 @@ const defaults: InstanceSettings = {
   customDomains: false,
   marketplace: true,
   imageLibrary: true,
+  googleEmbeds: true,
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,

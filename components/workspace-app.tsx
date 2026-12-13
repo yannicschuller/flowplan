@@ -388,6 +388,7 @@ import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
+import { setEmbedConsent } from "@/lib/embed-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
@@ -930,6 +931,11 @@ export default function WorkspaceApp({
   useEffect(() => setDiscoveryPanelsFromServer(boot.discoveryPanels), [boot.discoveryPanels]);
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts): the editor's "> " rule.
   useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
+  // Google embeds (#1095, lib/embed-consent.ts): allowed, and "always load".
+  useEffect(
+    () => setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true }),
+    [boot.instance?.googleEmbeds, boot.googleEmbedsAuto],
+  );
   // "Formatierungsleiste" (#235): the editors read it.
   useEffect(() => setFormattingToolbarLocal(boot.formattingToolbar), [boot.formattingToolbar]);
   useEffect(() => setToolbarLayoutFromServer(boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom), [boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom]);

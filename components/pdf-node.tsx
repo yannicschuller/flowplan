@@ -5,7 +5,8 @@
 // data-display="full" and take the content's width (CSS). A 3D file (#384) gets a card that opens the 3D
 // viewer (components/model-viewer.tsx); three.js loads only then. A DXF or
 // DWG drawing gets the same card for the drawing viewer. Video,
-// audio and embeds keep their normal output.
+// audio and embeds keep their normal output; click-to-load embeds (#1095)
+// show their card (components/consent-embed.tsx).
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { Node as TiptapNode } from "@tiptap/core";
@@ -19,6 +20,8 @@ import { OfficeCard } from "./office-card";
 import { MODEL_FORMAT_LABELS, isDrawingFormat, modelFormatOf } from "@/lib/model-formats";
 import { useT } from "./i18n";
 import { ClipPlayer } from "./clip-player";
+import { ConsentEmbedView } from "./consent-embed";
+import { embedProvider } from "@/lib/embed-providers";
 
 function PdfCard({ node, selected }: NodeViewProps) {
   const t = useT();
@@ -127,12 +130,15 @@ export function withPdfView<T extends TiptapNode>(media: T): T {
       const sheet = ReactNodeViewRenderer(SheetCard);
       const office = ReactNodeViewRenderer(OfficeCard);
       const clip = ReactNodeViewRenderer(ClipBlock);
+      const consent = ReactNodeViewRenderer(ConsentEmbedView);
       return (props) => {
         if (props.node.attrs.kind === "pdf") return pdf(props);
         if (props.node.attrs.kind === "model") return model(props);
         if (props.node.attrs.kind === "html") return html(props);
         if (props.node.attrs.kind === "sheet") return sheet(props);
         if (props.node.attrs.kind === "office") return office(props);
+        // Click-to-load embeds (#1095, components/consent-embed.tsx).
+        if (props.node.attrs.kind === "embed" && embedProvider(String(props.node.attrs.src || ""))?.consent) return consent(props);
         if (props.node.attrs.kind === "clip" && /^\/api\/files\/[a-f0-9-]+$/.test(String(props.node.attrs.src))) return clip(props);
         // Everything else exactly as the schema renders it.
         const spec = props.node.type.spec.toDOM!(props.node);
