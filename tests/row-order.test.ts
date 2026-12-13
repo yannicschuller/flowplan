@@ -184,7 +184,9 @@ test("active sorts require explicit removal and preserve the sorted sequence as 
         : v,
     ),
   );
-  assert.deepEqual(await titles(page), ["D", "C", "B", "A"]); // manual order resolves equal sort values
+  // The options' order (#1105): Todo before Done; the manual order resolves
+  // equal sort values.
+  assert.deepEqual(await titles(page), ["B", "A", "D", "C"]);
 });
 
 test("reordering rejects stale schemas, stale rows, foreign anchors, invalid orders, viewers and locked/private pages", async () => {

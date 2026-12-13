@@ -140,7 +140,12 @@ export const view = z
     filters: z.array(filterSchema).max(30),
     filterGroup: filterGroupSchema.optional(),
     sorts: z
-      .array(z.object({ field: str, direction: z.enum(["asc", "desc"]) }))
+      .array(z.object({ field: str, direction: z.enum(["asc", "desc"]), by: z
+            .enum(["options", "name"])
+            .optional()
+            .describe(
+              "Since 0.14.3 (#1105): a sort by a select or multi-select orders by the options' order (`options`, the default) or alphabetically by their names (`name`; sorts from before 0.14.3 have it). Ignored for other properties.",
+            ) }))
       .max(20),
     groupBy: z.string().optional(),
     // Opens first when the database is opened (otherwise the first view).

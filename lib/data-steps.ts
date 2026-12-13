@@ -15,7 +15,7 @@ import { emojiPresentation } from "./emoji-presentation";
 import { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } from "./formatted-text";
 import { isFormattedText } from "./inline-markdown";
 import { isSealed, sealGit, sealWebhookSecret, sealWebhookUrl, SEALED_SECRETS_MIGRATION, type StoredGit } from "./sealed-values";
-import type { Field } from "./types";
+import type { Field, View } from "./types";
 import { RETENTION_DAYS } from "./search-visits";
 import { drainTextLinks, markAllTextLinks } from "./text-links";
 import { packVersion, versionHtml } from "./version-payload";
@@ -55,6 +55,10 @@ export const INTRAWORD_UNDERSCORE_STEP = "intraword-underscore-1051";
 // #1072: the cards of every existing board into whiteboard_cards.
 export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-199";
 
+// #1105: sorts by a select or multi-select from before keep the names'
+// alphabetical order (new sorts follow the options' order).
+export const SORT_BY_NAME_STEP = "sort-by-name-204";
+
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
 export const dataSteps = (): DataStep[] => [
@@ -83,6 +87,7 @@ export const dataSteps = (): DataStep[] => [
   { name: TASK_DUE_KIND_STEP, run: taskDueKind },
   { name: INTRAWORD_UNDERSCORE_STEP, run: intrawordUnderscores },
   { name: WHITEBOARD_CARDS_STEP, run: markAllBoardCards },
+  { name: SORT_BY_NAME_STEP, run: sortsByNameForExistingViews },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also
@@ -126,6 +131,71 @@ async function intrawordUnderscores() {
         }
         if (changed) await run(`UPDATE ${table} SET cells=? WHERE id=?`, JSON.stringify(cells), row.id);
       }
+  }
+}
+
+// Schema 204 (#1105, lib/sort-by.ts): a sort by a select or multi-select
+// now follows the options' order unless it says `by: "name"`. Every sort
+// from before gets `by: "name"`, so existing views keep their order: the
+// views of databases (the version goes up, so devices with an older copy
+// load them again) and those of linked databases in page and record
+// documents (their own views, sorted by the source's properties).
+async function sortsByNameForExistingViews() {
+  const { keepNameOrder } = await import("./sort-by");
+  const fieldsOf = new Map<string, Field[]>();
+  const parse = <T>(text: string | null | undefined): T | null => {
+    try {
+      return JSON.parse(text || "null") as T;
+    } catch {
+      return null;
+    }
+  };
+  let after = "";
+  for (;;) {
+    const batch = await all<{ page_id: string; fields: string; views: string }>(
+      "SELECT page_id,fields,views FROM databases WHERE page_id>? ORDER BY page_id LIMIT 500",
+      after,
+    );
+    if (!batch.length) break;
+    for (const d of batch) {
+      const fields = parse<Field[]>(d.fields),
+        views = parse<View[]>(d.views);
+      if (!Array.isArray(fields)) continue;
+      fieldsOf.set(d.page_id, fields);
+      if (!Array.isArray(views)) continue;
+      const next = keepNameOrder(views, fields);
+      if (next) await run("UPDATE databases SET views=?,version=version+1 WHERE page_id=?", JSON.stringify(next), d.page_id);
+    }
+    after = batch[batch.length - 1].page_id;
+  }
+  // Linked databases (lib/linked-databases.ts): the node's `views`
+  // attribute, with the source database's properties.
+  const { rewriteDocument } = await import("./document-rewrite");
+  const { Transform } = await import("@tiptap/pm/transform");
+  const change = (doc: import("@tiptap/pm/model").Node) => {
+    const edits: { pos: number; attrs: Record<string, unknown> }[] = [];
+    doc.descendants((node, pos) => {
+      if (node.type.name !== "linkedDatabase") return true;
+      const fields = fieldsOf.get(String(node.attrs.source || ""));
+      const views = parse<View[]>(String(node.attrs.views || "[]"));
+      const next = fields && Array.isArray(views) ? keepNameOrder(views, fields) : null;
+      if (next) edits.push({ pos, attrs: { ...node.attrs, views: JSON.stringify(next) } });
+      return false;
+    });
+    if (!edits.length) return null;
+    const tr = new Transform(doc);
+    for (const e of edits) tr.setNodeMarkup(e.pos, undefined, e.attrs);
+    return tr.doc;
+  };
+  for (const d of await all<{ page_id: string }>("SELECT page_id FROM documents WHERE html LIKE '%data-linked-views=%'")) {
+    const done = await rewriteDocument(d.page_id, null, "", change, { touch: false }).catch(() => null);
+    done?.publish();
+  }
+  for (const d of await all<{ row_id: string; page_id: string }>(
+    "SELECT rd.row_id,r.page_id FROM row_documents rd JOIN rows r ON r.id=rd.row_id WHERE rd.html LIKE '%data-linked-views=%'",
+  )) {
+    const done = await rewriteDocument(d.page_id, d.row_id, "", change, { touch: false }).catch(() => null);
+    done?.publish();
   }
 }
 

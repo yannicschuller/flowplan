@@ -33,6 +33,7 @@ import { requireUnlocked } from "./journal-extras";
 import { requirePlaintext, requirePlaintextSpace } from "./e2ee-server";
 import { spaceColorSchema } from "./space-appearance";
 import type { Field, Filter, FilterGroup, FilterNode, Identity, Page, Space, View } from "./types";
+import { hasSortByChoice, sortByOf } from "./sort-by";
 
 export type StructureTool = {
   name: string;
@@ -136,7 +137,16 @@ export const setViewInput = z.object({
   filters: z.array(condition).max(30).nullable().optional().describe("Conditions that all must hold (replaces the filters; null or [] removes them)"),
   filterGroup: group.nullable().optional().describe("Instead of filters: nested groups {join: and|or, rules: [conditions or groups]}"),
   sorts: z
-    .array(z.object({ property, direction: z.enum(["asc", "desc"]) }))
+    .array(
+      z.object({
+        property,
+        direction: z.enum(["asc", "desc"]),
+        by: z
+          .enum(["options", "name"])
+          .optional()
+          .describe("Select and multi-select only: options = the options' order, as the board columns (default); name = alphabetical"),
+      }),
+    )
     .max(20)
     .nullable()
     .optional()
@@ -191,7 +201,7 @@ export function viewInfo(view: View, fields: Field[]) {
     return out ? [out] : [];
   });
   const filterGroup = view.filterGroup ? groupOut(view.filterGroup) : undefined;
-  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction }));
+  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction, ...(hasSortByChoice(fields.find((f) => f.id === s.field)) ? { by: sortByOf(s) } : {}) }));
   const order = view.fieldOrder || [];
   const at = (id: string) => (order.includes(id) ? order.indexOf(id) : 999);
   const hiddenInView = new Set((view.hiddenFields || []).filter((id) => id !== fields[0]?.id));
@@ -394,7 +404,14 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
   }
   if (args.sorts !== undefined) {
     const keptSorts = (old?.sorts || []).filter((s) => !readable.has(s.field) && stored.some((f) => f.id === s.field));
-    next.sorts = [...(args.sorts ?? []).map((s) => ({ field: findProperty(fields, s.property).id, direction: s.direction })), ...keptSorts];
+    next.sorts = [
+      ...(args.sorts ?? []).map((s) => {
+        const f = findProperty(fields, s.property);
+        // A select or multi-select: the options' order unless "name" (#1105).
+        return { field: f.id, direction: s.direction, ...(hasSortByChoice(f) && s.by === "name" ? { by: "name" as const } : {}) };
+      }),
+      ...keptSorts,
+    ];
   }
   if (args.properties !== undefined) {
     const shown = [...new Set(args.properties.map((key) => findProperty(fields, key).id))];

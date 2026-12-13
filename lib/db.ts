@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 203;
+export const SCHEMA_VERSION = 204;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1955,6 +1955,11 @@ function migrate(d: DatabaseSync) {
   // lib/requester-mail.ts): requester_known, inbound_addresses.replies_unknown
   // and requester_mails.recipients.
   migrateRequesterKnown(d);
+  // Schema 204 – a sort by a select or multi-select follows the options'
+  // order unless it says `by: "name"` (#1105, lib/sort-by.ts): the sorts
+  // from before get `by: "name"` in the data step sort-by-name-204
+  // (lib/data-steps.ts, on both databases). No table changes; an older
+  // version would drop `by` and sort every such view alphabetically.
   // The values a page turned from a record carries (#1098,
   // lib/page-record-values.ts): page_record_origins. An older version
   // ignores the table, so no new number.

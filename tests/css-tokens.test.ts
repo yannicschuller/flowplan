@@ -66,6 +66,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
   ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
   ["components/row-timer.tsx", ["--timer-right", "--timer-bottom"], "the running timer's place on a dragged card's preview (#1039)"],
+  ["components/option-color-list.tsx", ["--option-drag-x", "--option-drag-y"], "an option dragged in the property settings (#1105)"],
   ["components/select.tsx", ["--select-room"], "the room a select's list has to the edge of the visible area"],
   ["components/image-annotator.tsx", ["--swatch"], "a colour swatch (also the ink colour pickers)"],
   ["components/ink/color-picker.tsx", ["--hue"], "the picked hue"],

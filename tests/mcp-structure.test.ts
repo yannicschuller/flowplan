@@ -320,3 +320,25 @@ test("#925: update_record replaces one section of the record's document and refu
   await run("UPDATE pages SET locked=0 WHERE id=?", db);
   assert.equal((await ok(benWrite, "get_record", { databaseId: db, recordId: record })).documentRevision, now.documentRevision);
 });
+
+test("#1105: set_view takes a select sort's order (options or name) and shows it", async () => {
+  const db = await createPage(wid, teamSpace, ana.id, "Sortiert", "database");
+  const props = await fields(db);
+  const select = props.find((f) => f.type === "select")!;
+  const date = props.find((f) => f.type === "date")!;
+  const byName = await ok(benWrite, "set_view", {
+    databaseId: db,
+    name: "Alphabetisch",
+    type: "table",
+    sorts: [{ property: select.name, direction: "asc", by: "name" }, { property: date.name, direction: "desc", by: "name" }],
+  });
+  const stored = (await views(db)).find((v) => v.id === byName.view.id)!;
+  // `by` only for selects and multi-selects.
+  assert.deepEqual(stored.sorts, [{ field: select.id, direction: "asc", by: "name" }, { field: date.id, direction: "desc" }]);
+  assert.deepEqual(byName.view.sorts, [{ property: select.name, direction: "asc", by: "name" }, { property: date.name, direction: "desc" }]);
+  // Without `by`: the options' order (stored as no `by`, shown as "options").
+  const byOptions = await ok(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "desc" }] });
+  assert.deepEqual((await views(db)).find((v) => v.id === byName.view.id)!.sorts, [{ field: select.id, direction: "desc" }]);
+  assert.deepEqual(byOptions.view.sorts, [{ property: select.name, direction: "desc", by: "options" }]);
+  await refused(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "asc", by: "random" }] });
+});

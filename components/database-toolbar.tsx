@@ -43,6 +43,7 @@ import {
   viewHiddenFields,
 } from "@/lib/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/lib/types";
+import { hasSortByChoice, sortByOf, type SortBy } from "@/lib/sort-by";
 
 type GroupSettings = NonNullable<View["groupSettings"]>;
 
@@ -500,13 +501,19 @@ export function SortChipBody({
         <p className="muted">{t("Noch keine Sortierung – die Einträge stehen in ihrer Reihenfolge.", "No sorting yet – the records keep their order.")}</p>
       )}
       {view.sorts.map((s, i) => (
-        <div className="chip-condition" role="group" aria-label={t(`Sortierung ${i + 1}`, `Sorting ${i + 1}`)} key={i}>
+        <div
+          className={`chip-condition${hasSortByChoice(fields.find((f) => f.id === s.field)) ? " sort-by-choice" : ""}`}
+          role="group"
+          aria-label={t(`Sortierung ${i + 1}`, `Sorting ${i + 1}`)}
+          key={i}
+        >
           <Select
             value={s.field}
             aria-label={t("Sortier-Eigenschaft", "Sort property")}
             onChange={(e) =>
               updateView({
-                sorts: view.sorts.map((x, j) => (j === i ? { ...x, field: e.target.value } : x)),
+                // Another property starts with the options' order (#1105).
+                sorts: view.sorts.map((x, j) => (j === i ? { field: e.target.value, direction: x.direction } : x)),
               })
             }
           >
@@ -533,6 +540,22 @@ export function SortChipBody({
             <option value="asc">{t("Aufsteigend", "Ascending")}</option>
             <option value="desc">{t("Absteigend", "Descending")}</option>
           </Select>
+          {hasSortByChoice(fields.find((f) => f.id === s.field)) && (
+            // Select and multi-select (#1105): the options' order, as the
+            // board's columns, or alphabetical by name.
+            <Select
+              value={sortByOf(s)}
+              aria-label={t("Sortieren nach", "Sort by")}
+              onChange={(e) =>
+                updateView({
+                  sorts: view.sorts.map((x, j) => (j === i ? { ...x, by: e.target.value as SortBy } : x)),
+                })
+              }
+            >
+              <option value="options">{t("Reihenfolge der Optionen", "Order of options")}</option>
+              <option value="name">{t("Alphabetisch", "Alphabetical")}</option>
+            </Select>
+          )}
           <button
             type="button"
             className="icon-button"
